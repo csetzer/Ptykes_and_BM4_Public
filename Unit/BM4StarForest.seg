@@ -1,0 +1,63 @@
+-- Identify the omega^omega example inside W_0 as well as inside U_0(0).
+level l ;
+open Base ; open Prelude[l] ; open XiPlacement[l] ;
+module W = Dilator[l] ; module F = BM4Forest[l] ; module S = BM4Scan[l] ;
+module V = BM4View[l] ; module B = BM4Flat[l] ; module J = BM4ToXi[l] ;
+module I = BM4Input[l] ; module Stars = BM4Stars[l] ; module LW = LOWF[l] ;
+module E = EpsTerm[l].Eps[LW.omega] ;
+WordOrder : DilPtyx[l].LO = I.Words.power.G LW.omega ;
+Plain (t : E.T) : U l = Id W.Bool (I.Words.Letters[LW.omega].plain t) true ;
+NF (t : E.T) : U l = Id W.Bool (E.nf t) true ;
+children (n : W.N) : V.Forest = B.flat (suc n) ;
+star (n : W.N) : V.Forest = V.root zero zero (children n) ;
+read : E.T -> V.Forest = split {
+  zT -> endF ; eT n r | ir -> tree zero zero (children n) ir ;
+  wT a r -> endF } ;
+module Inside (n : W.N) {
+  env : F.Env = F.under F.start zero zero (children n) ;
+  s : S.Query = S.push S.emptyQ zero zero (children n) ;
+  shape : (m : W.N) -> F.shape zero (B.flat m) env = split {
+    zero -> tt ; suc m | ih -> ((((tt,tt),(tt,(tt,refl ltW))),B.ordered m),(tt,ih)) } ;
+  scan : (m : W.N) -> S.scan (B.flat m) s = split {
+    zero -> tt ; suc m | ih -> (refl ltW,(tt,ih)) } ;
+} ;
+small : (i : Sign) -> Id W.Bool (W.notB (EpsTerm[l].gtB (J.sign i))) true ->
+  Lib[l].IsT (isBelow (thenCmp i eqW)) = split {
+  ltW -> \ h -> tt ; eqW -> \ h -> tt ;
+  gtW -> \ h -> W.absurdB _ h ; clashW -> \ h -> W.absurdB _ h } ;
+ordered (n : W.N) : (t : E.T) -> Plain t -> Id W.Bool (E.leH (inl n) t) true ->
+  F.Sorted (star n) (read t) = split {
+  zT -> \ p h -> tt ;
+  eT m r -> \ p h -> small (V.native (children m) (children n))
+    (subst W.O3 (\ o -> Id W.Bool (W.notB (EpsTerm[l].gtB o)) true) _ _
+      (sym W.O3 _ _ (B.native (suc m) (suc n))) h) ;
+  wT a r -> \ p h -> W.absurdB _ p } ;
+valid : (t : E.T) -> Plain t -> NF t -> F.shape zero (read t) F.start = split {
+  zT -> \ p h -> tt ;
+  eT n r | ih -> \ p h ->
+    ((((tt,tt),(tt,(tt,refl ltW))),ordered n r p (W.andB-r (E.nf r) (E.leH (inl n) r) h)),
+     (Inside[n].shape (suc n),ih p (E.nfE-r n r h))) ;
+  wT a r -> \ p h -> W.absurdB _ p } ;
+safe : (t : E.T) -> Plain t -> S.scan (read t) S.emptyQ = split {
+  zT -> \ p -> tt ; eT n r | ih -> \ p -> (refl ltW,(Inside[n].scan (suc n),ih p)) ;
+  wT a r -> \ p -> W.absurdB _ p } ;
+source (u : WordOrder.car) : F.W zero =
+  (read u.1.1,(valid u.1.1 u.2 u.1.2,safe u.1.1 u.2)) ;
+lex : (a b : Sign) -> Id W.O3 (J.sign (thenCmp a b)) (W.lexO3 (J.sign a) (J.sign b)) = split {
+  ltW -> \ b -> refl lt ; eqW -> \ b -> refl (J.sign b) ;
+  gtW -> \ b -> refl gt ; clashW -> \ b -> refl gt } ;
+exact : (x y : E.T) -> Plain x -> Plain y ->
+  Id W.O3 (J.sign (V.native (read x) (read y))) (E.cmp x y) = split {
+  zT -> split { zT -> \ p q -> refl eq ; eT n r -> \ p q -> refl lt ;
+    wT a r -> \ p q -> W.absurdB _ q } ;
+  eT m t | ih -> split {
+    zT -> \ p q -> refl gt ;
+    eT n r -> \ p q -> trans W.O3 _ _ _
+      (lex (V.native (children m) (children n)) (V.native (read t) (read r)))
+      (W.ap2 W.O3 W.O3 W.O3 W.lexO3 _ _ _ _ (B.native (suc m) (suc n)) (ih r p q)) ;
+    wT a r -> \ p q -> W.absurdB _ q } ;
+  wT a r -> \ y p q -> W.absurdB _ p } ;
+image : WordOrder.car -> B.target.car = Stars.embedding.1 ;
+comparison (u v : WordOrder.car) : Id W.O3 (B.target.cmp (image u) (image v))
+    (J.sign (V.native (source u).1 (source v).1)) =
+  trans W.O3 _ _ _ (Stars.embedding.2 u v) (sym W.O3 _ _ (exact u.1.1 v.1.1 u.2 v.2)) ;

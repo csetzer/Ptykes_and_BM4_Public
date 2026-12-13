@@ -1,0 +1,233 @@
+-- The Kruskal analogue one type up, local case (xi-collapse-note, step (b2)).
+--
+-- A local 2-container: every component f p is placed into the arguments by
+-- an increasing map pl s p : [ar s p] -> [ca s], and the lifting is a
+-- type-1 lifting Wl0 on the positions Q s = Pd s + [ca s] (components and
+-- arguments).  Its 2-container lifting WlX compares components through the
+-- placements (Rq); a component and an argument are not constrained (Unit),
+-- which only enlarges emb.
+--
+-- Then the instances (t, n, y) of Xi at a set Z over a poset are the
+-- elements of an abstract uniform-Kruskal structure (VarUniformA): shapes
+-- Z0 + S (an atom is a leaf labelled y i), kids = the placed components
+-- (f p, y . g . pl s p) and the arguments (var 0, y (g k)); WlA compares
+-- atoms by prec c and nodes by Wl0.  The two Kruskal rules for emb:
+--   eSub   a placed component is a PAR coefficient (a = pl s p), an
+--          argument is caught by the argument clause;
+--   toEmb  the lifting of emb between the kids is the lifting clause.
+-- Theorem localXiAF: if WlA preserves almost-fullness (LocWAF, the local
+-- form of "Id + P is a WPO-2-ptyx") then Xi satisfies XiAF.
+-- So in the local case the type-1 argument suffices; the non-local cases
+-- (components placed outside the arguments) are those of the note.
+level l ;
+module W = Dilator[l] ;
+module TB = TransBar[l] ;
+module VR = VarRamsey[l] ;
+module VH = VarHigman[l] ;
+module VU = VarUniform[l] ;
+module VA = VarUniformA[l] ;
+module XK = XiKruskal[l] ;
+
+oe (A B C : U l) (f : A -> C) (g : B -> C) (e : W.Or A B) : C = TB.orElim A B C f g e ;
+
+-- positions of a local shape: components and arguments
+QT (S : U l) (Pd : S -> U l) (ca : S -> W.N) (s : S) : U l = W.Or (Pd s) ((k : W.N) * VH.LtN k (ca s)) ;
+
+module Loc (S : U l) (Pd : S -> U l) (ar : (s : S) -> Pd s -> W.N) (ca : S -> W.N)
+  (pl : (s : S) (p : Pd s) -> W.N -> W.N) (plC : (s : S) (p : Pd s) -> XK.Coef (ar s p) (ca s) (pl s p))
+  (Wl0 : (Z0 Z1 : U l) -> (Z0 -> Z1 -> U l) -> (s : S) -> (QT S Pd ca s -> Z0) -> (s' : S) -> (QT S Pd ca s' -> Z1) -> U l)
+  (wl0-mono : (Z0 Z1 : U l) (R R' : Z0 -> Z1 -> U l) -> ((x : Z0) (y : Z1) -> R x y -> R' x y) ->
+     (s : S) (g : QT S Pd ca s -> Z0) (s' : S) (g' : QT S Pd ca s' -> Z1) -> Wl0 Z0 Z1 R s g s' g' -> Wl0 Z0 Z1 R' s g s' g')
+  (wl0-pull : (Z0 Z1 Z0' Z1' : U l) (h0 : Z0' -> Z0) (h1 : Z1' -> Z1) (R : Z0 -> Z1 -> U l)
+     (s : S) (g : QT S Pd ca s -> Z0') (s' : S) (g' : QT S Pd ca s' -> Z1') ->
+     Wl0 Z0 Z1 R s (\ p -> h0 (g p)) s' (\ p -> h1 (g' p)) -> Wl0 Z0' Z1' (\ x y -> R (h0 x) (h1 y)) s g s' g')
+  (wl0-or : (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (K : U l) (s : S) (g : QT S Pd ca s -> Z0) (s' : S) (g' : QT S Pd ca s' -> Z1) ->
+     Wl0 Z0 Z1 (\ x y -> W.Or (R x y) K) s g s' g' -> W.Or K (Wl0 Z0 Z1 R s g s' g')) {
+  Q (s : S) : U l = QT S Pd ca s ;
+  idQ (s : S) (q : Q s) : Q s = q ;
+  Arg (s : S) : U l = (k : W.N) * VH.LtN k (ca s) ;
+  DR (s s' : S) : U l+ = (p : Pd s) (p' : Pd s') -> XK.VR2 -> U l ;
+
+  -- the 2-container lifting: components through their placements
+  RqL (s s' : S) (ra : XK.VR2) (D : DR s s') (p : Pd s) : Q s' -> U l = split {
+    inl p' -> D p p' (\ i j -> ra (pl s p i) (pl s' p' j)) ; inr k' -> W.Unit } ;
+  RqR (s s' : S) (ra : XK.VR2) (k : Arg s) : Q s' -> U l = split {
+    inl p' -> W.Unit ; inr k' -> ra k.1 k'.1 } ;
+  Rq (s s' : S) (ra : XK.VR2) (D : DR s s') : Q s -> Q s' -> U l = split {
+    inl p -> RqL s s' ra D p ; inr k -> RqR s s' ra k } ;
+  WlX (s s' : S) (ra : XK.VR2) (D : DR s s') : U l = Wl0 (Q s) (Q s') (Rq s s' ra D) s (idQ s) s' (idQ s') ;
+  module K2 = XK.Ctr2[S,Pd,ar,ca,WlX] ;
+
+  -- WlX is monotone (for D monotone in the placements)
+  module RM (s s' : S) (ra ra' : XK.VR2) (D : DR s s') (m : (k k' : W.N) -> ra k k' -> ra' k k')
+    (dm : (p : Pd s) (p' : Pd s') (pi pi' : XK.VR2) -> ((i j : W.N) -> pi i j -> pi' i j) -> D p p' pi -> D p p' pi') {
+    mL (p : Pd s) : (q' : Q s') -> RqL s s' ra D p q' -> RqL s s' ra' D p q' = split {
+      inl p' -> dm p p' (\ i j -> ra (pl s p i) (pl s' p' j)) (\ i j -> ra' (pl s p i) (pl s' p' j))
+        (\ i j -> m (pl s p i) (pl s' p' j)) ;
+      inr k' -> \ t -> t } ;
+    mR (k : Arg s) : (q' : Q s') -> RqR s s' ra k q' -> RqR s s' ra' k q' = split {
+      inl p' -> \ t -> t ; inr k' -> m k.1 k'.1 } ;
+    mQ : (q : Q s) (q' : Q s') -> Rq s s' ra D q q' -> Rq s s' ra' D q q' = split {
+      inl p -> mL p ; inr k -> mR k } ;
+    res (w : WlX s s' ra D) : WlX s s' ra' D =
+      wl0-mono (Q s) (Q s') (Rq s s' ra D) (Rq s s' ra' D) mQ s (idQ s) s' (idQ s') w ;
+  } ;
+  wlX-mono (s s' : S) (ra ra' : XK.VR2) (D : DR s s') (m : (k k' : W.N) -> ra k k' -> ra' k k')
+    (dm : (p : Pd s) (p' : Pd s') (pi pi' : XK.VR2) -> ((i j : W.N) -> pi i j -> pi' i j) -> D p p' pi -> D p p' pi')
+    (w : WlX s s' ra D) : WlX s s' ra' D = RM[s,s',ra,ra',D,m,dm].res w ;
+  module Mn = K2.Mono[wlX-mono] ;
+
+  -- instances at a set Z over a poset (C, le) with relation prec
+  module At (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+    (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+    (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+    (prec : C -> Z0 -> Z0 -> U l) (prec-mono : (p q : C) -> le p q -> (x y : Z0) -> prec p x y -> prec q x y) {
+    X0 : U l = XK.Inst K2.Tm Z0 ;
+    X (c : C) (x : X0) : U l = XK.InstV K2.Tm K2.Val C Z0 Z c x ;
+    e (c : C) (x y : X0) : U l = XK.InstR K2.Tm K2.emb C Z0 prec c x y ;
+    xMono (p q : C) (l : le p q) (x : X0) (v : X p x) : X q x = (v.1,\ i li -> Z-mono p q l (x.2.2 i) (v.2 i li)) ;
+    eMono (p q : C) (l : le p q) (x y : X0) (h : e p x y) : e q x y =
+      Mn.embMono y.1 (\ i j -> prec p (x.2.2 i) (y.2.2 j)) (\ i j -> prec q (x.2.2 i) (y.2.2 j))
+        (\ i j -> prec-mono p q l (x.2.2 i) (y.2.2 j)) x.1 h ;
+
+    -- shapes and kids
+    S' : U l = W.Or Z0 S ;
+    P' : S' -> U l = split { inl z -> W.Empty ; inr s -> Q s } ;
+    Sv (c : C) : S' -> U l = split { inl z -> Z c z ; inr s -> W.Unit } ;
+    shT (y : W.N -> Z0) : K2.Tm -> S' = split { var i -> inl (y i) ; xi s f g -> inr s } ;
+    kidQ (s : S) (f : Pd s -> K2.Tm) (g : W.N -> W.N) (y : W.N -> Z0) : Q s -> X0 = split {
+      inl p -> (f p,(ar s p,\ i -> y (g (pl s p i)))) ;
+      inr k -> (var zero,(W.one,\ i -> y (g k.1))) } ;
+    kidT (y : W.N -> Z0) : (t : K2.Tm) -> P' (shT y t) -> X0 = split {
+      var i -> \ p -> W.absurdE X0 p ; xi s f g -> kidQ s f g y } ;
+    sh (x : X0) : S' = shT x.2.2 x.1 ;
+    kid (x : X0) : P' (sh x) -> X0 = kidT x.2.2 x.1 ;
+
+    -- validity
+    shValid (c : C) (n : W.N) (y : W.N -> Z0) : (t : K2.Tm) -> X c (t,(n,y)) -> Sv c (shT y t) = split {
+      var i -> \ v -> v.2 i v.1 ; xi s f g -> \ v -> tt } ;
+    sh-valid (c : C) (x : X0) (v : X c x) : Sv c (sh x) = shValid c x.2.1 x.2.2 x.1 v ;
+    kidValidQ (c : C) (s : S) (f : Pd s -> K2.Tm) (g : W.N -> W.N) (n : W.N) (y : W.N -> Z0) :
+      (q : Q s) -> X c (xi s f g,(n,y)) -> X c (kidQ s f g y q) = split {
+      inl p -> \ v -> (v.1.1 p,\ i li -> v.2 (g (pl s p i)) (v.1.2 (pl s p i) ((plC s p).1 i li))) ;
+      inr k -> \ v -> (tt,\ i li -> v.2 (g k.1) (v.1.2 k.1 k.2)) } ;
+    kidValid (c : C) (n : W.N) (y : W.N -> Z0) : (t : K2.Tm) -> (p : P' (shT y t)) -> X c (t,(n,y)) -> X c (kidT y t p) = split {
+      var i -> \ p v -> W.absurdE (X c (kidT y (var i) p)) p ;
+      xi s f g -> \ q v -> kidValidQ c s f g n y q v } ;
+    kid-valid (c : C) (x : X0) (p : P' (sh x)) (v : X c x) : X c (kid x p) = kidValid c x.2.1 x.2.2 x.1 p v ;
+
+    -- the child relation is well-founded
+    ltK (v u : X0) : U l = (p : P' (sh u)) * Id X0 (kid u p) v ;
+    module AK = TB.AccU[X0,ltK] ;
+    accVar (i n : W.N) (y : W.N -> Z0) : AK.AccP (var i,(n,y)) =
+      AK.acc (var i,(n,y)) (\ v h -> W.absurdE (AK.AccP v) h.1) ;
+    kidAcc (s : S) (f : Pd s -> K2.Tm) (g : W.N -> W.N) (y : W.N -> Z0)
+      (r : (p : Pd s) (n : W.N) (y1 : W.N -> Z0) -> AK.AccP (f p,(n,y1))) : (q : Q s) -> AK.AccP (kidQ s f g y q) = split {
+      inl p -> r p (ar s p) (\ i -> y (g (pl s p i))) ;
+      inr k -> accVar zero W.one (\ i -> y (g k.1)) } ;
+    accT : (t : K2.Tm) (n : W.N) (y : W.N -> Z0) -> AK.AccP (t,(n,y)) = split {
+      var i -> accVar i ;
+      xi s f g | r -> \ n y -> AK.acc (xi s f g,(n,y)) (\ v h ->
+        W.subst X0 AK.AccP (kidQ s f g y h.1) v h.2 (kidAcc s f g y r h.1)) } ;
+    wfK : AK.WF = \ x -> accT x.1 x.2.1 x.2.2 ;
+
+    -- rule 1: a kid below u
+    argCase (c : C) (s : S) (g : W.N -> W.N) (y : W.N -> Z0) (k : Arg s) (yx : W.N -> Z0) :
+      (tx : K2.Tm) -> K2.varH (\ i j -> prec c (yx i) (y (g k.1))) zero tx ->
+      K2.argH s g (\ i j -> prec c (yx i) (y j)) tx = split {
+      var i -> \ h -> (k.1,(k.2,h)) ;
+      xi s1 f1 g1 -> \ h -> W.absurdE (K2.argH s g (\ i j -> prec c (yx i) (y j)) (xi s1 f1 g1)) h } ;
+    eSubQ (c : C) (x : X0) (s : S) (f : Pd s -> K2.Tm) (g : W.N -> W.N) (n : W.N) (y : W.N -> Z0) :
+      (q : Q s) -> e c x (kidQ s f g y q) -> e c x (xi s f g,(n,y)) = split {
+      inl p -> \ h -> inl (inl (p,(pl s p,(plC s p,h)))) ;
+      inr k -> \ h -> inl (inr (argCase c s g y k x.2.2 x.1 h)) } ;
+    eSubT (c : C) (x : X0) (n : W.N) (y : W.N -> Z0) : (t : K2.Tm) -> (p : P' (shT y t)) ->
+      e c x (kidT y t p) -> e c x (t,(n,y)) = split {
+      var i -> \ p h -> W.absurdE (e c x (var i,(n,y))) p ;
+      xi s f g -> eSubQ c x s f g n y } ;
+    eSub (c : C) (x v u : X0) (l : ltK v u) (h : e c x v) : e c x u =
+      eSubT c x u.2.1 u.2.2 u.1 l.1 (W.subst X0 (e c x) v (kid u l.1) (W.sym X0 (kid u l.1) v l.2) h) ;
+
+    -- the lifting on instances: atoms by prec, nodes by Wl0
+    atomR (c : C) (z : Z0) : S' -> U l = split { inl z' -> prec c z z' ; inr s' -> W.Empty } ;
+    nodeR (Z0' Z1 : U l) (R : Z0' -> Z1 -> U l) (s : S) (g : Q s -> Z0') : (u' : S') -> (P' u' -> Z1) -> U l = split {
+      inl z' -> \ g' -> W.Empty ; inr s' -> \ g' -> Wl0 Z0' Z1 R s g s' g' } ;
+    WlA (c : C) (Z0' Z1 : U l) (R : Z0' -> Z1 -> U l) : (u : S') -> (P' u -> Z0') -> (u' : S') -> (P' u' -> Z1) -> U l = split {
+      inl z -> \ g u' g' -> atomR c z u' ;
+      inr s -> \ g -> nodeR Z0' Z1 R s g } ;
+    nodeMono (Z0' Z1 : U l) (R R' : Z0' -> Z1 -> U l) (m : (x : Z0') (y : Z1) -> R x y -> R' x y) (s : S) (g : Q s -> Z0') :
+      (u' : S') (g' : P' u' -> Z1) -> nodeR Z0' Z1 R s g u' g' -> nodeR Z0' Z1 R' s g u' g' = split {
+      inl z' -> \ g' w -> w ; inr s' -> \ g' w -> wl0-mono Z0' Z1 R R' m s g s' g' w } ;
+    wlA-mono (c : C) (Z0' Z1 : U l) (R R' : Z0' -> Z1 -> U l) (m : (x : Z0') (y : Z1) -> R x y -> R' x y) :
+      (u : S') (g : P' u -> Z0') (u' : S') (g' : P' u' -> Z1) -> WlA c Z0' Z1 R u g u' g' -> WlA c Z0' Z1 R' u g u' g' = split {
+      inl z -> \ g u' g' w -> w ; inr s -> nodeMono Z0' Z1 R R' m s } ;
+    nodePull (Z0' Z1 Z0'' Z1' : U l) (h0 : Z0'' -> Z0') (h1 : Z1' -> Z1) (R : Z0' -> Z1 -> U l) (s : S) (g : Q s -> Z0'') :
+      (u' : S') (g' : P' u' -> Z1') -> nodeR Z0' Z1 R s (\ p -> h0 (g p)) u' (\ p -> h1 (g' p)) ->
+      nodeR Z0'' Z1' (\ x y -> R (h0 x) (h1 y)) s g u' g' = split {
+      inl z' -> \ g' w -> w ; inr s' -> \ g' w -> wl0-pull Z0' Z1 Z0'' Z1' h0 h1 R s g s' g' w } ;
+    wlA-pull (c : C) (Z0' Z1 Z0'' Z1' : U l) (h0 : Z0'' -> Z0') (h1 : Z1' -> Z1) (R : Z0' -> Z1 -> U l) :
+      (u : S') (g : P' u -> Z0'') (u' : S') (g' : P' u' -> Z1') ->
+      WlA c Z0' Z1 R u (\ p -> h0 (g p)) u' (\ p -> h1 (g' p)) -> WlA c Z0'' Z1' (\ x y -> R (h0 x) (h1 y)) u g u' g' = split {
+      inl z -> \ g u' g' w -> w ; inr s -> nodePull Z0' Z1 Z0'' Z1' h0 h1 R s } ;
+    atomOr (c : C) (z : Z0) (K : U l) : (u' : S') -> atomR c z u' -> W.Or K (atomR c z u') = split {
+      inl z' -> \ w -> inr w ; inr s' -> \ w -> inr w } ;
+    nodeOr (Z0' Z1 : U l) (R : Z0' -> Z1 -> U l) (K : U l) (s : S) (g : Q s -> Z0') :
+      (u' : S') (g' : P' u' -> Z1) -> nodeR Z0' Z1 (\ x y -> W.Or (R x y) K) s g u' g' -> W.Or K (nodeR Z0' Z1 R s g u' g') = split {
+      inl z' -> \ g' w -> inr w ; inr s' -> \ g' w -> wl0-or Z0' Z1 R K s g s' g' w } ;
+    wlA-or (c : C) (Z0' Z1 : U l) (R : Z0' -> Z1 -> U l) (K : U l) :
+      (u : S') (g : P' u -> Z0') (u' : S') (g' : P' u' -> Z1) ->
+      WlA c Z0' Z1 (\ x y -> W.Or (R x y) K) u g u' g' -> W.Or K (WlA c Z0' Z1 R u g u' g') = split {
+      inl z -> \ g u' g' w -> atomOr c z K u' w ; inr s -> nodeOr Z0' Z1 R K s } ;
+
+    -- rule 2: the lifting of e between the kids gives e
+    module TE (c : C) (s : S) (f : Pd s -> K2.Tm) (g : W.N -> W.N) (nx : W.N) (yx : W.N -> Z0)
+      (s' : S) (f' : Pd s' -> K2.Tm) (g' : W.N -> W.N) (ny : W.N) (yy : W.N -> Z0) {
+      ra : XK.VR2 = \ k k' -> prec c (yx (g k)) (yy (g' k')) ;
+      D : DR s s' = \ p p' pi -> K2.embR (f' p') pi (f p) ;
+      kx (q : Q s) : X0 = kidQ s f g yx q ;
+      ky (q : Q s') : X0 = kidQ s' f' g' yy q ;
+      mL (p : Pd s) : (q' : Q s') -> e c (kx (inl p)) (ky q') -> Rq s s' ra D (inl p) q' = split {
+        inl p' -> \ h -> h ; inr k' -> \ h -> tt } ;
+      mR (k : Arg s) : (q' : Q s') -> e c (kx (inr k)) (ky q') -> Rq s s' ra D (inr k) q' = split {
+        inl p' -> \ h -> tt ; inr k' -> \ h -> h } ;
+      mQ : (q : Q s) (q' : Q s') -> e c (kx q) (ky q') -> Rq s s' ra D q q' = split {
+        inl p -> mL p ; inr k -> mR k } ;
+      res (w : Wl0 X0 X0 (e c) s kx s' ky) : e c (xi s f g,(nx,yx)) (xi s' f' g',(ny,yy)) =
+        inr (wl0-mono (Q s) (Q s') (\ q q' -> e c (kx q) (ky q')) (Rq s s' ra D) mQ s (idQ s) s' (idQ s')
+          (wl0-pull X0 X0 (Q s) (Q s') kx ky (e c) s (idQ s) s' (idQ s') w)) ;
+    } ;
+    toVar (c : C) (i nx : W.N) (yx : W.N -> Z0) (ny : W.N) (yy : W.N -> Z0) :
+      (ty : K2.Tm) -> (g' : P' (shT yy ty) -> X0) -> atomR c (yx i) (shT yy ty) -> e c (var i,(nx,yx)) (ty,(ny,yy)) = split {
+      var j -> \ g' w -> w ;
+      xi s' f' g' -> \ g1 w -> W.absurdE (e c (var i,(nx,yx)) (xi s' f' g',(ny,yy))) w } ;
+    toXi (c : C) (s : S) (f : Pd s -> K2.Tm) (g : W.N -> W.N) (nx : W.N) (yx : W.N -> Z0) (ny : W.N) (yy : W.N -> Z0) :
+      (ty : K2.Tm) -> nodeR X0 X0 (e c) s (kidQ s f g yx) (shT yy ty) (kidT yy ty) -> e c (xi s f g,(nx,yx)) (ty,(ny,yy)) = split {
+      var j -> \ w -> W.absurdE (e c (xi s f g,(nx,yx)) (var j,(ny,yy))) w ;
+      xi s' f' g' -> \ w -> TE[c,s,f,g,nx,yx,s',f',g',ny,yy].res w } ;
+    toE (c : C) (nx : W.N) (yx : W.N -> Z0) (ny : W.N) (yy : W.N -> Z0) (ty : K2.Tm) :
+      (tx : K2.Tm) -> WlA c X0 X0 (e c) (shT yx tx) (kidT yx tx) (shT yy ty) (kidT yy ty) -> e c (tx,(nx,yx)) (ty,(ny,yy)) = split {
+      var i -> \ w -> toVar c i nx yx ny yy ty (kidT yy ty) w ;
+      xi s f g -> \ w -> toXi c s f g nx yx ny yy ty w } ;
+    toEmb (c : C) (x y : X0) (w : WlA c X0 X0 (e c) (sh x) (kid x) (sh y) (kid y)) : e c x y =
+      toE c x.2.1 x.2.2 y.2.1 y.2.2 y.1 x.1 w ;
+
+    -- the hypothesis, at this set
+    WAFZ : U l+ = VA.WAF C le le-refl le-trans S' P' Sv WlA ;
+    module Thm (waf : WAFZ) {
+      module UA = VA.UniformA[C,le,le-refl,le-trans,X0,X,xMono,S',P',Sv,sh,kid,wfK,sh-valid,kid-valid,
+        e,eMono,eSub,WlA,toEmb,wlA-mono,wlA-pull,wlA-or,waf] ;
+      af : UA.MB.VRX.AFR e = UA.kruskalA ;
+    } ;
+  } ;
+
+  -- LocWAF: Id + P preserves almost-fullness, at every almost-full set
+  LocWAF : U l+ = (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+    (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+    (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+    (prec : C -> Z0 -> Z0 -> U l) (prec-mono : (p q : C) -> le p q -> (x y : Z0) -> prec p x y -> prec q x y) ->
+    VR.On[C,le,le-refl,le-trans,Z0,Z].AFR prec ->
+    At[C,le,le-refl,le-trans,Z0,Z,Z-mono,prec,prec-mono].WAFZ ;
+  -- the theorem: in the local case, Xi is uniformly almost full
+  localXiAF (h : LocWAF) : K2.XiAF = \ C le le-refl le-trans Z0 Z Z-mono prec prec-mono afp ->
+    At[C,le,le-refl,le-trans,Z0,Z,Z-mono,prec,prec-mono].Thm[h C le le-refl le-trans Z0 Z Z-mono prec prec-mono afp].af ;
+} ;

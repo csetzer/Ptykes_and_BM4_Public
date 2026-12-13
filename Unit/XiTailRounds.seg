@@ -1,0 +1,251 @@
+-- A finite sequence of complete rounds. Each field is determined by
+-- data, independently of the parser state. A run through the word
+-- verifies the data and records the values needed at later rounds.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module KT = KBTree[l] ; module LT = LabTree[l] ; module GR = Girard[l] ;
+module S = XiTailSearch[l] ; module C = XiTailCode[l] ; module R = XiTailRanks[l] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ;
+D : CatEmb[l].CE = S.D ;
+module P = XiTailParser[l] ; module B = XiTailBranch[l] ; module Wr = XiTailWrite[l] ;
+module CF = CatEmbFin[l] ; module PG = PtyxGerm[l] ; module LC = LOCat[l] ;
+Lt : W.N -> W.N -> U l = CF.Lt ; Le : W.N -> W.N -> U l = PG.LeN ;
+Yes : W.Bool -> U l = B.True ; No : W.Bool -> U l = B.False ;
+
+pred : W.N -> W.N = split { zero -> zero ; suc n -> n } ;
+cut (b : P.Bits) : W.N -> P.Bits = split {
+  zero -> \ _ -> false ; suc k | r -> P.put W.Bool r k (b k) } ;
+splitLt (n i : W.N) (t : Le i n) (Z : U l) (f : Lt i n -> Z) (g : Id W.N i n -> Z) : Z =
+  CF.or-elim (Lt i n) (Id W.N i n) Z f g (CF.lt-split i n t) ;
+bit (b : P.Bits) : (n i : W.N) -> Lt i n -> Id W.Bool (cut b n i) (b i) = split {
+  zero -> \ i h -> W.ltN-zero-abs _ i h ;
+  suc n | r -> \ i h -> splitLt n i h _ (\ t -> PL.trans _ _ _ _
+    (P.away W.Bool (cut b n) n (b n) i (B.neqR i n t)) (r i t))
+    (\ e -> PL.subst W.N (\ j -> Id W.Bool (cut b (suc n) j) (b j)) n i
+      (PL.sym _ _ _ e) (P.here W.Bool (cut b n) n (b n))) } ;
+record Input (A : D.Obj) {
+  bs : P.Bits ;
+  neg : W.N -> W.N -> LT.LL A.2 ;
+  pos : P.Table A ;
+} ;
+module Words (A : D.Obj) {
+  module L = Wr.Letters[A] ;
+  cat (w : W.N -> S.Word A) : W.N -> S.Word A = split {
+    zero -> nilL ; suc n | r -> L.app r (w n) } ;
+  pick : P.Opt A -> S.Word A = split { inl t -> nilL ; inr y -> consL (L.rank y) nilL } ;
+} ;
+module Family (T : W.N -> W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+  (enum : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true)) {
+  module G = P.Family[T,dec,enum] ;
+  module Sch = G.Sch ;
+  module J = Wr.Family[T,dec,enum] ;
+  module At (A : D.Obj) (x : Input[A]) {
+    module I = G.Read[A] ; module M = J.Write[A] ; module L = M.L ; module V = Words[A] ;
+    Y : DP.LO = A.2 ; Neg : U l = P.Neg A ; Tab : U l = P.Table A ;
+    NProp (k i : W.N) : U l = No (x.bs i) -> Yes (I.check i k (x.neg i k) (x.neg i (pred k))) ;
+    -- Every slot scheduled strictly before k has its intended value.
+    Saved (k : W.N) (p : Tab) : U l =
+      (m i j : W.N) -> Lt m k -> Le i m -> Le j m -> Yes (x.bs i) -> Yes (G.due m i j) ->
+        Id (P.Opt A) (p i j) (x.pos i j) ;
+    RProp (k i j : W.N) : U l = Yes (x.bs i) -> Yes (G.due k i j) ->
+      (y : P.Val A) * (Id (P.Opt A) (x.pos i j) (inr y) *
+        ((p : Tab) -> Saved k p -> Yes (I.valid p i j y))) ;
+    Legal (h : W.N) : U l = (k : W.N) -> Lt k h -> (i : W.N) -> Le i k ->
+      NProp k i * ((j : W.N) -> Le j k -> RProp k i j) ;
+    neg (k i : W.N) : S.Word A = W.ifW (S.Word A) (x.bs i) nilL (L.neg (x.neg i k)) ;
+    cell (k i j : W.N) : S.Word A = W.ifW (S.Word A) (G.due k i j) (V.pick (x.pos i j)) nilL ;
+    row (k i : W.N) : S.Word A = W.ifW (S.Word A) (x.bs i) (V.cat (cell k i) (suc k)) nilL ;
+    fields (k : W.N) : S.Word A = L.app (V.cat (neg k) (suc k)) (V.cat (row k) (suc k)) ;
+    round (k : W.N) : S.Word A = consL (L.bit (x.bs k)) (fields k) ;
+    word : W.N -> S.Word A = V.cat round ;
+    state (k : W.N) (d : Neg) (p : Tab) : M.State = P.st A k nilL (cut x.bs k) d p nilL ;
+    Old (k : W.N) (d : Neg) : U l = (i : W.N) -> Lt i k -> No (x.bs i) -> Id (LT.LL Y) (d i) (x.neg i (pred k)) ;
+    Done (k : W.N) : U l = (d : Neg) * ((p : Tab) * (Old k d * (Saved k p *
+      M.Runs (word k) (P.start A) (state k d p)))) ;
+    module Round (k : W.N) (good : (i : W.N) -> Le i k ->
+      NProp k i * ((j : W.N) -> Le j k -> RProp k i j)) {
+      bs : P.Bits = cut x.bs (suc k) ;
+      at (ts : P.Tasks) (d : Neg) (p : Tab) : M.State = P.st A (suc k) ts bs d p nilL ;
+      module Scan (X : U l) (s : P.Tasks -> X -> M.State) (w : W.N -> S.Word A)
+        (emit : W.N -> P.Tasks -> P.Tasks) (Inv : W.N -> X -> U l) {
+        Pass (n : W.N) (ts : P.Tasks) (u : X) : U l =
+          (v : X) * (Inv (suc n) v * M.Runs (w n) (s (emit n ts) u) (s ts v)) ;
+        Step : U l = (n : W.N) -> Le n k -> (ts : P.Tasks) (u : X) -> Inv n u -> Pass n ts u ;
+        Result (n : W.N) (ts : P.Tasks) (u : X) : U l =
+          (v : X) * (Inv n v * M.Runs (V.cat w n) (s (P.range emit n ts) u) (s ts v)) ;
+        module Next (step : Step) (n : W.N) (h : Le n k) (ts : P.Tasks) (u : X) (r : Result n (emit n ts) u) {
+          a : Pass n ts r.1 = step n h ts r.1 r.2.1 ;
+          result : Result (suc n) ts u = (a.1,(a.2.1,M.join (V.cat w n) (w n)
+            (s (P.range emit n (emit n ts)) u) (s (emit n ts) r.1) (s ts a.1) r.2.2 a.2.2)) ;
+        } ;
+        walk (step : Step) : (n : W.N) -> Le n (suc k) -> (ts : P.Tasks) (u : X) -> Inv zero u -> Result n ts u = split {
+          zero -> \ h ts u r -> (u,(r,refl (s ts u))) ;
+          suc n | rec -> \ h ts u r -> Next[step,n,h,ts,u,rec (W.ltN-sucR n (suc k) h) (emit n ts) u r].result } ;
+      } ;
+
+
+      module Negatives (p : Tab) {
+        Inv (n : W.N) (d : Neg) : U l =
+          ((i : W.N) -> Lt i n -> No (x.bs i) -> Id (LT.LL Y) (d i) (x.neg i k)) *
+          ((i : W.N) -> Le n i -> Lt i k -> No (x.bs i) -> Id (LT.LL Y) (d i) (x.neg i (pred k))) ;
+        module A0 = Scan[Neg,\ ts d -> at ts d p,neg k,G.negative k bs,Inv] ;
+        module Next (i : W.N) (h : Le i k) (ts : P.Tasks) (d : Neg) (r : Inv i d) {
+          same : Id W.Bool (bs i) (x.bs i) = bit x.bs (suc k) i h ;
+          q : P.Tasks = consL (lengthT i k) ts ;
+          module Out (a : Neg) (e : No (x.bs i) -> Id (LT.LL Y) (a i) (x.neg i k))
+            (other : (j : W.N) -> No (W.eqN i j) -> Id (LT.LL Y) (a j) (d j)) {
+            inside (j : W.N) (t : Le j i) : No (x.bs j) -> Id (LT.LL Y) (a j) (x.neg j k) =
+              splitLt i j t _ (\ l0 no -> PL.trans _ _ _ _ (other j (B.neqR j i l0)) (r.1 j l0 no))
+                (\ u -> PL.subst W.N (\ m -> No (x.bs m) -> Id (LT.LL Y) (a m) (x.neg m k)) i j (PL.sym _ _ _ u) e) ;
+            inv : Inv (suc i) a = (inside,\ j t l0 no -> PL.trans _ _ _ _ (other j (B.neq i j t))
+              (r.2 j (W.ltN-sucR i j t) l0 no)) ;
+          } ;
+          selected (c : W.Bool) : U l = (a : Neg) * (Inv (suc i) a *
+            M.Runs (W.ifW (S.Word A) c nilL (L.neg (x.neg i k)))
+              (at (W.ifW P.Tasks c ts q) d p) (at ts a p)) ;
+          module NoBit (no : No (x.bs i)) {
+            z : LT.LL Y = x.neg i k ;
+            a : Neg = P.put (LT.LL Y) d i z ;
+            cmp (v : LT.LL Y) : W.Bool = W.ifW W.Bool (W.eqN i k) true (P.less Y z v) ;
+            old : Id W.Bool (cmp (d i)) (cmp (x.neg i (pred k))) = splitLt k i h _
+              (\ t -> PL.ap _ _ cmp _ _ (r.2 i (PG.le-refl i) t no))
+              (\ e -> PL.subst W.Bool (\ c -> Id W.Bool (W.ifW W.Bool c true (P.less Y z (d i)))
+                (W.ifW W.Bool c true (P.less Y z (x.neg i (pred k))))) true (W.eqN i k)
+                (PL.sym _ _ _ (PL.trans _ _ _ _ (PL.ap _ _ (W.eqN i) _ _ (PL.sym _ _ _ e)) (W.eqN-refl i))) (refl true)) ;
+            valid : Yes (I.check i k z (d i)) = PL.trans _ _ _ _
+              (PL.ap _ _ (W.andB (G.Col[i].G.LTG.LG.P Y z)) _ _ old) ((good i h).1 no) ;
+            res : selected false = (a,(Out[a,\ _ -> P.here (LT.LL Y) d i z,P.away (LT.LL Y) d i z].inv,
+              M.Negative[k,i,ts,bs,d,p].run z valid)) ;
+          } ;
+          yes (t : Yes (x.bs i)) : selected true = (d,(Out[d,\ no -> B.wrong _ (PL.trans _ _ _ _
+            (PL.sym _ _ _ no) t),\ m _ -> refl (d m)].inv,refl (at ts d p))) ;
+          raw : selected (x.bs i) = B.cases (x.bs i) _ (\ no -> PL.subst _ selected false _ (PL.sym _ _ _ no)
+            NoBit[no].res) (\ t -> PL.subst _ selected true _ (PL.sym _ _ _ t) (yes t)) ;
+          result : A0.Pass i ts d = (raw.1,(raw.2.1,PL.subst W.Bool (\ c ->
+            M.Runs (neg k i) (at (W.ifW P.Tasks c ts q) d p) (at ts raw.1 p)) _ _
+              (PL.sym _ _ _ same) raw.2.2)) ;
+        } ;
+        walk (ts : P.Tasks) (d : Neg) (o : Old k d) : A0.Result (suc k) ts d =
+          A0.walk (\ i h t u r -> Next[i,h,t,u,r].result) (suc k) (PG.le-refl (suc k)) ts d
+            (\ i h -> W.ltN-zero-abs _ i h,\ i _ -> o i) ;
+      } ;
+
+
+      module Ranks (d : Neg) {
+        Opt : U l = P.Opt A ; Row : U l = P.Row A ;
+        AtSlot (p : Tab) (i j : W.N) : U l = Yes (x.bs i) -> Yes (G.due k i j) -> Id Opt (p i j) (x.pos i j) ;
+        Installed (p : Tab) (i m : W.N) : U l = (j : W.N) -> Lt j m -> AtSlot p i j ;
+        Inv (n : W.N) (p : Tab) : U l = Saved k p * ((i : W.N) -> Lt i n -> Installed p i (suc k)) ;
+        module Rows = Scan[Tab,\ ts -> at ts d,row k,G.ranks k bs,Inv] ;
+        module RowAt (i : W.N) (h : Le i k) (ts : P.Tasks) (p : Tab) (r : Inv i p) {
+          Stage (n : W.N) (u : Tab) : U l = Inv i u * Installed u i n ;
+          module Cells = Scan[Tab,\ vs -> at vs d,cell k i,G.emit k i,Stage] ;
+          module Active (yes : Yes (x.bs i)) {
+            module One (j : W.N) (t : Le j k) (vs : P.Tasks) (u : Tab) (a : Stage j u) {
+              q : P.Tasks = consL (rankT i j) vs ;
+              selected (c : W.Bool) : U l = (v : Tab) * (Stage (suc j) v *
+                M.Runs (W.ifW (S.Word A) c (V.pick (x.pos i j)) nilL)
+                  (at (W.ifW P.Tasks c q vs) d u) (at vs d v)) ;
+              module Out (v : Tab) (e : AtSlot v i j)
+                (other : (m : W.N) -> Lt m j -> Id Opt (v i m) (u i m)) {
+                inside (m : W.N) (b : Le m j) : AtSlot v i m = splitLt j m b _
+                  (\ l0 en c -> PL.trans _ _ _ _ (other m l0) (a.2 m l0 en c))
+                  (\ z -> PL.subst W.N (AtSlot v i) j m (PL.sym _ _ _ z) e) ;
+              } ;
+              no (e : No (G.due k i j)) : selected false =
+                (u,((a.1,Out[u,\ en c -> B.wrong _ (PL.trans _ _ _ _ (PL.sym _ _ _ e) c),
+                  \ m _ -> refl (u i m)].inside),refl (at vs d u))) ;
+              module Add (e : Yes (G.due k i j)) {
+                z : (y : P.Val A) * (Id Opt (x.pos i j) (inr y) *
+                  ((a0 : Tab) -> Saved k a0 -> Yes (I.valid a0 i j y))) = (good i h).2 j t yes e ;
+                v : Tab = P.write A u i j z.1 ;
+                other (l0 : W.N) (ne : No (W.eqN i l0)) (m : W.N) : Id Opt (v l0 m) (u l0 m) =
+                  PL.ap Row Opt (\ g -> g m) _ _ (P.away Row u i (P.put Opt (u i) j (inr z.1)) l0 ne) ;
+                atRow (m : W.N) : Id Opt (v i m) (P.put Opt (u i) j (inr z.1) m) =
+                  PL.ap Row Opt (\ g -> g m) _ _ (P.here Row u i (P.put Opt (u i) j (inr z.1))) ;
+                away (m : W.N) (ne : No (W.eqN j m)) : Id Opt (v i m) (u i m) =
+                  PL.trans _ _ _ _ (atRow m) (P.away Opt (u i) j (inr z.1) m ne) ;
+                time (b l0 m : W.N) (c : Yes (G.due b l0 m)) : Id W.N (Sch.due l0 (Sch.at m)) b =
+                  W.eqN-sound _ _ (W.andB-r (G.Col[l0].H.validH (Sch.at m)) (W.eqN (Sch.due l0 (Sch.at m)) b)
+                    (W.andB-r (Sch.canon m) (W.andB (G.Col[l0].H.validH (Sch.at m))
+                      (W.eqN (Sch.due l0 (Sch.at m)) b)) c)) ;
+                prior (b : W.N) (l0 : Lt b k) (m : W.N) (c : Yes (G.due b i m)) : Id Opt (v i m) (u i m) =
+                  B.cases (W.eqN j m) _ (away m) (\ eq0 -> W.ltN-irr _ k
+                    (PL.subst W.N (\ n -> Lt n k) b k (PL.trans _ _ _ _ (PL.sym _ _ _ (time b i m c))
+                      (PL.trans _ _ _ _ (PL.ap W.N W.N (\ n -> Sch.due i (Sch.at n)) m j
+                        (PL.sym _ _ _ (W.eqN-sound j m eq0))) (time k i j e))) l0)) ;
+                unchanged (b l0 m : W.N) (g : Lt b k) (c : Yes (G.due b l0 m)) : Id Opt (v l0 m) (u l0 m) =
+                  B.cases (W.eqN i l0) _ (\ ne -> other l0 ne m) (\ eq0 ->
+                    PL.subst W.N (\ n -> Yes (G.due b n m) -> Id Opt (v n m) (u n m)) i l0
+                      (W.eqN-sound i l0 eq0) (prior b g m) c) ;
+                old : Saved k v = \ b l0 m g hl hm en c -> PL.trans _ _ _ _ (unchanged b l0 m g c)
+                  (a.1.1 b l0 m g hl hm en c) ;
+                inv : Inv i v = (old,\ l0 g m hm en c -> PL.trans _ _ _ _
+                  (other l0 (B.neqR l0 i g) m) (a.1.2 l0 g m hm en c)) ;
+                slot : AtSlot v i j = \ en c -> PL.trans _ _ _ _ (atRow j)
+                  (PL.trans _ _ _ _ (P.here Opt (u i) j (inr z.1)) (PL.sym _ _ _ z.2.1)) ;
+                result : selected true = (v,((inv,Out[v,slot,\ m g -> away m (B.neqR m j g)].inside),
+                  PL.subst Opt (\ y -> M.Runs (V.pick y) (at q d u) (at vs d v)) _ _ (PL.sym _ _ _ z.2.1)
+                    (M.rank (suc k) i j vs bs d u z.1 (z.2.2 u a.1.1)))) ;
+              } ;
+              result : Cells.Pass j vs u = B.cases (G.due k i j) (selected (G.due k i j))
+                (\ e -> PL.subst _ selected false _ (PL.sym _ _ _ e) (no e))
+                (\ e -> PL.subst _ selected true _ (PL.sym _ _ _ e) Add[e].result) ;
+            } ;
+            res : Cells.Result (suc k) ts p = Cells.walk (\ j t vs u a -> One[j,t,vs,u,a].result)
+              (suc k) (PG.le-refl (suc k)) ts p (r,\ j t -> W.ltN-zero-abs _ j t) ;
+          } ;
+
+
+          q : P.Tasks = P.range (G.emit k i) (suc k) ts ;
+          selected (c : W.Bool) : U l = (v : Tab) * (Inv (suc i) v *
+            M.Runs (W.ifW (S.Word A) c (V.cat (cell k i) (suc k)) nilL)
+              (at (W.ifW P.Tasks c q ts) d p) (at ts d v)) ;
+          advance (v : Tab) (a : Stage (suc k) v) : Inv (suc i) v =
+            (a.1.1,\ m t -> splitLt i m t _ (a.1.2 m)
+              (\ e -> PL.subst W.N (\ n -> Installed v n (suc k)) _ _ (PL.sym _ _ _ e) a.2)) ;
+          no (e : No (x.bs i)) : selected false =
+            (p,(advance p (r,\ j t en c -> B.wrong _ (PL.trans _ _ _ _ (PL.sym _ _ _ e) en)),refl (at ts d p))) ;
+          yes (e : Yes (x.bs i)) : selected true =
+            (Active[e].res.1,(advance _ Active[e].res.2.1,Active[e].res.2.2)) ;
+          raw : selected (x.bs i) = B.cases (x.bs i) _ (\ e -> PL.subst _ selected false _ (PL.sym _ _ _ e) (no e))
+            (\ e -> PL.subst _ selected true _ (PL.sym _ _ _ e) (yes e)) ;
+          result : Rows.Pass i ts p = (raw.1,(raw.2.1,PL.subst W.Bool (\ c ->
+            M.Runs (row k i) (at (W.ifW P.Tasks c q ts) d p) (at ts d raw.1)) _ _
+              (PL.sym _ _ _ (bit x.bs (suc k) i h)) raw.2.2)) ;
+        } ;
+        walk (p : Tab) (o : Saved k p) : Rows.Result (suc k) nilL p =
+          Rows.walk (\ i h ts v a -> RowAt[i,h,ts,v,a].result) (suc k) (PG.le-refl (suc k)) nilL p
+            (o,\ i h -> W.ltN-zero-abs _ i h) ;
+        saved (p : Tab) (r : Inv (suc k) p) : Saved (suc k) p = \ m i j t -> splitLt k m t
+          (Le i m -> Le j m -> Yes (x.bs i) -> Yes (G.due m i j) -> Id (P.Opt A) (p i j) (x.pos i j))
+          (\ e -> r.1 m i j e)
+          (\ e -> PL.subst W.N (\ n -> Le i n -> Le j n -> Yes (x.bs i) -> Yes (G.due n i j) ->
+            Id (P.Opt A) (p i j) (x.pos i j)) k m (PL.sym _ _ _ e) (\ a b -> r.2 i a j b)) ;
+      } ;
+      module Append (r : Done k) {
+        d : Neg = r.1 ; p : Tab = r.2.1 ;
+        ts : P.Tasks = P.range (G.ranks k bs) (suc k) nilL ;
+        module N = Negatives[p] ;
+        nextD : N.A0.Result (suc k) ts d = N.walk ts d r.2.2.1 ;
+        module Q = Ranks[nextD.1] ;
+        nextP : Q.Rows.Result (suc k) nilL p = Q.walk p r.2.2.2.1 ;
+        target : M.State = state (suc k) nextD.1 nextP.1 ;
+        run : M.Runs (round k) (state k d p) target = M.join (consL (L.bit (x.bs k)) nilL) (fields k)
+          (state k d p) (at (G.plan k bs) d p) target (M.bit k (cut x.bs k) d p (x.bs k))
+          (M.join (V.cat (neg k) (suc k)) (V.cat (row k) (suc k))
+          (at (G.plan k bs) d p) (at ts nextD.1 p) target nextD.2.2 nextP.2.2) ;
+        result : Done (suc k) = (nextD.1,(nextP.1,(nextD.2.1.1,(Q.saved nextP.1 nextP.2.1,
+          M.join (word k) (round k) (P.start A) (state k d p) target r.2.2.2.2 run)))) ;
+      } ;
+    } ;
+    write : (h : W.N) -> Legal h -> Done h = split {
+      zero -> \ _ -> ((\ _ -> nilL),((\ i j -> inl tt),(\ i e -> W.ltN-zero-abs _ i e,
+        (\ m i j e -> W.ltN-zero-abs _ m e,refl (P.start A))))) ;
+      suc k | r -> \ g -> Round[k,g k (W.ltN-suc k)].Append[r (\ n e -> g n (W.ltN-sucR n k e))].result } ;
+    point (h : W.N) (g : Legal h) : (G.P.G A).car =
+      M.point (word h) (state h (write h g).1 (write h g).2.1) (write h g).2.2.2.2 ;
+
+  } ;
+} ;

@@ -1,0 +1,8 @@
+*.olean
+*.ilean
+*.log
+*.aux
+*.out
+*.toc
+__pycache__/
+.build/

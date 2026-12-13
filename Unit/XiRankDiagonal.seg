@@ -1,0 +1,79 @@
+-- Diagonal substitution for separately stable families with cartesian
+-- naturality squares. H acts in the first input, V in the second.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CE = CatEmb[l] ;
+module SF = StabFun[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+module LC = LOCat[l] ;
+
+module Diagonal (C : CE.CE) (V : C.Obj -> SF.SF[C])
+  (H : (A B : C.Obj) -> C.Mor A B -> (X : C.Obj) -> DP.Map ((V A).G X) ((V B).G X))
+  (hid : (A X : C.Obj) (z : ((V A).G X).car) -> Id ((V A).G X).car ((H A A (C.idm A) X).1 z) z)
+  (hcomp : (A B D : C.Obj) (f : C.Mor A B) (g : C.Mor B D) (X : C.Obj) (z : ((V A).G X).car) ->
+    Id ((V D).G X).car ((H B D g X).1 ((H A B f X).1 z)) ((H A D (C.comp A B D f g) X).1 z))
+  (hc : (A X : C.Obj) (z : ((V A).G X).car) ->
+    Ex ((c : C.Fin) * ((i : C.Mor (C.fin c) A) * SF.Im ((V (C.fin c)).G X) ((V A).G X) (H (C.fin c) A i X) z)))
+  (hs : (A B D : C.Obj) (f : C.Mor B A) (g : C.Mor D A) (X : C.Obj) (z : ((V A).G X).car) ->
+    SF.Im ((V B).G X) ((V A).G X) (H B A f X) z -> SF.Im ((V D).G X) ((V A).G X) (H D A g X) z ->
+    SF.Im ((V (C.pb A B D f g)).G X) ((V A).G X) (H (C.pb A B D f g) A (C.comp (C.pb A B D f g) B A (C.p1 A B D f g) f) X) z)
+  (nat : (A B : C.Obj) (f : C.Mor A B) (X Y : C.Obj) (g : C.Mor X Y) (z : ((V A).G X).car) ->
+    Id ((V B).G Y).car (((V B).arr X Y g).1 ((H A B f X).1 z)) ((H A B f Y).1 (((V A).arr X Y g).1 z)))
+  (cart : (A B : C.Obj) (f : C.Mor A B) (X Y : C.Obj) (g : C.Mor X Y) (z : ((V A).G Y).car) ->
+    SF.Im ((V B).G X) ((V B).G Y) ((V B).arr X Y g) ((H A B f Y).1 z) ->
+    SF.Im ((V A).G X) ((V A).G Y) ((V A).arr X Y g) z) {
+  Val (A X : C.Obj) : U l = ((V A).G X).car ;
+  v (A X Y : C.Obj) (g : C.Mor X Y) : Val A X -> Val A Y = ((V A).arr X Y g).1 ;
+  h (A B : C.Obj) (f : C.Mor A B) (X : C.Obj) : Val A X -> Val B X = (H A B f X).1 ;
+  module Rect (A B D X Y Z : C.Obj) (f : C.Mor A B) (g : C.Mor B D) (j : C.Mor X Y) (k : C.Mor Y Z) (x : Val A X) {
+    y : Val B X = h A B f X x ;
+    eq : Id (Val D Z) (v D Y Z k (h B D g Y (v B X Y j y)))
+                       (v D X Z (C.comp X Y Z j k) (h A D (C.comp A B D f g) X x)) =
+      PL.trans _ _ _ _
+        (PL.ap _ _ (v D Y Z k) _ _ (PL.sym _ _ _ (nat B D g X Y j y)))
+        (PL.trans _ _ _ _ ((V D).arr-comp X Y Z j k (h B D g X y))
+          (PL.ap _ _ (v D X Z (C.comp X Y Z j k)) _ _ (hcomp A B D f g X x))) ;
+  } ;
+  G (A : C.Obj) : DP.LO = (V A).G A ;
+  arr (A B : C.Obj) (f : C.Mor A B) : DP.Map (G A) (G B) =
+    LC.compMap (G A) ((V B).G A) (G B) (H A B f A) ((V B).arr A B f) ;
+  Wit (A : C.Obj) (z : Val A A) : U l =
+    (c : C.Fin) * ((i : C.Mor (C.fin c) A) * SF.Im (G (C.fin c)) (G A) (arr (C.fin c) A i) z) ;
+  module Cover (A : C.Obj) (z : Val A A) (c : C.Fin) (i : C.Mor (C.fin c) A) (x : Val (C.fin c) A) (ex : Id (Val A A) (h (C.fin c) A i A x) z)
+    (d : C.Fin) (j : C.Mor (C.fin d) A) (w : Val (C.fin c) (C.fin d)) (ew : Id (Val (C.fin c) A) (v (C.fin c) (C.fin d) A j w) x)
+    (t : SF.Over[C].Dir A c d i j) {
+    B : C.Obj = C.fin c ; D : C.Obj = C.fin d ; T : C.Obj = C.fin t.1 ;
+    e : C.Mor T A = t.2.1 ; m : C.Mor B T = t.2.2.1 ; n : C.Mor D T = t.2.2.2.1 ;
+    point : Val T T = v T D T n (h B T m D w) ;
+    res : Wit A z = (t.1,(e,(point,PL.trans _ _ _ _
+      (Rect[B,T,A,D,T,A,m,e,n,e,w].eq)
+      (PL.trans _ _ _ _ (W.ap2 (C.Mor B A) (C.Mor D A) (Val A A)
+          (\ i0 j0 -> v A D A j0 (h B A i0 D w)) _ _ _ _ t.2.2.2.2.1 t.2.2.2.2.2)
+        (PL.trans _ _ _ _ (nat B A i D A j w) (PL.trans _ _ _ _ (PL.ap _ _ (h B A i A) _ _ ew) ex)))))) ;
+  } ;
+  HW (A : C.Obj) (z : Val A A) : U l = (c : C.Fin) * ((i : C.Mor (C.fin c) A) * SF.Im ((V (C.fin c)).G A) (G A) (H (C.fin c) A i A) z) ;
+  cont (A : C.Obj) (z : Val A A) : Ex (Wit A z) =
+    TC.bind (HW A z) (Wit A z) (\ a -> TC.bind (SF.Over[C].Wit (V (C.fin a.1)) A a.2.2.1) (Wit A z) (\ b ->
+      TC.map (SF.Over[C].Dir A a.1 b.1 a.2.1 b.2.1) (Wit A z) (\ t -> Cover[A,z,a.1,a.2.1,a.2.2.1,a.2.2.2,b.1,b.2.1,b.2.2.1,b.2.2.2,t].res)
+        (C.dir A a.1 b.1 a.2.1 b.2.1)) ((V (C.fin a.1)).cont A a.2.2.1)) (hc A A z) ;
+  module Pull (A B D : C.Obj) (f : C.Mor B A) (g : C.Mor D A) (z : Val A A)
+    (r : SF.Im (G B) (G A) (arr B A f) z) (s : SF.Im (G D) (G A) (arr D A g) z) {
+    T : C.Obj = C.pb A B D f g ; i : C.Mor T A = C.comp T B A (C.p1 A B D f g) f ;
+    row : SF.Im ((V T).G A) (G A) (H T A i A) z = hs A B D f g A z
+      (v B B A f r.1,PL.trans _ _ _ _ (PL.sym _ _ _ (nat B A f B A f r.1)) r.2)
+      (v D D A g s.1,PL.trans _ _ _ _ (PL.sym _ _ _ (nat D A g D A g s.1)) s.2) ;
+    col : SF.Im ((V A).G T) (G A) ((V A).arr T A i) z = (V A).stab A B D f g z
+      (h B A f B r.1,r.2) (h D A g D s.1,s.2) ;
+    corner : SF.Im (G T) ((V T).G A) ((V T).arr T A i) row.1 = cart T A i T A i row.1
+      (col.1,PL.trans _ _ _ _ col.2 (PL.sym _ _ _ row.2)) ;
+    res : SF.Im (G T) (G A) (arr T A i) z = (corner.1,PL.trans _ _ _ _ (nat T A i T A i corner.1)
+      (PL.trans _ _ _ _ (PL.ap _ _ (h T A i A) _ _ corner.2) row.2)) ;
+  } ;
+  obj : SF.SF[C] = new SF.SF[C,G := G, arr := arr,
+    arr-id := \ A x -> PL.trans _ _ _ _ ((V A).arr-id A (h A A (C.idm A) A x)) (hid A A x),
+    arr-comp := \ A B D f g x -> Rect[A,B,D,A,B,D,f,g,f,g,x].eq,
+    cont := cont, stab := \ A B D f g z r s -> Pull[A,B,D,f,g,z,r,s].res] ;
+} ;

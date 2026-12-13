@@ -1,0 +1,58 @@
+-- Sanity checks at arbitrary orders, including the colimit.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module PG = PtyxGerm[l] ;
+module X = XiTail[l] ; module T = XiTailStages[l] ; module H = XiTailHeight[l] ;
+module R = XiRankChecks[l] ; module CP = XiCurryComp[l] ;
+module LT = LabTree[l] ; module S = XiSum[l] ;
+-- Every atom survives, for every input.
+atoms (P : X.B.Obj) (Y : DP.LO) : DP.Map Y ((X.xiPlus.G P).G Y) = X.Fiber[(P,Y)].U0.iota zero ;
+
+-- With constant one as input, after stage one the links are onto.
+module Singleton (Y : DP.LO) {
+  A : X.C.Obj = (R.singleInput,Y) ;
+  B : DP.LO = S.Sm Y LT.one ;
+  module K = H.At[A] ;
+  module F = X.Fiber[A] ; module I = F.U0 ;
+  next : T.State -> T.State = H.next ;
+  module At (s : T.State) {
+    module J = T.Step[s] ; module L = J.L ;
+    wit (p : W.Unit) : L.Witness A p =
+      ((CP.f0P,(R.null (L.F.F A),(p,refl p))),\ n x -> W.ltN-zero-abs _ x.1 x.2.1) ;
+    ok : (x : B.car) -> L.Good A x = split {
+      inl y -> tt ; inr p -> inc (L.Witness A p) (wit p) } ;
+    emb : DP.Map B (K.F (suc zero) s) = (\ x -> (x,ok x),\ x y -> refl (B.cmp x y)) ;
+    same : (x : B.car) -> Id B.car ((J.M.map A).1 x) x = split {
+      inl y -> refl (inl y) ; inr p -> refl (inr p) } ;
+    onto (z : (K.F (suc zero) (next s)).car) :
+      SF.Im (K.F zero (next s)) (K.F (suc zero) (next s)) (T.Step[next s].link.m A) z =
+      (emb.1 z.1,T.Step[next s].L.Sub.eqPt A _ z (same z.1)) ;
+  } ;
+  Hit (n : W.N) (s : T.State) (z : (K.F n (next s)).car) : U l =
+    SF.Im (K.F zero (next s)) (K.F n (next s)) (K.first n (next s)) z ;
+  merge (n : W.N) (s : T.State) (z : (K.F (suc n) (next s)).car)
+    (r : Hit n (next s) z)
+    (w : SF.Im (K.F zero (next s)) (K.F (suc zero) (next s)) (T.Step[next s].link.m A) r.1) :
+      Hit (suc n) s z =
+    (w.1,PL.trans _ _ _ _ (PL.ap _ _ (K.first n (next (next s))).1 _ _ w.2) r.2) ;
+  onto : (n : W.N) (s : T.State) (z : (K.F n (next s)).car) -> Hit n s z = split {
+    zero -> \ s z -> (z,refl z) ;
+    suc n | rec -> \ s z -> merge n s z (rec (next s) z) (At[s].onto (rec (next s) z).1) } ;
+  s0 : T.State = T.Start.state ;
+  one : W.N = suc zero ;
+  target : DP.LO = (X.xiPlus.G R.singleInput).G Y ;
+  map : DP.Map B target = LC.compMap B (F.F one) target At[s0].emb (I.iota one) ;
+  Image (z : target.car) : U l = SF.Im B target map z ;
+  lift (n : W.N) (z : (F.F (suc n)).car) (r : Hit n s0 z) : Image (I.cl (suc n,z)) =
+    (r.1.1,PL.trans _ _ _ _ (PL.ap _ _ (I.iota one).1 _ _ (T.Step[s0].L.Sub.eqPt A (At[s0].emb.1 r.1.1) r.1 (refl r.1.1)))
+      (PL.trans _ _ _ _ (I.cl-push (one,r.1) (suc n) (refl true))
+        (PL.ap _ _ (I.iota (suc n)).1 _ _ r.2))) ;
+  cover : (n : W.N) (z : (F.F n).car) -> Image (I.cl (n,z)) = split {
+    zero -> \ y -> (inl y,PL.trans _ _ _ _ (PL.ap _ _ (I.iota one).1 _ _
+      (T.Step[s0].L.Sub.eqPt A (At[s0].emb.1 (inl y)) ((F.up zero one (refl true)).1 y) (refl (inl y))))
+      (PL.sym _ _ _ (I.cl-push (zero,y) one (refl true)))) ;
+    suc n -> \ z -> lift n z (onto n s0 z) } ;
+  surjective : (z : target.car) -> Image z =
+    I.ind Image (SF.im-prop B target map) (\ g -> cover g.1 g.2) ;
+} ;

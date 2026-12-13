@@ -1,0 +1,54 @@
+-- The unguarded finite stages as stable functors of the higher input.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ; module LW = LOWF[l] ;
+module SF = StabFun[l] ; module XC = XiCurry[l] ; module CP = XiCurryComp[l] ;
+module PL = Prelude[l] ; module TC = TruncationCombinators[l] ;
+module S = XiSum[l] ; module N = XiNSum[l] ; module R = XiRankStages[l] ; module A = XiRankApply[l] ;
+module O = SF.Over[LC.ce] ;
+C : CatEmb[l].CE = A.C ;
+Ord : W.N -> DP.LO = LC.ord ;
+constId : XC.SFS[C] = new XC.SFS[C,G := \ P -> LW.idD, arr := \ P Q f -> O.idS LW.idD,
+  arr-id := \ P n x -> refl x, arr-comp := \ P Q T f g n x -> refl x,
+  cont := \ P n x -> TC.map ((c : C.Fin) * C.Mor (C.fin c) P) ((c : C.Fin) * ((i : C.Mor (C.fin c) P) * SF.Im (Ord n) (Ord n) (LC.idMap (Ord n)) x)) (\ t -> (t.1,(t.2,(x,refl x)))) (CP.fin0P P),
+  stab := \ P Q T f g n x r s -> (x,refl x)] ;
+module Layer (H : XC.SFS[C]) {
+  G (P : C.Obj) : R.DL = R.layer (H.G P) ;
+  arr (P Q : C.Obj) (f : C.Mor P Q) : O.Mor (G P) (G Q) = R.layerMap (H.G P) (H.G Q) (H.arr P Q f) ;
+  module At (n : W.N) {
+    L (P : C.Obj) : DP.LO = (G P).G (Ord n) ;
+    V (P : C.Obj) : DP.LO = (H.G P).G (Ord n) ;
+    emb (P : C.Obj) (r : W.N) (x : (V P).car) : (L P).car = inr (r,x) ;
+    map (P Q : C.Obj) (i : C.Mor P Q) : DP.Map (L P) (L Q) = (arr P Q i).1 n ;
+    old (P Q : C.Obj) (i : C.Mor P Q) : DP.Map (V P) (V Q) = (H.arr P Q i).1 n ;
+    back (P Q : C.Obj) (i : C.Mor P Q) (r : W.N) (x : (V Q).car) (p : SF.Im (L P) (L Q) (map P Q i) (emb Q r x)) :
+      SF.Im (V P) (V Q) (old P Q i) x =
+      N.nsIm (\ k -> V P) (\ k -> V Q) (\ k -> old P Q i) r x
+        (S.imInr (Ord n) (Ord n) ((R.copies (H.G P)).G (Ord n)) ((R.copies (H.G Q)).G (Ord n))
+          (LC.idMap (Ord n)) ((R.copyMap (H.G P) (H.G Q) (H.arr P Q i)).1 n) (r,x) p.1 p.2) ;
+    lift (P Q : C.Obj) (i : C.Mor P Q) (r : W.N) (x : (V Q).car) (p : SF.Im (V P) (V Q) (old P Q i) x) :
+      SF.Im (L P) (L Q) (map P Q i) (emb Q r x) = (emb P r p.1,PL.ap _ _ (emb Q r) _ _ p.2) ;
+    id (P : C.Obj) : (x : (L P).car) -> Id (L P).car ((map P P (C.idm P)).1 x) x = split {
+      inl a -> refl (inl a) ; inr q -> PL.ap _ _ (emb P q.1) _ _ (H.arr-id P n q.2) } ;
+    comp (P Q T : C.Obj) (f : C.Mor P Q) (g : C.Mor Q T) : (x : (L P).car) ->
+      Id (L T).car ((map Q T g).1 ((map P Q f).1 x)) ((map P T (C.comp P Q T f g)).1 x) = split {
+      inl a -> refl (inl a) ; inr q -> PL.ap _ _ (emb T q.1) _ _ (H.arr-comp P Q T f g n q.2) } ;
+    Wit (P : C.Obj) (x : (L P).car) : U l = (c : C.Fin) * ((i : C.Mor (C.fin c) P) * SF.Im (L (C.fin c)) (L P) (map (C.fin c) P i) x) ;
+    cont (P : C.Obj) : (x : (L P).car) -> Ex (Wit P x) = split {
+      inl a -> TC.map ((c : C.Fin) * C.Mor (C.fin c) P) (Wit P (inl a)) (\ t -> (t.1,(t.2,(inl a,refl (inl a))))) (CP.fin0P P) ;
+      inr q -> TC.map ((c : C.Fin) * ((i : C.Mor (C.fin c) P) * SF.Im (V (C.fin c)) (V P) (old (C.fin c) P i) q.2)) (Wit P (inr q))
+        (\ t -> (t.1,(t.2.1,lift (C.fin t.1) P t.2.1 q.1 q.2 t.2.2))) (H.cont P n q.2) } ;
+    module Pull (P Q T : C.Obj) (f : C.Mor Q P) (g : C.Mor T P) {
+      B : C.Obj = C.pb P Q T f g ; i : C.Mor B P = C.comp B Q P (C.p1 P Q T f g) f ;
+      stab : (x : (L P).car) -> SF.Im (L Q) (L P) (map Q P f) x -> SF.Im (L T) (L P) (map T P g) x ->
+        SF.Im (L B) (L P) (map B P i) x = split {
+        inl a -> \ u v -> (inl a,refl (inl a)) ;
+        inr q -> \ u v -> lift B P i q.1 q.2 (H.stab P Q T f g n q.2 (back Q P f q.1 q.2 u) (back T P g q.1 q.2 v)) } ;
+    } ;
+  } ;
+  obj : XC.SFS[C] = new XC.SFS[C,G := G, arr := arr, arr-id := \ P n -> At[n].id P,
+    arr-comp := \ P Q T f g n -> At[n].comp P Q T f g, cont := \ P n -> At[n].cont P,
+    stab := \ P Q T f g n -> At[n].Pull[P,Q,T,f,g].stab] ;
+} ;
+step (H : XC.SFS[C]) : XC.SFS[C] = Layer[A.Apply[H].obj].obj ;
+stage : W.N -> XC.SFS[C] = split { zero -> constId ; suc n | d -> step d } ;

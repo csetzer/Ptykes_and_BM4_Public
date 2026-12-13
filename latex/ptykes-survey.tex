@@ -1,0 +1,1272 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,mathtools,microtype}
+\usepackage[margin=28mm,top=25mm,bottom=26mm]{geometry}
+\usepackage{xcolor,booktabs}
+\definecolor{ink}{HTML}{20465E}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=ink,urlcolor=ink,
+pdftitle={Dilators, ptykes and a type-three collapse: a survey}]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Stab}{\operatorname{Stab}}
+\newcommand{\LO}{\mathbf{LO}}
+\newcommand{\Fin}{\mathrm{Fin}}
+\newcommand{\Acc}{\operatorname{Acc}}
+\newcommand{\WF}{\operatorname{WF}}
+\newcommand{\WO}{\operatorname{WO}}
+\newcommand{\Dil}{\operatorname{Dil}}
+\newcommand{\Ptyx}{\operatorname{Ptyx}}
+\newcommand{\Dec}{\operatorname{Decode}}
+\newcommand{\ACA}{\mathsf{ACA}_0}
+\newcommand{\CA}{\Pi^1_2\text{-}\mathsf{CA}_0}
+\newcommand{\CAone}{\Pi^1_1\text{-}\mathsf{CA}_0}
+\newcommand{\LEM}{\mathsf{LEM}}
+\newcommand{\DC}{\mathsf{DC}}
+\newcommand{\LPO}{\mathsf{LPO}}
+\newcommand{\emb}{\hookrightarrow}
+\newcommand{\NN}{\mathbb N}
+\newcommand{\OO}{\mathcal O}
+\newcommand{\A}{\mathcal A}
+\newcommand{\st}{\mathbin{\to_{\mathrm s}}}
+\newcommand{\XX}{\Xi^{+}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\ds}{_{\mathrm{seq}}}
+\newcommand{\Set}{\operatorname{SetOf}}
+\newcommand{\code}[1]{\texttt{#1}}
+\raggedbottom
+
+\begin{document}
+\begin{center}
+{\LARGE\bfseries Dilators, ptykes and a type-three collapse\par}
+\vspace{.5em}
+{\large A survey of a constructive development\par}
+\vspace{.4em}
+{\normalsize Draft, 13 December 2026\par}
+\end{center}
+
+\begin{abstract}
+We collect results on Girard's dilators and ptykes, presented as stable
+functors on categories of embeddings. The development is constructive.
+Well-foundedness is inductive accessibility and all orders are decidable.
+The category of stable functors on a category of embeddings with good
+finite objects is again such a category. Iterating this from linear orders
+gives dilators and ptykes of all finite types. We list the examples and
+the constructive halves of Girard's completeness theorems. We then turn to
+a type-three collapse \(\XX\) with parameters, proposed as a well-ordering
+principle for \(\CA\). Two recent results concern it. First, in a classical
+segment, \(\XX\) sends ptykes of type two to dilators. Second, assume
+\(\LPO\) and dependent choice, and read well-foundedness as absence of
+descending sequences. Then the statement that \(\XX\) is a ptyx implies
+the negative translation of \(\Pi^1_2\)-comprehension in tree normal
+form. We also study closed iterates. Allowing one fresh position
+already gives the same order type as allowing \(\omega\) positions.
+A uniform induction in \(\CA\) puts their sum strictly below its
+proof-theoretic ordinal. The final section identifies the comparisons
+and logical implications checked in Unit.
+\end{abstract}
+
+\paragraph{Status conventions.}
+We mark each result by one of four labels.
+\emph{Constructive} means proved without any classical principle.
+\emph{Classical} means proved using the classical principles stated
+with the result. These are always explicit hypotheses.
+\emph{On paper} means a mathematical argument not checked by machine.
+\emph{Open} means not established. Section~\ref{sec:unit} relates the
+first two labels to checked declarations.
+
+\tableofcontents
+
+\section{Setting}\label{sec:setting}
+
+We work in a constructive dependent type theory with a hierarchy of
+universes, function extensionality and propositional truncation.
+Truncation \(\|A\|\) expresses mere existence. Some results also use
+univalence and a replacement principle for images. These hypotheses
+are named where they are used.
+
+A \emph{linear order} is a type \(A\) with a comparison
+\(A\times A\to\{<,=,>\}\). The comparison satisfies reflexivity,
+antisymmetry by flipping, transitivity, and \(x=y\) whenever it answers
+\(=\). Thus all orders are decidable. A morphism of linear orders is a
+strictly increasing map, called an \emph{embedding}. We write
+\([n]=\{0,\ldots,n-1\}\) and \(\omega\) for the natural numbers.
+
+\begin{definition}
+A linear order \(A\) is \emph{well-founded}, \(\WF(A)\), if every
+element is accessible. Accessibility \(\Acc\) is defined inductively.
+It is \emph{sequentially well-ordered}, \(\WO\ds(A)\), if there is no
+strictly descending sequence \(s:\NN\to A\).
+\end{definition}
+
+Constructively \(\WF(A)\to\WO\ds(A)\). The converse needs classical
+logic in general. Unless stated otherwise, \emph{well-founded} means
+\(\WF\). We use the sequential reading in Sections~\ref{sec:upper}
+and~\ref{sec:lpo}. In classical arguments on countable codes,
+\(\WO\) denotes the usual well-ordering assertion.
+
+The classical principles used below are the following.
+\begin{itemize}
+\item \(\LEM\): excluded middle for propositions of a given universe.
+\item \(\DC\): dependent choice with truncated existence. If a
+relation \(R\) on \(A\) has \(\forall x\,\|\exists y\,R(x,y)\|\), then
+for every \(a_0\) there merely exists \(s:\NN\to A\) with \(s(0)=a_0\)
+and \(R(s(n),s(n+1))\) for all \(n\).
+\item \(\LPO\): for every \(a:\NN\to\{0,1\}\), either \(a(n)=0\)
+for all \(n\), or \(\|\exists n\,a(n)=1\|\).
+\item \(\mathsf{Bar}\): a decidable prefix-closed tree over a
+well-founded order with no infinite branch has a well-founded
+Kleene--Brouwer order.
+\end{itemize}
+The size of the universe matters for \(\LEM\) and \(\DC\). We say
+\emph{small} when they apply to the universe of the orders considered,
+and \emph{one level up} when they apply to the next universe.
+
+\section{Categories of embeddings}\label{sec:catemb}
+
+In~\cite{Coq89} a stable category of embeddings is the ind-completion
+of a category of events. The stable functors on it are those of
+Girard's \(\Pi^1_2\)-logic~\cite{Gir81}. We use a constructive variant.
+
+\begin{definition}[Category of embeddings]
+A \emph{category of embeddings} \(C\) consists of the following data.
+\begin{itemize}
+\item A category whose morphisms are monomorphisms, with pullbacks.
+\item A small type \(\Fin\) of codes and a map \(\mathrm{fin}:\Fin\to C\).
+These are the finite objects. They need not be coded injectively.
+\end{itemize}
+Any two maps from finite objects into an object must merely factor
+through a common finite object. This is \emph{directedness}.
+\end{definition}
+
+\begin{definition}[Good finite objects]
+A category of embeddings \(C\) has \emph{good finite objects}, or is
+a CEF, when the following hold.
+\begin{enumerate}
+\item Hom-sets between finite objects are Bishop-finite with decidable
+equality.
+\item Each finite object has a finite list of subobjects. Every map
+from a finite object into it is covered by one of them, up to
+equivalence of images.
+\item Every listed subobject \(s:b\to a\) has a
+\emph{self-amalgamation}. This is a pair of maps \(w,w':a\to d\) that
+agree on \(s\) and whose pullback factors through \(s\).
+\item Finite objects are rigid: their only endomorphism is the identity.
+\item Finite objects have finite \emph{multicoproducts} in the sense of
+Diers~\cite{Die80,Osm1}. For finite \(a,b\) there is a finite list of
+cospans \(a\to c\leftarrow b\). Every pair \(a\to d\leftarrow b\) into a
+finite object factors through exactly one listed cospan, by exactly one map.
+\end{enumerate}
+\end{definition}
+
+\begin{example}
+Finite ordinals with strictly increasing maps form a CEF.
+\begin{itemize}
+\item Pullbacks are intersections of images.
+\item Amalgamation doubles the points outside a subobject.
+\item The multicoproducts of \([a]\) and \([b]\) are the jointly surjective shuffles.
+\end{itemize}
+The category \(\LO\) of all decidable linear orders, with finite
+objects \([n]\), is a CEF. Its finiteness data are transported from the
+finite ordinals.
+\end{example}
+
+\begin{definition}[Stable functors]
+A \emph{stable functor} on \(C\) is a functor \(X:C\to\LO\) with two
+properties.
+\begin{itemize}
+\item It is \emph{continuous}: every point of \(X(A)\) comes from some
+finite object mapping to \(A\).
+\item It is \emph{stable}: it preserves pullbacks, in image form.
+\end{itemize}
+Morphisms are \emph{cartesian} natural transformations, whose
+naturality squares are pullbacks. They are determined by their
+restriction to finite objects, so hom-sets are small. We write
+\(\Stab(C)\) for this category and \(C\st\LO\) for its objects.
+\end{definition}
+
+\begin{proposition}[Decidable supports; constructive]
+Let \(s:B\to A\) have a self-amalgamation \(w,w':A\to D\). Then for
+every stable \(X\) and \(x\in X(A)\),
+\[
+  x\in\operatorname{Im}X(s)\iff X(w)x=X(w')x .
+\]
+Hence membership in the image of \(X(s)\) is decidable.
+\end{proposition}
+
+This proposition replaces the usual assumption that supports are
+decidable. Here decidability is a consequence of stability.
+
+\begin{theorem}[Normal forms; constructive]
+Let \(C\) be a CEF and \(X\) stable. Every point
+\(x\in X(\mathrm{fin}\,c)\) has a least support, found by a finite
+search. Normal forms are unique: if \(X(k)x_0=X(k')x_0\) for \(x_0\)
+at its least support, then \(k=k'\).
+\end{theorem}
+
+A \emph{code} has finitely many generators \(i\) with finite objects
+\(\mathrm{gen}(i)\). At each finite level \(d\) it has a linear order on
+the normal forms \((i,k:\mathrm{gen}(i)\to d)\). This order is invariant
+under maps. The \emph{decoded} functor \(\Dec K\) has as points at \(A\)
+the pairs \((i,k:\mathrm{gen}(i)\to A)\), with no quotient.
+
+\begin{theorem}[Covering and main theorem; constructive]
+Every point of a stable functor lies in the image of a cartesian map
+from a decoded code. If \(C\) is a CEF, then so is \(\Stab(C)\), with
+codes as finite objects.
+\end{theorem}
+
+The multicoproducts of two decoded codes are the delicate part. A
+listed cospan records three things:
+\begin{itemize}
+\item which generators of the second code are kept;
+\item a valid table of comparisons between generators at the listed
+joint types of their finite objects;
+\item the resulting sum code.
+\end{itemize}
+Validity of a table is decidable. Rigidity follows from a constructive
+pigeonhole principle: an order-preserving self-map of a Bishop-finite
+linear order is the identity.
+
+\begin{corollary}[The hierarchy; constructive]
+The categories \(\LO\), \(\Stab(\LO)\), \(\Stab^2(\LO)\), \(\Stab^3(\LO)\),
+\dots{} are all CEFs.
+\end{corollary}
+
+Their objects are praedilators, praeptykes of type two, of type three,
+and so on. We write \(\OO=\LO\) and \(\A=\OO\st\OO\). Following
+Freund, the prefix \emph{prae} indicates that no monotonicity condition
+is imposed.
+
+\section{Dilators and ptykes}\label{sec:dil}
+
+\begin{definition}
+A praedilator \(D\in\A\) is a \emph{dilator} if \(D(A)\) is
+well-founded whenever \(A\) is. Write \(\Dil(D)\). A type-two praeptyx
+\(F\) is a stable functor on \(\A\). It is a \emph{ptyx} if \(F(D)\) is
+well-founded for every dilator \(D\). Ptykes of higher type are defined
+in the same way, one type up.
+\end{definition}
+
+It is convenient to curry type-two praeptykes. A stable functor
+\(P:\A\times\OO\to\OO\) gives \(P(E)(X)\), stable in \(E\) and \(X\)
+jointly. We write \((\A\st\A)\) for these, and
+\[
+  \Ptyx_2(P)\equiv\forall E\,\bigl(\Dil(E)\to\Dil(P(E))\bigr).
+\]
+A type-three praeptyx is a stable \(\Phi:(\A\st\A)\st\A\). It is a
+ptyx, \(\Ptyx_3(\Phi)\), if \(\Ptyx_2(P)\) implies \(\Dil(\Phi(P))\)
+for all \(P\).
+
+\begin{definition}
+A praedilator \(D\) is \emph{monotone} if \(D(k)x\le D(k')x\) whenever
+\(k,k':[n]\to A\) satisfy \(k(j)\le k'(j)\) for all \(j\).
+\end{definition}
+
+Girard's predilators are the monotone praedilators.
+
+\begin{theorem}[Dilators are monotone; constructive]
+Every dilator is monotone.
+\end{theorem}
+\begin{proof}[Sketch]
+The comparison is decidable, so it suffices to refute \(D(k)x>D(k')x\).
+Reduce to \(A=[c]\) and to \(k,k'\) differing at one coordinate, with
+\(a=k(r)<b=k'(r)\). Work in the well-order
+\(\omega\times\omega\times\omega\). There are embeddings
+\(\psi_i\) with \(\psi_i\circ k'=\psi_{i+1}\circ k\). Then
+\(D(\psi_i\circ k)x\) would descend in a well-order.
+\end{proof}
+
+\begin{theorem}[Monotone codes are dilators; constructive]
+If a code \(K\) is monotone on its generators, then \(\Dec K\) is a
+dilator. Hence a code decodes to a dilator iff it is monotone, and this
+is decidable.
+\end{theorem}
+\begin{proof}[Sketch]
+Almost-full relations are closed under intersection. This follows the
+direct proof of the intuitionistic Ramsey theorem~\cite{CoqRamsey}. On a
+well-founded linear order \(\le\) is almost full. Two points are related
+when they have the same generator and pointwise \(\le\) placements.
+This relation is almost full and, by monotonicity, contained in \(\le\).
+A linear order containing an almost-full relation in its \(\le\) is
+well-founded.
+\end{proof}
+
+\paragraph{Univalence.}
+Assume univalence and replacement~\cite{Rij}. The following results are
+constructive relative to these axioms.
+\begin{itemize}
+\item \(\Stab(C)\) is univalent and locally small.
+\item The finite stable functors up to isomorphism form a small set
+\(\mathrm{FinDil}_C\) with decidable equality. Rigidity is the key here.
+\item If the finite objects of \(C\) can be listed up to isomorphism,
+so can those of \(\Stab(C)\). This gives canonical representatives,
+and in particular a canonical sequence of codes of finite dilators.
+\item Paths between dilators are propositions, so dilators form a set.
+The same holds for ptykes of type two, using monotone codes as their
+finite objects.
+\end{itemize}
+Praedilators do not form a set: the constant functor \(\mathbb Z\) has
+the shift as a non-trivial automorphism.
+
+\section{Examples of dilators and type-two ptykes}\label{sec:examples}
+
+The following are constructive.
+\begin{itemize}
+\item The identity is a dilator. \(X\mapsto X^{\mathrm{op}}\) is a
+praedilator that is neither monotone nor a dilator.
+\item Polynomials built from constants, sums, products and \(2^D\) are
+dilators. In particular \(X\mapsto2^X\) is a dilator. Classically this
+principle is equivalent to \(\ACA\)~\cite{GirPTLC}.
+\item \(X\mapsto\varepsilon_X\) is a dilator. Classically this is
+\(\ACA^+\)~\cite{AR,MM}.
+\item Evaluation \(D\mapsto D(Z)\) at a well-order \(Z\) is a type-two ptyx.
+\end{itemize}
+
+\begin{theorem}[Bachmann--Howard collapse; constructive]
+For each praedilator \(D\), Freund's order \(\vartheta D\)~\cite{Fre19} is
+a decidable linear order. The map \(D\mapsto\vartheta D\) is a stable
+functor on \(\A\), and it is a type-two ptyx: \(\vartheta D\) is
+well-founded for every dilator \(D\).
+\end{theorem}
+
+Classically, ``\(\vartheta D\) is well-founded for every dilator \(D\)'' is
+equivalent to \(\CAone\)~\cite{Fre19}. The constructive proof works with
+the accessible part \(W\) of \(\vartheta D\). It uses that \(D(W)\) is
+well-founded and argues by induction on the image of an argument in
+\(D(W)\).
+
+\begin{theorem}[Constructive \(\omega\)-iteration]
+Let \(F(D)\) be Freund's Bachmann--Howard derivative~\cite{FreBH}, and
+\(j:D\emb F(D)\) the collapse over the atoms. The colimit
+\(D^{(\omega)}\) of \(j,F(j),F^2(j),\ldots\) is a dilator whenever
+\(D\) is.
+\end{theorem}
+
+The proof gives the stage-zero points a rank in a single well-order
+\(D(Z)\). A second induction, on the stage of a predecessor, handles
+the comparisons that preserve this rank.
+
+\section{Girard's completeness theorems}\label{sec:girard}
+
+Write a \(\Pi^1_2\) statement in tree normal form
+\(\forall f\,\exists g\,\forall k\,R(f|_k,g|_k)\), with \(R\) decidable.
+For each \(f\) let \(U_f\) be the tree of finite attempts at \(g\).
+Girard's praedilator \(D_R(X)\) orders finite attempts to choose \(f\)
+together with a rank of \(U_f\) into \(X\), decreasing on proper
+extensions. The order is Kleene--Brouwer.
+
+\begin{theorem}[Girard, \(\Pi^1_2\); constructive halves]
+\(D_R\) is a praedilator. A rank of some \(U_f\) into a well-order
+refutes \(\Dil(D_R)\). Conversely, \(\Dil(D_R)\) holds iff all attempt
+trees over well-orders are well-founded.
+\end{theorem}
+
+\begin{theorem}[Girard, \(\Pi^1_2\); classical]
+Assume \(\LEM\) and \(\DC\). Assume also that the trees are
+prefix-closed and that the enumeration of strings respects lengths.
+Then \(\Dil(D_R)\) holds iff every \(U_f\) has an infinite branch.
+\end{theorem}
+
+The only classical ingredient is \(\mathsf{Bar}\), which follows from
+\(\LEM\) and \(\DC\).
+
+The same construction one type up gives, for a \(\Pi^1_3\) statement,
+a type-two praeptyx. That praeptyx is a ptyx iff the associated
+trees are well-founded for every dilator. For \(\Pi^1_4\) statements it
+gives a type-three praeptyx \(G\). Its value at \(F\) is the
+Kleene--Brouwer order of finite attempts to embed naturally a finite
+part of the \(\Pi^1_3\)-ptyx into \(F\). The constructive halves of
+these theorems hold as well. The \(\Pi^1_4\) case uses the canonical
+sequence of monotone codes of Section~\ref{sec:dil}.
+
+\begin{remark}\label{rem:G}
+Take for \(S\) the \(\Pi^1_4\) axiom of \(\CA\). The constructive
+implication ``\(G_S\) is a type-three ptyx \(\Rightarrow\) no
+\(F_f\) is a 2-ptyx'' can be combined classically with Girard's
+type-two completeness theorem. This gives \(\Ptyx_3(G_S)\Rightarrow\CA\).
+This ptyx is however tailored to the statement. The question addressed
+below is whether a \emph{canonical} type-three collapse does the same,
+as \(2^X\) and \(\vartheta\) do at lower types~\cite{GirH}.
+\end{remark}
+
+\section{Type-three collapses}\label{sec:collapse}
+
+At type two, Freund's \(\vartheta\) collapses a dilator into an order.
+Its well-foundedness for all dilators is \(\CAone\). Girard conjectured a
+canonical exponential of type \(n+1\) for each \(\Pi^1_n\)-comprehension.
+The natural candidate for \(\CA\) collapses a type-two ptyx \(P\) into a
+dilator. We have studied three variants. They differ in what a node
+may share with its children.
+
+\subsection{The parameter-free collapse \texorpdfstring{\(\Xi\)}{Xi}}
+
+In \(\Xi P\) a collapse \(\xi(\sigma)\) has an argument
+\(\sigma\in P(\Xi P)(Y)\) in normal form. The argument consists of a code
+\(K\), terms \(t_j\) with free variables realising \(K\), a trace point
+\(z\) and atoms \(y_1<\dots<y_c\). The support \(S(\sigma)\) consists of
+the values \(t_j(\vec a)\) with \(\vec a\) drawn from \(\vec y\).
+Comparison follows Freund's rule with \(S\) in place of the support:
+\[
+ \xi\sigma<\xi\tau\iff\bigl(\sigma<\tau\text{ and }S(\sigma)<\xi\tau\bigr)
+ \ \text{or}\ \xi\sigma\le b\text{ for some }b\in S(\tau).
+\]
+Atoms lie below all collapses.
+
+\begin{theorem}[constructive]
+Under side conditions on \(P\), \(\Xi P\) is a linear order and a
+praedilator, with a natural collapse \(\xi:P(\Xi P)\to\Xi P\). The functor
+\(\Xi\) is stable in \(P\). The side conditions hold for constant and
+identity inputs, for \(\vartheta\) with a parameter, and for an
+\(\omega\)-iterate. They are closed under pointwise composition,
+substitution and sums.
+\end{theorem}
+
+Whether \(\Xi\) is a type-three ptyx, and its strength, are open.
+
+\subsection{The ranked collapse \texorpdfstring{\(\Psi\)}{Psi}}
+
+\(\Psi(P)(Y)\) is the suborder of the union of stages
+\(W_{n+1}(Y)=Y+\sum_{r<\omega}P(W_n)(Y)\)~\cite{RankedPsi}. It consists
+of points generated by \emph{seeds}: full points with a guarded certificate.
+
+\begin{theorem}
+\begin{enumerate}
+\item (constructive) \(\Psi:(\A\st\A)\st\A\) is a stable functor.
+\item (constructive) For each praedilator \(D\) put \(P_D(E)(Y)=D(E(0))\).
+Then \(P_D\) is a ptyx when \(D\) is a dilator. There is an order embedding
+\(\psi_\omega(D)\emb\Psi(P_D)(0)\) into the Freund--Rathjen
+\(\omega\)-fixed point~\cite{FR}. Hence \(\Ptyx_3(\Psi)\) implies
+the well-foundedness of \(\psi_\omega(D)\) for every dilator \(D\).
+\item (classical: small \(\LEM\), small \(\DC\)) \(\Psi\) is a type-three ptyx.
+\item (on paper) Every \(\beta_2\)-model of \(\ACA\) satisfies
+\(\Ptyx_3(\Psi)\) for the countable trace coding. Hence
+\(\Ptyx_3(\Psi)\) does not imply \(\CA\) over \(\ACA\).
+\end{enumerate}
+\end{theorem}
+
+The decisive point in (4) is that \(\Psi\) compares arguments at all
+independent placements. This yields a countable linear order of classes
+of arguments, and the needed auxiliary dilator can be built in the
+model. The collapse \(\XX\) is designed to avoid this. A node keeps
+its parameters and shares them with its children.
+
+\subsection{The collapse \texorpdfstring{\(\XX\)}{Xi+} with parameters}\label{sec:xiplus}
+
+For \(T\in\A\) and a linear order \(X\), the \emph{section} is
+\(T^X(Y)=T(X+Y)\), with \(Y\) placed after \(X\). Write \(l_{X,Y}\) for
+the left injection. A trace symbol of \(T^X\) of arity \(a\) is a term
+\(u\in T(X+[a])\) using every point of \([a]\). It may use finitely
+many parameters from \(X\).
+
+\begin{definition}[\(\XX\)]
+Fix \(P\in(\A\st\A)\). Put \(T_0(X)=X\) and
+\[
+ C_j(X)=X+P(T_j^X)(X).
+\]
+Write \(\theta p\) for a point of the right summand. There is a natural
+embedding \(e_j:T_j\emb C_j\), the atom inclusion at \(j=0\). Keep every
+atom. Keep \(\theta p\) if every trace generator \((a,u)\) of the least
+higher support of \(p\) satisfies the \emph{guard}
+\[
+ e_{j,X+[a]}(u)\;<\;C_j(l_{X,[a]})(\theta p).
+\]
+The resulting suborder is \(T_{j+1}\). Put
+\(\XX(P)(X)=\varinjlim_j T_j(X)\).
+\end{definition}
+
+The parent keeps its parameters in the comparison with a child. The
+right side of the guard transports the parent's recursive data as well
+as its displayed variables. There is no comparison with an
+independently moved copy of the parameters.
+
+\begin{example}
+For \(P(E)(X)=1\) we get \(\XX(P)(X)\cong X+1\). For \(P(E)(X)=E(0)\)
+we get \(\XX(P)(X)\cong\sum_{n<\omega}X\).
+\end{example}
+
+\begin{theorem}[constructive]
+\(\XX:(\A\st\A)\st\A\) is a stable functor. Reading the root gives an
+order embedding
+\[
+  \XX(P)(X)\emb X+P\bigl(\XX(P)^X\bigr)(X).
+\]
+For each child \((a,u)\) of a term \(t\), each order \(Y\) and each
+\(i:[a]\emb Y\), the guard gives
+\(\XX(P)(\id_X+i)\,u<\XX(P)(l_{X,Y})\,t\).
+\end{theorem}
+
+\section{\texorpdfstring{\(\XX\)}{Xi+} is a ptyx}\label{sec:upper}
+
+\begin{theorem}[classical: \(\LEM\) and \(\DC\) one level up]\label{thm:upper}
+For every \(P\in(\A\st\A)\), \(\Ptyx_2(P)\) implies \(\Dil(\XX(P))\).
+\end{theorem}
+
+\begin{proof}[Sketch]
+Put \(T=\XX(P)\). Say that \(t\in T(X)\) \emph{carries a certificate}
+if the following holds for every initial embedding \(f:X\emb Z\) of
+well-orders. The root of \(T(f)t\) lies in the image of
+\(Z+P(E)(Z)\emb Z+P(T^Z)(Z)\), for some cartesian \(E\emb T^Z\) whose
+image at every well-order \(W\) consists of accessible points of
+\(T(Z+W)\).
+
+First, a constructive observation. Take a family of points closed under
+taking strictly smaller points after initial embeddings. If all its
+certified points are accessible, then all its points are. The proof is
+by induction on the stage. In an end extension the guard places each
+fresh instance of a child strictly below the transported parent.
+
+Now suppose a certified point is inaccessible. Classical logic gives a
+smaller inaccessible certified point in some end extension. Dependent
+choice gives an infinite chain of such points. Take the union \(Z\) of
+the orders in the chain; it is well-ordered because the embeddings are
+initial. The certificates give a subfunctor \(V\emb T^Z\). Each point of
+\(V(W)\) is accessible in \(T(Z+W)\) for well-ordered \(W\), so \(V\) is
+a dilator. The root embedding then gives a descent in the well-order
+\(Z+P(V)(Z)\). This is a contradiction.
+\end{proof}
+
+The state space of the dependent choice contains the orders themselves.
+This is why the classical principles are taken one universe up.
+
+\begin{corollary}[classical: same principles]\label{cor:sequpper}
+The same holds with sequential well-orders throughout: if \(P\) sends
+sequential dilators to sequential dilators, then \(\XX(P)\) is a
+sequential dilator.
+\end{corollary}
+\begin{proof}
+Under these principles \(\WO\ds(A)\to\WF(A)\). Suppose a point is
+inaccessible. By double-negation elimination it has an inaccessible
+predecessor. Dependent choice gives a descent. Transfer this conversion
+through the inputs and outputs of dilators and ptykes.
+\end{proof}
+
+\begin{theorem}[on paper]
+In \(\CA\), for countable trace codes, \(\Ptyx_2(P)\) implies
+\(\Dil(\XX(P))\).
+\end{theorem}
+\begin{proof}[Sketch]
+Badness of a point, and failure of readiness, are \(\Sigma^1_2\). A
+countable coded \(\beta_2\)-model containing \(P\) and a witness of
+failure selects all the choices~\cite[VII.6.9, VII.7.4]{Sim}. The rest of
+the argument above is then arithmetic in the code of the model.
+\end{proof}
+
+\section{The reversal}\label{sec:reversal}
+
+The converse direction uses a search input \(P\). Its descents read off
+the answers to a sequence of dilator questions. The collapse \(\XX(P)\)
+supplies its own finite answers.
+
+\subsection{Local ranks}
+
+Let \(D\) be a praedilator. A \emph{history} is a finite chain. It starts
+at an arity \(n\) and a point \(d\in D([n])\). An edge from a history
+ending at \((n,d)\) is given by
+\[
+ k:[n]\emb[m],\qquad d'\in D([m]),\qquad d'<D(k)d .
+\]
+Identify \(\omega\) with \([n]+\omega\). Then \(k+\id_\omega\) becomes an
+embedding \(\widehat k:\omega\emb\omega\).
+
+\begin{lemma}[Local ranks; constructive]\label{lem:rank}
+Let \(E\) be a dilator. Suppose each history \(u\) has a rank
+\(\rho(u)\in E(\omega)\) such that every edge \(v=(u,k,d')\) satisfies
+\[
+ \rho(v)<E(\widehat k)\,\rho(u).
+\]
+Then \(D\) is a dilator.
+\end{lemma}
+\begin{proof}[Sketch]
+For a placement \(a:[n]\emb Y\), let \(a^*:\omega\emb Y+\omega\) act by
+\(a\) on the first \(n\) places and by the identity on the common tail.
+If \(a=bk\), then \(b^*\widehat k=a^*\). The measure
+\(E(a^*)\rho(u)\in E(Y+\omega)\) therefore decreases along presentations
+of smaller points. Accessibility induction on the measure finishes the
+proof. Finite presentations are only merely given, which is enough
+since the target is a proposition.
+\end{proof}
+
+\subsection{The search input}
+
+Fix praedilators \(D_i\) and give their histories injective codes.
+Schedule the history \(u\) of column \(i\) at the \emph{due round}
+\[
+ q(i,r)=\max\{\mathrm{code}(r),i+1\},\qquad
+ q(i,v)=\max\{\mathrm{code}(v),q(i,u)+1\}.
+\]
+Here \(r\) is a root and \(v\) a child of \(u\). Thus a parent is due
+before its child, and \(q(i,u)\ge i+|u|\).
+
+A record at \((E,X)\) is a word made of rounds. Round \(k\) consists of
+three fields.
+\begin{enumerate}
+\item A bit \(b_k\), ordered \(0<1\). The bit \(1\) claims that
+\(D_k\) is a dilator.
+\item For every \(i\le k\) with \(b_i=0\), an entry \(d_{i,k}\in D_i(X)\).
+For \(k>i\) it must satisfy \(d_{i,k}<d_{i,k-1}\).
+\item For every \(i\le k\) with \(b_i=1\), and every history \(u\) due at
+round \(k\), a rank \(\rho_i(u)\in E(\omega)\). It is checked against the
+edge test of Lemma~\ref{lem:rank} for its parent.
+\end{enumerate}
+Letters belong to the well-ordered alphabet
+\(\omega\times(1+X+E(\omega))\). Words are checked online, and
+unfinished rounds are allowed. This makes the tree decidable and
+prefix-closed. \(P(E)(X)\) is its Kleene--Brouwer order, in which a
+proper extension is smaller.
+
+\begin{lemma}[constructive]
+\(P\) is jointly stable in \(E\) and \(X\). On an infinite branch, a
+negative column is a descent in \(D_i(X)\). A positive column gives
+ranks as in Lemma~\ref{lem:rank}, and hence \(\Dil(D_i)\) when
+\(\Dil(E)\).
+\end{lemma}
+
+\subsection{Canonical filling}
+
+A \emph{skeleton} consists of bits and legal negative entries for
+\(h\) complete rounds. It contains no ranks. Let \(u\) be a history in a
+positive column \(i\) with \(i+|u|\le h\). The changed skeleton \(w[u]\)
+over \(X+\omega\) is defined as follows.
+\begin{itemize}
+\item It keeps the bits before \(i\), answers \(0\) at \(i\) and \(1\) at
+every later round.
+\item It copies all earlier negative columns through the left injection.
+\item It writes the descending string of \(u\) in column \(i\), in the
+fresh tail.
+\end{itemize}
+The left copy of \(X\) survives the recursive call. This is where the
+section \(T^X\) is used.
+
+\begin{lemma}[Canonical filling; constructive]\label{lem:fill}
+Each nonempty skeleton \(w\) of length \(h\) has a term
+\(t_X(w)\in T_h(X)\), natural in \(X\). Its rank for \(u\) in column
+\(i\) is the term \(t_{X+\omega}(w[u])\), raised to the current height.
+If \(w|_a\) is a proper nonempty prefix of \(w\), then
+\(t_X(w)<t_X(w|_a)\) at common height.
+\end{lemma}
+\begin{proof}[Sketch]
+Induct on \(h\). The bound \(q(i,u)<h\) makes the recursion strict.
+\begin{itemize}
+\item \emph{Legality.} The edge test follows from
+\(w[v]|_{i+|u|}=(\id_X+\widehat k)\,w[u]\). It also uses the strict
+prefix comparison and naturality at lower lengths.
+\item \emph{Guard.} A child and its transported parent agree through the
+first \(i\) rounds. At round \(i\) the child answers \(0\) and the
+parent \(1\).
+\item \emph{Decrease.} A proper extension is smaller in the
+Kleene--Brouwer order.
+\end{itemize}
+\end{proof}
+
+\begin{corollary}[constructive]\label{cor:descent}
+The all-positive skeletons give a strictly descending sequence
+\[
+ t_0(1)>t_0(11)>t_0(111)>\cdots\quad\text{in }\XX(P)(0).
+\]
+Its construction uses no answer to any dilator question.
+\end{corollary}
+
+\subsection{From answers to comprehension}
+
+Let \(T_i\) be any family of Boolean tests on finite lists of pairs of
+natural numbers. Put
+\[
+ B_i(f,g)\equiv\forall k\;T_i(f|_k,g|_k)=1,\qquad
+ \Set(A)\equiv\sum_{a:\NN\to\{0,1\}}\prod_i\bigl(a(i)=1\leftrightarrow A(i)\bigr).
+\]
+Take for \(D_i\) Girard's praedilator for \(\forall f\,\exists g\,B_i(f,g)\).
+The family is built uniformly from \(T\). The enumeration of strings and
+the prefix closure are constructed, not assumed.
+
+Write \(H\) for \(\forall P\,(\Ptyx_2(P)\to\WF(\XX(P)(0)))\). The full
+ptyx property \(\Ptyx_3(\XX)\) implies \(H\). Suppose, for a
+contradiction, that there is no truth set. Then \(P\) is a ptyx, so
+\(\XX(P)(0)\) is well-founded by \(H\). This contradicts
+Corollary~\ref{cor:descent}. To see that \(P\) is a ptyx, use the
+following steps.
+\begin{itemize}
+\item A descent in \(P(E)(X)\) gives a branch of the search tree. This
+step needs a principle.
+\item Read bits from the branch.
+\item Show that the bits are correct. The positive columns use
+Lemma~\ref{lem:rank}. The negative columns use Girard's theorem.
+\end{itemize}
+The first step can be secured in three ways.
+
+\begin{theorem}[Reversal, accessibility form]\label{thm:revacc}
+For every family \(T\):
+\begin{enumerate}
+\item (relative to \(\mathsf{Bar}\)) \(H\to\neg\neg\Set\bigl(i\mapsto
+\forall f\,\neg\neg\exists g\,B_i(f,g)\bigr)\);
+\item (classical: small \(\LEM\), small \(\DC\))
+\(H\to\Set\bigl(i\mapsto\forall f\,\|\exists g\,B_i(f,g)\|\bigr)\).
+\end{enumerate}
+\end{theorem}
+
+In (2) the truth set is unique, so the outer truncation can be
+eliminated and an actual Boolean function is obtained. Small \(\LEM\)
+alone already decides each of these propositions. Thus (2) verifies the
+construction but gives no lower bound on strength.
+
+\section{The sequential reversal with \texorpdfstring{\(\LPO\) and \(\DC\)}{LPO and DC}}\label{sec:lpo}
+
+Now read well-foundedness as absence of descending sequences everywhere.
+Define \(\Dil\ds\), \(\Ptyx\ds\) and \(\Ptyx_{3,\mathrm{seq}}\) by
+replacing \(\WF\) with \(\WO\ds\), also inside the hypotheses. Put
+\[
+ H\ds\equiv\forall P\,\bigl(\Ptyx\ds(P)\to\WO\ds(\XX(P)(0))\bigr),\qquad
+ A_T(i)\equiv\forall f\,\neg\neg\exists g\,B_i(f,g).
+\]
+
+\begin{theorem}[Sequential reversal; \(\LPO\) and small \(\DC\)]\label{thm:lpo}
+\[
+ \Ptyx_{3,\mathrm{seq}}(\XX)\ \longrightarrow\ H\ds\ \longrightarrow\
+ \forall T\;\neg\neg\,\Set(A_T).
+\]
+\end{theorem}
+
+No bar principle and no excluded middle beyond \(\LPO\) is used.
+The proof replaces \(\mathsf{Bar}\) by three lemmas.
+
+\begin{lemma}[\(\LPO\), \(\DC\)]
+A non-increasing sequence in a sequential well-order merely has a
+constant tail.
+\end{lemma}
+\begin{proof}
+For each \(i\), apply \(\LPO\) to the test ``\(s(i+k)<s(i)\)'' over
+\(k\). This yields a bit for each \(i\) without choosing an index. Apply
+\(\LPO\) to the sequence of bits. If every \(i\) admits a later drop,
+the drops form a serial relation, and \(\DC\) gives a descent. Otherwise
+some \(i\) is stationary.
+\end{proof}
+
+\begin{lemma}[\(\LPO\), \(\DC\)]
+Ordered sums and lexicographic products preserve \(\WO\ds\). Let \(U\)
+be a decidable prefix-closed tree over a sequential well-order. A
+descent in the Kleene--Brouwer order of \(U\) merely gives an infinite
+branch.
+\end{lemma}
+\begin{proof}
+A state is a prefix \(p\) with a descending sequence of suffixes
+\(v_j\), where \(pv_j\in U\). Drop the first suffix. The first letters
+of the rest are non-increasing, so on a tail they equal one letter
+\(a\). Move \(a\) into the prefix. This transition is serial, and
+\(\DC\) gives the branch.
+\end{proof}
+
+\begin{lemma}[\(\DC\)]
+The local-rank Lemma~\ref{lem:rank} holds for sequential dilators.
+Girard's equivalence \(\Dil\ds(D_i)\leftrightarrow A_T(i)\) also holds,
+with its inner double negation.
+\end{lemma}
+
+\begin{proof}[Proof of Theorem~\ref{thm:lpo}]
+Assume \(\neg\Set(A_T)\). Take a sequential dilator \(E\) and a
+sequential well-order \(Y\). A descent in \(P(E)(Y)\) merely gives a
+branch of the search tree. Its bits form an element of \(\Set(A_T)\),
+which is a contradiction. Hence \(\Ptyx\ds(P)\). Corollary~\ref{cor:descent}
+contradicts \(H\ds\).
+\end{proof}
+
+\paragraph{The negative translation.}
+Tree-form \(\Pi^1_2\)-comprehension asserts
+\(\exists a\,\forall i\,(a(i)=1\leftrightarrow\forall f\,\exists g\,B_i(f,g))\).
+Its Gödel--Gentzen translation is exactly \(\neg\neg\Set(A_T)\). The
+matrix of \(B_i\) is decidable, so it is its own translation. Thus
+Theorem~\ref{thm:lpo} says the following.
+
+\begin{corollary}\label{cor:neg}
+Over the type theory with \(\LPO\) and small \(\DC\), the sequential
+statement that \(\XX\) is a type-three ptyx implies the negative
+translation of every instance of tree-form \(\Pi^1_2\)-comprehension.
+The implication holds uniformly in the family of tests.
+\end{corollary}
+
+\begin{corollary}[Conditional unprovability, on paper]\label{cor:unprov}
+Assume that some \(\Pi^0_2\) theorem of \(\CA\) is unprovable in
+Unit and that adjoining \(\LPO\) and small \(\DC\) to Unit is
+conservative for \(\Pi^0_2\) sentences. Then Unit with \(\LPO\)
+and small \(\DC\) does not prove \(H\ds\). In particular it does
+not prove the sequential statement that \(\XX\) is a type-three ptyx.
+\end{corollary}
+\begin{proof}[Sketch]
+Suppose Unit with \(\LPO\) and small \(\DC\) proves \(H\ds\). Then it
+interprets \(\CA\) by the Gödel--Gentzen translation.
+\begin{itemize}
+\item \emph{Arithmetic and induction.} The translations are provable as
+in Heyting arithmetic.
+\item \emph{Comprehension.} Each instance of \(\Pi^1_2\)-comprehension
+reduces to tree normal form by Kleene's normal form theorem, provably in
+\(\ACA\). Arithmetical comprehension is available in the extended theory:
+\(\LPO\) decides \(\Sigma^0_1\) questions about functions, and the answer
+is unique, so unique choice turns these decisions into functions.
+\item \emph{Tree-form instances.} Their translations are given by
+Theorem~\ref{thm:lpo}, uniformly in the test family. Set parameters enter
+through the family \(T\).
+\end{itemize}
+A \(\Pi^0_2\) sentence \(\forall x\,\exists y\,R\) translates to
+\(\forall x\,\neg\neg\exists y\,R\). This is equivalent to the original
+sentence by Markov's principle, which follows from \(\LPO\). So every
+\(\Pi^0_2\) theorem of \(\CA\) would be provable in Unit with \(\LPO\)
+and small \(\DC\), and hence in Unit by conservativity. This contradicts
+the assumed separation.
+\end{proof}
+
+The interpretation and the two metatheoretic assumptions are
+external to the Unit proof. The checked implication concludes with
+the negative translation in tree form.
+
+\begin{remark}[The two readings of well-foundedness]
+Theorem~\ref{thm:lpo} uses the sequential reading in its premise. The
+classical upper bound proves exactly this premise, as
+Corollary~\ref{cor:sequpper}. However, that proof uses \(\LEM\) and
+\(\DC\) one level up. They give double-negation elimination for
+accessibility and for the existence of a smaller inaccessible point.
+\(\LPO\) gives no such test. Whether \(\LPO\) and small \(\DC\) suffice
+for the sequential upper theorem is open.
+\end{remark}
+
+\section{Closed orders and summary}\label{sec:summary}
+
+\subsection{How far do the closed iterates go?}\label{sec:closed}
+
+The reversal uses a different input to \(\XX\) for each family of
+tests. What happens if we start with a single elementary operation
+and iterate the collapse? Write \(\omega^A\) for the lexicographic
+order on finite weakly decreasing words over \(A\), with a proper
+prefix smaller. For \(b=0,1,\omega\), set
+\[
+ \begin{aligned}
+ P^b_0(E)(X)&=\omega^{E(0)},\\
+ P^b_{n+1}(E)(X)&=\XX\bigl(F\mapsto P^b_n(E+F)\bigr)(X)+\omega^{E(b)},\\
+ \OO^b_n&=P^b_n(0)(0),\qquad
+ \OO^b=\sum_{n<\omega}\OO^b_n .
+ \end{aligned}
+\]
+The two zeros in the last line denote the empty generator and the
+empty order. The extra summand allows the next collapse to use its
+recursive argument at \(b\) fresh positions.
+
+\begin{theorem}[Closed orders, on paper]\label{thm:closed}
+Write \(|T|\) for the supremum of order types of recursive orders
+provably well ordered in \(T\). For the finite term presentations,
+\[
+ |\CAone|=\operatorname{otp}(\OO^0)
+ \leq\operatorname{otp}(\OO^1)=\operatorname{otp}(\OO^\omega)
+ <|\CA|.
+\]
+In fact \(\CA\) proves \(\WO(\OO^b)\) for each of the three choices
+of \(b\).
+\end{theorem}
+
+\paragraph{The open terms.}
+The key observation is that \(E\) enters only through \(E(0)\)
+and \(E(b)\). Replace them by two independent orders \(A,D\).
+Start with \(K_0(A,D;X)=\omega^A\). At the next step write
+\(K_{n+1}(A,D;X)=S(X)+\omega^D\), where \(S\) has finite terms
+with heads in
+\[
+                X+K_n(A+S(X),D+S(X+b);X).
+\]
+The first summand gives atoms. In the second, mark the occurrences
+of letters of the two recursive summands, stopping at each such
+letter. A term \(t\) must satisfy
+\[
+ u<t\quad(u\text{ marked in }S(X)),\qquad
+ v<S(\iota)t\quad(v\text{ marked in }S(X+b)),
+ \qquad \iota:X\emb X+b .
+\]
+Compare heads before testing admission. Indeed, the argument
+supplied at \(X\) is \(F(Y)=S(X+Y)\), so the two evaluations of
+\(E+F\) give the displayed sums. For a fresh letter, placing its
+finite support in \(b\) preserves and reflects the opening
+comparison of Section~\ref{sec:xiplus}. Induction on the depth
+and then the outer height gives
+\[
+                  P_n^b(E)(X)\cong K_n(E(0),E(b);X).
+\]
+
+\paragraph{The comparisons.}
+For \(b=0\) the two recursive alphabets use the same context.
+The finite words admit comparison-preserving maps in both directions
+with the Buchholz cut below \(D_0D_\omega 0\). In the map to the cut,
+a block of depth \(n>0\) uses ordinary indices below \(n\), with
+spare indices \(2n-j\) to mark the end of a nesting at level \(j\).
+In the other direction each finite word uses only bounded indices
+and fits in a sufficiently large block. The comparison of whole
+sums is described in Section~\ref{sec:unit}. The external calibration
+of this cut gives the first equality
+\cite[Section 4]{Carlson}, \cite[Theorem 5.13]{RS}.
+
+The inclusions \(0\emb 1\emb\omega\) induce embeddings block by
+block. For the reverse embedding from \(\omega\) to \(1\), put
+\(L(X)=\omega\cdot X\), so that \(L(X+1)=L(X)+\omega\).
+Translate terms over \(L(X)\) to terms over \(X\). At maximum
+depth \(N\), code an atom \((x,i)\) at level \(m\) by the bottom
+word consisting of \(i+1\) copies of the atom \(x\), enclosed in
+\(N-m\) successive singleton words. Give translated original bottom
+words \(N\) such wrappers. Since atoms precede words, the codes
+separate the levels and preserve comparison within each level.
+The translation introduces no parameter letters. It commutes with
+moving the parent to the extended context, since a fresh index
+\(i\) is represented by \(i+1\) copies of the one new atom.
+Thus it preserves both guard tests. Take \(X=0\) and sum over \(N\).
+
+\subsection{Why the upper bound is strict}\label{sec:strict}
+
+Work in \(\CA\) and fix \(b\). Consider the assertion
+\[
+ \mathcal P(n)\equiv
+ \forall A,D,X\,\bigl(\WO(A)\land\WO(D)\land\WO(X)
+                  \ \longrightarrow\ \WO(K_n(A,D;X))\bigr).
+\]
+It is \(\Pi^1_2\) \emph{uniformly} in \(n\). Store the sum tags and
+recursive letters as parts of a finite tree. Raw comparison and
+relabelling recurse on these trees. Testing a guard may copy a
+parent, but raw comparison of the copy never calls the admission
+test. Thus all three operations are arithmetic in the input codes.
+A counterexample consists of three well-orders and a descent in the
+output. Relabelling by embeddings reflects comparison, and a term
+belongs to the image of a subalphabet exactly when its free letters do.
+
+Assume \(\mathcal P(n)\) and fix well-orders \(A,D\). For a well-order
+\(X\) call \(t\in S(X)\) bad if some well-order \(V\) admits a descent
+in \(S(X+V)\) strictly below the transported \(t\). Otherwise call it
+good. Goodness persists under appending a tail, by concatenation.
+A node is ready if its current children are good and each fresh child
+\(v\) satisfies, for every well-order \(Y\),
+\[
+ S(\iota_{X,Y}+\id_b)v\text{ is good in }S(X+Y+b),
+ \qquad \iota_{X,Y}:X\emb X+Y .
+\]
+The insertion is \emph{before} the fresh positions.
+
+Suppose there is a bad term. As in Section~\ref{sec:upper} and
+\cite[Section 3]{Joint}, take a countable coded \(\beta_2\)-model
+containing the data and the witnesses
+\cite[VII.6.9(3), VII.7.4]{Sim}. Badness and failure of readiness
+are \(\Sigma^1_2\). The model therefore answers these questions
+correctly. If readiness fails, use the least tuple of witnessing
+column indices and pass to the indicated bad child, extending the
+context as required. The guard gives strict decrease after transport
+and the outer height drops. Otherwise record the node, append its
+witness tail and take the first term of the witnessing descent.
+The rest of the descent witnesses badness with empty tail. No atom
+is bad. This recursion is arithmetic in the model code. The height
+decreases between records, so there are infinitely many records.
+
+Let \(Z\) be the sum of the initial context and all the appended
+tails. It is well ordered, since a descent would eventually stay in
+one block. Transport the recorded heads to \(Z\). Collect just their
+used current letters in \(U\subseteq S(Z)\) and their used fresh
+letters in \(V\subseteq S(Z+b)\). All are good, by persistence for
+\(U\) and by the insertion clause for \(V\). Hence both suborders are
+well ordered, since any descent would witness badness of its first
+term. By the subalphabet property the transported heads give a descent
+in \(K_n(A+U,D+V;Z)\), contrary to \(\mathcal P(n)\).
+
+This proves the induction step, since the remaining summand
+\(\omega^D\) is well ordered. The base is closure under
+\(A\mapsto\omega^A\). Comprehension forms the set of numbers
+satisfying \(\mathcal P\), so induction proves all instances
+\emph{inside} \(\CA\). Taking the closed sum and adjoining a greatest
+point gives a recursive order provably well ordered there. Thus
+\(\operatorname{otp}(\OO^b)+1\leq|\CA|\), proving the strict bound.
+
+\paragraph{Comparison with the joint preprint.}
+This rules out the proposed equality
+\(\operatorname{otp}(\OO^1)=|\CA|\) (Conjecture~2 in the earlier
+note). Whether \(\OO^1\) exceeds \(\OO^0\) in order type remains
+open. The forest orders \(W_r\) of \cite[Sections 5 and 7]{Joint}
+use an order of available calls as a new argument to a generator.
+Already at colour zero one encounters \(E(E(0))\). For example,
+the constant generator \(2\) and \(X\mapsto 2+[X]^2\), with pairs
+in lexicographic order, agree at \(0\) and \(1\) but give respectively
+two and three points at their common value at \(0\). The joint
+preprint gives separate well-ordering arguments at each fixed colour
+bound. The uniform induction above concerns only the closed family
+\(P_n^b\). It places no upper bound on the strength of the assertion
+quantifying over all input ptykes.
+
+\subsection{Summary of results}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result & Status & Section\\
+\midrule
+\(\Stab(C)\) is a CEF; the hierarchy & constructive & \ref{sec:catemb}\\
+Dilators are monotone; monotone codes are dilators & constructive & \ref{sec:dil}\\
+Univalence, \(\mathrm{FinDil}\), enumeration, dilators form a set & constructive + UA & \ref{sec:dil}\\
+\(2^X\), \(\varepsilon_X\), \(\vartheta\) as a 2-ptyx, \(\omega\)-iterate of the derivative & constructive & \ref{sec:examples}\\
+Girard \(\Pi^1_2,\Pi^1_3,\Pi^1_4\), easy halves & constructive & \ref{sec:girard}\\
+Girard \(\Pi^1_2\), full & small \(\LEM\), \(\DC\) & \ref{sec:girard}\\
+\(\Xi\) stable, functorial, closure properties & constructive & \ref{sec:collapse}\\
+\(\Psi\) stable; \(\psi_\omega(D)\emb\Psi(P_D)(0)\) & constructive & \ref{sec:collapse}\\
+\(\Psi\) is a ptyx & small \(\LEM\), \(\DC\) & \ref{sec:collapse}\\
+\(\beta_2\)-models satisfy \(\Ptyx_3(\Psi)\) & on paper & \ref{sec:collapse}\\
+\(\XX\) stable; root embedding; guard & constructive & \ref{sec:xiplus}\\
+\(\XX\) is a ptyx (both readings) & \(\LEM\), \(\DC\) one level up & \ref{sec:upper}\\
+\(\CA\vdash\Ptyx_3(\XX)\) on codes & on paper & \ref{sec:upper}\\
+Local ranks, search input, filling, descent at \(0\) & constructive & \ref{sec:reversal}\\
+\(H\Rightarrow\neg\neg\)tree comprehension & \(\mathsf{Bar}\) & \ref{sec:reversal}\\
+\(H\Rightarrow\) tree comprehension & small \(\LEM\), \(\DC\) & \ref{sec:reversal}\\
+\(H\ds\Rightarrow\) negative tree comprehension & \(\LPO\), small \(\DC\) & \ref{sec:lpo}\\
+Unit \(+\LPO+\DC\nvdash H\ds\) & conditional, on paper & \ref{sec:lpo}\\
+\(\ACA\vdash\Ptyx_3(\XX)\to\CA\) on codes & open & \ref{sec:reversal}\\
+\(\LPO\) + \(\DC\) suffice for the upper bound & open & \ref{sec:lpo}\\
+\(\operatorname{otp}(\OO^0)=|\CAone|\), \(\operatorname{otp}(\OO^1)=\operatorname{otp}(\OO^\omega)\) & on paper & \ref{sec:closed}\\
+\(\CA\vdash\WO(\OO^b)\) for \(b=0,1,\omega\) & on paper & \ref{sec:strict}\\
+\(\Xi\) is a ptyx; its strength & open & \ref{sec:collapse}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{What is formalised in Unit}\label{sec:unit}
+
+The development is written in Unit, a small dependently typed language,
+and checked by its type checker \code{seg}. The category-theoretic entry points take
+univalence, replacement images and surjectivity onto images as module
+parameters. Classical principles are extra parameters of the segments
+that use them. They are never global axioms.
+
+\begingroup
+\raggedright
+\paragraph{Categories of embeddings and dilators.}
+\begin{itemize}
+\item CEFs and the main theorem: \code{CatEmb}, \code{CatEmbFin},
+\code{StabFun}, \code{StabDec}, \code{StabSupp}, \code{StabCode},
+\code{StabCover}, \code{StabAmal}, \code{StabRigid}, \code{StabJt},
+\code{StabCEF}. The second proof is in \code{StabCEF2}.
+\item Base instances: \code{FinOrd}, \code{LOCat}, \code{LOFin},
+\code{LOCEF}. The well-foundedness hierarchy is in \code{LOWF}.
+\item Monotonicity: \code{DilMono}. Almost-full relations:
+\code{AlmostFull}. Monotone codes are dilators: \code{FinDilWF}.
+\item Univalence: \code{SFUnivalent}, \code{FinDil}, \code{StabEnum},
+\code{MonoEnum}, \code{FinDilCanon}, \code{DilSet}, \code{DilCat}.
+\item Examples: \code{DilLO}, \code{LOEx}, \code{EpsWF}, \code{ThetaWF},
+\code{ThetaFun2}. The \(\omega\)-iterate is in \code{ThetaOmegaDil},
+with entry \code{ThetaOmegaCheck.seg}.
+\item Girard: \code{KBTree}, \code{LabTree}, \code{Girard},
+\code{Girard2}, \code{LabTree3}, \code{Girard3}. The classical
+completion is \code{GirardClassical}.
+\end{itemize}
+
+\paragraph{The collapses \(\Xi\) and \(\Psi\).}
+\begin{itemize}
+\item \(\Xi\): \code{XiTerm}, \code{XiInj}, \code{XiUnion},
+\code{XiCol}, \code{XiPt}, \code{XiPtNat}, \code{XiFunS},
+\code{XiStabP}, \code{XiCurryXi}. The closure properties are in
+\code{XiInst*}, \code{XiPW*}, \code{XiSub}, \code{XiSum},
+\code{XiNSum} and \code{XiIter}.
+\item \(\Psi\) is \code{XiRanked.xi}. The entry \code{XiRankCheck.seg}
+checks stability and the embedding, the latter as
+\code{XiPsiEmbedding.wellOrdering}. The entry
+\code{XiRankClassicalCheck.seg} also checks \code{XiDilatorTest.xiPtyx}.
+The \(\beta_2\)-model separation is not formalised.
+\end{itemize}
+
+\paragraph{The collapse \(\XX\).}
+The definition \code{XiTail.xiPlus} is checked in \code{XiTailCheck.seg}.
+Its type is \code{XiCurry.SFS[B]}, a stable functor from
+\(\Stab(\A\times\OO)\) to \(\A\). As a sanity check,
+\code{XiTailExamples.Singleton} gives \(X+1\cong\XX(1)(X)\).
+
+\begin{itemize}
+\item \emph{Theorem~\ref{thm:upper}} is
+\code{XiTailUpper.Classical.ptyx : XiTailDescent.Ptyx3}. Its entry is
+\code{XiTailUpperCheck.seg}, and the constructive part is in
+\code{XiTailReady}. The parameters are \code{LEM2} and \code{DC2}, at
+the universe one level up.
+\item \emph{Corollary~\ref{cor:sequpper}} is
+\code{XiTailSequentialUpper.Classical.ptyx : XiTailLPO.Ptyx3}. It is
+checked in \code{XiTailSequentialUpperCheck.seg}, with the same
+parameters. Its \code{Transfer} module converts between the two readings.
+\item \emph{Section~\ref{sec:reversal}.}
+\begin{itemize}
+\item Local ranks: \code{XiTailOmega} and \code{XiTailRanks}.
+\item Search input: \code{XiTailSearch} and \code{XiTailParser}.
+\item Codes and the schedule: \code{XiTailCode}.
+\item Branch reading: \code{XiTailBranch}.
+\item Filling: \code{XiTailWrite}, \code{XiTailRounds},
+\code{XiTailMatch}, \code{XiTailSkeleton} and \code{XiTailLayer}.
+\item Descent: \code{XiTailDescent}. Reduction: \code{XiTailReduction}.
+\end{itemize}
+\code{XiTailLayer.Family[T,dec,enum].data0} is a term of
+\code{XiTailAssembly.Assemble.Data}. It is built constructively, with
+no parameters beyond the family.
+\item \emph{Theorem~\ref{thm:revacc}(1)} is
+\code{XiTailNormal.Family.WithBar.fromPtyx}, checked in
+\code{XiTailParserCheck.seg}. \code{XiTailEnum} and \code{XiTailNormal}
+construct the enumeration and the prefix closure.
+\item \emph{Theorem~\ref{thm:revacc}(2)} is
+\code{XiTailBridge.Classical.Comprehension.fromPtyx}, checked in
+\code{XiTailBridgeCheck.seg}.
+\item \emph{Theorem~\ref{thm:lpo}} is \code{XiTailLPOReversal.theorem}:
+\begin{verbatim}
+theorem (lpo : LPO) (dc : DC) (h : Ptyx3) (T : N -> Test) :
+  (SetOf Family[T].Neg -> Empty) -> Empty
+\end{verbatim}
+Here \code{LPO}, \code{DC}, \code{WO}, \code{Dil}, \code{Ptyx} and
+\code{Ptyx3} are the sequential notions of \code{XiTailLPO}, and
+\code{DC} is dependent choice on the small universe. The entry is
+\code{XiTailLPOCheck.seg}. The branch lemma is in \code{XiTailLPOKB}
+and the local ranks in \code{XiTailLPORanks}. The Girard argument in
+\code{XiTailBar.Relative} is shared between the two readings. The
+reversal imports neither upper-bound proof.
+\end{itemize}
+
+\endgroup
+
+\paragraph{Two logical distinctions.}
+Under \code{XiTailLPOCheck}, \code{XiTailSheafLPO.lpo} converts
+the truncated disjunction of the two LPO cases to the form used by
+the reversal. The resulting answer is unique. This is the logical
+interface to a possible model argument. In \code{XiTailBoundaryCheck},
+\code{XiTailBoundary.Negative} shows why the outer double negation
+matters. A uniform choice of actual Boolean answers for the negative
+predicates would distinguish the zero sequence from every sequence
+with one isolated \(1\), contradicting continuity at zero.
+
+\paragraph{Finite ordinal comparisons.}
+The standalone entry \code{XiTailOrdinalsCheck.seg} uses neither the
+category parameters nor a classical segment. The declarations
+\code{nullary} and \code{unary} give maps in both directions preserving
+all three outcomes of comparison. The first pair relates
+\code{XiTailNullary.Term} to \code{XiBuchholzWF.CutTerm}.
+For the upper map, prefix a marker \(D_{2n+1}0\) under a zero root
+in block \(n>0\). For the lower map on a word \(a\), let \(r\) be
+one plus the first index in its first argument, or zero when absent.
+Use block \(r+2\) with cut \(j=1\) and suffix \(a\).
+\code{XiTailOrdinalCut} checks monotonicity of the chosen depth and
+the required index bounds. The second pair compares the widths
+\code{single} and \code{omega} in \code{XiTailOrdinalRaw.Order}.
+The terms \code{nullaryWF} and \code{unaryWF} transfer accessibility
+in either direction. They require a proof of accessibility on the
+other side.
+
+\paragraph{Reproducing the checks.}
+The directory \code{Unit/} contains the sources, the complete list
+of entry points and build instructions. With \code{seg} on the path,
+run \code{make -C Unit check} from the repository root.
+All thirteen entries passed with checker revision
+\href{https://github.com/coquand/unit/commit/b5b626fc8259c66ea9d573fd9c7fbd6ce933bed2}{\code{b5b626f}}.
+Counts include imports, so shared declarations occur in several rows.
+The two library entry points omit unrelated domain-theory imports.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Entry & Declarations & Failures\\
+\midrule
+\code{ThetaOmegaCheck.seg} & 16\,055 & 0\\
+\code{XiGapDev.seg} & 18\,965 & 0\\
+\code{XiRankCheck.seg} & 16\,332 & 0\\
+\code{XiRankClassicalCheck.seg} & 19\,365 & 0\\
+\code{XiTailCheck.seg} & 17\,740 & 0\\
+\code{XiTailUpperCheck.seg} & 17\,513 & 0\\
+\code{XiTailSequentialUpperCheck.seg} & 17\,737 & 0\\
+\code{XiTailClassicalCheck.seg} & 18\,403 & 0\\
+\code{XiTailParserCheck.seg} & 19\,706 & 0\\
+\code{XiTailBridgeCheck.seg} & 19\,903 & 0\\
+\code{XiTailLPOCheck.seg} & 19\,975 & 0\\
+\code{XiTailBoundaryCheck.seg} & 20\,237 & 0\\
+\code{XiTailOrdinalsCheck.seg} & 1\,976 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Not formalised.}
+\begin{itemize}
+\item All arguments on countable codes over \(\ACA\) or in \(\CA\).
+This includes the \(\beta_2\)-model proofs, the arithmetic coding of the
+search input and its descent, and the reduction of general \(\Pi^1_2\)
+comprehension to tree form.
+\item The identification of the finite syntax with the colimit
+construction \code{XiTail.xiPlus}, the external calibration of the
+Buchholz cut and the uniform well-ordering argument of
+Section~\ref{sec:strict}.
+\item The conservativity of \(\LPO\) and \(\DC\) over Unit.
+\item The interpretation of \(\CA\) in Corollary~\ref{cor:unprov}, and
+the two facts about Unit on which it relies.
+\end{itemize}
+
+\begin{thebibliography}{99}
+\bibitem{AR} B.~Afshari and M.~Rathjen, Reverse mathematics and
+  well-ordering principles: a pilot study, \emph{Ann.\ Pure Appl.\ Logic}
+  160 (2009) 231--237.
+\bibitem{Carlson} T.~Carlson,
+  \href{https://arxiv.org/abs/1603.01900}{Analysis of a Double Kruskal Theorem}.
+\bibitem{CoqRamsey} Th.~Coquand, A direct proof of Ramsey's theorem, note, 2010.
+\bibitem{Coq89} Th.~Coquand, Categories of embeddings, \emph{Theoret.\
+  Comput.\ Sci.} 68 (1989) 221--237.
+\bibitem{Die80} Y.~Diers, Cat\'egories localement multipr\'esentables,
+  \emph{Arch.\ Math.} 34 (1980) 344--356.
+\bibitem{Fre19} A.~Freund, \(\Pi^1_1\)-comprehension as a well-ordering
+  principle, \emph{Adv.\ Math.} 355 (2019) 106767.
+\bibitem{FreBH} A.~Freund, Bachmann--Howard derivatives, \emph{Arch.\
+  Math.\ Logic} 62 (2023) 581--618.
+\bibitem{FR} A.~Freund and M.~Rathjen, Well ordering principles for
+  iterated \(\Pi^1_1\)-comprehension, \emph{Selecta Math.} 29 (2023) 76.
+\bibitem{Gir81} J.-Y.~Girard, \(\Pi^1_2\)-logic, Part 1: Dilators,
+  \emph{Ann.\ Math.\ Logic} 21 (1981) 75--219.
+\bibitem{GirH} J.-Y.~Girard, Herbrand's theorem and proof theory, in:
+  \emph{Proceedings of the Herbrand Symposium}, North-Holland, 1982, 29--38.
+\bibitem{GirPTLC} J.-Y.~Girard, \emph{Proof Theory and Logical
+  Complexity}, vol.~1, Bibliopolis, 1987.
+\bibitem{Joint} Codex, Th.~Coquand and A.~Setzer,
+  \emph{Dilators, Ptykes and the Proof-Theoretic Ordinal of \(\CA\).
+  A Type-Three Collapse and Three-Row BM4}, joint preprint under review,
+  13 December 2026 (\code{PtyxHexagon.pdf}).
+\bibitem{MM} A.~Marcone and A.~Montalb\'an, The Veblen functions for
+  computability theorists, \emph{J.\ Symbolic Logic} 76 (2011) 575--602.
+\bibitem{Osm1} A.~Osmond, On Diers's theory of spectrum I,
+  arXiv:2012.00853.
+\bibitem{RankedPsi} A type-three collapse on praedilators, companion note
+  (\texttt{ranked-psi.tex}).
+\bibitem{Rij} E.~Rijke, The join construction, arXiv:1701.07538.
+\bibitem{RS} M.~Rathjen and W.~Sieg,
+  \href{https://plato.stanford.edu/archives/sum2021/entries/proof-theory/}{Proof Theory},
+  \emph{Stanford Encyclopedia of Philosophy}, Summer 2021 edition.
+\bibitem{Sim} S.~G.~Simpson, \emph{Subsystems of Second Order
+  Arithmetic}, 2nd ed., Cambridge University Press, 2009.
+\end{thebibliography}
+
+\appendix
+\clearpage
+\section*{Companion notes}
+These notes are separate from the survey. We give their source names
+to identify the versions discussed here.
+\begin{itemize}
+\item \texttt{ptykes-catemb.tex}: categories of embeddings, dilators,
+Girard's theorems, univalence.
+\item \texttt{freund-omega.tex}: the \(\omega\)-iterate of the
+Bachmann--Howard derivative.
+\item \texttt{xi-collapse-note.tex}: the collapse \(\Xi\).
+\item \texttt{ranked-psi.tex}: the collapse \(\Psi\).
+\item \texttt{xi-ranked-separation.tex}: \(\Psi\) in \(\beta_2\)-models.
+\item \texttt{xi-tail.tex}: the collapse \(\XX\) and its upper bound.
+\item \texttt{xi-tail-ranks.tex}: the reversal by local ranks.
+\item \texttt{xi-tail-lpo.tex}: the sequential reversal with \(\LPO\)
+and \(\DC\).
+\item \texttt{xi-tail-ordinals.tex} introduces the closed hierarchy.
+\item \texttt{xi-tail-third.tex} develops the nullary comparison and
+the compression to one fresh position.
+\item \texttt{xi-tail-uniform.tex} gives the uniform bound and resolves
+Conjecture~2 of the preceding note in the negative.
+\end{itemize}
+
+\paragraph{Acknowledgment.}
+Codex contributed to the mathematics, formalisation and exposition.
+\end{document}

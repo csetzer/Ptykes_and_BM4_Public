@@ -1,0 +1,96 @@
+-- Constructive part of the reduction. A search input must be supplied
+-- with its finite fillings and with the interpretation of a branch.
+-- The bar principle is separate. No decision procedure for IsDil is used.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module LW = LOWF[l] ; module SF = StabFun[l] ;
+module X = XiTail[l] ; module D = XiTailDescent[l] ;
+module KT = KBTree[l] ; module RC = XiRankClosed[l] ;
+DL : U l+ = SF.SF[LC.ce] ;
+Lt (A : DP.LO) (x y : A.car) : U l = Id W.Bool (W.ltO A.car A.cmp x y) true ;
+-- A rank on nonempty descending strings suffices. Store the last
+-- entry first so that extension consists of a single cons.
+module Strings (A : DP.LO) {
+  L : U l = W.List A.car ;
+  Ok : L -> A.car -> U l = split {
+    nilL -> \ x -> W.Unit ;
+    consL y ys | rec -> \ x -> Lt A x y * rec y } ;
+  Pt : U l = (x : A.car) * ((t : L) * Ok t x) ;
+  step (p : Pt) (x : A.car) (h : Lt A x p.1) : Pt = (x,(consL p.1 p.2.1,(h,p.2.2))) ;
+  Rank (B : DP.LO) : U l = (r : Pt -> B.car) *
+    ((p : Pt) (x : A.car) (h : Lt A x p.1) -> Lt B (r (step p x h)) (r p)) ;
+  module Ranked (B : DP.LO) (w : LW.WF B) (r : Rank B) {
+    module C = W.Acc[A.car,W.ltO A.car A.cmp] ;
+    module E = W.Acc[B.car,W.ltO B.car B.cmp] ;
+    Goal (y : B.car) : U l = (p : Pt) -> Id B.car (r.1 p) y -> C.AccP p.1 ;
+    at (y : B.car) : Goal y = E.ind Goal (\ z ih p e -> C.acc p.1 (\ x h ->
+      ih (r.1 (step p x h)) (PL.subst B.car (Lt B (r.1 (step p x h))) _ _ e (r.2 p x h))
+        (step p x h) (refl (r.1 (step p x h))))) y (w y) ;
+    root (x : A.car) : Pt = (x,(nilL,tt)) ;
+    wf : LW.WF A = \ x -> at (r.1 (root x)) (root x) (refl (r.1 (root x))) ;
+  } ;
+} ;
+
+module Tree (L : DP.LO) (t : KT.KB[L].Tr) {
+  module K = KT.KB[L] ;
+  prefix (g : W.N -> L.car) : W.N -> K.Ls = split {
+    zero -> nilL ; suc n | rec -> K.app rec (K.one (g n)) } ;
+  Branch : U l = (g : W.N -> L.car) * ((n : W.N) -> Id W.Bool (t (prefix g n)) true) ;
+  Closed : U l = (xs ys : K.Ls) -> Id W.Bool (t (K.app xs ys)) true -> Id W.Bool (t xs) true ;
+} ;
+Bar : U l+ = (L : DP.LO) -> LW.WF L -> (t : KT.KB[L].Tr) -> Tree[L,t].Closed ->
+  (Tree[L,t].Branch -> W.Empty) -> LW.WF KT.KB[L].Ord[t].o ;
+Bits : U l = W.N -> W.Bool ;
+record Search (F : W.N -> DL) (P : X.B.Obj) (E : DL) (Y : DP.LO) {
+  L : DP.LO ;
+  wf : LW.WF L ;
+  t : KT.KB[L].Tr ;
+  pc : Tree[L,t].Closed ;
+  code : DP.Map (P.G (E,Y)) KT.KB[L].Ord[t].o ;
+  bits : Tree[L,t].Branch -> Bits ;
+  neg : (b : Tree[L,t].Branch) (n : W.N) -> Id W.Bool (bits b n) false ->
+    (u : W.N -> ((F n).G Y).car) * ((k : W.N) -> Id W.O3 (((F n).G Y).cmp (u (suc k)) (u k)) lt) ;
+  -- Both the all-orders string ranks and the finite-context ranks
+  -- implement this implication. The latter use E(Y+omega).
+  pos : (b : Tree[L,t].Branch) (n : W.N) -> Id W.Bool (bits b n) true ->
+    LW.IsDil E -> LW.IsDil (F n) ;
+} ;
+record Attempt (F : W.N -> DL) {
+  P : X.B.Obj ;
+  fillings : D.Records[P].Seq ;
+  decreasing : D.Records[P].Down fillings ;
+  search : (E : DL) -> LW.IsDil E -> (Y : DP.LO) -> LW.WF Y -> Search[F,P,E,Y] ;
+} ;
+-- The represented predicate can be any small family with the indicated
+-- Girard equivalence. Keeping it small allows a precise comprehension type.
+SetOf (R : W.N -> U l) : U l = (a : Bits) * ((n : W.N) ->
+  ((Id W.Bool (a n) true -> R n) * (R n -> Id W.Bool (a n) true))) ;
+module Reduce (R : W.N -> U l) (F : W.N -> DL)
+  (sound : (n : W.N) -> LW.IsDil (F n) -> R n) (complete : (n : W.N) -> R n -> LW.IsDil (F n))
+  (u : Attempt[F]) {
+  module Read (E : DL) (d : LW.IsDil E) (Y : DP.LO) (w : LW.WF Y) {
+    s : Search[F,u.P,E,Y] = u.search E d Y w ;
+    module Info (b : Tree[s.L,s.t].Branch) {
+      yes (n : W.N) (h : Id W.Bool (s.bits b n) true) : LW.IsDil (F n) =
+        s.pos b n h d ;
+      no (n : W.N) (h : Id W.Bool (s.bits b n) false) (z : LW.IsDil (F n)) : W.Empty =
+        D.noDesc ((F n).G Y) (z Y w) (s.neg b n h).1 (s.neg b n h).2 ;
+      decide (n : W.N) (z : LW.IsDil (F n)) : (c : W.Bool) -> Id W.Bool (s.bits b n) c -> Id W.Bool (s.bits b n) true = split {
+        true -> \ h -> h ; false -> \ h -> CatEmbFin[l].efq _ (no n h z) } ;
+      result : SetOf R = (s.bits b,\ n -> (\ h -> sound n (yes n h),
+        \ r -> decide n (complete n r) (s.bits b n) (refl (s.bits b n)))) ;
+    } ;
+    module WF (bar : Bar) (none : SetOf R -> W.Empty) {
+      A : DP.LO = u.P.G (E,Y) ; B : DP.LO = KT.KB[s.L].Ord[s.t].o ;
+      well : LW.WF B = bar s.L s.wf s.t s.pc (\ b -> none Info[b].result) ;
+      mono (x y : A.car) (h : Lt A x y) : Lt B (s.code.1 x) (s.code.1 y) =
+        PL.trans _ _ _ _ (PL.ap _ _ W.isLt _ _ (s.code.2 x y)) h ;
+      result : LW.WF A = \ x -> W.Pull[A.car,W.ltO A.car A.cmp,B.car,W.ltO B.car B.cmp,s.code.1,mono].pull x (well (s.code.1 x)) ;
+    } ;
+  } ;
+  ptyx (bar : Bar) (none : SetOf R -> W.Empty) : RC.Ptyx u.P =
+    \ E d Y w -> Read[E,d,Y,w].WF[bar,none].result ;
+  doubleNeg (bar : Bar) (h : D.Closed) (none : SetOf R -> W.Empty) : W.Empty =
+    D.Records[u.P].Descent[u.fillings,u.decreasing].refute h (ptyx bar none) ;
+} ;

@@ -1,0 +1,34 @@
+-- Closed comparison theorem for the tower over the empty base.
+import Base ; import Prelude ; import Lib ;
+import XiPlacement ; import XiPlacementGuard ; import XiPlacementOrder ;
+import XiPlacementComparison ; import XiLiftOrder ; import XiPlacementSource ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ;
+open XiPlacement[l] ; open XiPlacementGuard[l] ;
+open XiPlacementOrder[l] ; open XiPlacementComparison[l] ; open XiPlacementSource[l] ;
+module Verification = Proof[XiLiftOrder[l].ltThroughLift] ;
+
+preservesLess (k : Nat) (a b : Word) (hn : Hereditary a) (g : Guarded k a)
+  (h : Lt a b) : Id Sign (placementCmp k a b) ltW = Verification.preservesLess k a b hn g h ;
+preservesGreater (k : Nat) (a b : Word) (hn : Hereditary a) (g : Guarded k a)
+  (h : Lt a b) : Id Sign (placementCmp k b a) gtW = Verification.preservesGreater k a b hn g h ;
+
+sourceGreater (a b : Word) (e : Id Sign (sourceCmp a b) gtW) : Lt b a =
+  trans Sign (sourceCmp b a) (swap (sourceCmp a b)) ltW (sourceSwap a b)
+    (ap Sign Sign swap (sourceCmp a b) gtW e) ;
+agreeGe (k : Nat) (a b : Word) (hb : Hereditary b) (gb : Guarded k b) :
+  Plus (Id Sign (sourceCmp a b) eqW) (Id Sign (sourceCmp a b) gtW) ->
+  Id Sign (placementCmp k a b) (sourceCmp a b) = split {
+  inl e -> trans Sign (placementCmp k a b) eqW (sourceCmp a b)
+    (preservesEqual k a b e) (sym Sign (sourceCmp a b) eqW e) ;
+  inr e -> trans Sign (placementCmp k a b) gtW (sourceCmp a b)
+    (preservesGreater k b a hb gb (sourceGreater a b e)) (sym Sign (sourceCmp a b) gtW e) } ;
+agreeTrichotomy (k : Nat) (a b : Word) (ha : Hereditary a) (ga : Guarded k a)
+  (hb : Hereditary b) (gb : Guarded k b) :
+  Trichotomy (sourceCmp a b) -> Id Sign (placementCmp k a b) (sourceCmp a b) = split {
+  inl e -> trans Sign (placementCmp k a b) ltW (sourceCmp a b)
+    (preservesLess k a b ha ga e) (sym Sign (sourceCmp a b) ltW e) ;
+  inr q -> agreeGe k a b hb gb q } ;
+comparison (k : Nat) (a b : Word) (ha : Hereditary a) (ga : Guarded k a)
+  (hb : Hereditary b) (gb : Guarded k b) : Id Sign (placementCmp k a b) (sourceCmp a b) =
+  agreeTrichotomy k a b ha ga hb gb (trichotomy (sourceCmp a b) (sourceNoClash a b)) ;

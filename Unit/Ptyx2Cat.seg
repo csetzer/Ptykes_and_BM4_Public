@@ -1,0 +1,187 @@
+-- The category of 2-ptykes Dil -> Dil, in the (PG, Pm) presentation used
+-- by the type-3 collapse Xi (XiTerm.Xi[PG,Pm]), as a first step towards
+-- the functoriality of Xi in P (PLAN-XI.md, "FUNCTORIALITY IN P").
+--
+--   Pt2: a functor P on Stab(LO): PG on objects, Pm on morphisms, with the
+--     identity law (finite components) and the composition law pmC, which
+--     is literally XiInj[PG,Pm].PmComp.
+--   Mor2 P P': eta_D : P(D) -> P'(D) a morphism of Stab(LO) for every D
+--     (so cartesian in the order argument A), natural in D (Nat2), and
+--     cartesian in D (Cart2): if eta_D'(x) is in the image of P'(f), then
+--     x is in the image of P(f).  Equality Eq2: pointwise on finite
+--     components.  id2, comp2, and the category laws (definitional).
+--   Pres: what the induction for Xi eta needs: Y-minimality (MinF) is
+--     preserved and reflected by eta_D; full D-support (Dfull) is preserved
+--     (Cart2); hence the normal-form condition NFP (same code, same Junk).
+--   Instances: the identity, constant and post-composition 2-ptykes and
+--     Freund's BH derivative thPar as objects; for a morphism s : Y -> Y',
+--     the constant transformation Const Y => Const Y'; for a morphism
+--     s : E -> E' of dilators, the whiskering s o - : E o - => E' o -
+--     (postM: components O.Ext of s at the orders D([c]); naturality and
+--     cartesianness in both arguments are Ext.nat-all and Ext.cart-all).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XIn = XiInj[l] ;
+module TP = ThetaParam[l] ;
+module XTh = XiInstTheta[l] ;
+module LCo = LOComp[l] ;
+module O = SF.Over[LC.ce] ;
+
+DL : U l+ = SF.SF[LC.ce] ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+
+----------------------------------------------------------------------
+-- objects
+
+record Pt2 {
+  PG : DL -> DL ;
+  Pm : (D D' : DL) -> O.Mor D D' -> O.Mor (PG D) (PG D') ;
+  pmId : (D : DL) -> O.MorEq (PG D) (PG D) (Pm D D (O.idS D)) (O.idS (PG D)) ;
+  pmC : (D1 D2 D3 : DL) (f : O.Mor D1 D2) (h : O.Mor D2 D3) ->
+    Id (O.Mor (PG D1) (PG D3)) (Pm D1 D3 (O.compS D1 D2 D3 f h)) (O.compS (PG D1) (PG D2) (PG D3) (Pm D1 D2 f) (Pm D2 D3 h)) ;
+} ;
+
+-- the points of P(D) at the finite order [c], and the actions
+TH (P : Pt2) (D : DL) (c : W.N) : U l = ((P.PG D).G (Ord c)).car ;
+act (P : Pt2) (D D' : DL) (f : O.Mor D D') (c : W.N) (x : TH P D c) : TH P D' c = ((P.Pm D D' f).1 c).1 x ;
+
+----------------------------------------------------------------------
+-- morphisms: natural and cartesian (in both arguments)
+
+module M2 (P P' : Pt2) {
+  Comp : U l+ = (D : DL) -> O.Mor (P.PG D) (P'.PG D) ;
+  ev (eta : Comp) (D : DL) (c : W.N) (x : TH P D c) : TH P' D c = ((eta D).1 c).1 x ;
+  Nat2 (eta : Comp) : U l+ = (D D' : DL) (f : O.Mor D D') (c : W.N) (x : TH P D c) ->
+    Id (TH P' D' c) (act P' D D' f c (ev eta D c x)) (ev eta D' c (act P D D' f c x)) ;
+  Cart2 (eta : Comp) : U l+ = (D D' : DL) (f : O.Mor D D') (c : W.N) (x : TH P D' c) ->
+    SF.Im ((P'.PG D).G (Ord c)) ((P'.PG D').G (Ord c)) ((P'.Pm D D' f).1 c) (ev eta D' c x) ->
+    SF.Im ((P.PG D).G (Ord c)) ((P.PG D').G (Ord c)) ((P.Pm D D' f).1 c) x ;
+  Mor2 : U l+ = (eta : Comp) * (Nat2 eta * Cart2 eta) ;
+  Eq2 (a b : Mor2) : U l+ = (D : DL) (c : W.N) (x : TH P D c) -> Id (TH P' D c) (ev a.1 D c x) (ev b.1 D c x) ;
+} ;
+Mor2 (P P' : Pt2) : U l+ = M2[P,P'].Mor2 ;
+ev2 (P P' : Pt2) (a : Mor2 P P') (D : DL) (c : W.N) (x : TH P D c) : TH P' D c = ((a.1 D).1 c).1 x ;
+Eq2 (P P' : Pt2) (a b : Mor2 P P') : U l+ = M2[P,P'].Eq2 a b ;
+
+-- the naturality square as an equality of morphisms of Stab(LO)
+nat2Mor (P P' : Pt2) (a : Mor2 P P') (D D' : DL) (f : O.Mor D D') :
+    Id (O.Mor (P.PG D) (P'.PG D')) (O.compS (P.PG D) (P'.PG D) (P'.PG D') (a.1 D) (P'.Pm D D' f))
+      (O.compS (P.PG D) (P.PG D') (P'.PG D') (P.Pm D D' f) (a.1 D')) =
+  O.mor-eq (P.PG D) (P'.PG D') (O.compS (P.PG D) (P'.PG D) (P'.PG D') (a.1 D) (P'.Pm D D' f))
+    (O.compS (P.PG D) (P.PG D') (P'.PG D') (P.Pm D D' f) (a.1 D')) (\ c x -> a.2.1 D D' f c x) ;
+
+id2 (P : Pt2) : Mor2 P P =
+  (\ D -> O.idS (P.PG D),(\ D D' f c x -> refl (act P D D' f c x),\ D D' f c x r -> r)) ;
+
+module Comp2 (P P' P'' : Pt2) (a : Mor2 P P') (b : Mor2 P' P'') {
+  eta (D : DL) : O.Mor (P.PG D) (P''.PG D) = O.compS (P.PG D) (P'.PG D) (P''.PG D) (a.1 D) (b.1 D) ;
+  nat : M2[P,P''].Nat2 eta = \ D D' f c x ->
+    PL.trans (TH P'' D' c) (act P'' D D' f c (ev2 P' P'' b D c (ev2 P P' a D c x)))
+        (ev2 P' P'' b D' c (act P' D D' f c (ev2 P P' a D c x)))
+        (ev2 P' P'' b D' c (ev2 P P' a D' c (act P D D' f c x)))
+      (b.2.1 D D' f c (ev2 P P' a D c x))
+      (PL.ap (TH P' D' c) (TH P'' D' c) (ev2 P' P'' b D' c) (act P' D D' f c (ev2 P P' a D c x)) (ev2 P P' a D' c (act P D D' f c x))
+        (a.2.1 D D' f c x)) ;
+  cart : M2[P,P''].Cart2 eta = \ D D' f c x r -> a.2.2 D D' f c x (b.2.2 D D' f c (ev2 P P' a D' c x) r) ;
+  mor : Mor2 P P'' = (eta,(nat,cart)) ;
+} ;
+comp2 (P P' P'' : Pt2) (a : Mor2 P P') (b : Mor2 P' P'') : Mor2 P P'' = Comp2[P,P',P'',a,b].mor ;
+
+-- the category laws (pointwise, definitional)
+id-l2 (P P' : Pt2) (a : Mor2 P P') : Eq2 P P' (comp2 P P P' (id2 P) a) a = \ D c x -> refl (ev2 P P' a D c x) ;
+id-r2 (P P' : Pt2) (a : Mor2 P P') : Eq2 P P' (comp2 P P' P' a (id2 P')) a = \ D c x -> refl (ev2 P P' a D c x) ;
+assoc2 (P P' P'' P3 : Pt2) (a : Mor2 P P') (b : Mor2 P' P'') (d : Mor2 P'' P3) :
+    Eq2 P P3 (comp2 P P'' P3 (comp2 P P' P'' a b) d) (comp2 P P' P3 a (comp2 P' P'' P3 b d)) =
+  \ D c x -> refl (ev2 P'' P3 d D c (ev2 P' P'' b D c (ev2 P P' a D c x))) ;
+
+----------------------------------------------------------------------
+-- what a morphism preserves: the normal-form condition of Xi
+
+module Pres (P P' : Pt2) (a : Mor2 P P') {
+  module XJ = XIn.XiInj[P.PG,P.Pm] ;
+  module XJ' = XIn.XiInj[P'.PG,P'.Pm] ;
+  -- Y-minimality is preserved (eta_D is cartesian in A) ...
+  minTo (D : DL) (c : W.N) (y : TH P D c) (m : XJ.MinF (P.PG D) c y) : XJ'.MinF (P'.PG D) c (ev2 P P' a D c y) =
+    \ d g r -> m d g ((a.1 D).2.2 d c g y r) ;
+  -- ... and reflected (eta_D is natural in A)
+  minFrom (D : DL) (c : W.N) (y : TH P D c) (m : XJ'.MinF (P'.PG D) c (ev2 P P' a D c y)) : XJ.MinF (P.PG D) c y =
+    \ d g r -> m d g (((a.1 D).1 d).1 r.1,
+      PL.trans (TH P' D c) (((P'.PG D).arr (Ord d) (Ord c) g).1 (((a.1 D).1 d).1 r.1))
+          (ev2 P P' a D c (((P.PG D).arr (Ord d) (Ord c) g).1 r.1)) (ev2 P P' a D c y)
+        ((a.1 D).2.1 d c g r.1)
+        (PL.ap (TH P D c) (TH P' D c) (ev2 P P' a D c) (((P.PG D).arr (Ord d) (Ord c) g).1 r.1) y r.2)) ;
+  -- full D-support is preserved (eta is cartesian in D)
+  dfull (K : XT.CdS) (c : W.N) (z : (XJ.X.PGK K c).car) (dz : XJ.Dfull K c z) :
+      XJ'.Dfull K c (ev2 P P' a (XJ.X.Dec K) c z) = \ K3 g z3 e j hj ->
+    dz K3 g (a.2.2 (XJ.X.DecR K3) (XJ.X.Dec K) g c z (z3,PL.sym (TH P' (XJ.X.Dec K) c) (ev2 P P' a (XJ.X.Dec K) c z)
+        (act P' (XJ.X.DecR K3) (XJ.X.Dec K) g c z3) e)).1
+      (PL.sym (TH P (XJ.X.Dec K) c) (act P (XJ.X.DecR K3) (XJ.X.Dec K) g c
+          (a.2.2 (XJ.X.DecR K3) (XJ.X.Dec K) g c z (z3,PL.sym (TH P' (XJ.X.Dec K) c) (ev2 P P' a (XJ.X.Dec K) c z)
+            (act P' (XJ.X.DecR K3) (XJ.X.Dec K) g c z3) e)).1) z
+        (a.2.2 (XJ.X.DecR K3) (XJ.X.Dec K) g c z (z3,PL.sym (TH P' (XJ.X.Dec K) c) (ev2 P P' a (XJ.X.Dec K) c z)
+            (act P' (XJ.X.DecR K3) (XJ.X.Dec K) g c z3) e)).2)
+      j hj ;
+  -- full D-support is reflected (eta is natural in D)
+  dfullFrom (K : XT.CdS) (c : W.N) (z : (XJ.X.PGK K c).car) (dz : XJ'.Dfull K c (ev2 P P' a (XJ.X.Dec K) c z)) : XJ.Dfull K c z =
+    \ K3 g z3 e j hj -> dz K3 g (ev2 P P' a (XJ.X.DecR K3) c z3)
+      (PL.trans (TH P' (XJ.X.Dec K) c) (ev2 P P' a (XJ.X.Dec K) c z) (ev2 P P' a (XJ.X.Dec K) c (act P (XJ.X.DecR K3) (XJ.X.Dec K) g c z3))
+          (act P' (XJ.X.DecR K3) (XJ.X.Dec K) g c (ev2 P P' a (XJ.X.DecR K3) c z3))
+        (PL.ap (TH P (XJ.X.Dec K) c) (TH P' (XJ.X.Dec K) c) (ev2 P P' a (XJ.X.Dec K) c) z (act P (XJ.X.DecR K3) (XJ.X.Dec K) g c z3) e)
+        (PL.sym (TH P' (XJ.X.Dec K) c) (act P' (XJ.X.DecR K3) (XJ.X.Dec K) g c (ev2 P P' a (XJ.X.DecR K3) c z3))
+          (ev2 P P' a (XJ.X.Dec K) c (act P (XJ.X.DecR K3) (XJ.X.Dec K) g c z3))
+          (a.2.1 (XJ.X.DecR K3) (XJ.X.Dec K) g c z3)))
+      j hj ;
+  -- the normal-form condition is reflected
+  nfpFrom (K : XT.CdS) (c : W.N) (z : (XJ.X.PGK K c).car) (h : XJ'.NFP K c (ev2 P P' a (XJ.X.Dec K) c z)) : XJ.NFP K c z =
+    (minFrom (XJ.X.Dec K) c z h.1,(dfullFrom K c z h.2.1,h.2.2)) ;
+  -- hence the normal-form condition (same code, same Junk)
+  nfp (K : XT.CdS) (c : W.N) (z : (XJ.X.PGK K c).car) (h : XJ.NFP K c z) : XJ'.NFP K c (ev2 P P' a (XJ.X.Dec K) c z) =
+    (minTo (XJ.X.Dec K) c z h.1,(dfull K c z h.2.1,h.2.2)) ;
+} ;
+
+----------------------------------------------------------------------
+-- instances
+
+-- the identity 2-ptyx
+identP : Pt2 = new Pt2[PG := \ D -> D, Pm := \ D D' f -> f,
+  pmId := \ D c x -> refl x,
+  pmC := \ D1 D2 D3 f h -> refl (O.compS D1 D2 D3 f h)] ;
+
+-- the constant 2-ptyx at Y
+constP (Y : DL) : Pt2 = new Pt2[PG := \ D -> Y, Pm := \ D D' f -> O.idS Y,
+  pmId := \ D c x -> refl x,
+  pmC := \ D1 D2 D3 f h -> PL.sym (O.Mor Y Y) (O.compS Y Y Y (O.idS Y) (O.idS Y)) (O.idS Y) (O.id-l Y Y (O.idS Y))] ;
+
+-- Freund's Bachmann-Howard derivative D |-> theta(- + D)
+thetaPt : Pt2 = new Pt2[PG := TP.thPar, Pm := TP.thParM,
+  pmId := \ D -> TP.ThParLaws[D].thParM-id,
+  pmC := XTh.pmC] ;
+
+-- a morphism s : Y -> Y' gives the constant transformation Const Y => Const Y'
+constM (Y Y' : DL) (s : O.Mor Y Y') : Mor2 (constP Y) (constP Y') =
+  (\ D -> s,(\ D D' f c x -> refl (((s.1 c).1 x)),\ D D' f c x r -> (x,refl x))) ;
+
+-- post-composition D |-> E o D (LOComp.Post)
+postP (E : DL) : Pt2 = new Pt2[PG := LCo.Post[E].PG, Pm := LCo.Post[E].Pm,
+  pmId := \ D c y -> E.arr-id (D.G (Ord c)) y,
+  pmC := LCo.Post[E].pmC] ;
+
+-- whiskering: s : E -> E' gives s o - : E o - => E' o -
+module PostM (E E' : DL) (s : O.Mor E E') {
+  module X = O.Ext[E,E',s] ;
+  eta (D : DL) : O.Mor ((postP E).PG D) ((postP E').PG D) =
+    (\ c -> X.map (D.G (Ord c)),
+     (\ c d k y -> X.nat-all (D.G (Ord c)) (D.G (Ord d)) (D.arr (Ord c) (Ord d) k) y,
+      \ c d k y r -> X.cart-all (D.G (Ord d)) (D.G (Ord c)) (D.arr (Ord c) (Ord d) k) y r)) ;
+  nat : M2[postP E,postP E'].Nat2 eta = \ D D' f c x -> X.nat-all (D.G (Ord c)) (D'.G (Ord c)) (f.1 c) x ;
+  cart : M2[postP E,postP E'].Cart2 eta = \ D D' f c x r -> X.cart-all (D'.G (Ord c)) (D.G (Ord c)) (f.1 c) x r ;
+  mor : Mor2 (postP E) (postP E') = (eta,(nat,cart)) ;
+} ;
+postM (E E' : DL) (s : O.Mor E E') : Mor2 (postP E) (postP E') = PostM[E,E',s].mor ;

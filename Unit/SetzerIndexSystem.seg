@@ -1,0 +1,105 @@
+-- A small-universe presentation of Definition 3.1 of Setzer,
+-- Ordinal Systems, Part 2: One Inaccessible. The global order is the
+-- sum of the blocks T_i + 1. The last point in a block is the index i.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LW = LOWF[l] ;
+module LC = LOCat[l] ; module TP = ThetaParam[l] ; module CF = CatEmbFin[l] ;
+module LT = LabTree[l] ; module PL = Prelude[l] ;
+module B = ThetaOmegaWF[l] ;
+
+-- A second linear order on an already specified carrier.
+record OrderOn (A : U l) {
+  cmp : A -> A -> W.O3 ;
+  ceq : (x y : A) -> Id W.O3 (cmp x y) eq -> Id A x y ;
+  crefl : (x : A) -> Id W.O3 (cmp x x) eq ;
+  cflip : (x y : A) -> Id W.O3 (cmp y x) (W.flip (cmp x y)) ;
+  ctrans : (x y z : A) -> Id W.O3 (cmp x y) lt -> Id W.O3 (cmp y z) lt -> Id W.O3 (cmp x z) lt ;
+} ;
+strict (A : DP.LO) (x y : A.car) : U l = Id W.O3 (A.cmp x y) lt ;
+weak (A : DP.LO) (x y : A.car) : U l = W.Or (strict A x y) (Id A.car x y) ;
+restrictedWF (A : U l) (cmp : A -> A -> W.O3) (P : A -> U l) : U l =
+  W.Acc[(x : A) * P x,\ x y -> W.isLt (cmp x.1 y.1)].WF ;
+
+module System (I : DP.LO) (E : I.car -> DP.LO) {
+  Sort : U l = W.Or W.Unit I.car ;
+  main : Sort -> DP.LO = split { inl u -> I ; inr i -> E i } ;
+  single : DP.LO = LC.ord W.one ;
+  block (i : I.car) : DP.LO = TP.Sm (E i) single ;
+  module Sum = DSumLO[l].DSum[I,block] ;
+  T : U l = Sum.Car ;
+  mark (i : I.car) : T = (i,inr (ThetaFlat[l].first zero)) ;
+  put : (s : Sort) -> (main s).car -> T = split { inl u -> mark ; inr i -> \ x -> (i,inl x) } ;
+  earlier : Sort -> Sort -> U l = split {
+    inl u -> \ s -> W.Empty ;
+    inr i -> split { inl u -> W.Unit ; inr j -> strict I i j } } ;
+
+  record Data {
+    auxiliary : (s : Sort) -> OrderOn[(main s).car] ;
+    levels : DP.LO ;
+    height : T -> W.N ;
+    deps : T -> W.List T ;
+    levelOf : T -> levels.car ;
+    levelDeps : levels.car -> W.List T ;
+  } ;
+  module Laws (d : Data) {
+    Mem (x : T) (xs : W.List T) : U l = LT.memG T x xs ;
+    Child (r x : T) : U l = Mem x (d.deps r) ;
+    InSort (s : Sort) (r : T) (x : (main s).car) : U l = Child r (put s x) ;
+    Supported (P : T -> U l) (xs : W.List T) : U l = (x : T) -> Mem x xs -> P x ;
+    ViaChild (s : Sort) (r t : (main s).car) : U l =
+      (x : (main s).car) * (InSort s (put s t) x * weak (main s) r x) ;
+    ViaLevel (s : Sort) (r : (main s).car) (z : T) : U l =
+      (x : (main s).car) * (InSort s (put s r) x * Mem z (d.levelDeps (d.levelOf (put s x)))) ;
+
+    record Rules {
+      -- 1--3. Structural decrease, local subterms and comparison.
+      shorter : (r x : T) -> Child r x -> CF.Lt (d.height x) (d.height r) ;
+      childBelow : (s : Sort) (r x : (main s).car) -> InSort s (put s r) x -> strict (main s) x r ;
+      predecessor : (s : Sort) (r t : (main s).car) -> strict (main s) r t ->
+        Ex (W.Or (ViaChild s r t) (W.Or (Id W.O3 ((d.auxiliary s).cmp r t) lt)
+          (strict d.levels (d.levelOf (put s r)) (d.levelOf (put s t))))) ;
+      -- 4--5. Inheritance of dependencies through terms and levels.
+      propagate : (j i : Sort) -> earlier j i -> (r : T) (x : (main i).car) (y : (main j).car) ->
+        InSort i r x -> InSort j (put i x) y -> InSort j r y ;
+      levelSupport : (s : Sort) (r : (main s).car) (z : T) -> Mem z (d.levelDeps (d.levelOf (put s r))) ->
+        Ex (W.Or (Child (put s r) z) (ViaLevel s r z)) ;
+      -- 6--9. Level and index conditions.
+      higherFibre : (i j : I.car) -> strict I i j -> (r : (E i).car) (x : (E j).car) ->
+        InSort (inr j) (put (inr i) r) x -> strict d.levels (d.levelOf (put (inr j) x)) (d.levelOf (put (inr i) r)) ;
+      monotoneLevel : (s : Sort) (r t : (main s).car) -> strict (main s) r t ->
+        weak d.levels (d.levelOf (put s r)) (d.levelOf (put s t)) ;
+      indexSupport : (i : I.car) (r : (E i).car) -> ((x : (E i).car) -> InSort (inr i) (put (inr i) r) x -> W.Empty) ->
+        (z : T) -> Child (mark i) z -> Child (put (inr i) r) z ;
+      indexRestriction : (i j : I.car) -> weak I i j -> (x : (E j).car) -> InSort (inr j) (mark i) x -> W.Empty ;
+      -- 10. The global auxiliary relation has no comparisons between sorts.
+      -- Its well-foundedness is equivalently well-foundedness in each sort.
+      supportedOrders : (P : T -> U l) -> ((x : T) -> PL.isProp (P x)) -> restrictedWF T Sum.cmp P ->
+        (((s : Sort) -> restrictedWF (main s).car (d.auxiliary s).cmp (\ r -> Supported P (d.deps (put s r)))) *
+          restrictedWF d.levels.car d.levels.cmp (\ v -> Supported P (d.levelDeps v))) ;
+    } ;
+    -- For a generated index i, a dependency in T_j forces j < i.
+    -- This uses rule 9 even when j = i.
+    module IndexDependency (laws : Rules) (i j : I.car) (x : (E j).car) (dep : InSort (inr j) (mark i) x) {
+      impossible (h : weak I i j) : strict I j i = CF.efq (strict I j i) (laws.indexRestriction i j h x dep) ;
+      cases : (o : W.O3) -> Id W.O3 (I.cmp j i) o -> strict I j i = split {
+        lt -> \ e -> e ;
+        eq -> \ e -> impossible (inr (PL.sym I.car j i (I.ceq j i e))) ;
+        gt -> \ e -> impossible (inl (PL.trans W.O3 _ _ _ (I.cflip j i) (PL.ap W.O3 W.O3 W.flip _ _ e))) } ;
+      below : strict I j i = cases (I.cmp j i) (refl (I.cmp j i)) ;
+    } ;
+  } ;
+  WellOrdering : U l+ = (d : Data) -> Laws[d].Rules -> LW.WF Sum.lo ;
+} ;
+
+-- The externally indexed case: a dilator supplies the index and a family
+-- of dilators supplies the fibres. Each fibre may start a fresh omega block.
+module IndexedBlocks (K : B.DL) (X : DP.LO) (E : (K.G X).car -> B.DL) {
+  I : DP.LO = K.G X ;
+  fibre (i : I.car) : DP.LO = (ThetaOmega[l].derivativeOmega (E i)).G X ;
+  module S = System[I,fibre] ;
+  singleWF : LW.WF S.single = W.Pull[S.single.car,W.ltO S.single.car S.single.cmp,
+    W.N,W.ltO W.N W.cmpN,\ p -> p.1,\ x y h -> h].pullWF W.wfN ;
+  wellOrdered (k : LW.IsDil K) (w : LW.WF X) (e : (i : I.car) -> LW.IsDil (E i)) : LW.WF S.Sum.lo =
+    S.Sum.wf (k X w) (\ i -> TP.wfSm (fibre i) S.single (ThetaOmegaDil[l].preservesDilators (E i) (e i) X w) singleWF) ;
+} ;

@@ -1,0 +1,369 @@
+-- Reading complete rounds from an arbitrary branch. An occurrence
+-- of a state means we reached it after finitely many letters.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module KT = KBTree[l] ; module LT = LabTree[l] ; module GR = Girard[l] ;
+module S = XiTailSearch[l] ; module C = XiTailCode[l] ; module R = XiTailRanks[l] ;
+D : CatEmb[l].CE = S.D ;
+
+module P = XiTailParser[l] ;
+module CF = CatEmbFin[l] ;
+True (b : W.Bool) : U l = Id W.Bool b true ;
+False (b : W.Bool) : U l = Id W.Bool b false ;
+wrong (B : U l) (h : True false) : B = W.absurdB B h ;
+neq : (i j : W.N) -> CF.Lt i j -> False (W.eqN i j) = split {
+  zero -> split { zero -> \ h -> wrong _ h ; suc j -> \ h -> refl false } ;
+  suc i | rec -> split { zero -> \ h -> wrong _ h ; suc j -> rec j } } ;
+neqR : (i j : W.N) -> CF.Lt i j -> False (W.eqN j i) = split {
+  zero -> split { zero -> \ h -> wrong _ h ; suc j -> \ h -> refl false } ;
+  suc i | rec -> split { zero -> \ h -> wrong _ h ; suc j -> rec j } } ;
+boolCase : (b : W.Bool) -> W.Or (False b) (True b) = split { false -> inl (refl false) ; true -> inr (refl true) } ;
+cases (b : W.Bool) (B : U l) (n : False b -> B) (y : True b -> B) : B =
+  CF.or-elim (False b) (True b) B n y (boolCase b) ;
+testYes : (b : W.Bool) (f : True b -> W.Bool) (p : True b) -> Id W.Bool (P.test b f) (f p) = split {
+  false -> \ f p -> wrong _ p ;
+  true -> \ f p -> PL.ap (True true) W.Bool f _ _ (W.HB.uip true true (refl true) p) } ;
+module Family (T : W.N -> W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+  (enum : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true)) {
+  module G = P.Family[T,dec,enum] ;
+  module M = G.Assembly ;
+  module Stream (A : D.Obj) (b : M.Branch A.1 A.2) {
+    module I = G.Read[A] ;
+    Y : DP.LO = A.2 ;
+    State : U l = P.State[A] ; Neg : U l = P.Neg A ; Table : U l = P.Table A ;
+    module B = XiTailReduction[l].Tree[S.Alphabet A,M.B.M.P A] ;
+    pre (n : W.N) : S.Word A = B.prefix b.1 n ;
+    w (n : W.N) : S.Word A = KT.revL (P.Letter A) (pre n) ;
+    eq (n : W.N) : Id (S.Word A) (w (suc n)) (consL (b.1 n) (w n)) =
+      KT.revL-app (P.Letter A) (pre n) (consL (b.1 n) nilL) ;
+    At (a : State) : U l = (n : W.N) * Id State (I.run (w n)) a ;
+    Done (o : P.Out A) : U l = True o.1 * At o.2 ;
+    initial : At (P.start A) = (zero,refl (P.start A)) ;
+    next (n : W.N) : Done (I.read (I.run (w n)) (b.1 n)) =
+      (W.andB-r (I.ok (w n)) (I.step (w n) (b.1 n))
+        (PL.subst (S.Word A) (\ t -> True (I.ok t)) _ _ (eq n) (b.2 (suc n))),
+       (suc n,PL.ap _ _ I.run _ _ (eq n))) ;
+    read (a : State) (p : At a) : Done (I.read a (b.1 p.1)) =
+      PL.subst State (\ s -> Done (I.read s (b.1 p.1))) _ _ p.2 (next p.1) ;
+    -- A length or body task produces one checked Girard point.
+    Result (a : State) (i k : W.N) (ts : P.Tasks) : U l =
+      (x : LT.LL Y) * Done (I.finish a i k ts x) ;
+    module Entry (a : State) (i k : W.N) (ts : P.Tasks) {
+      R0 : U l = Result a i k ts ;
+      buf (v : LT.LL Y) (n : W.N) : State =
+        P.st A a.next (consL (bodyT i k n) ts) a.bits a.neg a.pos v ;
+      same (s : State) : State = P.st A a.next s.todo a.bits a.neg a.pos s.buf ;
+      Tail (n : W.N) : U l = (s : State) (v : LT.LL Y) -> Done (I.more (same s) i k ts v n) -> R0 ;
+      module One (n : W.N) (r : Tail n) (v : LT.LL Y) (t : W.N) {
+        dataCase : (z : (S.S.G A).car) -> Done (I.onData (buf v n) t (bodyT i k n) ts z) -> R0 = split {
+          inl y -> r (buf v n) (consL (t,inr y) v) ;
+          inr y -> \ d -> wrong R0 d.1 } ;
+        cell : (z : (LT.Opt (S.S.G A)).car) -> Done (I.field (buf v n) t (bodyT i k n) ts z) -> R0 = split {
+          inl u -> r (buf v n) (consL (t,inl tt) v) ; inr y -> dataCase y } ;
+      } ;
+      tail : (n : W.N) -> Tail n = split {
+        zero -> \ s v d -> (P.rev Y v,d) ;
+        suc n | r -> \ s v d -> One[n,r,v,(b.1 d.2.1).1].cell (b.1 d.2.1).2 (read (buf v n) d.2) } ;
+      dataCase (t : W.N) : (z : (S.S.G A).car) -> Done (I.onData a t (lengthT i k) ts z) -> R0 = split {
+        inl y -> \ d -> wrong R0 d.1 ; inr y -> \ d -> wrong R0 d.1 } ;
+      startTail : (t : W.N) -> Done (I.more a i k ts nilL t) -> R0 = split {
+        zero -> \ d -> (nilL,d) ;
+        suc n -> tail (suc n) a nilL } ;
+      cell (t : W.N) : (z : (LT.Opt (S.S.G A)).car) -> Done (I.field a t (lengthT i k) ts z) -> R0 = split {
+        inl u -> startTail t ; inr y -> dataCase t y } ;
+    } ;
+
+
+
+    at (k : W.N) (ts : P.Tasks) (bs : P.Bits) (d : Neg) (p : Table) : U l =
+      At (P.st A k ts bs d p nilL) ;
+    module Round (k : W.N) (bs : P.Bits) {
+      at0 : P.Tasks -> Neg -> Table -> U l = \ ts -> at (suc k) ts bs ;
+      module Negatives (d : Neg) (p : Table) {
+        Valid (i : W.N) (x : LT.LL Y) : U l = False (bs i) -> True (I.check i k x (d i)) ;
+        ResultN (n : W.N) (ts : P.Tasks) : U l = (z : Neg) * (at0 ts z p *
+          (((i : W.N) -> CF.Lt i n -> Valid i (z i)) *
+           ((i : W.N) -> CF.Lt n (suc i) -> Id (LT.LL Y) (z i) (d i)))) ;
+        module Step (n : W.N) (ts : P.Tasks) (r : ResultN n (G.negative k bs n ts)) {
+          z : Neg = r.1 ; q : P.Tasks = consL (lengthT n k) ts ;
+          old : Id (LT.LL Y) (z n) (d n) = r.2.2.2 n (W.ltN-suc n) ;
+          module Out (a : Neg) (h : at0 ts a p) (e : Valid n (a n))
+            (same : (i : W.N) -> False (W.eqN n i) -> Id (LT.LL Y) (a i) (z i)) {
+            prior (i : W.N) (l0 : CF.Lt i n) : Valid i (a i) =
+              PL.subst _ (Valid i) _ _ (PL.sym _ _ _ (same i (neqR i n l0))) (r.2.2.1 i l0) ;
+            inside (i : W.N) (u : CF.Lt i (suc n)) : Valid i (a i) =
+              CF.or-elim (CF.Lt i n) (Id W.N i n) (Valid i (a i)) (prior i)
+                (\ t -> PL.subst W.N (\ j -> Valid j (a j)) _ _ (PL.sym _ _ _ t) e) (CF.lt-split i n u) ;
+            res : ResultN (suc n) ts = (a,(h,(inside,\ i u -> PL.trans _ _ _ _ (same i (neq n i u))
+              (r.2.2.2 i (W.ltN-sucR n i u))))) ;
+          } ;
+          a : State = P.st A (suc k) q bs z p nilL ;
+          module Finish (u : Result a n k ts) {
+            v : Neg = P.put (LT.LL Y) z n u.1 ;
+            valid : Valid n (v n) = \ _ -> PL.trans _ _ _ _
+              (W.ap2 (LT.LL Y) (LT.LL Y) W.Bool (I.check n k) _ _ _ _
+                (P.here (LT.LL Y) z n u.1) (PL.sym _ _ _ old)) u.2.1 ;
+            result : ResultN (suc n) ts = Out[v,u.2.2,valid,P.away (LT.LL Y) z n u.1].res ;
+          } ;
+          select (e : W.Bool) (h : Id W.Bool (bs n) e) : at0 (W.ifW P.Tasks e ts q) z p =
+            PL.subst W.Bool (\ t -> at0 (W.ifW P.Tasks t ts q) z p) _ _ h r.2.1 ;
+          no (h : False (bs n)) : ResultN (suc n) ts = Finish[Entry[a,n,k,ts].cell
+            (b.1 u.1).1 (b.1 u.1).2 (read a u)].result where { u : At a = select false h ; } ;
+          yes (h : True (bs n)) : ResultN (suc n) ts = Out[z,select true h,
+            \ e -> wrong _ (PL.trans _ _ _ _ (PL.sym _ _ _ e) h),\ i _ -> refl (z i)].res ;
+          result : ResultN (suc n) ts = cases (bs n) (ResultN (suc n) ts) no yes ;
+        } ;
+        walk : (n : W.N) (ts : P.Tasks) -> at0 (P.range (G.negative k bs) n ts) d p -> ResultN n ts = split {
+          zero -> \ ts h -> (d,(h,(\ i e -> W.ltN-zero-abs _ i e,\ i e -> refl (d i)))) ;
+          suc n | r -> \ ts h -> Step[n,ts,r (G.negative k bs n ts) h].result } ;
+      } ;
+
+
+      module Positive (p : Table) {
+        Row : U l = P.Row A ; Opt : U l = P.Opt A ;
+        Keep (i : W.N) (r : Row) : U l =
+          (j : W.N) -> False (G.due k i j) -> Id Opt (r j) (p i j) ;
+        Seen (i j : W.N) (x : Opt) : U l = True (G.due k i j) ->
+          (y : P.Val A) * (Id Opt x (inr y) * ((u : Table) * (Keep i (u i) * True (I.valid u i j y)))) ;
+        Good (i : W.N) (r : Row) : U l = Keep i r *
+          (True (bs i) -> (j : W.N) -> CF.Lt j (suc k) -> Seen i j (r j)) ;
+        module Column (d : Neg) (i : W.N) (u : Table) (old : Id Row (u i) (p i)) {
+          orig (j : W.N) : Id Opt (u i j) (p i j) = PL.ap Row Opt (\ r -> r j) _ _ old ;
+          Other (z : Table) : U l = (m : W.N) -> False (W.eqN i m) -> Id Row (z m) (u m) ;
+          RowResult (n : W.N) (ts : P.Tasks) : U l = (z : Table) * (at0 ts d z * (Other z *
+            (Keep i (z i) * (((j : W.N) -> CF.Lt j n -> Seen i j (z i j)) *
+              ((j : W.N) -> CF.Lt n (suc j) -> Id Opt (z i j) (p i j)))))) ;
+          module Cell (n : W.N) (ts : P.Tasks) (r : RowResult n (G.emit k i n ts)) {
+            z : Table = r.1 ; q : P.Tasks = consL (rankT i n) ts ;
+            module Out (a : Table) (h : at0 ts d a) (other : Other a) (e : Seen i n (a i n))
+              (same : (j : W.N) -> False (W.eqN n j) -> Id Opt (a i j) (z i j))
+              (keep : Keep i (a i)) {
+              prior (j : W.N) (t : CF.Lt j n) : Seen i j (a i j) =
+                PL.subst _ (Seen i j) _ _ (PL.sym _ _ _ (same j (neqR j n t))) (r.2.2.2.2.1 j t) ;
+              inside (j : W.N) (t : CF.Lt j (suc n)) : Seen i j (a i j) =
+                CF.or-elim (CF.Lt j n) (Id W.N j n) (Seen i j (a i j)) (prior j)
+                  (\ v -> PL.subst W.N (\ m -> Seen i m (a i m)) _ _ (PL.sym _ _ _ v) e) (CF.lt-split j n t) ;
+              res : RowResult (suc n) ts = (a,(h,(other,(keep,(inside,\ j t -> PL.trans _ _ _ _
+                (same j (neq n j t)) (r.2.2.2.2.2 j (W.ltN-sucR n j t))))))) ;
+            } ;
+            a : State = P.st A (suc k) q bs d z nilL ;
+            module Write (yes : True (G.due k i n)) (y : P.Val A) (v : Done (I.rank a i n ts y)) {
+              t : Table = P.write A z i n y ;
+              other : Other t = \ m h -> PL.trans _ _ _ _
+                (P.away Row z i (P.put Opt (z i) n (inr y)) m h) (r.2.2.1 m h) ;
+              atRow (j : W.N) : Id Opt (t i j) (P.put Opt (z i) n (inr y) j) =
+                PL.ap Row Opt (\ g -> g j) _ _ (P.here Row z i (P.put Opt (z i) n (inr y))) ;
+              same (j : W.N) (h : False (W.eqN n j)) : Id Opt (t i j) (z i j) =
+                PL.trans _ _ _ _ (atRow j) (P.away Opt (z i) n (inr y) j h) ;
+              e : Seen i n (t i n) = \ _ -> (y,(PL.trans _ _ _ _ (atRow n) (P.here Opt (z i) n (inr y)),
+                (z,(r.2.2.2.1,v.1)))) ;
+              keep : Keep i (t i) = \ j h -> cases (W.eqN n j) (Id Opt (t i j) (p i j))
+                (\ no -> PL.trans _ _ _ _ (same j no) (r.2.2.2.1 j h))
+                (\ eq -> wrong _ (PL.trans _ _ _ _ (PL.sym _ _ _ h)
+                  (PL.subst W.N (\ m -> True (G.due k i m)) n j (W.eqN-sound n j eq) yes))) ;
+              result : RowResult (suc n) ts = Out[t,v.2,other,e,same,keep].res ;
+            } ;
+            Ans : U l = RowResult (suc n) ts ;
+            module Active (yes : True (G.due k i n)) {
+              tag (y : P.Val A) : (l0 : W.N) -> Done (I.internal a l0 y ts (rankT i n)) -> Ans = split {
+                zero -> \ v -> Write[yes,y,v].result ;
+                suc t -> \ v -> wrong _ v.1 } ;
+              dataCase (t : W.N) : (x : (S.S.G A).car) -> Done (I.onData a t (rankT i n) ts x) -> Ans = split {
+                inl x -> \ v -> wrong _ v.1 ; inr y -> tag y t } ;
+              cell (t : W.N) : (x : (LT.Opt (S.S.G A)).car) -> Done (I.field a t (rankT i n) ts x) -> Ans = split {
+                inl z0 -> \ v -> wrong _ v.1 ; inr y -> dataCase t y } ;
+              atA : At a = PL.subst W.Bool (\ c -> at0 (W.ifW P.Tasks c q ts) d z) _ _ yes r.2.1 ;
+              result : Ans = cell (b.1 atA.1).1 (b.1 atA.1).2 (read a atA) ;
+            } ;
+            no (h : False (G.due k i n)) : Ans = Out[z,
+              PL.subst W.Bool (\ c -> at0 (W.ifW P.Tasks c q ts) d z) _ _ h r.2.1,r.2.2.1,
+              \ e -> wrong _ (PL.trans _ _ _ _ (PL.sym _ _ _ h) e),\ j _ -> refl (z i j),r.2.2.2.1].res ;
+            res : Ans = cases (G.due k i n) Ans no (\ e -> Active[e].result) ;
+          } ;
+          walk : (n : W.N) (ts : P.Tasks) -> at0 (P.range (G.emit k i) n ts) d u -> RowResult n ts = split {
+            zero -> \ ts h -> (u,(h,(\ m _ -> refl (u m),(\ j _ -> orig j,
+              (\ j e -> W.ltN-zero-abs _ j e,\ j _ -> orig j))))) ;
+            suc n | r -> \ ts h -> Cell[n,ts,r (G.emit k i n ts) h].res } ;
+        } ;
+
+
+        module Rows (d : Neg) {
+          Many (n : W.N) (ts : P.Tasks) : U l = (z : Table) * (at0 ts d z *
+            (((i : W.N) -> CF.Lt i n -> Good i (z i)) *
+             ((i : W.N) -> CF.Lt n (suc i) -> Id Row (z i) (p i)))) ;
+          module Step (n : W.N) (ts : P.Tasks) (r : Many n (G.ranks k bs n ts)) {
+            z : Table = r.1 ; q : P.Tasks = P.range (G.emit k n) (suc k) ts ;
+            old : Id Row (z n) (p n) = r.2.2.2 n (W.ltN-suc n) ;
+            module Col = Column[d,n,z,old] ;
+            module Out (a : Table) (h : at0 ts d a) (e : Good n (a n)) (same : Col.Other a) {
+              prior (i : W.N) (l0 : CF.Lt i n) : Good i (a i) =
+                PL.subst _ (Good i) _ _ (PL.sym _ _ _ (same i (neqR i n l0))) (r.2.2.1 i l0) ;
+              inside (i : W.N) (t : CF.Lt i (suc n)) : Good i (a i) =
+                CF.or-elim (CF.Lt i n) (Id W.N i n) (Good i (a i)) (prior i)
+                  (\ v -> PL.subst W.N (\ m -> Good m (a m)) _ _ (PL.sym _ _ _ v) e) (CF.lt-split i n t) ;
+              res : Many (suc n) ts = (a,(h,(inside,\ i t -> PL.trans _ _ _ _ (same i (neq n i t))
+                (r.2.2.2 i (W.ltN-sucR n i t))))) ;
+            } ;
+            select (c : W.Bool) (h : Id W.Bool (bs n) c) : at0 (W.ifW P.Tasks c q ts) d z =
+              PL.subst W.Bool (\ t -> at0 (W.ifW P.Tasks t q ts) d z) _ _ h r.2.1 ;
+            no (h : False (bs n)) : Many (suc n) ts = Out[z,select false h,
+              (\ j _ -> Col.orig j,\ e -> wrong _ (PL.trans _ _ _ _ (PL.sym _ _ _ h) e)),\ i _ -> refl (z i)].res ;
+            yes (h : True (bs n)) : Many (suc n) ts = Out[v.1,v.2.1,
+              (v.2.2.2.1,\ _ -> v.2.2.2.2.1),v.2.2.1].res
+              where { v : Col.RowResult (suc k) ts = Col.walk (suc k) ts (select true h) ; } ;
+            result : Many (suc n) ts = cases (bs n) (Many (suc n) ts) no yes ;
+          } ;
+          walk : (n : W.N) (ts : P.Tasks) -> at0 (P.range (G.ranks k bs) n ts) d p -> Many n ts = split {
+            zero -> \ ts h -> (p,(h,(\ i e -> W.ltN-zero-abs _ i e,\ i e -> refl (p i)))) ;
+            suc n | r -> \ ts h -> Step[n,ts,r (G.ranks k bs n ts) h].result } ;
+        } ;
+      } ;
+    } ;
+    record Boundary (k : W.N) {
+      bits : P.Bits ;
+      neg : Neg ;
+      pos : Table ;
+      hit : at k nilL bits neg pos ;
+    } ;
+    init : Boundary[zero] = new Boundary[zero,bits := \ _ -> false,neg := \ _ -> nilL,
+      pos := \ _ _ -> inl tt,hit := initial] ;
+    module Step (k : W.N) (a : Boundary[k]) {
+      s : State = P.st A k nilL a.bits a.neg a.pos nilL ;
+      Bit : U l = (c : W.Bool) * Done (I.bit s c) ;
+      later : (n : W.N) -> Done (I.answer s (suc n)) -> Bit = split {
+        zero -> \ v -> (true,v) ; suc n -> \ v -> wrong _ v.1 } ;
+      answer : (n : W.N) -> Done (I.answer s n) -> Bit = split {
+        zero -> \ v -> (false,v) ; suc n -> later n } ;
+      first (n : W.N) : (x : (LT.Opt (S.S.G A)).car) -> Done (I.first s n x) -> Bit = split {
+        inl z -> answer n ; inr x -> \ v -> wrong _ v.1 } ;
+      bit : Bit = first (b.1 a.hit.1).1 (b.1 a.hit.1).2 (read s a.hit) ;
+      bs : P.Bits = P.put W.Bool a.bits k bit.1 ;
+      module J = Round[k,bs] ;
+      module N = J.Negatives[a.neg,a.pos] ;
+      ts : P.Tasks = P.range (G.ranks k bs) (suc k) nilL ;
+      d : N.ResultN (suc k) ts = N.walk (suc k) ts bit.2.2 ;
+      module Q = J.Positive[a.pos] ;
+      module Z = Q.Rows[d.1] ;
+      p : Z.Many (suc k) nilL = Z.walk (suc k) nilL d.2.1 ;
+      result : Boundary[suc k] = new Boundary[suc k,bits := bs,neg := d.1,pos := p.1,hit := p.2.1] ;
+    } ;
+    rounds : (k : W.N) -> Boundary[k] = split {
+      zero -> init ; suc k | r -> Step[k,r].result } ;
+    bits (i : W.N) : W.Bool = Step[i,rounds i].bit.1 ;
+
+
+    agree : (k i : W.N) -> CF.Lt i (suc k) -> Id W.Bool ((rounds (suc k)).bits i) (bits i) = split {
+      zero -> split {
+        zero -> \ _ -> refl (bits zero) ;
+        suc i -> \ h -> W.ltN-zero-abs _ i h } ;
+      suc k | r -> \ i h ->
+        CF.or-elim (CF.Lt i (suc k)) (Id W.N i (suc k)) (Id W.Bool ((rounds (suc (suc k))).bits i) (bits i))
+          (\ e -> PL.trans _ _ _ _ (P.away W.Bool (rounds (suc k)).bits (suc k) (bits (suc k)) i
+            (neqR i (suc k) e)) (r i e))
+          (\ e -> PL.subst W.N (\ j -> Id W.Bool ((rounds (suc (suc k))).bits j) (bits j)) _ _
+            (PL.sym _ _ _ e) (P.here W.Bool (rounds (suc k)).bits (suc k) (bits (suc k))))
+          (CF.lt-split i (suc k) h) } ;
+    module Negative (i : W.N) (no : False (bits i)) {
+      module L = G.Col[i].G.LTG.LG ;
+      X : DP.LO = (G.F i).G Y ;
+      x (k : W.N) : LT.LL Y = (rounds (suc k)).neg i ;
+      older (k : W.N) : LT.LL Y = (rounds k).neg i ;
+      cmp (k : W.N) : W.Bool = W.ifW W.Bool (W.eqN i k) true (P.less Y (x k) (older k)) ;
+      checked (k : W.N) (h : CF.Lt i (suc k)) : True (I.check i k (x k) (older k)) =
+        Step[k,rounds k].d.2.2.1 i h (PL.trans _ _ _ _ (agree k i h) no) ;
+      legal (k : W.N) (h : CF.Lt i (suc k)) : True (L.P Y (x k)) =
+        W.andB-l (L.P Y (x k)) (cmp k) (checked k h) ;
+      drop (k : W.N) (h : CF.Lt i (suc k)) : True (P.less Y (x (suc k)) (x k)) =
+        PL.trans _ _ _ _ (PL.ap W.Bool W.Bool (\ e -> W.ifW W.Bool e true (P.less Y (x (suc k)) (x k))) _ _
+          (PL.sym _ _ _ (neq i (suc k) h)))
+          (W.andB-r (L.P Y (x (suc k))) (cmp (suc k)) (checked (suc k) (W.ltN-sucR i (suc k) h))) ;
+      seq (n : W.N) : X.car = (x (W.plus n i),legal (W.plus n i) (W.le-plus i n)) ;
+      down (n : W.N) : Id W.O3 (X.cmp (seq (suc n)) (seq n)) lt =
+        W.isLt-sound _ (drop (W.plus n i) (W.le-plus i n)) ;
+    } ;
+
+
+    module Positive (i : W.N) (yes : True (bits i)) {
+      module H = G.Col[i].H ; module L = H.M ; module Sch = G.Sch ;
+      Opt : U l = P.Opt A ; Val : U l = P.Val A ;
+      module Raw (h : C.RHist) (valid : True (H.validH h)) {
+        j : W.N = Sch.code h ; q : W.N = Sch.due i h ;
+        early : CF.Lt i q = W.ltN-le-lt i (W.plus i (C.depth h.2)) q
+          (PtyxGerm[l].leL i (C.depth h.2)) (Sch.due-len i h.1 h.2) ;
+        module RoundQ = Step[q,rounds q] ;
+        atTime (k : W.N) : Opt = (rounds k).pos i j ;
+        time : Id W.N (Sch.due i (Sch.at j)) q = PL.ap _ _ (Sch.due i) _ _ (Sch.at-code h) ;
+        scheduled : True (G.due q i j) =
+          W.andB-intro _ _ (Sch.canon-code h) (W.andB-intro _ _
+            (PL.trans _ _ _ _ (PL.ap _ _ H.validH _ _ (Sch.at-code h)) valid)
+            (PL.trans _ _ _ _ (PL.ap W.N W.Bool (\ n -> W.eqN n q) _ _ time) (W.eqN-refl q))) ;
+        late (k : W.N) (e : CF.Lt q k) : False (G.due k i j) =
+          cases (G.due k i j) (False (G.due k i j)) (\ x -> x)
+            (\ t -> wrong _ (PL.trans _ _ _ _ (PL.sym _ _ _ (neq q k e))
+              (PL.trans _ _ _ _ (PL.ap W.N W.Bool (\ n -> W.eqN n k) _ _ (PL.sym _ _ _ time))
+                (W.andB-r (H.validH (Sch.at j)) (W.eqN (Sch.due i (Sch.at j)) k)
+                  (W.andB-r (Sch.canon j) (W.andB (H.validH (Sch.at j)) (W.eqN (Sch.due i (Sch.at j)) k)) t))))) ;
+        bound : CF.Lt i (suc q) = W.ltN-sucR i q early ;
+        seen : RoundQ.Q.Seen i j (atTime (suc q)) =
+          (RoundQ.p.2.2.1 i bound).2 (PL.trans _ _ _ _ (agree q i bound) yes) j (Sch.due-code i h.1 h.2) ;
+        Witness : U l = (y : Val) * (Id Opt (atTime (suc q)) (inr y) *
+          ((u : Table) * (RoundQ.Q.Keep i (u i) * True (I.valid u i j y)))) ;
+        data0 : Witness = seen scheduled ;
+        value : Val = data0.1 ;
+        before : Table = data0.2.2.1 ;
+        checked : True (I.parent before i value h.1 h.2) = PL.subst C.RHist
+          (\ g -> True (I.parent before i value g.1 g.2)) _ _ (Sch.at-code h) data0.2.2.2.2 ;
+        keep (k : W.N) (e : CF.Lt q k) : Id Opt (atTime (suc k)) (atTime k) =
+          (Step[k,rounds k].p.2.2.1 i (W.ltN-sucR i k (C.ltTrans i q k early e))).1 j (late k e) ;
+        known : (k : W.N) -> CF.Lt q k -> Id Opt (atTime k) (inr value) = split {
+          zero -> \ e -> W.ltN-zero-abs _ q e ;
+          suc k | r -> \ e -> CF.or-elim (CF.Lt q k) (Id W.N q k) (Id Opt (atTime (suc k)) (inr value))
+            (\ t -> PL.trans _ _ _ _ (keep k t) (r t))
+            (\ t -> PL.subst W.N (\ m -> Id Opt (atTime (suc m)) (inr value)) q k t data0.2.1)
+            (CF.lt-split q k e) } ;
+      } ;
+      module Field (n : W.N) (u : L.Pt n) {
+        h : C.RHist = H.enc n u ;
+        module X = Raw[h,H.valid-enc n u] ;
+        module Edge (v : L.Edge (L.end n u)) {
+          s : C.RStep = H.encS (L.end n u) v ;
+          module Z = Raw[H.enc (suc n) (u,v),H.valid-enc (suc n) (u,v)] ;
+          earlier : CF.Lt X.q Z.q = Sch.due-parent i h.1 s h.2 ;
+          lookup : Id Opt (Z.before i X.j) (inr X.value) = PL.trans _ _ _ _
+            (Z.data0.2.2.2.1 X.j (X.late Z.q earlier)) (X.known Z.q earlier) ;
+
+          valid : True (H.validSteps h.1 (consL s h.2)) =
+            W.andB-r (H.validE h.1) (H.validSteps h.1 (consL s h.2)) (H.valid-enc (suc n) (u,v)) ;
+          module Agree = H.Agree[n,u,v,valid] ;
+          eval (t : True (H.validSteps h.1 (consL s h.2))) : W.Bool =
+            I.edge s.1 s.2.2.1 H.Newest[h.1,s,h.2,t].k Z.value (Z.before i X.j) ;
+          testEq : Id W.Bool (P.test (H.validSteps h.1 (consL s h.2)) eval) (eval valid) =
+            testYes (H.validSteps h.1 (consL s h.2)) eval valid ;
+          test0 : True (R.check A.1 s.1 s.2.2.1 Agree.N.k X.value Z.value) =
+            PL.trans _ _ _ _
+              (PL.sym _ _ _ (PL.ap Opt W.Bool (I.edge s.1 s.2.2.1 Agree.N.k Z.value) _ _ lookup))
+              (PL.trans _ _ _ _ (PL.sym _ _ _ testEq) Z.checked) ;
+          result : R.Lt (A.1.G C.O) Z.value ((L.act A.1 (L.end n u) v).1 X.value) =
+            PL.subst (DP.Map C.O C.O)
+              (\ m -> R.Lt (A.1.G C.O) Z.value ((A.1.arr C.O C.O m).1 X.value)) _ _ Agree.hat test0 ;
+        } ;
+      } ;
+      rho : L.Field A.1 = \ n u -> Field[n,u].X.value ;
+      ranks : L.Ranks A.1 = (rho,\ n u v -> Field[n,u].Edge[v].result) ;
+    } ;
+  } ;
+  bits (E : S.K.Obj) (Y : DP.LO) (b : M.Branch E Y) : P.Bits = Stream[(E,Y),b].bits ;
+  negative (E : S.K.Obj) (Y : DP.LO) (b : M.Branch E Y) (i : W.N) (no : False (bits E Y b i)) :
+    (u : W.N -> ((G.F i).G Y).car) * ((k : W.N) -> Id W.O3 (((G.F i).G Y).cmp (u (suc k)) (u k)) lt) =
+    (Stream[(E,Y),b].Negative[i,no].seq,Stream[(E,Y),b].Negative[i,no].down) ;
+  positive (E : S.K.Obj) (Y : DP.LO) (b : M.Branch E Y) (i : W.N) (yes : True (bits E Y b i)) :
+    R.History[G.F i].Ranks E = Stream[(E,Y),b].Positive[i,yes].ranks ;
+  -- Only the canonical fillings and their proper-prefix equations remain.
+  module T0 = XiTailStages[l] ;
+  Fill : U l = (n : W.N) -> M.Word n T0.Start.state ;
+  Extend (f : Fill) : U l = (n : W.N) -> M.Prefix n T0.Start.state (f n) (f (suc n)) ;
+  assemble (f : Fill) (e : Extend f) : M.Data =
+    new M.Data[fill := f,extend := e,bits := bits,negative := negative,positive := positive] ;
+  attempt (f : Fill) (e : Extend f) : XiTailReduction[l].Attempt[G.F] = M.attempt (assemble f e) ;
+} ;

@@ -1,0 +1,186 @@
+-- Naturality of the collapse xi along order embeddings h : omega -> omega
+-- (PLAN-XI.md, handoff item 2, first part).
+--   * on terms:  xi (P(Xi P)(h) x) = rn h (xi x)                     (natT)
+--   * on points: Xi P(h) (xiPt x) = xiPt (P(Xi P)(h) x)               (natPt)
+-- Proof: for t = th K c z ys ts good, rn h t is good (gwRn; h is monotone),
+-- iota_{rn h ys} = iota_ys ; h (iotaRn: both list the atoms, nthPAt), and
+-- e_W = e_K ; inc k does not depend on ys (EWY: generator images only read
+-- ts), so P(Xi P)(h) (valTh t) = valTh (rn h t) (arr-comp); then xiSec.
+-- On points: termOf commutes with h (termArr), and points are determined by
+-- their terms (cmpPt + ceq).
+-- Hypotheses on P: PmComp, PmStab, PmNF (as XiCol).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module SFn = StabFin[l] ;
+module LC = LOCat[l] ;
+module LW = LOWF[l] ;
+module PL = Prelude[l] ;
+module T2 = ThetaLO2[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XF = XiFuel[l] ;
+module XGd = XiGood[l] ;
+module XIm = XiImg[l] ;
+module XPm = XiPt[l] ;
+module O = SF.Over[LC.ce] ;
+
+BT (b : W.Bool) : U l = Id W.Bool b true ;
+
+module XiPtNat (PG : T3.DL3 -> T3.DL3) (Pm : (D D' : T3.DL3) -> O.Mor D D' -> O.Mor (PG D) (PG D')) {
+  module XP = XPm.XiPt[PG,Pm] ;
+  module XC = XP.XC ;
+  module XG = XP.XG ;
+  module XI = XP.XI ;
+  module X = XP.X ;
+  module XNm = XP.XNm ;
+  Tm : U l = X.Tm ;
+
+  --------------------------------------------------------------------
+  -- every term is bounded
+  bndUp (n m : W.N) (le : XF.LeN n m) : (t : Tm) -> BT (XNm.bndT n t) -> BT (XNm.bndT m t) = split {
+    at a -> \ h -> XF.ltLeTr a n m h le ;
+    th K c z ys ts | rys rts -> \ h -> rys h ;
+    nl -> \ h -> h ;
+    cs a b | ra rb -> \ h -> W.andB-intro (XNm.bndT m a) (XNm.bndT m b)
+      (ra (W.andB-l (XNm.bndT n a) (XNm.bndT n b) h)) (rb (W.andB-r (XNm.bndT n a) (XNm.bndT n b) h)) } ;
+  bY : Tm -> W.N = split {
+    at n -> suc n ;
+    th K c z ys ts | rys rts -> rys ;
+    nl -> zero ;
+    cs a b | ra rb -> W.plus ra rb } ;
+  bndAll : (t : Tm) -> BT (XNm.bndT (bY t) t) = split {
+    at n -> W.ltN-suc n ;
+    th K c z ys ts | rys rts -> rys ;
+    nl -> refl true ;
+    cs a b | ra rb -> W.andB-intro (XNm.bndT (W.plus (bY a) (bY b)) a) (XNm.bndT (W.plus (bY a) (bY b)) b)
+      (bndUp (bY a) (W.plus (bY a) (bY b)) (XF.leL (bY a) (bY b)) a ra)
+      (bndUp (bY b) (W.plus (bY a) (bY b)) (XF.leR (bY a) (bY b)) b rb) } ;
+  -- the atoms of a relabelled list
+  nthRn (F : W.N -> W.N) : (ys : Tm) (i : W.N) -> BT (XNm.atL ys) -> XF.LtN i (XG.lenT ys) ->
+      Id W.N (X.atomN (X.nthT (X.rn F ys) i)) (F (X.atomN (X.nthT ys i))) = split {
+    at n -> \ i a h -> W.absurdB (Id W.N (X.atomN (X.nthT (X.rn F (at n)) i)) (F (X.atomN (X.nthT (at n) i)))) a ;
+    th K c z ys ts -> \ i a h -> W.absurdB (Id W.N (X.atomN (X.nthT (X.rn F (th K c z ys ts)) i)) (F (X.atomN (X.nthT (th K c z ys ts) i)))) a ;
+    nl -> \ i a h -> XF.ltZeroAbs (Id W.N (X.atomN (X.nthT (X.rn F nl) i)) (F (X.atomN (X.nthT nl i)))) i h ;
+    cs t r | rt rr -> split {
+      zero -> \ a h -> XNm.atRn F t (W.andB-l (XNm.isAt t) (XNm.atL r) a) ;
+      suc i -> \ a h -> rr i (W.andB-r (XNm.isAt t) (XNm.atL r) a) h } } ;
+
+  module Nt (pmC : XC.XJ.PmComp) (pmStab : XC.XJ.PmStab) (pmNF : XC.XN.PmNF) (hm : DP.Map LW.omega LW.omega) {
+    module PT = XP.Pts[pmC,pmStab,pmNF] ;
+    module CL = PT.CL ;
+    module UN = CL.UN ;
+    XW : T3.DL3 = CL.XW ;
+    PW : DP.LO = CL.PW ;
+    WO : DP.LO = PT.WO ;
+    H : W.N -> W.N = hm.1 ;
+    mH (n : W.N) : XGd.MonoB n H = \ a b ha hb -> hm.2 a b ;
+    arrW (x : PW.car) : PW.car = ((PG XW).arr LW.omega LW.omega hm).1 x ;
+
+    ------------------------------------------------------------------
+    -- e_W does not depend on the argument list
+    module EWY (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ts : Tm)
+      (ys : Tm) (k : W.N) (gk : XG.Good (suc k) (th K c z ys ts)) (ys' : Tm) (k' : W.N) (gk' : XG.Good (suc k') (th K c z ys' ts)) {
+      GF (n : W.N) : U l = UN.GoodW (X.nthT ts n) * BT (XG.FS (K.2.1 n) (X.nthT ts n)) ;
+      res : Id (O.Mor (X.Dec K) XW) CL.CK[k,K,c,z,ys,ts,gk].eW CL.CK[k',K,c,z,ys',ts,gk'].eW =
+        SFn.GI[T3.F3,XT.R K,XW].det CL.CK[k,K,c,z,ys,ts,gk].eW CL.CK[k',K,c,z,ys',ts,gk'].eW (\ n hn ->
+          PL.ap (GF n) (XW.G (T3.F3.C.fin (K.2.1 n))).car
+            (\ w -> ((K.2.1 n,(X.nthT ts n,w)),
+              T3.F3.C.comp (T3.F3.C.fin (K.2.1 n)) (T3.F3.C.fin (K.2.1 n)) (T3.F3.C.fin (K.2.1 n)) (T3.F3.C.idm (T3.F3.C.fin (K.2.1 n))) (T3.F3.C.idm (T3.F3.C.fin (K.2.1 n)))))
+            (UN.down k (X.nthT ts n) (gk.2.2.1 n hn).1,(gk.2.2.1 n hn).2)
+            (UN.down k' (X.nthT ts n) (gk'.2.2.1 n hn).1,(gk'.2.2.1 n hn).2)
+            (T2.prodProp (UN.GoodW (X.nthT ts n)) (BT (XG.FS (K.2.1 n) (X.nthT ts n))) (UN.gwP (X.nthT ts n))
+              (W.HB.uip (XG.FS (K.2.1 n) (X.nthT ts n)) true)
+              (UN.down k (X.nthT ts n) (gk.2.2.1 n hn).1,(gk.2.2.1 n hn).2)
+              (UN.down k' (X.nthT ts n) (gk'.2.2.1 n hn).1,(gk'.2.2.1 n hn).2))) ;
+    } ;
+
+    ------------------------------------------------------------------
+    -- P(Xi P)(h) on the value of a collapse
+    module VR (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : UN.GoodW (th K c z ys ts)) {
+      t : Tm = th K c z ys ts ;
+      ys' : Tm = X.rn H ys ;
+      g' : UN.GoodW (th K c z ys' ts) = UN.gwRn (bY ys) H (mH (bY ys)) t (bndAll ys) g ;
+      module IO = XI.Iota[c,ys,g.1] ;
+      module IO' = XI.Iota[c,ys',g'.1] ;
+      atY : BT (XNm.atL ys) = W.andB-l (XNm.atL ys) (W.andB (W.eqN (XG.lenT ys) c) (XGd.incN (X.atomsL ys))) g.1 ;
+      -- iota_{rn h ys} = iota_ys ; h
+      pw (p : (LC.ord c).car) : Id W.N (IO'.iota.1 p) (H (IO.iota.1 p)) =
+        W.trans W.N (IO'.iota.1 p) (X.atomN (X.nthT ys' p.1)) (H (IO.iota.1 p))
+          (XP.nthPAt ys' p.1 (PL.subst W.N (\ q -> CF.Lt p.1 q) c (XIm.MOm.LX.lenL (X.atomsL ys'))
+            (PL.sym W.N (XIm.MOm.LX.lenL (X.atomsL ys')) c IO'.laL) p.2))
+          (W.trans W.N (X.atomN (X.nthT ys' p.1)) (H (X.atomN (X.nthT ys p.1))) (H (IO.iota.1 p))
+            (nthRn H ys p.1 atY (PL.subst W.N (\ q -> XF.LtN p.1 q) c (XG.lenT ys) (PL.sym W.N (XG.lenT ys) c IO.hl) p.2))
+            (W.ap W.N W.N H (X.atomN (X.nthT ys p.1)) (IO.iota.1 p)
+              (W.sym W.N (IO.iota.1 p) (X.atomN (X.nthT ys p.1))
+                (XP.nthPAt ys p.1 (PL.subst W.N (\ q -> CF.Lt p.1 q) c (XIm.MOm.LX.lenL (X.atomsL ys))
+                  (PL.sym W.N (XIm.MOm.LX.lenL (X.atomsL ys)) c IO.laL) p.2))))) ;
+      iotaRn : Id (DP.Map (LC.ord c) LW.omega) (LC.compMap (LC.ord c) LW.omega LW.omega IO.iota hm) IO'.iota =
+        LC.map-eq (LC.ord c) LW.omega (LC.compMap (LC.ord c) LW.omega LW.omega IO.iota hm) IO'.iota
+          (\ p -> W.sym W.N (IO'.iota.1 p) (H (IO.iota.1 p)) (pw p)) ;
+      m : W.N = CL.mOf ys ts ;
+      m' : W.N = CL.mOf ys' ts ;
+      eW : O.Mor (X.Dec K) XW = CL.CK[m,K,c,z,ys,ts,g].eW ;
+      eW' : O.Mor (X.Dec K) XW = CL.CK[m',K,c,z,ys',ts,g'].eW ;
+      y0 : ((PG XW).G (T3.F3.C.fin c)).car = ((Pm (X.Dec K) XW eW).1 c).1 z ;
+      -- THEOREM
+      res : Id PW.car (arrW (CL.valTh K c z ys ts g)) (CL.valTh K c z ys' ts g') =
+        W.trans PW.car (arrW (CL.valTh K c z ys ts g))
+          (((PG XW).arr (T3.F3.C.fin c) LW.omega (LC.compMap (LC.ord c) LW.omega LW.omega IO.iota hm)).1 y0)
+          (CL.valTh K c z ys' ts g')
+          ((PG XW).arr-comp (T3.F3.C.fin c) LW.omega LW.omega IO.iota hm y0)
+          (W.ap2 (DP.Map (LC.ord c) LW.omega) (O.Mor (X.Dec K) XW) PW.car
+            (\ i M -> ((PG XW).arr (T3.F3.C.fin c) LW.omega i).1 (((Pm (X.Dec K) XW M).1 c).1 z))
+            (LC.compMap (LC.ord c) LW.omega LW.omega IO.iota hm) IO'.iota eW eW' iotaRn
+            EWY[K,c,z,ts,ys,m,g,ys',m',g'].res) ;
+    } ;
+
+    ------------------------------------------------------------------
+    -- THEOREM: naturality of xi on terms
+    NT (x : PW.car) (t : Tm) : U l = Id Tm (CL.xi (arrW x)) (X.rn H t) ;
+    natV : (t : Tm) (g : UN.GoodW t) (x : PW.car) -> CL.VW t g x -> NT x t = split {
+      at n -> \ g x v -> CF.efq (NT x (at n)) v ;
+      th K c z ys ts -> \ g x v ->
+        W.trans Tm (CL.xi (arrW x)) (CL.xi (CL.valTh K c z (X.rn H ys) ts VR[K,c,z,ys,ts,g].g')) (th K c z (X.rn H ys) ts)
+          (W.ap PW.car Tm CL.xi (arrW x) (CL.valTh K c z (X.rn H ys) ts VR[K,c,z,ys,ts,g].g')
+            (W.trans PW.car (arrW x) (arrW (CL.valTh K c z ys ts g)) (CL.valTh K c z (X.rn H ys) ts VR[K,c,z,ys,ts,g].g')
+              (W.ap PW.car PW.car arrW x (CL.valTh K c z ys ts g) (W.sym PW.car (CL.valTh K c z ys ts g) x v))
+              VR[K,c,z,ys,ts,g].res))
+          (CL.xiSec K c z (X.rn H ys) ts VR[K,c,z,ys,ts,g].g') ;
+      nl -> \ g x v -> CF.efq (NT x nl) v ;
+      cs a b -> \ g x v -> CF.efq (NT x (cs a b)) v } ;
+    natT (x : PW.car) : Id Tm (CL.xi (arrW x)) (X.rn H (CL.xi x)) = natV (CL.xi x) (CL.xiGood x) x (CL.xiR x).2.2 ;
+
+    ------------------------------------------------------------------
+    -- the term of a moved point
+    arrP (p : PT.PtW) : PT.PtW = (XW.arr LW.omega LW.omega hm).1 p ;
+    termArr (p : PT.PtW) : Id Tm (PT.termOf (arrP p)) (X.rn H (PT.termOf p)) =
+      W.trans Tm (PT.termOf (arrP p)) (X.rn (\ x -> H (XPm.extO p.1.1 p.2 x)) p.1.2.1) (X.rn H (PT.termOf p))
+        (XNm.rnExt p.1.1 (XPm.extO p.1.1 (LC.compMap (LC.ord p.1.1) LW.omega LW.omega p.2 hm)) (\ x -> H (XPm.extO p.1.1 p.2 x))
+          (\ x hx -> W.trans W.N (XPm.extO p.1.1 (LC.compMap (LC.ord p.1.1) LW.omega LW.omega p.2 hm) x) (H (p.2.1 (x,hx)))
+            (H (XPm.extO p.1.1 p.2 x))
+            (XPm.extLt p.1.1 (LC.compMap (LC.ord p.1.1) LW.omega LW.omega p.2 hm) x hx)
+            (W.ap W.N W.N H (p.2.1 (x,hx)) (XPm.extO p.1.1 p.2 x) (W.sym W.N (XPm.extO p.1.1 p.2 x) (p.2.1 (x,hx)) (XPm.extLt p.1.1 p.2 x hx))))
+          p.1.2.1 (XG.fsBnd p.1.1 p.1.2.1 p.1.2.2.2))
+        (W.sym Tm (X.rn H (PT.termOf p)) (X.rn (\ x -> H (XPm.extO p.1.1 p.2 x)) p.1.2.1) (XNm.rnComp H (XPm.extO p.1.1 p.2) p.1.2.1)) ;
+    -- THEOREM: naturality of xi on points
+    natPt (x : PW.car) : Id PT.PtW (arrP (PT.xiPt x)) (PT.xiPt (arrW x)) =
+      WO.ceq (arrP (PT.xiPt x)) (PT.xiPt (arrW x))
+        (W.trans W.O3 (WO.cmp (arrP (PT.xiPt x)) (PT.xiPt (arrW x)))
+          (X.cmp (PT.termOf (arrP (PT.xiPt x))) (PT.termOf (PT.xiPt (arrW x)))) eq
+          (PT.cmpPt (arrP (PT.xiPt x)) (PT.xiPt (arrW x)))
+          (W.trans W.O3 (X.cmp (PT.termOf (arrP (PT.xiPt x))) (PT.termOf (PT.xiPt (arrW x))))
+            (X.cmp (CL.xi (arrW x)) (CL.xi (arrW x))) eq
+            (W.ap2 Tm Tm W.O3 X.cmp (PT.termOf (arrP (PT.xiPt x))) (CL.xi (arrW x)) (PT.termOf (PT.xiPt (arrW x))) (CL.xi (arrW x))
+              (W.trans Tm (PT.termOf (arrP (PT.xiPt x))) (X.rn H (PT.termOf (PT.xiPt x))) (CL.xi (arrW x))
+                (termArr (PT.xiPt x))
+                (W.trans Tm (X.rn H (PT.termOf (PT.xiPt x))) (X.rn H (CL.xi x)) (CL.xi (arrW x))
+                  (W.ap Tm Tm (X.rn H) (PT.termOf (PT.xiPt x)) (CL.xi x) (PT.xiPtTerm x))
+                  (W.sym Tm (CL.xi (arrW x)) (X.rn H (CL.xi x)) (natT x))))
+              (PT.xiPtTerm (arrW x)))
+            (UN.wrf (CL.xi (arrW x)) (CL.xiGood (arrW x))))) ;
+  } ;
+} ;

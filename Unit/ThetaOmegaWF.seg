@@ -1,0 +1,106 @@
+-- Accessibility in the target of an embedding of praedilators.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module LW = LOWF[l] ; module TP = ThetaParam[l] ; module TW = ThetaWF[l] ;
+module Om = ThetaOmega[l] ; module CL = ThetaOmegaColimit[l] ;
+module LC = LOCat[l] ; module O = Om.O ; module PG = PtyxGerm[l] ;
+DL : U l+ = Om.DL ;
+Acc (A : DP.LO) : A.car -> U l = W.Acc[A.car,W.ltO A.car A.cmp].AccP ;
+Good (D E : DL) (f : O.Mor D E) : U l+ =
+  (X : DP.LO) -> LW.WF X -> (t : (D.G X).car) -> Acc (E.G X) (O.Ext[D,E,f].f X t) ;
+
+-- The accessible part Y of F(E)(X) is well-founded even for arbitrary E.
+-- A root labelled by f(z), with arguments in Y, has its semantic value
+-- in the image of f at Y. Accessibility of that value suffices.
+module Lift (D E : DL) (f : O.Mor D E) (X : DP.LO) {
+  B : DL = TP.PXo X D ; C : DL = TP.PXo X E ;
+  module R = ThetaFun[l].TF[B,C,TP.plusR X D E f] ;
+  module A = TW.AccessibleRoot[C] ;
+  Y : DP.LO = A.X ;
+  module Sum = W.SumOrd[X.car,W.ltO X.car X.cmp,(E.G Y).car,W.ltO (E.G Y).car (E.G Y).cmp] ;
+  module PullSum = W.Pull[A.DX.car,W.ltO A.DX.car A.DX.cmp,A.DX.car,Sum.ltS,\ u -> u,TP.monoS X (E.G Y)] ;
+  module Ef = O.Ext[D,E,f] ;
+  module Image (n : W.N) (i : DP.Map (LC.ord n) Y) (z : (D.G (LC.ord n)).car) {
+    t : (D.G Y).car = (D.arr (LC.ord n) Y i).1 z ;
+    y : (E.G Y).car = (E.arr (LC.ord n) Y i).1 ((f.1 n).1 z) ;
+    equal : Id (E.G Y).car (Ef.f Y t) y = PL.trans _ _ _ _
+      (PL.sym _ _ _ (Ef.nat-all (LC.ord n) Y i z))
+      (PL.ap _ _ (E.arr (LC.ord n) Y i).1 _ _ (Ef.fin-eq n z)) ;
+  } ;
+  module With (wx : LW.WF X) (g : (t : (D.G Y).car) -> Acc (E.G Y) (Ef.f Y t)) {
+    root (n : W.N) (i : DP.Map (LC.ord n) Y) : (z : (B.G (LC.ord n)).car) ->
+        A.ADX.AccP ((C.arr (LC.ord n) Y i).1 (R.sz n z)) = split {
+      inl x -> PullSum.pull (inl x) (Sum.accL x (wx x)) ;
+      inr z -> PullSum.pull (inr Image[n,i,z].y) (Sum.accR wx Image[n,i,z].y
+        (PL.subst (E.G Y).car (Acc (E.G Y)) _ _ Image[n,i,z].equal (g Image[n,i,z].t))) } ;
+    module Node (n : W.N) (z : (B.G (LC.ord n)).car) (a : R.Tm)
+      (h : A.NFT (R.rn (th n z a))) (qa : A.SQQ.AllQ (R.rn a)) {
+      module I = A.SQQ.Img[n,R.sz n z,R.rn a,h,qa] ;
+      acc : A.AC.AccP (R.rn (th n z a),h) = A.claim I.img (root n I.iota z) n (R.sz n z) (R.rn a) h qa (refl I.img) ;
+    } ;
+    terms : (t : R.Tm) -> A.MA (R.rn t) = split {
+      th n z a | ih -> \ h -> Node[n,z,a,h,A.getA (R.rn a) ih].acc ;
+      nl -> tt ; cs x a | ix ia -> (ix,ia) } ;
+    image (t : R.TO.Car) : A.AC.AccP (R.arrF t) = A.thA (R.rn t.1) (terms t.1) (R.arrF t).2 ;
+  } ;
+  module M = TP.ThParM[D,E,f] ;
+  module Ext = O.Ext[TP.thPar D,TP.thPar E,M.mor] ;
+  eval (t : R.TO.Car) : Id A.TO.Car (R.arrF t) (Ext.f X t) =
+    Ext.det (\ Y -> (M.atOrder Y).1) M.natural (\ c v -> refl ((M.a c).1 v)) X t ;
+} ;
+
+derivativeGood (D E : DL) (f : O.Mor D E) (g : Good D E f) : Good (TP.thPar D) (TP.thPar E) (TP.thParM D E f) =
+  \ X w t -> PL.subst _ (Acc ((TP.thPar E).G X)) _ _ (Lift[D,E,f,X].eval t)
+    (Lift[D,E,f,X].With[w,g Lift[D,E,f,X].Y Lift[D,E,f,X].A.wfX].image t) ;
+
+-- Map the colimit into its derivative by sending a successor stage by
+-- F(leg n). Only this direction of the shift is needed for accessibility.
+module Limit (D : DL) (j : O.Mor D (TP.thPar D)) {
+  module C = CL.Limit[D,j] ; module T = C.T ;
+  L : DL = T.omega ;
+  target : DL = TP.thPar L ;
+  cone : (n : W.N) -> O.Mor (T.S n) target = split {
+    zero -> O.compS D (TP.thPar D) target j (TP.thParM D L (C.leg zero)) ;
+    suc n -> TP.thParM (T.S n) L (C.leg n) } ;
+  baseCo : (k : W.N) -> Id (O.Mor D target) (O.compS D (T.S k) target (T.fromBase k) (cone k)) (cone zero) = split {
+    zero -> O.id-l D target (cone zero) ;
+    suc k -> PL.trans _ _ _ _
+      (O.assoc D (TP.thPar D) (T.S (suc k)) target j (TP.thParM D (T.S k) (T.fromBase k)) (cone (suc k)))
+      (PL.ap _ _ (O.compS D (TP.thPar D) target j) _ _
+        (T.Fcomp D (T.S k) L (T.fromBase k) (C.leg k) (C.leg zero)
+          (O.mor-eq D L _ _ (C.coherent zero k (PG.leL zero k))))) } ;
+  co : (i k : W.N) (h : PG.LeN i k) ->
+      Id (O.Mor (T.S i) target) (O.compS _ (T.S k) target (T.up i k h) (cone k)) (cone i) = split {
+    zero -> \ k _ -> baseCo k ;
+    suc i -> split {
+      zero -> \ h -> W.ltN-zero-abs _ i h ;
+      suc k -> \ h -> T.Fcomp (T.S i) (T.S k) L (T.up i k h) (C.leg k) (C.leg i)
+        (O.mor-eq (T.S i) L _ _ (C.coherent i k h)) } } ;
+  module Shift = C.Universal[target,cone,\ i k h c x ->
+    PL.ap (O.Mor (T.S i) target) _ (\ m -> ((m.1 c).1 x)) _ _ (co i k h)] ;
+  u : O.Mor L target = Shift.mediator ;
+  module Ev = O.Ext[L,target,u] ;
+  factor (n : W.N) (X : DP.LO) (t : ((T.S n).G X).car) :
+      Id (target.G X).car (Ev.f X (O.Ext[T.S n,L,C.leg n].f X t)) (O.Ext[T.S n,target,cone n].f X t) =
+    PL.trans _ _ _ _ (PL.sym _ _ _ (XiStabP[l].ExtComp[T.S n,L,target,C.leg n,u].eq X t))
+      (XiStabP[l].extPath (T.S n) target _ _ (O.mor-eq (T.S n) target _ _ (Shift.factor n)) X t) ;
+  pull (X : DP.LO) (v : (L.G X).car) (a : Acc (target.G X) (Ev.f X v)) : Acc (L.G X) v =
+    W.Pull[(L.G X).car,W.ltO (L.G X).car (L.G X).cmp,(target.G X).car,W.ltO (target.G X).car (target.G X).cmp,
+      Ev.f X,\ s t h -> PL.trans W.Bool _ _ _ (PL.ap W.O3 W.Bool W.isLt _ _ ((Ev.map X).2 s t)) h].pull v a ;
+  liftStage (n : W.N) (g : Good (T.S n) L (C.leg n)) : Good (T.S (suc n)) L (C.leg (suc n)) =
+    \ X w t -> pull X (O.Ext[T.S (suc n),L,C.leg (suc n)].f X t)
+      (PL.subst _ (Acc (target.G X)) _ _ (PL.sym _ _ _ (factor (suc n) X t))
+        (derivativeGood (T.S n) L (C.leg n) g X w t)) ;
+  legEval (n : W.N) (X : DP.LO) (t : ((T.S n).G X).car) :
+      Id (L.G X).car (T.incAt X n t) (O.Ext[T.S n,L,C.leg n].f X t) =
+    O.Ext[T.S n,L,C.leg n].det (\ A -> T.incAt A n)
+      (\ A B k x -> T.Move[A,B,k].M.fm-cl (n,x)) (\ c x -> refl (T.incAt (LC.ord c) n x)) X t ;
+  module FromBase (base : Good D L (C.leg zero)) {
+    stages : (n : W.N) -> Good (T.S n) L (C.leg n) = split {
+      zero -> base ; suc n | ih -> liftStage n ih } ;
+    dil : LW.IsDil L = \ X w -> T.Fiber[X].U0.ind (Acc (L.G X))
+      (TW.AccProp[(L.G X).car,W.ltO (L.G X).car (L.G X).cmp].accProp)
+      (\ r -> PL.subst _ (Acc (L.G X)) _ _ (PL.sym _ _ _ (legEval r.1 X r.2)) (stages r.1 X w r.2)) ;
+  } ;
+} ;

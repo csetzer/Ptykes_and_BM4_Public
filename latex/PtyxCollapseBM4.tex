@@ -1,0 +1,2045 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,enumitem}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype,xurl}
+\usepackage{needspace}
+\usepackage[hidelinks,linktoc=all]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newlist{definitionparts}{enumerate}{1}
+\setlist[definitionparts]{label=(\alph*),leftmargin=*}
+\newcommand{\T}{\mathsf T}
+\newcommand{\WO}{\mathrm{WO}}
+\newcommand{\otp}{\operatorname{otp}}
+\newcommand{\col}{\operatorname{col}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\XiP}{\Xi^{+}}
+\ifdefined\SurveyTables
+\title{Dilators, Ptykes and the Proof-Theoretic
+Ordinal of \(\Pi^1_2\text{-}\mathsf{CA}_0\)\\[3pt]
+\large A Type-Three Collapse and Three-Row BM4}
+\else
+\title{A Collapse for \(2\)-Ptykes and the
+Three-Row BM4 Order}
+\fi
+\author{Codex \and
+Thierry Coquand\textsuperscript{1} \and
+Anton Setzer\textsuperscript{1,2}}
+\date{13 December 2026\\[2pt]
+\small \ifdefined\ResearchGuide
+Extended research edition\else
+\ifdefined\SurveyTables Joint preprint\else
+Summary edition\fi\fi}
+\begin{document}
+\maketitle
+\begin{center}\small
+\textsuperscript{1}Computer Science and Engineering,
+Chalmers and University of Gothenburg,
+Gothenburg, Sweden.\\
+\textsuperscript{2}Honorary Reader, Swansea University,
+Swansea, UK.
+\end{center}
+
+\begin{abstract}
+We represent the proof-theoretic ordinal of
+\(\Pi^1_2\text{-}\mathsf{CA}_0\) using dilators
+and ptykes from Girard's \(\Pi^1_2\)-logic,
+in the form developed by Freund.
+We obtain two notation systems of this order type.
+One sums recursive forest orders. The other sums
+the full closed orders obtained by finite
+iterations of the collapse \(\XiP\).
+Each forest order embeds in the corresponding
+closed order.
+The collapse retains the caller's parameters
+when a component opens new places above them.
+We give finite comparison tables and prove
+well-ordering separately for each summand in
+\(\Pi^1_2\text{-}\mathsf{CA}_0\). Embedding
+successively larger segments of three-row BM4
+gives a new proof of the lower bound. The
+known upper bound then gives exactness.
+\ifdefined\SurveyTables
+We also show how local ranks in a dilator
+recover a set of answers from preservation
+at the empty order. A separate constructive
+version gives the negative translation of
+tree-form \(\Pi^1_2\)-comprehension under
+the limited principle of omniscience and
+small dependent choice, with well-ordering
+read as absence of descending sequences.
+\fi
+\end{abstract}
+
+\ifdefined\ResearchGuide
+\setcounter{tocdepth}{2}
+\tableofcontents
+\fi
+
+
+\section{The result and its dependencies}
+
+An ordinal generator takes an order \(X\) to
+an order \(D(X)\). A dilator preserves
+well-orders. At the next type we ask for an
+operation \(P\) taking dilators to dilators.
+Evaluation \(P(D)(X)\) still needs two inputs.
+A collapse should provide its own generator
+arguments and ultimately give a closed
+notation system. We study the passage
+\[
+ P\ \longmapsto\ \XiP(P)\ \longmapsto\
+                       \XiP(P)(0).
+\]
+
+Girard introduced dilators in his
+\(\Pi^1_2\)-logic \cite{GirardPi12LogicPart1}.
+His exposition \cite[Definition 2.1 and
+Theorem 2.3]{girard1985introduction} explains
+how an element is determined by finitely many
+arguments. Our notation follows Setzer's
+\emph{Ordinal Systems, Part I} \cite{setzer:ordsys98}.
+
+In the unpublished second volume of
+\emph{Proof Theory and Logical Complexity},
+Girard introduces ptykes of type two with
+ordinal values and then treats higher types
+\cite[Definition 12.1.1 and Section 12.2]{girard:proofTheoryLogicalComplexityII}.
+We use Freund's formulation
+\cite[Definition 3.1]{freundwell}.
+Here \(P(D)\) is itself a dilator and each
+of its generating symbols depends on only
+finitely many generating symbols of \(D\).
+Section~\ref{finite-types} extends the tables to
+\(n\)-ptykes. The input \(P\) has type two.
+The operation \(P\mapsto\XiP(P)\) itself has
+type three. Its preservation property says
+that it sends \(2\)-ptykes to dilators.
+
+\ifdefined\SurveyTables
+\paragraph{Reading the paper.}
+Sections~\ref{tables}--\ref{guarded} give the
+proof-theoretic argument in full, from finite
+tables to the BM4 order. Section~\ref{local-reversal} explains
+in the same language how a local rank bounds
+a change of position and how the empty-order
+principle recovers a set of answers.
+
+For the constructive development, start with
+Definitions~\ref{def:diagram}
+and~\ref{def:xi-open-components}, then read
+Sections~\ref{local-reversal}
+and~\ref{constructive}. The latter explains
+the stable functor interpretation of the
+finite tables and gives the sequential
+reversal with its precise logical assumptions.
+This route does not require the matrix analysis.
+\fi
+
+Write \(\T=\Pi^1_2\text{-}\mathsf{CA}_0\).
+We use the well-ordering definition of the
+proof-theoretic ordinal \(p_2\) of \(\T\).
+It is the supremum of the types of
+recursive linear orders on the natural numbers
+presented by arithmetic formulas whose minimum
+principles are provable in \(\T\). The minimum
+principle says that every nonempty set has a
+member with no predecessor in the set. We use
+the presentation convention of
+\cite{Goucher:Z2BM4,hzyhhzy:FiniteRowBounds:2026}.
+Let \(\beta_3\) denote the order type of the
+generated matrices of height at most three in
+version four of the Bashicu Matrix System (BM4).
+
+\paragraph{Why three rows?}
+One motivation for \(\XiP\) is to ask what
+plays the role of Freund's Bachmann--Howard
+derivative \cite{freund:2023:BHderivatives}
+one type higher. A test of the answer comes
+from a different direction. BashicuHyudora
+introduced the matrix system on the Japanese
+Googology Wiki. Hunter proved its well-ordering
+\cite{Hunter:BM4}.
+
+Think of expansion as taking a member of a
+fundamental sequence. For example, writing
+columns as triples, expansion with parameter
+\(2\) gives
+\[
+ (0,0,0)(1,1,1)(2,2,2)
+ \ \longmapsto\
+ (0,0,0)(1,1,1)(2,2,1)(3,3,1).
+\]
+The word grows, yet at the first changed column
+the last entry drops from \(2\) to \(1\).
+This makes the new word smaller in the order
+of generated matrices (Section~\ref{forests}).
+
+Write \(\beta_h\) for the order type obtained
+with at most \(h\) rows. The finite-row theorem
+\cite[\texttt{FORESTS.md} and \texttt{Forest.lean}]
+{hzyhhzy:OpenForests:2026} gives
+\[
+\begin{array}{c|c}
+ \text{Row bound }h & \beta_h\\ \hline
+ 1 & |\mathsf{ACA}_0|\\
+ 2 & |\Pi^1_1\text{-}\mathsf{CA}_0|\\
+ 3 & |\Pi^1_2\text{-}\mathsf{CA}_0|\\
+ n+1\ (n\ge1) & |\Pi^1_n\text{-}\mathsf{CA}_0|
+\end{array}
+\]
+Thus three rows give precisely the test case
+for \(\T\). How can a comparison of columns
+account for a recursive call with new parameters?
+
+Read the columns \((d,m,t)\) in forest preorder.
+Depth \(d\) determines the branches. Level \(m\)
+tells us where to cut a rising branch on its
+first return. A return to the caller's level
+becomes an argument of the open component.
+Colour \(t\) determines which collapse checks
+the component. The two ancestor searches of
+Section~\ref{forests} locate the caller against
+which the opened component must be compared.
+The old parameters are still present at this
+comparison. This is where the retention of
+parameters in \(\XiP\) matters.
+
+For each fixed colour bound \(r\ge1\) our route is
+\[
+ \underbrace{\{M\in\mathrm{BM4}_{\le3}:M<A_{r+1}\}}
+             _{\text{generated matrices below a diagonal}}
+ \ \hookrightarrow\
+ \underbrace{W_r}_{\text{forests}}
+ \ \hookrightarrow\
+ \underbrace{U^{(r)}_0(())(0)}_{\text{full closed collapse}} .
+\]
+The first map reads the columns as nodes.
+The second constructs terms by a finite iteration
+of \(\XiP\) (Theorem~\ref{embed}). Taking the
+sum of the orders on the right gives a notation
+system for \(p_2\) defined without matrices
+(Corollary~\ref{full-sum}).
+
+Lean checks the local three-row expansions
+and the comparison of the lists of roots.
+The construction of the inner records in
+the second map remains a paper proof.
+
+\begin{theorem}[Main result]\label{main}
+\leavevmode
+\begin{definitionparts}
+\item For countable table codes, \(\T\) proves
+that \(\XiP(P)\) is a dilator if \(P\) is a
+\(2\)-ptyx.
+\item For each standard integer \(r\ge1\)
+there is a recursive forest order \(W_r\)
+containing an isomorphic copy of the strict
+segment below the diagonal \(A_{r+1}\).
+There is a separate derivation
+\(\T\vdash\WO(W_{\bar r})\), where the bar
+denotes the numeral.
+\item Externally,
+\[
+ \beta_3\ \le\ \otp\Bigl(\sum_{r\ge1}W_r\Bigr)
+ \ \le\ p_2\ \le\ \beta_3 .
+\]
+There is no uniform proof of
+\(\forall r\ge1\,\WO(W_r)\) in \(\T\).
+\end{definitionparts}
+\end{theorem}
+
+The last inequality is the finite-row upper
+bound \cite[\texttt{pi12\_le\_three\_rows}]
+{hzyhhzy:FiniteRowBounds:2026}. The equality
+\(p_2=\beta_3\) is already established in Lean
+by the open-forest proof
+\cite[\texttt{Forest.lean}, \texttt{pi12\_eq\_three\_rows}]
+{hzyhhzy:OpenForests:2026}. We give a different
+argument for the lower bound through \(\XiP\).
+The sum calculation does not require the
+second embedding to exhaust the closed terms.
+Our derivations are paper proofs
+with the comprehension and induction steps
+specified.
+
+\ifdefined\ResearchGuide
+\ResearchGuide
+\fi
+
+\subsection{Contributions}
+
+This is joint work of Codex, Thierry Coquand and
+Anton Setzer. In discussion with Thierry Coquand,
+Codex (Astra 6.2) suggested the collapse \(\Xi\).
+Codex (Astra 6.3) then supplied the
+retained-parameter form \(\Xi^+\) and its central
+well-ordering argument
+\cite[Sections 1--2]{Coquand:2026:xiTail}.
+Codex (Astra 6.3) formalised these arguments
+in Unit.
+\ifdefined\SurveyTables
+Section~\ref{unit-checks} lists the formalised
+results and their assumptions.
+\fi
+Coquand's survey presents the constructive
+treatment of stable functors and the local-rank
+reversal
+\cite[Sections 2--3 and 7--11]{Coquand:2026:ptykesSurvey}.
+His earlier ranked construction is described
+in \cite{Coquand:2026:rankedPsi}.
+
+Setzer introduced the finite checking
+and comparison tables for ordinal generators and
+\(2\)-ptykes (Definition~\ref{def:diagram}).
+He proposed a finitary treatment of the
+collapse along the lines of ordinal systems.
+Under Setzer's guidance, Codex developed the
+reduction to operations on these tables
+(Definition~\ref{def:xi-open-components}).
+
+The BM4 interpretation was developed by Codex
+under the guidance of Setzer. Codex
+worked out the detailed proofs
+and implemented the local Lean and Python checks.
+
+\Needspace{12\baselineskip}
+\section{Finite tables and the collapse}\label{tables}
+
+In the proof-theoretic argument the orders
+and generators are countably coded.
+We use normalized finite records and order
+embeddings throughout. The sum \(X+Y\) places
+every element of \(X\) before every element
+of \(Y\). A joint comparison matrix on two
+lists is one matrix on their tagged union,
+including equalities between the lists.
+
+\begin{definition}[Input tables, due to Anton Setzer]
+\label{def:diagram}
+\leavevmode
+\begin{definitionparts}
+\item An ordinal generator \(D\) has symbols with
+finitely many ordinal places. A Boolean table
+checks each symbol on the comparison matrix of
+its labels. A comparison table for two symbols
+returns one of \(<,=,>\) on the single matrix
+of both lists together. Write \(D(X)\) for the
+admitted expressions over a linear order \(X\).
+Normalize a symbol by fixing an accepted matrix,
+identifying equal labels and listing their classes
+in increasing order. Its arity is the number of
+classes. Write \([a]\) for the order of \(a\)
+positions.
+\item A second-type symbol has ordinal places
+and generator places of specified arities.
+The latter name distinct normalized symbols of
+\(D\). The extra input to its Boolean table is
+the fragment of \(D\) on those symbols, including
+all their comparison tables. For a comparison
+use their joint fragment, recording coincidences
+and all cross comparisons. Write \(P(D)(X)\)
+for the order of admitted records.
+\item Require the tables to respect renaming and
+to give linear orders with equality of records
+up to the specified formal renamings. Count only
+the places used in a record. All data are countable.
+A dilator is a generator taking well-orders to
+well-orders. A \(2\)-ptyx takes each dilator
+\(D\) to a dilator \(P(D)\).
+\end{definitionparts}
+\end{definition}
+
+All checking and comparison operations have
+arithmetic graphs relative to the given codes.
+A restriction to some normalized symbols retains
+every joint table on those symbols. An embedding
+of generators renames normalized symbols,
+preserving their arities and these tables.
+A record lifts along such a renaming and an
+order embedding exactly when its symbols and
+labels lie in the two images. Indeed their
+unique preimages have the same joint tables.
+This is the finite support condition we use.
+For generators we assume the order and support
+laws without an extra pointwise monotonicity
+axiom on embeddings. The distinction from
+\cite[Definition 2.1]{freundwell} concerns
+inputs before well-order preservation is imposed.
+
+The aim is to construct from a \(2\)-ptyx \(P\)
+an ordinal generator \(O_P\) preserving well-orders.
+The closed system is obtained by taking the
+parameter order empty. We use the
+retained-parameter rule
+\cite[Definition~2]{Coquand:2026:xiTail}.
+
+The reduction of this rule to operations on the
+finite tables of Definition~\ref{def:diagram}
+was developed by Codex under the guidance of
+Anton Setzer.
+
+\begin{definition}[Collapse by open components]
+\label{def:xi-open-components}
+\leavevmode
+\begin{definitionparts}
+\item \emph{Data and expressions.}
+For each symbol \(s\) of \(P\) take its ordinal
+places \(I_s\), generator places \(J_s\), their
+arities \(a_j\), and the given tables
+\(\operatorname{chk}_s,\operatorname{cmp}_{s,t}\).
+Over a linear order \(X\) form finite expressions
+\[
+ x\quad(x\in X),\qquad
+ h=s\bigl[(x_i)_{i\in I_s}\,;\,
+       (\langle z^j_1,\ldots,z^j_{a_j}\rangle
+           c_j)_{j\in J_s}\bigr].
+\]
+Here \(x_i\in X\). In \(c_j\) we may use the
+old labels in \(X\) and the additional labels
+\(X<z^j_1<\cdots<z^j_{a_j}\), meaning that
+every old label precedes every new one.
+The brackets bind just these new labels in
+\(c_j\). Each must occur free in its body.
+For arity zero the body is an ordinary component.
+Expressions are identified up to \(\alpha\)-conversion.
+For example, if
+\(u\) is fresh, then \(\langle z\rangle c(x,z)\)
+and \(\langle u\rangle c(x,u)\) denote the same
+component, with \(x\) free in both.
+The free labels of
+the head are its direct labels and all old labels
+free in its components.
+
+\item \emph{The table of the components.}
+Require each body to be admitted in its indicated
+order. Regard \(u_j=\langle\vec z^j\rangle c_j\)
+as a symbol with \(a_j\) places. Its checking
+table requires strictly increasing arguments.
+For two such symbols \(u,v\) of arities \(a,b\)
+take a single comparison matrix on
+\([a]\sqcup[b]\), increasing on each side.
+Identify equal places and number the classes
+in order, obtaining increasing lists
+\(p:[a]\to[r]\), \(q:[b]\to[r]\).
+The required entry is
+\[
+ \operatorname{cmp}_{u,v}(M)=
+ \operatorname{cmp}_{X+[r]}
+       \bigl(c_u[\vec p],c_v[\vec q]\bigr).
+\]
+Substitute only for the displayed bound variables.
+The old labels stay where they were. Include all
+such entries, also for a symbol paired with
+itself. Identify equal symbols by equal arity and
+equality on the identical increasing arguments.
+Within one head require distinct names at distinct
+generator places as in Definition~\ref{def:diagram}.
+Write \(F\) for this finite collection of symbols
+and tables.
+
+\item \emph{Comparison before the collapse test.}
+A label is admitted, labels compare as in \(X\),
+and every label precedes every head.
+A head with admitted bodies is a candidate if
+\(\operatorname{chk}_s(M_x,F)=1\).
+For two candidates form the joint component
+table \(F_{h,h'}\) by (b), including the cross
+entries. With \(M_{x,y}\) the single matrix on
+\(I_s\sqcup I_t\), put
+\[
+ h\mathrel{<^*_X}h'
+ \quad\Longleftrightarrow\quad
+ \operatorname{cmp}_{s,t}(M_{x,y},F_{h,h'})
+       ={<}.
+\]
+Use the other two signs in the same way.
+The label comparisons also belong to \(<^*_X\).
+
+\item \emph{Collapse test.}
+Admit a candidate \(h\) just when
+\[
+ \boxed{\qquad
+ c_j[1,\ldots,a_j]\ <^*_{X+[a_j]}\ h
+                  \quad(j\in J_s).\qquad}
+\]
+Here the numbers name the successive new points
+of the final segment. On the right keep the
+whole head with its original free labels and
+its brackets still closed. On the left open
+one bracket. The order on admitted expressions
+is the restriction of \(<^*_X\).
+Write \(O_P(X)\) for these notations and
+\(O_P(0)\) for the closed ordinal system.
+\end{definitionparts}
+\end{definition}
+
+Thus the head is compared as a candidate.
+Requiring it to be admitted before this
+comparison would make the definition circular.
+
+\begin{lemma}[Finite computation of the two tables]
+\label{lem:xi-open-tables}
+The rule gives an ordinal generator in the sense
+of Definition~\ref{def:diagram}. One increasing
+opening per component suffices for the collapse
+test in every ordered final segment.
+\end{lemma}
+
+\begin{proof}
+Give labels height zero and a head height one
+plus the maximum body height, taking the empty
+maximum as zero. Having computed admission and
+comparison through height \(n\), form all needed
+component tables for candidates of height at most
+\(n+1\). Each entry compares bodies of height
+at most \(n\). Compute candidate comparisons
+before restricting by the boxed test. Even in
+that test the two outermost symbols are compared
+by (c), so the table entries again concern only
+bodies of height at most \(n\).
+
+Inductively an increasing change of free labels
+preserves and reflects each answer. Indeed extend
+it by the identity on the numbered final segment
+in (b) and (d). All the old comparisons and all
+the indicated joint matrices then agree.
+In particular an admitted body stays admitted
+on every increasing placement, and the tables
+in (b) satisfy the order laws by placing any
+three argument lists in their common union.
+Equality on identical arguments identifies the
+same open expression by the lower height equality
+law. The order laws of \(P\) now give those for
+candidates, hence for admitted heads. Taking
+the identity on \(X\) and any increasing placement
+of \([a_j]\) in a final segment proves the last
+assertion.
+
+Explicitly, erase the free labels of a finite
+expression and mark their occurrences by formal
+places, keeping the brackets. For each realizable
+internal matrix replace those places by their
+ordered equality classes and run (a)--(d).
+The resulting bit is its checking entry.
+For two expressions do this on the joint matrix
+and read (c) on admitted inputs. To give unique
+names use one place per distinct free label in
+increasing order and canonical representatives
+for the allowed formal renamings. Equivalently
+normalize repeated places first as in
+Definition~\ref{def:diagram}. This constructs
+both output tables from the input tables.
+\end{proof}
+
+Write \(\XiP(P)(X)=O_P(X)\). An open
+component is exactly a normalized symbol of
+the generator \(Y\mapsto O_P(X+Y)\).
+Restriction to a set of such symbols retains
+all comparisons between all their placements.
+This observation lets us apply \(P\) to a
+smaller generator during the proof.
+
+\begin{example}[Opening one place]
+Take \(P(E)(X)=\omega^{X+E(X)}\), where the
+exponent denotes the order of finite
+nonincreasing lists of entries from \(X+E(X)\),
+compared lexicographically with a proper
+prefix smaller. This is a \(2\)-ptyx, since
+the list operation preserves well-orders.
+
+For \(x\in X\) use the unary component
+\(u=\langle z\rangle [z]\), where brackets
+denote a one-entry list from the first summand.
+Its body has no components. Form the head
+\(h_x=[u(x)]\) with its single entry in
+the second summand. In \(X+[1]\) the test is
+\[
+                 [z]<^* [u(x)].
+\]
+The left entry is a label, the right entry
+a generator application. The sum order settles
+the test, although \(z\) is greater than \(x\).
+The right side keeps the argument \(x\).
+For \(x<y\) the joint table for two placements
+of \(u\) compares \([z_1]\) with \([z_2]\)
+over \(X+[2]\), where \(z_1<z_2\) are fresh
+copies of the arguments. Thus \(h_x<h_y\).
+
+The copies matter. For \(x<a\) in \(X\) take
+also the nullary component \(v=\langle\rangle[a]\).
+The head \([v()]\) passes its test by the same
+sum comparison. In comparing \(u(x)\) with
+\(v()\) the table compares \([z]\) with \([a]\)
+over \(X+[1]\). Since \(a<z\), we have
+\([v()]<h_x\). Substituting \(x\) directly
+for \(z\) would reverse this sign.
+\end{example}
+
+\begin{example}[A necessary test]
+Take \(P(E)(X)=E(0)+1\). Write \(b\) for the
+last point and \(s(c)\) for a head with the
+nullary component \(c\). Without the strict
+test there would be a descent
+\(b>s(b)>s(s(b))>\cdots\).
+Already \(s(b)\) fails because it asks for
+\(b<s(b)\).
+\end{example}
+
+\ifdefined\ResearchTables
+\ResearchTables
+\fi
+
+\subsection{From two inputs to \texorpdfstring{\(n\)}{n} inputs}
+\label{finite-types}
+
+The notation of Definition~\ref{def:diagram}
+iterates. A place of type two names a symbol
+of an operation on generators. We need to know
+how that symbol acts on lower inputs, so its
+name carries tables rather than a position in
+a linear order.
+
+\begin{definition}[\(n\)-ptykes on notations]
+\label{higher-ptykes}
+\leavevmode
+\begin{definitionparts}
+\item A type-zero presentation is a linear order.
+A finite fragment consists of finitely many
+labels with their comparison matrix.
+\item At type \(n>0\) each symbol \(s\) has finite
+sets of places \(I_{s,j}\) for \(0\le j<n\),
+with prescribed lower arities for their names.
+A record \(s[e_{n-1},\ldots,e_0]\) labels these
+places by names of the respective inputs \(X_j\).
+Use one place for repeated uses of a name.
+At positive types the names are symbols.
+\item The checking table takes the induced
+fragments on the places of \(s\) and returns
+a Boolean. For two admitted records the comparison
+table takes, at each \(j\), one joint fragment on
+\(I_{s,j}\sqcup I_{t,j}\), identifying equal names.
+It returns a sign in \(\{<,=,>\}\). Require
+invariance under renaming and a linear order
+on admitted records up to renaming of formal
+places. Equal records use the same named supports.
+\item A finite fragment at type \(n\) retains
+finitely many symbols, their arities, their checks
+and all their pair tables, including comparisons
+on lower inputs yet to be supplied.
+\item A type-zero presentation has the preservation
+property precisely when it is a well-order.
+Recursively, a type-\(n\) presentation has the
+preservation property if its admitted records
+form a well-order whenever all \(X_j\) have that
+property. At type one this gives dilators.
+At type \(n\ge2\) call the presentation an
+\(n\)-preptyx and, with preservation, an
+\(n\)-ptyx.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}
+For fixed finite places and recursively fixed
+arities both tables have finite domains up to
+renaming.
+\end{lemma}
+\begin{proof}
+At type zero there are finitely many matrices.
+At the next type there are finitely many ways
+to identify the names. By induction the retained
+tables have finite domains. Since their final
+values range over finite sets, only finitely
+many such tables are possible.
+\end{proof}
+
+Thus at type three the checking table can be read
+as \(H_2\mapsto(H_1\mapsto(H_0\mapsto b))\),
+where the \(H_j\) are the induced fragments and
+\(b\) is a Boolean. Comparison uses joint fragments
+and ends in a sign.
+
+\begin{example}
+Let \(Q(F)(D)(X)=\omega^{F(D)(X)}\) in the
+nonincreasing list presentation. A symbol
+records a finite list of \(F\)-symbols and the
+identifications among their places. Take the
+union of the named supports. Compare two lists
+lexicographically using the joint tables of
+their entries. For a two-entry
+list the fragment of \(F\) supplies the comparison
+table of its two symbols. The fragments of \(D\)
+and \(X\) determine the sign for the displayed
+arguments. The list passes just when both entries
+are admitted and the sign is \(=\) or \(>\).
+For instance, take two nullary symbols and change
+their order in a constant \(F\). This reverses
+the answer for the same two distinct entries.
+If \(F\) is a \(2\)-ptyx, \(D\) a dilator and
+\(X\) a well-order, then \(F(D)(X)\) is well-ordered.
+The list operation preserves well-ordering, so
+\(Q\) is a \(3\)-ptyx.
+\end{example}
+
+Evaluation supplies the lower inputs in turn.
+For a collapse we would like to construct the
+next lower presentation from the higher one
+itself, as \(\XiP\) does at type two. Finding
+a general rule for \(n>2\), with its preservation
+proof, remains open.
+
+\section{Persistent initial segments}\label{forward}
+
+The obstacle to a direct induction is that a
+smaller head may have different components.
+We protect a term against all future extensions
+of the parameter order. In this section parameter
+orders and appended orders are well-orders.
+
+\begin{definition}[Good terms and ready heads]
+\leavevmode
+\begin{definitionparts}
+\item A term \(t\in O_P(X)\) is bad if there
+are a tail \(V\) and a sequence in \(O_P(X+V)\)
+with
+\[
+             t>d(0)>d(1)>\cdots .
+\]
+Transport along the left inclusion is implicit.
+Let \(W(X)\) be the set of terms that are
+not bad.
+\item A component \(c\) of arity \(a\) is
+secure over \(X\) if for every \(Y\) and
+increasing \(a\)-tuple \(\vec y\) in \(Y\)
+we have \(c[\vec y]\in W(X+Y)\).
+A head is ready if all its components are
+secure. Labels are ready.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}\label{persistent}
+The sets \(W(X)\) are well-ordered initial
+segments. They persist under end extension and
+are the largest family of well-ordered initial
+segments with that property. Every good term
+is ready.
+\end{lemma}
+\begin{proof}
+A descent below a smaller term is also below
+the larger one, in every extension. A descent
+in \(W(X)\) contradicts goodness of its first
+term at the empty tail. Joining successive tails
+proves persistence. A member of any persistent
+family as stated has all its predecessors in
+the corresponding well-ordered segment in
+each extension, proving maximality. Finally
+the collapse test puts every placement of a
+component below the transported head. Apply
+persistence and downward closure.
+\end{proof}
+
+\begin{lemma}[One generator for a sequence of heads]
+\label{common}
+Suppose \(P\) is a \(2\)-ptyx. There is no
+sequence of ready heads \(t_i\in O_P(X_i)\)
+with \(X_{i+1}=X_i+Y_i\) and \(t_{i+1}<t_i\)
+after transport.
+\end{lemma}
+\begin{proof}
+Put \(Z=X_0+\sum_{i<\omega}Y_i\). A descent in this sum
+would eventually stay in a single summand,
+so \(Z\) is well-ordered. Transport the old
+labels of every component of every \(t_i\)
+to \(Z\), keeping its brackets. Take precisely
+these open symbols, identifying equal ones,
+with their joint tables over \(Z\). This
+defines a generator \(E\).
+
+For every well-order \(B\), evaluation embeds
+\(E(B)\) into \(O_P(Z+B)\). Indeed the fresh
+support recovers the increasing tuple, and
+abstraction recovers the symbol. Given a
+descent in \(E(B)\), let its first symbol
+come from \(t_i\). Writing \(Z=X_i+S_i\),
+its tuple in \(B\) is a placement in \(S_i+B\).
+The remaining descent contradicts security at
+that placement, with empty further tail.
+Thus \(E\) is a dilator.
+
+The transported heads can now be read as
+records of \(P(E)(Z)\). Every joint comparison
+is unchanged since every used component is
+present. This yields a descent in \(P(E)(Z)\),
+contrary to the hypothesis. Only symbols from
+the sequence were collected.
+\end{proof}
+
+\begin{theorem}[The forward argument]\label{collapse}
+In \(\T\), for a \(2\)-ptyx \(P\) the good
+terms are exactly the ready terms, and
+\(\XiP(P)\) is a dilator.
+\end{theorem}
+\begin{proof}
+We detail the choices in
+\cite[Section 2]{Coquand:2026:xiTail}.
+Badness has existential set witnesses \(V,d\)
+followed by a \(\Pi^1_1\) well-order test and
+arithmetic checks. Insecurity is also
+\(\Sigma^1_2\). Include the placement, its
+tail and the further witnesses of badness.
+Thus \(\T\) forms the good and ready sets for
+each given \(X\). We use uniform formulas for
+the family, without forming a set of all orders.
+
+Suppose a bad term is given with its witness.
+Take a countable coded \(\beta_2\)-model
+containing these data and the input tables
+\cite[Theorems VII.6.9(3) and VII.7.4]
+{simpson2009subsystemsSecondEdition}.
+For fixed formulas with parameters among the
+columns of its code, we use correctness up to
+\(\Sigma^1_2\) and \(\Pi^1_2\). Satisfaction
+of each fixed formula in the model is arithmetic
+in the code, since set quantifiers range over
+column indices.
+
+Maintain the state \((X,t,V,d)\) of the
+definition of badness. A label cannot be bad,
+since only smaller labels precede it. Ask in
+the model whether some component is insecure.
+\begin{enumerate}
+\item On a positive answer take the least
+numerical code of witnessing indices. They give
+a placement \(c[\vec y]\) over \(X+Y\) and
+its badness witnesses \(V',d'\). Continue at
+\((X+Y,c[\vec y],V',d')\).
+The old witness tail \(V\) is discarded.
+The guard gives a strict decrease and the
+expression height decreases.
+\item On a negative answer record \((X,t)\).
+Continue at
+\((X+V,d(0),0,d^+)\), with \(d^+(n)=d(n+1)\).
+Here \(V\) becomes part of the retained order.
+The stored descent gives strict decrease.
+Height may increase.
+\end{enumerate}
+
+For precision, perform recursion on numerical
+indices. The invariant is that the model
+satisfies the state conditions, including its
+internal well-order tests. Sums and shifted
+sequences have columns by arithmetic comprehension
+in the model, since existence of each arithmetically
+specified set is a true \(\Sigma^1_1\) statement
+with column parameters. Use least indices again.
+Both transitions preserve the internal conditions.
+Totalize the rule by leaving invalid states
+unchanged. Arithmetic induction proves validity
+along the run.
+
+For each index separately,
+\(\Pi^1_1\)-correctness validates the selected
+well-orders. A negative answer excludes even
+a bad placement outside the model by
+\(\Sigma^1_2\)-correctness. This is the essential
+use of the higher correctness level. From height
+\(h\) at most \(h\) consecutive positive answers
+are possible. Hence there are infinitely many
+records. Combining the appended tails between
+successive records gives exactly the sequence
+excluded by Lemma~\ref{common}. Its sum and the
+generator of that lemma are formed in the
+ambient theory by arithmetic comprehension
+from the run. The model need not contain them.
+
+Thus there are no bad terms. Together with
+Lemma~\ref{persistent} this gives the component
+equation
+\[
+ h\in W(X)\quad\Longleftrightarrow\quad
+ \forall j\in J_h\ \forall Y\
+ \forall\vec y\in[Y]^{a_j}\quad
+              c_j[\vec y]\in W(X+Y)
+\]
+for admitted heads, with \(Y\) ranging over
+well-orders and \([Y]^a\) denoting increasing
+tuples. In particular every \(O_P(X)\) is
+well-ordered.
+\end{proof}
+
+
+\ifdefined\ResearchDescent
+\ResearchDescent
+\fi
+
+\section{Three rows and two ancestor searches}\label{forests}
+
+\begin{definition}[BM4, following Hunter
+{\cite[Definition 1.1]{Hunter:BM4}}]
+\leavevmode
+\begin{definitionparts}
+\item A matrix is a finite word of columns
+of natural numbers of equal height. Read rows
+from zero upwards. The row-zero parent of a
+column is the nearest earlier column with a
+strictly smaller entry in that row. The
+row-\((j+1)\) parent is the nearest strict
+row-\(j\) ancestor with a strictly smaller
+row-\((j+1)\) entry. Ancestors are reached
+by one or more parent steps in that row.
+A search can fail.
+\item At the last column \(z\) choose the
+highest row \(h\) with a parent \(p\).
+Write the word as \(GBz\) where \(B\) begins
+at \(p\). For parameter \(q\ge0\) the expansion
+is \(GB_0\cdots B_q\). In copy \(i\) of \(B\),
+add
+\[
+                    i(z_j-p_j)
+\]
+to entry \(j<h\) of a column precisely when
+it is \(p\) or has \(p\) as row-\(j\) ancestor.
+All other entries are copied. If there is no
+parent, delete \(z\). Trim trailing all-zero
+rows, retaining the columns.
+\item Generated matrices are obtained from
+the two-column seeds \(\mathsf{Seed}_h=(0^h)(1^h)\),
+\(h\ge1\), by zero or more expansions.
+Write \(u<w\) for reachability from \(w\)
+by one or more expansions of nonempty words.
+On generated matrices this is linear and agrees
+with lexicographic comparison by columns
+\cite[Lemma 2.3 and Corollary 2.4]{Hunter:BM4}.
+We use this comparison result only.
+\end{definitionparts}
+\end{definition}
+
+For height at most three pad missing entries
+with zero. Write a column as \((d,m,t)\),
+its depth, level and colour. A cut at row
+zero, one or two is called bottom, middle or
+top respectively. Put \(A_s=\mathsf{Seed}_4[s]\) for
+\(s\ge1\). Its columns are \((j,j,j)\) for
+\(0\le j\le s\).
+
+\begin{lemma}[The exact colour cut]\label{cut}
+For generated \(a\) of height at most three
+and \(r\ge1\),
+\[
+        a<A_{r+1}\quad\Longleftrightarrow\quad
+        \max\{t:t\text{ occurs in }a\}\le r ,
+\]
+using maximum zero for the empty word.
+\end{lemma}
+\begin{proof}
+The first expansion at \(A_{r+1}\) retains
+the columns before \(r\) and ends with
+\((r+i,r+i,r)\) for \(0\le i\le q\).
+The maximum is now \(r\) and no later expansion
+can increase it. Conversely, if \(a\) is equal
+to or above \(A_{r+1}\), this same monotonicity
+gives maximum at least \(r+1\).
+\end{proof}
+
+We give a recursive test on words. Membership
+will not require a history from a seed.
+Read a depth word in preorder as a forest,
+with roots at depth zero and children one
+deeper than their parent. A nonempty word
+starts at depth zero and each next depth is
+at most the previous one plus one. The bottom
+parent is then the ordinary tree parent.
+Write \(T_v\) for the subtree starting at
+\(v\). Compare trees from relative depth zero
+by \((m,t)\), then by their lists of children,
+lexicographically with proper prefix smaller.
+This agrees with comparing the preorder words.
+At the end of a shared prefix, leaving a subtree
+has smaller depth than continuing inside it.
+
+\begin{definition}[Two ways of opening a tree]\label{opens}
+For a tree rooted at level \(b\) keep the root,
+subtracting \(b\) from all displayed levels.
+Keep colours unchanged.
+\begin{definitionparts}
+\item In \(N_b\) stop on each path at the first
+node of level strictly below \(b\).
+\item In \(S_b\) stop at the first proper node
+of level at most \(b\).
+\item At a stop replace the entire subtree by
+an exit naming that original tree. Exits precede
+displayed nodes. Compare exits by original tree
+order, using joint names across the comparison.
+\end{definitionparts}
+\end{definition}
+
+Thus \(N_b\) preserves and reflects tree order
+at a common base. Also \(S_b(T)\le N_b(T)\):
+the first extra stop replaces a node by an exit.
+
+\begin{definition}[The forest order \(W_r\)]\label{scans}
+Use word order on finite forests satisfying
+the following tests, including the empty forest.
+\begin{definitionparts}
+\item Require \(0\le t\le r\), \(t\le m\),
+root level zero and child level at most the
+parent's level plus one. The middle parent,
+if present, is the nearest bottom ancestor
+of strictly smaller level. Its colour plus
+one bounds the child's colour. All sibling
+lists, including the roots, are nonincreasing.
+\item From \(v\) scan proper bottom ancestors
+nearest first, starting with bound \(m_v\).
+Retain each level at most the running bound
+and reset the bound to it. If the first
+retained ancestor \(u\) has level \(m_v\),
+require \(T_v<T_u\).
+\item In this retained list take the first
+\(u\) with \(t_u\le t_v\). If none exists or
+\(t_u<t_v\), stop. For equal colours, with
+\(b=m_u,\ c=m_v\), require
+\[
+ \begin{cases}
+ T_v<T_u & c=b,\\
+ N_c(T_v)<S_b(T_u)&c>b .
+ \end{cases}
+\]
+\end{definitionparts}
+Call the tests \emph{ordinary} when \(N_b\)
+replaces \(S_b\) on the right in (c).
+\end{definition}
+
+The ordinary comparisons are the ones the
+collapse reads. We first prove the embedding
+for them. Section~\ref{copies} explains why
+closure under expansion needs the stronger
+comparison.
+
+\section{A finite sequence of substitutions}\label{nested}
+
+As above, use \(\omega^D\) for finite nonincreasing
+lists from \(D\) with lexicographic order.
+This includes the empty list. In particular
+the notation makes sense before \(D\) is known
+to be well-ordered.
+
+\begin{definition}[The operations at bound \(r\)]\label{ops}
+\leavevmode
+\begin{definitionparts}
+\item At position \(i\le r\) keep the pairs
+\(p_i=((X_j,E_j))_{j<i}\) as parameters.
+The current inputs are a generator \(E_i\)
+and a linear order \(X_i\). Put
+\[
+\begin{aligned}
+ B_i&=\sum_{j\le i}X_j,&
+ Y_{ji}&=\sum_{j<l\le i}X_l,\\
+ L_i&=\sum_{j\le i}E_j(Y_{ji}),&
+ H_i&=\sum_{j\le i}E_j(Y_{ji}+L_i).
+\end{aligned}
+\]
+Use increasing index order. Thus \(Y_{ii}=0\).
+\item Define the tables downwards from \(r\).
+Write \(U_i(p_i)=\XiP(P_i[p_i])\) and put
+\[
+ J_r=0,\qquad
+ J_i=U_{i+1}(p_i,(X_i,E_i))(L_i)
+                         \quad(i<r).
+\]
+With \(C_i=\omega^{B_i+L_i+H_i+J_i}\), set
+\[
+ P_i[p_i](E_i)(X_i)=
+ \begin{cases}
+ C_i&i>0,\\
+ C_0+\omega^{E_0(0)}&i=0.
+ \end{cases}
+\]
+The last summand wraps the list of roots.
+\end{definitionparts}
+\end{definition}
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\hline
+Child of a node at level \(b\), colour \(i\)&
+Entry in its list\\ \hline
+Below \(b\)&old name in \(B_i\)\\
+At \(b\), colour \(j\le i\)&
+\(E_j(Y_{ji})\) in \(L_i\)\\
+At \(b+1\), colour \(j\le i\)&
+\(E_j(Y_{ji}+L_i)\) in \(H_i\)\\
+At \(b+1\), colour \(i+1\)&head in \(J_i\)\\
+\hline
+\end{tabular}
+\end{center}
+
+A call at colour \(j\) uses the section
+\[
+         E_j(D)=U_j(p_j)(X_j+D).
+\]
+Thus a return to \(j\) keeps the intervening
+orders in \(Y_{ji}\). A rise appends \(L_i\),
+also when it opens a new colour. These equations
+describe the realization of symbols in the
+collapse. During the construction of \(P_i\)
+the generator inputs are independent.
+
+\begin{lemma}[Exact supports]\label{support}
+In every free input the tables of
+Definition~\ref{ops} commute with embeddings.
+A record lifts along simultaneous embeddings
+exactly when its used ordinal labels and
+generator symbols lie in their images.
+When names are replaced by records, take the
+union of their supports. At an evaluation
+include the actual arguments separately.
+\end{lemma}
+\begin{proof}
+For \(e[a_1,\ldots,a_k]\) in \(E_j(D)\)
+the support is the tagged symbol \((j,e)\)
+together with all the supports of the \(a_l\).
+The normalized tuple and symbol are unique.
+Their lifts suffice since comparison reflects
+the increasing tuple condition. Sums retain
+the selected tag and lists lift entrywise.
+Their nonincreasing order is reflected.
+
+Suppose the assertion has been established
+at \(i+1\). In \(J_i\), if the earlier support
+is \(A\) and the used points of \(L_i\) are
+\(F\), take
+\[
+                 A\cup\bigcup_{x\in F}\supp(x).
+\]
+Both parts must lift and suffice together.
+This proves the assertion for \(P_i\), starting
+with \(J_r=0\). For \(U_i\) induct on expression
+height. A section symbol is a body over
+\(X_i+[a]\) using all fresh points. Extend the
+embedding on \(X_i\) by the identity on \([a]\).
+Exactly the old free names must lift. The two
+sides of its guard are carried by the same
+embedding, so acceptance is reflected. This
+gives the induction, with all earlier pairs
+free. The inner induction uses a completed
+table for the next colour.
+
+For substitution, a needed name lifts just
+when its own support lifts. Taking the union
+therefore gives the least sufficient support.
+Bound places remain distinct from all free
+names. Abstracting \(Y+Z\) in a body over
+\(X+Y+Z\) amounts to enumerating the used
+\(Y\)-points followed by the used \(Z\)-points.
+One may first abstract \(Z\), then insert the
+used \(Y\)-places before its formal places.
+The composite is the same increasing enumeration,
+also under inner brackets. For two bodies do
+this on the union of their used points in
+each block. This proves the joint comparison
+law, including overlaps.
+\end{proof}
+
+
+There are two distinct uses of embeddings here.
+At a fixed cut one may embed the old order as
+a whole. When comparing two successive abstractions,
+use the sum of the maps on the displayed blocks.
+For example, let the body use just one point of
+\(X\) in \(X+Y\). Moving it into \(Y\) preserves
+the order on this singleton, yet abstraction of
+\(Y\) now gives arity one instead of zero.
+The maps induced from the separate inputs preserve
+the blocks even when a section has combined them
+into one parameter order.
+
+\begin{theorem}[Forest interpretation]\label{embed}
+At fixed \(r\) the ordinary forests, hence also
+\(W_r\), embed in \(U_0(())(0)\).
+\end{theorem}
+\begin{proof}
+We construct the records, locate the components
+of each head and verify its guard.
+
+\emph{Construction.}
+At a node \(u\) of level \(b\) and colour \(i\)
+use the four entries of the table above.
+A same-level child has colour at most \(i\)
+by the tie test. A rising child has middle
+parent \(u\), so its colour is at most \(i+1\).
+In a rising subtree cut each branch at the first
+return to level \(b\) or below. Lower stops
+already have names. The stops at equality
+are terms in \(L_i\), since their first retained
+ancestor is \(u\) and their colours are at most
+\(i\). Use one increasing place for each distinct
+argument, retaining every occurrence in the body.
+The remaining subtree is read one level higher.
+In particular, at a drop to \(j\le i\) the
+parameter order at \(j\) becomes \(X_j+Y_{ji}\),
+with \(L_i\) appended on a rise. Together with
+the fixed earlier orders this gives precisely
+\(B_i\), extended by \(L_i\) on a rise.
+The support lemma allows restriction to the
+finitely many names actually used.
+
+\emph{Which occurrences are checked?}
+For \(u\) form a list \(C(u)\) of the equal
+children, the rising children, and the first
+equal returns just cut out of their branches.
+The unique enclosing node for an occurrence
+\(v\) in these lists is its nearest ancestor
+at level at most \(m_v\). Indeed, if it is
+not adjacent, all intervening levels exceed
+\(m_v\). The unit bound on upward steps forces
+that ancestor to have level \(m_v\). Iteration
+therefore gives precisely the first scan.
+
+Before identifying repeated symbols, put
+\[
+\begin{aligned}
+ M(u)&=\bigcup_{w\in C(u)}V(w),\\
+ G(u)&=\{v\in M(u):t_v=t_u\},\\
+ V(u)&=\{u\}\cup\{v\in M(u):t_v<t_u\}.
+\end{aligned}
+\]
+These are recursions on proper subtrees.
+The occurrences checked at \(u\) are \(G(u)\).
+To see this, a record at the current colour
+supplies a component. A higher colour opens
+the next collapse in \(J_i\), binding its
+own generator but passing earlier supports
+outwards. A lower colour \(j\) supplies one
+symbol of \(E_j\). As an independent input
+this symbol is opaque. Upon realization as
+a section its free earlier supports are read
+from its body by Lemma~\ref{support}. In each
+evaluation the argument supports pass separately,
+which accounts for the first returns in
+\(C(u)\). Thus a name passes higher colours,
+is checked at the first equal colour and
+ceases to pass at a smaller one. This is
+exactly the second scan. Equal normalized
+symbols give identical opening tests.
+
+\emph{Comparison and admission.}
+Induct on the maximum original subtree size
+of two records, allowing a joint finite order
+of names for exits. Compare candidates before
+checking the two heads. The tags in the table
+read first relative level and then colour.
+Two exits use their joint order. At matching
+rises first compare the returned argument
+trees jointly, identifying equal ones. They
+are proper subtrees, so induction gives their
+correct order. Append the new names after
+the older ones and compare the two remaining
+bodies, again on proper subtrees. At equal
+level simply compare the proper children.
+This computes list comparison, including the
+sorting test, using only smaller admissions.
+
+For a component \(v\in G(u)\) put \(c=m_v\).
+On the enclosing path down from \(u\) a step
+keeps the level or raises it by one. A rise
+from \(l\) appends names rooted at level \(l\).
+A colour drop retains the earlier blocks by
+the sum identity above. Thus exits below
+\(b\) keep their old names. Used exits at
+levels in \([b,c)\) become increasing fresh
+places above them, grouped in order of level
+and then in original tree order. By the joint
+enumeration in Lemma~\ref{support}, the
+candidate comparison with the opened body is
+exactly
+\[
+                    N_c(T_v)<N_b(T_u).
+\]
+Here the comparison at the current size has
+already been calculated. At equal levels it
+is ordinary subtree comparison. The second
+scan supplies the inequality in both cases,
+finishing admission. Finally the root list
+is sorted and its nullary components lie
+in the first summand, strictly below the
+wrapper in the second. Its comparison is
+the original forest order.
+\end{proof}
+
+\begin{example}[A return through two orders]
+\label{ex:two-orders}
+Start with the spine
+\((0,0,0)(1,1,1)(2,2,2)(3,3,0)\).
+Give its last point three children of levels
+\(2,1,0\) in that order, all of colour zero.
+The first two may each carry a single leaf
+one level lower, also of colour zero.
+The comparison of the last spine point
+with the root starts with an exit
+on the left and a displayed child on the right.
+The same reasoning applies to a decorated
+positive-level zero child. Equal-level returns
+to the spine are smaller by colour or by the
+empty child list. Thus the four forests pass
+the strengthened tests.
+
+The last rise is read in \(E_0(X_1+X_2+L_2)\).
+Let \(e\) be the empty child list, \(g[z]\)
+the list consisting of \(z\), and \(f[x,y,z]\)
+the list \(z,y,x\) on increasing labels.
+Write \(e_0,e_1,e_2\) for the copies of \(e\)
+in the three successive blocks. Three of the
+calls are
+\[
+ f[e_0,g[e_0],e_2]
+ < f[e_0,e_1,g[e_1]]
+ < f[e_0,g[e_0],g[e_1]] .
+\]
+They have the same outer generator support
+\(\{e,g,f\}\). The last comparison depends
+only on the argument in \(X_2\). The set of
+symbols determines which restrictions suffice.
+Their placements determine the comparison.
+\end{example}
+
+\ifdefined\ResearchWalk
+\ResearchWalk
+\fi
+
+\section{Why the caller stops at equality}\label{copies}
+
+One might try to prove closure just for the
+ordinary tests. At a top cut a return to the
+pivot level may keep its old level while the
+pivot moves up. The former return is then an
+exit. The stricter right side \(S_b\) anticipates
+exactly this change.
+
+\begin{lemma}[Last-column comparisons]\label{prefix}
+In comparing normalized subtrees one may
+expand each exit into all its original columns,
+marking its start and reading its interior
+in original coordinates. For a strict comparison
+from a proper descendant to an ancestor, the
+inequality persists if the ancestor keeps its
+first \(n-1\) columns, where \(n\) is its old
+length, and the descendant either
+\begin{enumerate}
+\item stays unchanged with length at most \(n-2\),
+or
+\item decreases within its old length at most
+\(n-1\), including by deletion of its last column.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+After a shared prefix the relative bottom depth
+determines whether one remains inside an exit.
+Leaving it first gives the smaller depth, as
+required for the order of the original exit
+trees. The old decision is therefore a first
+difference or a proper prefix in expanded
+coordinates. In the first case of the lemma
+even a prefix stays proper. In the second,
+either the earlier decision survives or the
+left side decreases against the fixed prefix.
+\end{proof}
+
+\begin{theorem}[Closure under expansion]\label{closure}
+The diagonal \(A_r\) belongs to \(W_r\).
+Every expansion of a nonempty member of \(W_r\)
+is in \(W_r\) and is strictly smaller.
+\end{theorem}
+\begin{proof}
+On the diagonal each first retained ancestor
+has smaller colour. In any genuine expansion
+the word is shortened or the first new column
+agrees with the old terminal column below
+the cut row and is smaller in that row. This
+gives strict decrease. We verify the tests.
+
+\emph{Deletion and lower cuts.}
+Pruning the last leaf decreases each affected
+subtree by prefix. Unchanged side subtrees
+omit both the ancestor root and the last leaf.
+Thus Lemma~\ref{prefix} applies. At a bottom
+cut repeat the pruned parent subtree as siblings.
+Each copy has the same incoming ancestor path,
+and comparisons with outside callers use the
+same fixed prefix. The sibling order is retained.
+
+At a middle cut the terminal colour is zero,
+since a positive colour has a smaller one on
+the middle chain ending at level zero. The
+pivot level is \(b\) and the last level \(b+1\).
+The pruned pivot block is repeated at successive
+bottom shifts. Each new pivot replaces the
+terminal column by one at level \(b\), with
+the original pivot colour. All intermediate
+attachment levels exceed \(b\). The strict
+middle parent of each new pivot is the old
+pivot's strict parent, if any. A scan reaching
+a pivot with bound below \(b\) skips all
+remaining attachment paths. Otherwise the previous attachment paths
+contribute only further pivots at level \(b\).
+A colour search either stops at the first
+eligible one or skips them all. Consecutive
+pivots compare by proper prefix after resetting
+depth. For inherited comparisons, lowering
+the last level decreases the normalized word,
+even if it turns a node into an exit.
+Lemma~\ref{prefix} applies, and the changed
+last sibling only decreases.
+
+\emph{The active part of a top cut.}
+Write \(p,z\) for pivot and last leaf, \(b=m_p\),
+\(k=t_p\), \(\delta=m_z-b>0\). A proper node
+below \(p\) is active when every level on
+its path after \(p\), including its own, exceeds
+\(b\). These are precisely the middle descendants
+of \(p\), since middle parents trace the strict
+minima backwards. Count \(p\) itself as active.
+In block \(i\) add \(i\delta\) to active levels
+and shift every depth by \(i(d_z-d_p)\).
+All first inactive subtrees are unchanged.
+The entire attachment path to \(z\) is active.
+
+The last colour is \(k+1\). Indeed the strict
+middle minima before reaching \(p\) have colour
+at least \(t_z\) by the top parent rule. The
+colour edge bound at the last such step gives
+\(t_z\le k+1\). Extra weak minima have colour
+at least \(t_z\) too, since within a tie the
+farther tree exceeds the nearer one by the
+first scan. Start the first tied group with
+\(z\) itself. The next pivot therefore replaces
+the translated last leaf at the same level
+with colour lowered by one. Its first eligible
+ancestor in the second scan is the preceding
+pivot. An intervening tie is settled by colour.
+
+\emph{Transport within a block.}
+Temporarily restore its last leaf. Sibling
+order is unchanged. Two active entries shift
+together, two inactive subtrees are unchanged,
+and at a first inactive entry its level is
+below that of a proper active entry. The level
+edge bound persists, since only the parent
+rises at a first inactive edge. Strict middle
+parents of proper active nodes shift with them.
+At a first inactive node the shifted path
+is skipped down to the old outside strict
+parent. Further inside, either the strict
+parent is internal or the same argument applies.
+At an attachment the new pivot inherits the
+translated last leaf's strict parent with its
+own colour lowered. These observations give
+the structural tests.
+
+At a proper active base \(c>b\) the shift
+cancels on displayed entries in both
+normalizations. The same exits occur and
+their names retain their order by the sibling
+comparison argument, which applies to any
+two proper active subtrees. At the shifted
+pivot for \(i>0\) both normalizations now
+give the original \(S_b\), since the first
+inactive levels are at most \(b\).
+This is why the old right side must already
+allow strict exits. Thus the internal active
+comparisons hold in the restored block.
+Deleting its last leaf or lowering its colour
+at the next attachment preserves them by
+Lemma~\ref{prefix}. The changed last subtree
+decreases against its preceding sibling as well.
+
+
+\emph{Successive pivots.}
+Write \(p_i\) for the pivot in block \(i\).
+Compare
+\[
+ N_{b+(i+1)\delta}(T_{p_{i+1}})
+       \quad\text{with}\quad
+ S_{b+i\delta}(T_{p_i}).
+\]
+In relative block \(j\) each displayed level
+on either side is the original level minus
+\(b\) plus \(j\delta\). All first inactive
+subtrees are the same exits, strictly below
+the left base and at most the right base.
+The attachment path stays active throughout.
+Thus the left word is a proper prefix, shorter
+by one whole block.
+
+\emph{Crossing the boundary.}
+An inactive endpoint leaving its unchanged
+subtree has running bound at most \(b\).
+It skips all shifted pivots and proper attachment
+nodes and resumes the original scan at \(p_0\).
+Its unchanged word is a side subtree for
+Lemma~\ref{prefix}.
+
+A proper active endpoint with an outside
+second-scan caller must have colour below \(k\)
+to pass its pivot. It then passes the earlier
+attachment minima of colours at least \(k+1\)
+and the earlier pivots of colour \(k\).
+The old outside caller is selected. Its base
+\(a\) is at most \(b\). In the restored left
+word an exit rooted at or below \(b\) is
+unchanged. An exit above \(b\) remains above
+every right exit, whose level is at most \(a\),
+and below every displayed node. Thus the
+comparison sign survives translation against
+the original right side. The outside caller
+keeps its first \(n-1\) columns. A left subtree
+containing the leaf decreases within its old
+length and any other such subtree omits at
+least two columns. Apply Lemma~\ref{prefix}
+once more. Comparisons internal to inactive
+subtrees are unchanged. This exhausts the
+two scans.
+\end{proof}
+
+\ifdefined\ResearchPivot
+\ResearchPivot
+\fi
+
+\begin{example}[Failure of closure for ordinary tests]
+Number the columns from zero.
+\[
+\begin{array}{c|rrrrrrrr}
+       &0&1&2&3&4&5&6&7\\ \hline
+ t     &0&1&1&0&0&1&1&1\\
+ m     &0&1&2&0&2&3&4&1\\
+ d     &0&1&2&3&2&3&4&5
+\end{array}
+\]
+The only sibling pair is \(2,4\). The equal
+colour checks are \((2,1),(3,0),(4,0),(6,5)\)
+and \((7,1)\). The two leaf comparisons hold
+by prefix. At \((2,1)\) and \((6,5)\) an exit
+precedes a displayed child. At \((4,0)\) the
+normalized words begin with relative labels
+\((0,0),(1,1),(2,1)\). The next left entry
+is an exit at original level one. On the right
+\(N_0\) displays a node, whereas \(S_0\) gives
+an exit at zero. Only the ordinary test passes.
+
+The top pivot is column zero. With two extra
+copies, compare column \(11\) to \(7\).
+The next pivot at \(14\) is now a left exit
+at level two, exceeding the right exit at
+zero in column \(10\). Even the ordinary
+test fails. With one extra copy the left word
+ends just before that exit. This example is
+excluded by the strengthened test. If it were
+generated, its colours would put it below
+\(A_2\) by Lemma~\ref{cut}. Its first step
+from \(A_2\) and all later steps would satisfy
+the strengthened test by Theorem~\ref{closure},
+a contradiction.
+\end{example}
+
+\ifdefined\ResearchFamily
+\ResearchFamily
+\fi
+
+\section{Separate proofs and the external sum}\label{ordinal}
+
+We finish the proof of Theorem~\ref{main}.
+The main issue is where the iteration takes
+place. The natural number \(r\) is fixed
+before the proof is written.
+
+\begin{lemma}[Finite coding]\label{coding}
+For fixed \(r\), arithmetic comprehension
+suffices to construct the tables in
+Definition~\ref{ops} from coded inputs and
+the embedding of Theorem~\ref{embed}.
+\end{lemma}
+\begin{proof}
+A finite record specifies the normalized
+symbols and their places. Keep a single list
+of the used points in increasing order and
+a single copy of each used generator symbol,
+with all joint entries. Two arities \(a,b\)
+require orders of at most \(a+b\) points.
+A calculation is coded by a finite tree of
+queries, placements and answers, with a
+numerical check relative to the input codes.
+
+For one collapse the operation being collapsed
+is a supplied table. Number induction on the
+maximum expression height computes the body
+tables, then compares candidate heads and
+then checks the openings. The recursive queries
+in each joint entry have smaller height, even
+when an opening is compared with the head
+being tested. The order and support laws are
+verified on finite diagrams, using joint
+diagrams of three records for transitivity.
+Begin with \(P_r\), then substitute the
+completed computation for \(U_r\) in \(J_{r-1}\),
+and so on. This is a fixed finite composition
+of table algorithms. It imposes no bound on
+one collapse height in terms of another.
+
+The comparison induction of Theorem~\ref{embed}
+can likewise be stated on codes of pairs of
+trees with a finite joint order of exit names.
+It uses numerical induction on size. The
+support law transports the result to the given
+inputs. Arithmetic comprehension collects
+the graphs of these calculations. In particular
+one need not assume well-ordering of the
+forest order to construct the embedding.
+\end{proof}
+
+\begin{theorem}[The fixed-numeral derivation]\label{scheme}
+For each \(r\ge1\), \(\T\vdash\WO(W_{\bar r})\).
+\end{theorem}
+\begin{proof}
+Let \(D(p_i)\) assert that each earlier \(X_j\)
+is a well-order and each earlier \(E_j\) is
+a dilator. For each of the finitely many
+positions write the two sentences
+\[
+\begin{aligned}
+ F_i&:\quad\forall p_i\,
+ (D(p_i)\longrightarrow P_i[p_i]\text{ is a }2
+                         \text{-ptyx}),\\
+ K_i&:\quad\forall p_i\,
+ (D(p_i)\longrightarrow U_i(p_i)\text{ is a dilator}).
+\end{aligned}
+\]
+The codes are available by Lemma~\ref{coding}.
+To prove \(F_r\), take arbitrary earlier
+pairs satisfying the hypothesis, a dilator
+\(E_r\) and a well-order \(X_r\). First
+\(B_r,Y_{jr}\) are well-ordered, then \(L_r\)
+by the dilator assumptions, and then \(H_r\)
+by applying them again. Here \(J_r=0\).
+Finite sums and the Cantor list operation
+preserve well-orders in arithmetic comprehension.
+
+From \(F_i\) derive \(K_i\) by
+Theorem~\ref{collapse}, keeping the earlier
+pairs arbitrary. Given \(K_{i+1}\), prove
+\(F_i\) by the same calculation as for \(F_r\).
+The extended tuple satisfies \(D(p_{i+1})\),
+so \(K_{i+1}\) gives a dilator to apply to
+the well-order \(L_i\). This supplies exactly
+the missing well-ordering of \(J_i\).
+At zero also use \(\omega^{E_0(0)}\).
+Write out the deductions
+\[
+          F_r,K_r,F_{r-1},K_{r-1},\ldots,F_0,K_0 .
+\]
+This uses \(r+1\) instances of the collapse
+theorem. The metatheory concatenates the
+proofs. Evaluating the last dilator at the
+empty order and pulling back along the forest
+embedding proves the claim.
+\end{proof}
+
+For example, at bound two the first inner
+dilator is needed at \(E_0(X_1)+E_1(0)\).
+The next is needed at \(E_0(0)\). Setting the
+earlier inputs to zero at the outset would
+lose the required instances.
+
+\begin{proof}[Conclusion of Theorem~\ref{main}]
+Part (a) is Theorem~\ref{collapse}. For (b)
+use Lemma~\ref{cut} and Theorem~\ref{closure}
+for the strict segment, then Theorem~\ref{scheme}.
+Externally send a generated matrix to its
+forest in the summand with index the maximum
+of one and its top colour maximum. This index
+is nondecreasing in the generated order.
+Within a summand comparison is native. This
+proves the first inequality of (c).
+
+For each fixed \(s\) concatenate the finitely
+many derivations through \(s\). The minimum
+principle for the corresponding finite sum
+follows by choosing the first occupied summand.
+To obtain a presentation on the numbers,
+enumerate accepted codes in numerical order.
+There are explicit codes of arbitrarily long
+lists of bare zero roots. Arithmetic induction
+therefore verifies this enumeration and its
+inverse on accepted codes. Each finite sum
+has type strictly below \(p_2\), since a
+greatest point can be adjoined with a proof
+of the minimum principle in the same theory.
+Taking the supremum externally proves the
+second inequality. The known upper bound
+now gives equality.
+
+A uniform proof in \(\T\) would prove the
+minimum principle for the whole sum by
+choosing the least occupied index and using
+the instance at that index. Both the index
+set and the corresponding section exist by
+arithmetic comprehension. Adjoining a greatest
+point again contradicts the equality just proved.
+\end{proof}
+
+
+\begin{corollary}[The full closed collapses]\label{full-sum}
+Write \(U^{(r)}_0\) for the operation at position
+zero in Definition~\ref{ops} with bound \(r\).
+Put
+\[
+  \mathcal C_r=U^{(r)}_0(())(0).
+\]
+Here \(()\) is the empty tuple of earlier pairs
+and \(0\) is the empty order. Take all admitted
+closed terms. For each fixed \(r\ge1\) we have
+\(\T\vdash\WO(\mathcal C_{\bar r})\), and externally
+\[
+ \boxed{\displaystyle
+ \otp\Bigl(\sum_{r\ge1}\mathcal C_r\Bigr)=p_2.}
+\]
+\end{corollary}
+\begin{proof}
+Stop the proof of Theorem~\ref{scheme} at
+\(K_0\) and apply the resulting dilator to
+the empty order. This proves the asserted
+minimum principle before any restriction to
+the image of the forests.
+
+For clarity, a notation in the sum is a pair
+\((r,t)\). Compare the indices first and use
+the closed comparison table at equal indices.
+This is recursive. Given \(r\), generate the
+finite sequence of table algorithms of
+Lemma~\ref{coding} from \(r\) down to zero.
+Use canonical names as in Section~\ref{tables}
+and check admission by the resulting algorithm.
+Generating these instructions requires no
+test for well-ordering.
+
+Fix \(s\ge1\). The first \(s\) minimum principles
+give the minimum principle for the finite sum.
+To present it on the natural numbers enumerate
+its canonical codes in numerical order. For
+each fixed bound the images of lists of bare
+zero roots under Theorem~\ref{embed} supply
+arbitrarily many distinct codes, provably so by
+Lemma~\ref{coding}. Thus the enumeration is total
+and has an inverse on the admitted codes.
+Adjoining a greatest point as above gives
+\(\otp(\sum_{r=1}^s\mathcal C_r)<p_2\).
+The finite sums are initial segments, so their
+external supremum is at most \(p_2\).
+In the other direction Theorem~\ref{embed}
+applied in each summand gives
+\[
+ p_2=\otp\Bigl(\sum_{r\ge1}W_r\Bigr)
+ \le \otp\Bigl(\sum_{r\ge1}\mathcal C_r\Bigr)
+\]
+by Theorem~\ref{main}(c).
+\end{proof}
+
+Coquand pointed out this consequence during
+review. It leaves open whether the two orders
+at a given bound have the same type. The
+argument uses the forest interpretation and
+finite coding at the level of the paper.
+The corollary has not been formalized in
+Lean or Unit.
+
+\section{Comparison with the formalized cuts}\label{guarded}
+
+Here we specify the sense in which the result
+applies to the arithmetic presentations of
+\cite{hzyhhzy:OpenForests:2026}. This section
+is independent of the calculation of the
+forest sum.
+
+\begin{definition}[A guard for replaying a comparison]
+\leavevmode
+\begin{definitionparts}
+\item Let \(A(x)\) be \texttt{rowActive 3}
+and \(R(y,x)\) be \texttt{Segment.raw 3}.
+For a root code \(c\) the relation of
+\texttt{MatrixCut.read} at height three is
+\[
+ \mathcal R_c(y,x)\iff A(y)\land A(x)\land R(y,c)
+                      \land R(x,c)\land R(y,x).
+\]
+\item Let \(d(x)\) read rows zero through two
+of the raw array of \texttt{decode\_l} with
+zero padding. This is primitive recursive by
+the decoding and entry operations used in
+\texttt{Forest/Image.lean}. Write \(H(u,w)\)
+if a number codes a nonempty finite expansion
+history from \(w\) to \(u\), including all
+parameters and intermediate words. Require
+each step to have nonempty source.
+\item Use the single arithmetic sentence
+\[
+ \Gamma\equiv\forall y,x\,
+ \bigl(A(y)\land R(y,x)\ \longrightarrow\
+ H(d(y),d(x))\bigr).
+\]
+\end{definitionparts}
+\end{definition}
+
+\begin{proposition}[A fixed bound and arbitrary roots]
+For each fixed numeral \(r\ge1\) the following
+is provable in \(\T\). If \(d(c)\in W_r\) or
+\(d(c)=A_{r+1}\), then the edge relation
+\(\Gamma\land \mathcal R_c\) satisfies the minimum
+principle. Moreover \(\Gamma\) is true in
+the standard model.
+\end{proposition}
+\begin{proof}
+For standard truth, in the padded comparison
+an active smaller endpoint forces the larger
+one to be active. On these codes the comparison
+is a nonempty expansion path by
+\texttt{Segment.active} and
+\texttt{Segment.raw\_read} in
+\texttt{SeedSegment.lean}. Zero padding
+preserves the path because an extra zero row
+has no parent and stays zero.
+
+Internally, if the guard fails there are
+no edges. Otherwise take a nonempty set \(P\).
+A member failing \(A(x)\land R(x,c)\) is
+already minimal. If none fails, form
+\(Q=\{d(x):x\in P\}\). Apply the guard at
+\((x,c)\). Arithmetic induction along its
+coded history, using Theorem~\ref{closure}
+and the first step of Lemma~\ref{cut}, gives
+\(d(x)\in W_r\). This induction is internal
+even for nonstandard lengths. Take a least
+word of \(Q\) and a preimage \(x\in P\).
+A predecessor \(y\in P\) gives a history by
+the guard at \((y,x)\), so \(d(y)<d(x)\),
+a contradiction.
+\end{proof}
+
+At a fixed diagonal this supplies the true
+arithmetic guard required in
+\texttt{GuardedDiagonal}, via
+\texttt{MatrixCut.guard\_iff} and
+\texttt{Segment.padding}. One can alternatively
+conjoin the history requirement to each of
+the three comparisons in \(\mathcal R_c\) individually.
+The same proof uses those witnesses directly
+and the standard edges are unchanged.
+Neither argument proves the original
+unguarded sentence or derives \(\Gamma\)
+from the root width condition alone.
+
+\ifdefined\ResearchUniform
+\ResearchUniform
+\fi
+
+\paragraph{Scope of verification.}
+\ifdefined\ResearchGuide
+\def\DetailedChecks{}
+\fi
+\ifdefined\SurveyTables\else
+\def\DetailedChecks{}
+\fi
+\ifdefined\DetailedChecks
+The existing finite-row calibration is a
+formalized result. For the argument here,
+Lean sub-checks cover the eight-column
+example, four histories at colour bound two,
+support identities and the abstract transfer
+of minima. For arbitrary finite forests Lean
+also proves that the two scans report exactly
+the names used by the generator part of the
+record. For normalized words Lean constructs
+these names and proves that their joint tables
+give the ordinary comparison. Every reported
+symbol passes the opening test. Lean also verifies
+first-return substitution and reabstraction at
+earlier callers for expanded records. It checks
+relabelling for these records, exact lifting in
+\(L_i,H_i\) and the free names used in \(J_i\).
+
+For fixed input rules Lean verifies that
+comparison and recursive admission in a section
+are invariant under changes of names preserving
+the input tables. It also checks exact lifting
+of admitted expressions. At the last positive
+colour it implements the list rules and proves
+agreement with the forest comparison given the
+representation of the arguments and the tables
+of the smaller components. For the current
+bodies Lean reduces all increasing placements
+to finitely many joint orders and proves
+comparison agreement for lists of exits under
+arbitrarily many unary rises returning their
+single argument. For one rise with any finite
+increasing tuple of singleton returns, Lean
+also proves admission when the body reads the
+fresh slots in reverse order. Comparison then
+reads the keys from largest to smallest.
+The result persists when each return and the
+body are wrapped in the same number of unary
+rises. If this number is positive, a further
+unary rise around the entire record passes
+the local check but fails the strict opening
+test. This illustrates the role of the guard.
+
+For nested unary returns followed by exit lists,
+a verified decoder constructs admitted sections
+over the old keys. Their comparison agrees with
+the native subtree comparison at a common base.
+The full realization
+of Definition~\ref{ops},
+the order laws of the general collapse,
+the forest embedding, the preservation proof
+and translation into the formal language
+remain to be checked in a proof assistant.
+
+\else
+The finite-row calibration cited in
+Section~1 is formalised. Our additional Lean
+proofs verify the two scans, the naming of
+components and the calculation of the joint
+tables on normalized words. They also verify
+admission and native order comparison on
+specific classes of nested returns. The
+general forest interpretation and the proof
+in \(\T\) are paper arguments.
+Section~\ref{unit-checks} describes the
+independent Unit verification.
+\fi
+
+\ifdefined\SurveyReverse
+\SurveyReverse
+\SurveyTables
+\SurveyChecks
+\fi
+
+\ifdefined\ResearchChecks
+\ResearchChecks
+\fi
+
+\section*{Acknowledgments}
+This draft is currently under human review.
+Lean proofs are under development.
+Section~\ref{guarded} specifies which parts
+of the argument have been checked so far.
+
+OpenAI Codex contributed to the mathematical
+development, drafted the exposition and prepared
+the computational checks. Access to Codex was
+provided by a grant from OpenAI.
+
+\begin{thebibliography}{10}
+
+\bibitem{Coquand:2026:ptykesSurvey}
+Thierry Coquand.
+\newblock Dilators, ptykes and a type-three collapse: A survey of a
+  constructive development.
+\newblock Private communication, 13 December 2026.
+
+\bibitem{Coquand:2026:rankedPsi}
+Thierry Coquand.
+\newblock A type-three collapse on praedilators.
+\newblock Private communication, 12 December 2026.
+
+\bibitem{Coquand:2026:xiTail}
+Thierry Coquand.
+\newblock A type-three collapse with parameters.
+\newblock Private communication, 13 December 2026.
+
+\bibitem{freundwell}
+Anton Freund.
+\newblock Well ordering principles and {$\Pi^1_4$}-statements: {A} pilot study.
+\newblock {\em The Journal of Symbolic Logic}, 86(2):709--745, 2021.
+\newblock URL: \url{https://arxiv.org/abs/2006.12111}.
+
+\bibitem{freund:2023:BHderivatives}
+Anton Freund.
+\newblock {Bachmann--Howard} derivatives.
+\newblock {\em Archive for Mathematical Logic}, 62(5--6):581--618, 2023.
+\newblock \href {https://doi.org/10.1007/s00153-022-00851-5}
+  {\path{doi:10.1007/s00153-022-00851-5}}.
+
+\bibitem{GirardPi12LogicPart1}
+Jean-Yves Girard.
+\newblock {$\Pi^1_2$-logic, Part 1: Dilators}.
+\newblock {\em Annals of Mathematical Logic}, 21(2--3):75 -- 219, 1981.
+\newblock \href {https://doi.org/10.1016/0003-4843(81)90016-4}
+  {\path{doi:10.1016/0003-4843(81)90016-4}}.
+
+\bibitem{girard:proofTheoryLogicalComplexityII}
+Jean-Yves Girard.
+\newblock Proof-theory and logical complexity {II}.
+\newblock Unpublished manuscript, chapters 8--12, 1982.
+\newblock URL: \url{https://girard.perso.math.cnrs.fr/ptlc2.pdf}.
+
+\bibitem{girard1985introduction}
+Jean-Yves Girard.
+\newblock Introduction to {$\Pi^1_2$}-logic.
+\newblock {\em Synthese}, 62(2):191--216, 1985.
+\newblock \href {https://doi.org/10.1007/BF00486046}
+  {\path{doi:10.1007/BF00486046}}.
+
+\bibitem{Goucher:Z2BM4}
+Adam~P. Goucher.
+\newblock The proof-theoretic ordinal of {Z}$_2$ and the bashicu matrix system.
+\newblock GitHub repository, 2026.
+\newblock Revision 9bd7bb00bf9f6f191be45704c38b9f019278765c.
+\newblock URL:
+  \url{https://github.com/apgoucher/z2_eq_bm4/tree/9bd7bb00bf9f6f191be45704c38b9f019278765c}.
+
+\bibitem{Hunter:BM4}
+Rachel Hunter.
+\newblock Well-orderedness of the bashicu matrix system, October 2024.
+\newblock Third version, deposited 11 October 2024.
+\newblock \href {https://arxiv.org/abs/2307.04606v3}
+  {\path{arXiv:2307.04606v3}}, \href
+  {https://doi.org/10.48550/arXiv.2307.04606}
+  {\path{doi:10.48550/arXiv.2307.04606}}.
+
+\bibitem{hzyhhzy:OpenForests:2026}
+{hzyhhzy}.
+\newblock Open forests and the exact finite-row calibration.
+\newblock Proof-theoretic ordinal results, GitHub repository, 2026.
+\newblock Revision dc3aa06557e77eb90bf8f961693a00182fc169a3.
+\newblock URL:
+  \url{https://github.com/hzyhhzy/proof-theoretic-ordinal-results/blob/dc3aa06557e77eb90bf8f961693a00182fc169a3/bms-bounds/FORESTS.md}.
+
+\bibitem{hzyhhzy:FiniteRowBounds:2026}
+{hzyhhzy}.
+\newblock Proof-theoretic ordinal results.
+\newblock GitHub repository, 2026.
+\newblock Finite-row Bashicu matrix bounds, revision
+  c26411c1c5b13ba91a9a5973e30746e720b6bc06.
+\newblock URL:
+  \url{https://github.com/hzyhhzy/proof-theoretic-ordinal-results/tree/c26411c1c5b13ba91a9a5973e30746e720b6bc06}.
+
+\bibitem{setzer:ordsys98}
+Anton Setzer.
+\newblock Ordinal systems.
+\newblock In S.~Barry Cooper and John~K. Truss, editors, {\em Sets and Proofs},
+  volume 258 of {\em London Mathematical Society Lecture Note Series}, pages
+  301 -- 338, Cambridge, 1999. Cambridge University Press.
+\newblock \url{https://csetzer.github.io/articles/ordsyscor010124.pdf}.
+\newblock \href {https://doi.org/10.1017/CBO9781107325944.013}
+  {\path{doi:10.1017/CBO9781107325944.013}}.
+
+\bibitem{simpson2009subsystemsSecondEdition}
+Stephen~G Simpson.
+\newblock {\em Subsystems of second order arithmetic}, volume~1.
+\newblock Cambridge University Press, 2nd edition, 2009.
+
+\end{thebibliography}
+\end{document}

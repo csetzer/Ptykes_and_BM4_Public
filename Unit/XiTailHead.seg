@@ -1,0 +1,112 @@
+-- Cartesian inclusions into the union and the root comparison.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ;
+module TC = TruncationCombinators[l] ; module PG = PtyxGerm[l] ;
+module PF = PtyxFinite[l] ;
+module X = XiTail[l] ; module T = XiTailStages[l] ; module H = XiTailHeight[l] ;
+module R = XiTailArrow[l] ;
+Q : CatEmb[l].CE = X.C ; D : CatEmb[l].CE = R.D ;
+
+module C = XiTailCandidate[l].Candidate[X.joint] ;
+module O = SF.Over[LC.ce] ;
+module Back (A B : Q.Obj) (f : Q.Mor A B) {
+  module M = X.Move[A,B,f] ;
+  Hit (i : W.N) (s : T.State) : (H.At[B].F i s).car -> U l =
+    SF.Im (H.At[A].F i s) (H.At[B].F i s) (H.Along[A,B,f].a i s) ;
+  base : (j : W.N) (s : T.State) (x : (s.T.G B).car) ->
+    Hit j s ((H.At[B].first j s).1 x) -> Hit zero s x = split {
+    zero -> \ s x r -> r ;
+    suc j | rec -> \ s x r -> T.Step[s].link.cart A B f x (rec (H.next s) ((T.Step[s].link.m B).1 x) r) } ;
+  back : (i j : W.N) (h : PG.LeN i j) (s : T.State) (x : (H.At[B].F i s).car) ->
+    Hit j s ((H.At[B].up i j h s).1 x) -> Hit i s x = split {
+    zero -> \ j h -> base j ;
+    suc i | rec -> split {
+      zero -> \ h s x r -> W.ltN-zero-abs _ i h ;
+      suc j -> \ h s -> rec j h (H.next s) } } ;
+  module At (i : W.N) (x : ((X.S i).G B).car)
+    (r : SF.Im (X.G A) (X.G B) (X.arr A B f) (X.incAt B i x)) {
+    module Rep (u : M.L0.U0.Rep r.1.1) {
+      j : W.N = u.1.1 ; k : W.N = W.plus j i ;
+      a : PG.LeN j k = PG.leL j i ; b : PG.LeN i k = PG.leR j i ;
+      eqn : Id (X.G B).car (M.L1.U0.cl (M.M.gmap u.1)) (X.incAt B i x) =
+        PL.trans _ _ _ _ (PL.sym _ _ _ (M.M.fm-cl u.1))
+          (PL.trans _ _ _ _ (PL.ap _ _ (X.arr A B f).1 _ _ (M.L0.U0.cl-rep r.1 u)) r.2) ;
+      result : Hit i T.Start.state x = back i k b T.Start.state x
+        (M.L0.U0.push u.1 k a,PL.trans _ _ _ _ (PL.sym _ _ _ (M.Sq[j,k,a].eq u.1.2))
+          (M.L1.U0.eq-at (M.M.gmap u.1) (i,x) k a b eqn)) ;
+    } ;
+    result : Hit i T.Start.state x = TC.rec (M.L0.U0.Rep r.1.1) @l (Hit i T.Start.state x)
+      (SF.im-prop (M.L0.F i) (M.L1.F i) ((X.S i).arr A B f) x) (\ u -> Rep[u].result) r.1.2 ;
+  } ;
+} ;
+inj (i : W.N) : R.Arrow[X.S i,X.joint] = new R.Arrow[X.S i,X.joint,
+  m := \ A -> X.Fiber[A].U0.iota i,
+  nat := \ A B f x -> X.Move[A,B,f].M.fm-cl (i,x),
+  cart := \ A B f x r -> Back[A,B,f].At[i,x,r].result] ;
+
+J (s : T.State) : U l+ = R.Arrow[s.T,X.joint] ;
+root (s : T.State) (j : J s) (A : Q.Obj) : DP.Map (s.T.G A) (C.obj.G A) =
+  LC.compMap (s.T.G A) (T.Step[s].L.R.obj.G A) (C.obj.G A) (s.e.m A) (R.Lift[s.T,X.joint,j].map A) ;
+Matches (s : T.State) (j : J s) (k : J (H.next s)) : U l+ =
+  (A : Q.Obj) (x : (s.T.G A).car) -> Id (X.G A).car ((j.m A).1 x) ((k.m A).1 ((T.Step[s].link.m A).1 x)) ;
+module Link (s : T.State) (j : J s) (k : J (H.next s)) (e : Matches s j k) (A : Q.Obj) {
+  module S = T.Step[s] ; module L = R.Lift[s.T,X.joint,j] ;
+  module M = R.Lift[S.L.next,X.joint,k] ;
+  Y : D.Obj = L.F.F A ; V : D.Obj = M.F.F A ; Z : D.Obj = C.Payload.F A ;
+  sq : Id (D.Mor Y Z) (L.k A) (D.comp Y V Z (S.M.k A) (M.k A)) =
+    XiTailApply[l].Prod.peq Y Z _ _ (O.mor-eq Y.1 Z.1 _ _ (\ n -> e (R.tail A n)))
+      (LC.map-eq A.2 A.2 _ _ (\ x -> refl x)) ;
+  mapEq : (x : (L.R.obj.G A).car) -> Id (C.obj.G A).car ((L.map A).1 x) ((M.map A).1 ((S.M.map A).1 x)) = split {
+    inl x -> refl (inl x) ;
+    inr p -> PL.ap (A.1.G Z).car (C.obj.G A).car (\ y -> inr y) _ _
+      (PL.trans _ _ _ _ (PL.ap (D.Mor Y Z) _ (\ h -> (A.1.arr Y Z h).1 p) _ _ sq)
+        (PL.sym _ _ _ (A.1.arr-comp Y V Z (S.M.k A) (M.k A) p))) } ;
+  eq (x : (s.T.G A).car) : Id (C.obj.G A).car ((root s j A).1 x)
+    ((root (H.next s) k A).1 ((S.link.m A).1 x)) = mapEq ((s.e.m A).1 x) ;
+} ;
+
+record Cone (s : T.State) {
+  j : (i : W.N) -> J (T.run i s) ;
+  law : (i n : W.N) (h : PG.LeN i n) (A : Q.Obj) (x : (H.At[A].F i s).car) ->
+    Id (X.G A).car (((j i).m A).1 x) (((j n).m A).1 ((H.At[A].up i n h s).1 x)) ;
+} ;
+shift (s : T.State) (c : Cone[s]) : Cone[H.next s] = new Cone[H.next s,
+  j := \ i -> c.j (suc i), law := \ i n -> c.law (suc i) (suc n)] ;
+one : PG.LeN zero (suc zero) = refl true ;
+match (s : T.State) (c : Cone[s]) : Matches s (c.j zero) (c.j (suc zero)) =
+  c.law zero (suc zero) one ;
+cone : Cone[T.Start.state] = new Cone[T.Start.state,j := inj,
+  law := \ i n h A x -> X.Fiber[A].U0.cl-push (i,x) n h] ;
+module Root (A : Q.Obj) {
+  module K = H.At[A] ; module L = X.Fiber[A].U0 ;
+  Y : DP.LO = C.obj.G A ;
+  at (s : T.State) (c : Cone[s]) (n : W.N) : DP.Map (K.F n s) Y = root (T.run n s) (c.j n) A ;
+  init : (n : W.N) (s : T.State) (c : Cone[s]) (x : (s.T.G A).car) ->
+    Id Y.car ((at s c zero).1 x) ((at s c n).1 ((K.first n s).1 x)) = split {
+    zero -> \ s c x -> refl ((at s c zero).1 x) ;
+    suc n | rec -> \ s c x -> PL.trans _ _ _ _
+      (Link[s,c.j zero,c.j (suc zero),match s c,A].eq x)
+      (rec (H.next s) (shift s c) ((T.Step[s].link.m A).1 x)) } ;
+  compat : (i n : W.N) (h : PG.LeN i n) (s : T.State) (c : Cone[s]) (x : (K.F i s).car) ->
+    Id Y.car ((at s c i).1 x) ((at s c n).1 ((K.up i n h s).1 x)) = split {
+    zero -> \ n h -> init n ;
+    suc i | rec -> split {
+      zero -> \ h s c x -> W.ltN-zero-abs _ i h ;
+      suc n -> \ h s c -> rec n h (H.next s) (shift s c) } } ;
+  r (u : L.G) : Y.car = (at T.Start.state cone u.1).1 u.2 ;
+  module Pair (u v : L.G) {
+    n : W.N = W.plus u.1 v.1 ;
+    a : PG.LeN u.1 n = PG.leL u.1 v.1 ; b : PG.LeN v.1 n = PG.leR u.1 v.1 ;
+    cmp : Id W.O3 (Y.cmp (r u) (r v)) (L.cmpG u v) =
+      PL.trans _ _ _ _ (W.ap2 Y.car Y.car W.O3 Y.cmp _ _ _ _
+        (compat u.1 n a T.Start.state cone u.2) (compat v.1 n b T.Start.state cone v.2))
+        ((at T.Start.state cone n).2 (L.push u n a) (L.push v n b)) ;
+  } ;
+  module Read = L.Desc[Y.car,PF.lo-set Y,r,\ u v h -> Y.ceq (r u) (r v) (PL.trans _ _ _ _ Pair[u,v].cmp h)] ;
+  head : DP.Map (X.G A) Y = (Read.h,L.ind2 (\ x y -> Id W.O3 (Y.cmp (Read.h x) (Read.h y)) (L.cmpC x y))
+    (\ x y -> PF.o3-set _ _) (\ u v -> PL.trans _ _ _ _
+      (W.ap2 Y.car Y.car W.O3 Y.cmp _ _ _ _ (Read.h-cl u) (Read.h-cl v))
+      (PL.trans _ _ _ _ Pair[u,v].cmp (PL.sym _ _ _ (L.cmp-cl u v))))) ;
+} ;

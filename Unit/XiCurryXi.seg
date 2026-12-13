@@ -1,0 +1,95 @@
+-- Xi curried (PLAN-CEFPROD step 4): Xi is a stable functor
+--   Stab(PC) -> Stab(LO),   S |-> xiOb S,   m |-> xiMor m
+-- (PC = Stab(LO) x LO; XiFunctor.xiOb / xiMor), i.e. a 3-ptyx in the
+-- catemb sense.
+--   xiC  = Cur xiSF          (XiCurryC.Cur, from XiStabP.xiSF : SF[Stab(PC) x LO]);
+--   xiS  : SFS[Stab(PC)] with G := xiOb, arr := xiMor; functor laws from
+--          xiId / xiComp; cont / stab transported from xiC, whose action
+--          at [n] is xiSF(m, id) = xiMor m on finite parts (arr-id, fin-eq);
+--   uncurry xiS = xiSF definitionally (objects and morphisms: unc-arr).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CE = CatEmb[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+module XFc = XiFunctor[l] ;
+module XS = XiStabP[l] ;
+module XC = XiCurry[l] ;
+module XCC = XiCurryC[l] ;
+module O = SF.Over[LC.ce] ;
+
+Ord (n : W.N) : DP.LO = LC.ord n ;
+SC2 : CE.CE = XS.SC2 ;
+
+-- images along pointwise equal maps
+imT (A B : DP.LO) (h h' : DP.Map A B) (e : (z : A.car) -> Id B.car (h.1 z) (h'.1 z)) (y : B.car)
+    (r : SF.Im A B h y) : SF.Im A B h' y =
+  (r.1,PL.trans B.car (h'.1 r.1) (h.1 r.1) y (PL.sym B.car (h.1 r.1) (h'.1 r.1) (e r.1)) r.2) ;
+
+-- the curried Xi
+module K = XCC.Cur[SC2,XS.xiSF] ;
+xiC : XC.SFS[SC2] = K.sfs ;
+
+-- its action at [n] is xiMor on finite parts
+xiC-mor (S S' : SC2.Obj) (m : SC2.Mor S S') (n : W.N) (y : ((XFc.xiOb S).G (Ord n)).car) :
+    Id ((XFc.xiOb S').G (Ord n)).car (((xiC.arr S S' m).1 n).1 y) (((XFc.xiMor S S' m).1 n).1 y) =
+  PL.trans ((XFc.xiOb S').G (Ord n)).car (((xiC.arr S S' m).1 n).1 y) (XS.xiE S S' m (Ord n) y) (((XFc.xiMor S S' m).1 n).1 y)
+    ((XFc.xiOb S').arr-id (Ord n) (XS.xiE S S' m (Ord n) y))
+    (O.Ext[XFc.xiOb S,XFc.xiOb S',XFc.xiMor S S' m].fin-eq n y) ;
+-- and on LO maps it acts as xiOb S
+xiC-ob (S : SC2.Obj) (A B : DP.LO) (g : DP.Map A B) (y : ((XFc.xiOb S).G A).car) :
+    Id ((XFc.xiOb S).G B).car (((xiC.G S).arr A B g).1 y) (((XFc.xiOb S).arr A B g).1 y) =
+  PL.ap ((XFc.xiOb S).G A).car ((XFc.xiOb S).G B).car ((XFc.xiOb S).arr A B g).1 (XS.xiE S S (SC2.idm S) A y) y (XS.xiE-id S A y) ;
+
+----------------------------------------------------------------------
+-- Xi : Stab(PC) -> Stab(LO) with its own action on morphisms
+arr-id (S : SC2.Obj) (n : W.N) (y : ((XFc.xiOb S).G (Ord n)).car) :
+    Id ((XFc.xiOb S).G (Ord n)).car (((XFc.xiMor S S (SC2.idm S)).1 n).1 y) y =
+  PL.ap (O.Mor (XFc.xiOb S) (XFc.xiOb S)) ((XFc.xiOb S).G (Ord n)).car (\ M -> (M.1 n).1 y)
+    (XFc.xiMor S S (SC2.idm S)) (O.idS (XFc.xiOb S)) (XFc.xiId S) ;
+arr-comp (S S' S'' : SC2.Obj) (m : SC2.Mor S S') (m' : SC2.Mor S' S'') (n : W.N) (y : ((XFc.xiOb S).G (Ord n)).car) :
+    Id ((XFc.xiOb S'').G (Ord n)).car (((XFc.xiMor S' S'' m').1 n).1 (((XFc.xiMor S S' m).1 n).1 y))
+      (((XFc.xiMor S S'' (SC2.comp S S' S'' m m')).1 n).1 y) =
+  PL.sym ((XFc.xiOb S'').G (Ord n)).car (((XFc.xiMor S S'' (SC2.comp S S' S'' m m')).1 n).1 y)
+      (((XFc.xiMor S' S'' m').1 n).1 (((XFc.xiMor S S' m).1 n).1 y))
+    (PL.ap (O.Mor (XFc.xiOb S) (XFc.xiOb S'')) ((XFc.xiOb S'').G (Ord n)).car (\ M -> (M.1 n).1 y)
+      (XFc.xiMor S S'' (SC2.comp S S' S'' m m'))
+      (O.compS (XFc.xiOb S) (XFc.xiOb S') (XFc.xiOb S'') (XFc.xiMor S S' m) (XFc.xiMor S' S'' m'))
+      (XFc.xiComp S S' S'' m m')) ;
+cont (S : SC2.Obj) (n : W.N) (y : ((XFc.xiOb S).G (Ord n)).car) :
+    Ex ((c : SC2.Fin) * ((i : SC2.Mor (SC2.fin c) S) *
+      SF.Im ((XFc.xiOb (SC2.fin c)).G (Ord n)) ((XFc.xiOb S).G (Ord n)) ((XFc.xiMor (SC2.fin c) S i).1 n) y)) =
+  TC.map ((c : SC2.Fin) * ((i : SC2.Mor (SC2.fin c) S) *
+      SF.Im ((xiC.G (SC2.fin c)).G (Ord n)) ((xiC.G S).G (Ord n)) ((xiC.arr (SC2.fin c) S i).1 n) y))
+    ((c : SC2.Fin) * ((i : SC2.Mor (SC2.fin c) S) *
+      SF.Im ((XFc.xiOb (SC2.fin c)).G (Ord n)) ((XFc.xiOb S).G (Ord n)) ((XFc.xiMor (SC2.fin c) S i).1 n) y))
+    (\ t -> (t.1,(t.2.1,imT ((XFc.xiOb (SC2.fin t.1)).G (Ord n)) ((XFc.xiOb S).G (Ord n))
+      ((xiC.arr (SC2.fin t.1) S t.2.1).1 n) ((XFc.xiMor (SC2.fin t.1) S t.2.1).1 n) (xiC-mor (SC2.fin t.1) S t.2.1 n) y t.2.2)))
+    (xiC.cont S n y) ;
+stab (S T T' : SC2.Obj) (f : SC2.Mor T S) (f' : SC2.Mor T' S) (n : W.N) (y : ((XFc.xiOb S).G (Ord n)).car)
+    (r : SF.Im ((XFc.xiOb T).G (Ord n)) ((XFc.xiOb S).G (Ord n)) ((XFc.xiMor T S f).1 n) y)
+    (r' : SF.Im ((XFc.xiOb T').G (Ord n)) ((XFc.xiOb S).G (Ord n)) ((XFc.xiMor T' S f').1 n) y) :
+    SF.Im ((XFc.xiOb (SC2.pb S T T' f f')).G (Ord n)) ((XFc.xiOb S).G (Ord n))
+      ((XFc.xiMor (SC2.pb S T T' f f') S (SC2.comp (SC2.pb S T T' f f') T S (SC2.p1 S T T' f f') f)).1 n) y =
+  imT ((XFc.xiOb (SC2.pb S T T' f f')).G (Ord n)) ((XFc.xiOb S).G (Ord n))
+    ((xiC.arr (SC2.pb S T T' f f') S (SC2.comp (SC2.pb S T T' f f') T S (SC2.p1 S T T' f f') f)).1 n)
+    ((XFc.xiMor (SC2.pb S T T' f f') S (SC2.comp (SC2.pb S T T' f f') T S (SC2.p1 S T T' f f') f)).1 n)
+    (xiC-mor (SC2.pb S T T' f f') S (SC2.comp (SC2.pb S T T' f f') T S (SC2.p1 S T T' f f') f) n) y
+    (xiC.stab S T T' f f' n y
+      (imT ((XFc.xiOb T).G (Ord n)) ((XFc.xiOb S).G (Ord n)) ((XFc.xiMor T S f).1 n) ((xiC.arr T S f).1 n)
+        (\ z -> PL.sym ((XFc.xiOb S).G (Ord n)).car (((xiC.arr T S f).1 n).1 z) (((XFc.xiMor T S f).1 n).1 z) (xiC-mor T S f n z)) y r)
+      (imT ((XFc.xiOb T').G (Ord n)) ((XFc.xiOb S).G (Ord n)) ((XFc.xiMor T' S f').1 n) ((xiC.arr T' S f').1 n)
+        (\ z -> PL.sym ((XFc.xiOb S).G (Ord n)).car (((xiC.arr T' S f').1 n).1 z) (((XFc.xiMor T' S f').1 n).1 z) (xiC-mor T' S f' n z)) y r')) ;
+
+xiS : XC.SFS[SC2] = new XC.SFS[SC2, G := XFc.xiOb, arr := XFc.xiMor, arr-id := arr-id, arr-comp := arr-comp, cont := cont, stab := stab] ;
+
+----------------------------------------------------------------------
+-- uncurrying xiS gives back xiSF, definitionally
+module V = XC.Unc[SC2,xiS] ;
+unc-G (P : XS.Q.Obj) (y : (XS.xiSF.G P).car) : (V.sf.G P).car = y ;
+unc-arr (P P' : XS.Q.Obj) (h : XS.Q.Mor P P') : Id (DP.Map (XS.xiSF.G P) (XS.xiSF.G P')) (V.sf.arr P P' h) (XS.xiSF.arr P P' h) =
+  refl (XS.xiSF.arr P P' h) ;

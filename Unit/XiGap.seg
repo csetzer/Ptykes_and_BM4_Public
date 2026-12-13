@@ -1,0 +1,197 @@
+-- The transfer XiAF(P) => every finite iterate P^n(Id) is almost full
+-- (xi-collapse-note, "Freund's step P_F", item 3; NEXT_SESSION_XICURRY.md).
+--
+-- Generic in the 2-container P (XiKruskal.Ctr2).  The iterates are encoded
+-- inside the Xi terms themselves: T_0 = the variables, T_{n+1} = P(T_n),
+-- an element of P(T_n) being xi s f g with all components f p in T_n
+-- (Img n).  The order of T_{n+1} is the lifting of the order of T_n
+-- (TnR (suc n) = PRel (TnR n), definitionally), so the maps
+-- f_{n+1} = xi . P(f_n) of the note are inclusions and (R) is trivial.
+--
+-- Two hypotheses on the lifting: monotone (wl-mono: in ra, and in D for a
+-- target D' monotone in the placements), and it uses D at
+-- some pair of positions (wl-some; for P_F the outer Delta-instances).
+--   hgt      (xi-height) x <= y in emb, Img m x, Img k y  =>  m <= k;
+--   reflect  on Img n, emb is contained in TnR n: the coefficient clause
+--            would lower the height, the argument clause needs a variable;
+--   Restrict.afR  almost-fullness passes to a smaller predicate and a
+--            larger relation on it (a variant of VarHigman.Map keeping the
+--            validity of every letter of the sequence);
+--   gapAF    K2.XiAF => DAF Tm (ValN n) (TnR n) for every n.
+level l ;
+module W = Dilator[l] ;
+module TB = TransBar[l] ;
+module VR = VarRamsey[l] ;
+module VH = VarHigman[l] ;
+module XK = XiKruskal[l] ;
+
+oe (A B C : U l) (f : A -> C) (g : B -> C) (e : W.Or A B) : C = TB.orElim A B C f g e ;
+
+-- almost-fullness for a smaller predicate and a larger relation on it
+module Restrict (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+  (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+  (X0 : U l) (X1 X2 : C -> X0 -> U l)
+  (X2-mono : (a b : C) -> le a b -> (x : X0) -> X2 a x -> X2 b x)
+  (sub : (a : C) (x : X0) -> X2 a x -> X1 a x) {
+  module V1 = VR.On[C,le,le-refl,le-trans,X0,X1] ;
+  module V2 = VR.On[C,le,le-refl,le-trans,X0,X2] ;
+  InvA (a : C) : W.List X0 -> U l = split { nilL -> W.Unit ; consL x s | r -> X2 a x * r } ;
+  invMono (a b : C) (h : le a b) : (s : W.List X0) -> InvA a s -> InvA b s = split {
+    nilL -> \ i -> i ; consL x s | r -> \ i -> (X2-mono a b h x i.1,r i.2) } ;
+  RelP (B : V1.Pred) (P : V2.Pred) (a : C) : U l =
+    (a' : C) -> le a a' -> (s : W.List X0) -> InvA a' s -> B a' s -> P a' s ;
+  relUp (B : V1.Pred) (P : V2.Pred) (a : C) (rel : RelP B P a) (a1 : C) (l : le a a1) (x : X0) (m : X2 a1 x) :
+    RelP (V1.up B x) (V2.up P x) a1 = \ a' l' s inv e ->
+    oe (B a' s) (B a' (consL x s)) (V2.up P x a' s)
+      (\ e1 -> inl (rel a' (le-trans a a1 a' l l') s inv e1))
+      (\ e1 -> inr (rel a' (le-trans a a1 a' l l') (consL x s) (X2-mono a1 a' l' x m,inv) e1)) e ;
+  barR : (t : V1.WT) (B : V1.Pred) (P : V2.Pred) (a : C) -> V1.Sec t B a -> RelP B P a -> V2.Bar P a = split {
+    z -> \ B P a s rel -> V2.leaf P a (rel a (le-refl a) nilL tt s) ;
+    sp st0 k | rk -> \ B P a s rel -> V2.node P a (\ a1 x l m ->
+      rk a1 x (le-trans st0 a a1 s.1 l) (sub a1 x m) (V1.up B x) (V2.up P x) a1
+        (s.2 a1 x (le-trans st0 a a1 s.1 l) l (sub a1 x m))
+        (relUp B P a rel a1 l x m)) } ;
+  relB1 (r1 r2 : V1.Rel) (h : (a : C) (x y : X0) -> X2 a x -> X2 a y -> r1 a x y -> r2 a x y)
+    (a : C) (x : X0) (ix : X2 a x) : (s : W.List X0) -> InvA a s -> V1.rel1 r1 x a s -> V2.rel1 r2 x a s = split {
+    nilL -> \ i e -> e ; consL y s -> \ i e -> h a x y ix i.1 e } ;
+  relB (r1 r2 : V1.Rel) (h : (a : C) (x y : X0) -> X2 a x -> X2 a y -> r1 a x y -> r2 a x y)
+    (a : C) : (s : W.List X0) -> InvA a s -> V1.rel2 r1 a s -> V2.rel2 r2 a s = split {
+    nilL -> \ i e -> e ; consL x s -> \ i e -> relB1 r1 r2 h a x i.1 s i.2 e } ;
+  afR (r1 r2 : V1.Rel) (h : (a : C) (x y : X0) -> X2 a x -> X2 a y -> r1 a x y -> r2 a x y)
+    (af : V1.AFR r1) : V2.AFR r2 = \ st ->
+    barR (af st).1 (V1.rel2 r1) (V2.rel2 r2) st (af st).2 (\ a' l s i e -> relB r1 r2 h a' s i e) ;
+} ;
+
+module Gap (S : U l) (Pd : S -> U l) (ar : (s : S) -> Pd s -> W.N) (ca : S -> W.N)
+  (Wl : (s s' : S) -> XK.VR2 -> ((p : Pd s) (p' : Pd s') -> XK.VR2 -> U l) -> U l)
+  (wl-mono : (s s' : S) (ra ra' : XK.VR2) (D D' : (p : Pd s) (p' : Pd s') -> XK.VR2 -> U l) ->
+     ((k k' : W.N) -> ra k k' -> ra' k k') ->
+     ((p : Pd s) (p' : Pd s') (pi pi' : XK.VR2) -> ((i j : W.N) -> pi i j -> pi' i j) -> D' p p' pi -> D' p p' pi') ->
+     ((p : Pd s) (p' : Pd s') (pi : XK.VR2) -> D p p' pi -> D' p p' pi) -> Wl s s' ra D -> Wl s s' ra' D')
+  (wl-some : (s s' : S) (ra : XK.VR2) (D : (p : Pd s) (p' : Pd s') -> XK.VR2 -> U l) ->
+     Wl s s' ra D -> (p : Pd s) * ((p' : Pd s') * ((pi : XK.VR2) * D p p' pi))) {
+  module K2 = XK.Ctr2[S,Pd,ar,ca,Wl] ;
+
+  -- the iterates P^n(Id) inside the Xi terms
+  isVar : K2.Tm -> U l = split { var i -> W.Unit ; xi s f g -> W.Empty } ;
+  imgS (r : K2.Tm -> U l) : K2.Tm -> U l = split {
+    var i -> W.Empty ; xi s f g -> (p : Pd s) -> r (f p) } ;
+  Img : W.N -> K2.Tm -> U l = split { zero -> isVar ; suc n | r -> imgS r } ;
+  ValN (n : W.N) (k : W.N) (t : K2.Tm) : U l = K2.Val k t * Img n t ;
+  -- their order: the variable relation, then the lifting (= K2.PRel)
+  varRelV (rho : XK.VR2) (i : W.N) : K2.Tm -> U l = split { var j -> rho i j ; xi s f g -> W.Empty } ;
+  varRel (rho : XK.VR2) : K2.Tm -> K2.Tm -> U l = split {
+    var i -> varRelV rho i ; xi s f g -> \ y -> W.Empty } ;
+  liftRelX (r : XK.VRel K2.Tm) (rho : XK.VR2) (s : S) (f : Pd s -> K2.Tm) (g : W.N -> W.N) : K2.Tm -> U l = split {
+    var j -> W.Empty ;
+    xi s' f' g' -> K2.PRel K2.Tm r rho (K2.toP s f g) (K2.toP s' f' g') } ;
+  liftRel (r : XK.VRel K2.Tm) (rho : XK.VR2) : K2.Tm -> K2.Tm -> U l = split {
+    var i -> \ y -> W.Empty ; xi s f g -> liftRelX r rho s f g } ;
+  TnR : W.N -> XK.VRel K2.Tm = split { zero -> varRel ; suc n | r -> liftRel r } ;
+
+  -- TnR n is monotone in the variable relation
+  Sub2 (rho rho' : XK.VR2) : U l = (i j : W.N) -> rho i j -> rho' i j ;
+  TMono (r : XK.VRel K2.Tm) : U l+ = (rho rho' : XK.VR2) -> Sub2 rho rho' -> (x y : K2.Tm) -> r rho x y -> r rho' x y ;
+  varMonoV (rho rho' : XK.VR2) (m : Sub2 rho rho') (i : W.N) : (y : K2.Tm) -> varRelV rho i y -> varRelV rho' i y = split {
+    var j -> m i j ; xi s f g -> \ e -> e } ;
+  varMono' (rho rho' : XK.VR2) (m : Sub2 rho rho') : (x y : K2.Tm) -> varRel rho x y -> varRel rho' x y = split {
+    var i -> varMonoV rho rho' m i ; xi s f g -> \ y e -> e } ;
+  varMono : TMono varRel = varMono' ;
+  liftMonoX (r : XK.VRel K2.Tm) (mr : TMono r) (rho rho' : XK.VR2) (m : Sub2 rho rho') (s : S) (f : Pd s -> K2.Tm) (g : W.N -> W.N) :
+    (y : K2.Tm) -> liftRelX r rho s f g y -> liftRelX r rho' s f g y = split {
+    var j -> \ e -> e ;
+    xi s' f' g' -> wl-mono s s' (\ a b -> rho (g a) (g' b)) (\ a b -> rho' (g a) (g' b))
+      (\ p p' pi -> r pi (f p) (f' p')) (\ p p' pi -> r pi (f p) (f' p'))
+      (\ a b -> m (g a) (g' b)) (\ p p' pi pi' mp -> mr pi pi' mp (f p) (f' p')) (\ p p' pi d -> d) } ;
+  liftMono (r : XK.VRel K2.Tm) (mr : TMono r) (rho rho' : XK.VR2) (m : Sub2 rho rho') :
+    (x y : K2.Tm) -> liftRel r rho x y -> liftRel r rho' x y = split {
+    var i -> \ y e -> e ; xi s f g -> liftMonoX r mr rho rho' m s f g } ;
+  tnMono : (n : W.N) -> TMono (TnR n) = split {
+    zero -> varMono ; suc n | r -> \ rho rho' m -> liftMono (TnR n) r rho rho' m } ;
+
+  -- xi-height
+  LeH (m k : W.N) : U l = VH.LtN m (suc k) ;
+  leStep (m k : W.N) (h : LeH m k) : LeH m (suc k) = VH.ltTrans m (suc k) (suc (suc k)) h (VH.ltSuc (suc k)) ;
+  imgVar (k i : W.N) : (m : W.N) -> Img m (var i) -> LeH m k = split {
+    zero -> \ e -> tt ; suc m -> \ e -> W.absurdE (LeH (suc m) k) e } ;
+  H (y : K2.Tm) : U l+ = (m k : W.N) (rho : XK.VR2) (x : K2.Tm) -> Img m x -> Img k y -> K2.emb rho x y -> LeH m k ;
+  hVar (j : W.N) (m k : W.N) (rho : XK.VR2) : (x : K2.Tm) -> Img m x -> K2.varH rho j x -> LeH m k = split {
+    var i -> \ ix e -> imgVar k i m ix ;
+    xi s f g -> \ ix e -> W.absurdE (LeH m k) e } ;
+  hArg (s' : S) (g' : W.N -> W.N) (m k : W.N) (rho : XK.VR2) : (x : K2.Tm) -> Img m x -> K2.argH s' g' rho x -> LeH m k = split {
+    var i -> \ ix e -> imgVar k i m ix ;
+    xi s f g -> \ ix e -> W.absurdE (LeH m k) e } ;
+  -- the lifting case: the components at the pair given by wl-some
+  hLiftS (s' : S) (f' : Pd s' -> K2.Tm) (g' : W.N -> W.N) (r : (p' : Pd s') -> H (f' p')) (k : W.N)
+    (iy : (p' : Pd s') -> Img k (f' p')) (rho : XK.VR2) (s : S) (f : Pd s -> K2.Tm) (g : W.N -> W.N)
+    (w : Wl s s' (\ a b -> rho (g a) (g' b)) (\ p p' pi -> K2.embR (f' p') pi (f p))) :
+    (m : W.N) -> Img m (xi s f g) -> LeH m (suc k) = split {
+    zero -> \ ix -> tt ;
+    suc m -> \ ix -> r (wl-some s s' (\ a b -> rho (g a) (g' b)) (\ p p' pi -> K2.embR (f' p') pi (f p)) w).2.1 m k
+      (wl-some s s' (\ a b -> rho (g a) (g' b)) (\ p p' pi -> K2.embR (f' p') pi (f p)) w).2.2.1
+      (f (wl-some s s' (\ a b -> rho (g a) (g' b)) (\ p p' pi -> K2.embR (f' p') pi (f p)) w).1)
+      (ix (wl-some s s' (\ a b -> rho (g a) (g' b)) (\ p p' pi -> K2.embR (f' p') pi (f p)) w).1)
+      (iy (wl-some s s' (\ a b -> rho (g a) (g' b)) (\ p p' pi -> K2.embR (f' p') pi (f p)) w).2.1)
+      (wl-some s s' (\ a b -> rho (g a) (g' b)) (\ p p' pi -> K2.embR (f' p') pi (f p)) w).2.2.2 } ;
+  hLift (s' : S) (f' : Pd s' -> K2.Tm) (g' : W.N -> W.N) (r : (p' : Pd s') -> H (f' p')) (k : W.N)
+    (iy : (p' : Pd s') -> Img k (f' p')) (m : W.N) (rho : XK.VR2) :
+    (x : K2.Tm) -> Img m x -> K2.liftH s' g' (\ p' -> K2.embR (f' p')) rho x -> LeH m (suc k) = split {
+    var i -> \ ix e -> W.absurdE (LeH m (suc k)) e ;
+    xi s f g -> \ ix w -> hLiftS s' f' g' r k iy rho s f g w m ix } ;
+  hXi (s' : S) (f' : Pd s' -> K2.Tm) (g' : W.N -> W.N) (r : (p' : Pd s') -> H (f' p')) (m : W.N) (rho : XK.VR2) (x : K2.Tm)
+    (ix : Img m x) : (k : W.N) -> Img k (xi s' f' g') -> K2.emb rho x (xi s' f' g') -> LeH m k = split {
+    zero -> \ iy e -> W.absurdE (LeH m zero) iy ;
+    suc k -> \ iy e -> oe (W.Or (K2.coefH s' g' (\ p' -> K2.embR (f' p')) rho x) (K2.argH s' g' rho x))
+        (K2.liftH s' g' (\ p' -> K2.embR (f' p')) rho x) (LeH m (suc k))
+        (\ e1 -> oe (K2.coefH s' g' (\ p' -> K2.embR (f' p')) rho x) (K2.argH s' g' rho x) (LeH m (suc k))
+          (\ c -> leStep m k (r c.1 m k (K2.coefRho s' c.1 g' c.2.1 rho) x ix (iy c.1) c.2.2.2))
+          (\ a -> hArg s' g' m (suc k) rho x ix a) e1)
+        (\ e2 -> hLift s' f' g' r k iy m rho x ix e2) e } ;
+  hgt : (y : K2.Tm) -> H y = split {
+    var j -> \ m k rho x ix iy e -> hVar j m k rho x ix e ;
+    xi s' f' g' | r -> \ m k rho x ix iy e -> hXi s' f' g' r m rho x ix k iy e } ;
+
+  -- reflection: on Img n, emb is contained in TnR n
+  Rf (y : K2.Tm) : U l+ = (n : W.N) (rho : XK.VR2) (x : K2.Tm) -> Img n x -> Img n y -> K2.emb rho x y -> TnR n rho x y ;
+  rfVar0 (j : W.N) (rho : XK.VR2) : (x : K2.Tm) -> K2.varH rho j x -> TnR zero rho x (var j) = split {
+    var i -> \ e -> e ; xi s f g -> \ e -> W.absurdE (TnR zero rho (xi s f g) (var j)) e } ;
+  rfVar (j : W.N) : (n : W.N) (rho : XK.VR2) (x : K2.Tm) -> Img n x -> Img n (var j) -> K2.emb rho x (var j) ->
+    TnR n rho x (var j) = split {
+    zero -> \ rho x ix iy e -> rfVar0 j rho x e ;
+    suc n -> \ rho x ix iy e -> W.absurdE (TnR (suc n) rho x (var j)) iy } ;
+  rfLift (s' : S) (f' : Pd s' -> K2.Tm) (g' : W.N -> W.N) (r : (p' : Pd s') -> Rf (f' p')) (n : W.N)
+    (iy : (p' : Pd s') -> Img n (f' p')) (rho : XK.VR2) :
+    (x : K2.Tm) -> Img (suc n) x -> K2.liftH s' g' (\ p' -> K2.embR (f' p')) rho x -> TnR (suc n) rho x (xi s' f' g') = split {
+    var i -> \ ix e -> W.absurdE (TnR (suc n) rho (var i) (xi s' f' g')) e ;
+    xi s f g -> \ ix w -> wl-mono s s' (\ a b -> rho (g a) (g' b)) (\ a b -> rho (g a) (g' b))
+      (\ p p' pi -> K2.embR (f' p') pi (f p)) (\ p p' pi -> TnR n pi (f p) (f' p'))
+      (\ a b e -> e) (\ p p' pi pi' mp -> tnMono n pi pi' mp (f p) (f' p'))
+      (\ p p' pi d -> r p' n pi (f p) (ix p) (iy p') d) w } ;
+  rfArg (s' : S) (g' : W.N -> W.N) (n : W.N) (rho : XK.VR2) (T : U l) :
+    (x : K2.Tm) -> Img (suc n) x -> K2.argH s' g' rho x -> T = split {
+    var i -> \ ix a -> W.absurdE T ix ; xi s f g -> \ ix a -> W.absurdE T a } ;
+  rfXi (s' : S) (f' : Pd s' -> K2.Tm) (g' : W.N -> W.N) (r : (p' : Pd s') -> Rf (f' p')) :
+    (n : W.N) (rho : XK.VR2) (x : K2.Tm) -> Img n x -> Img n (xi s' f' g') -> K2.emb rho x (xi s' f' g') ->
+    TnR n rho x (xi s' f' g') = split {
+    zero -> \ rho x ix iy e -> W.absurdE (TnR zero rho x (xi s' f' g')) iy ;
+    suc n -> \ rho x ix iy e -> oe (W.Or (K2.coefH s' g' (\ p' -> K2.embR (f' p')) rho x) (K2.argH s' g' rho x))
+        (K2.liftH s' g' (\ p' -> K2.embR (f' p')) rho x) (TnR (suc n) rho x (xi s' f' g'))
+        (\ e1 -> oe (K2.coefH s' g' (\ p' -> K2.embR (f' p')) rho x) (K2.argH s' g' rho x) (TnR (suc n) rho x (xi s' f' g'))
+          (\ c -> W.absurdE (TnR (suc n) rho x (xi s' f' g'))
+             (VH.ltIrr n (hgt (f' c.1) (suc n) n (K2.coefRho s' c.1 g' c.2.1 rho) x ix (iy c.1) c.2.2.2)))
+          (\ a -> rfArg s' g' n rho (TnR (suc n) rho x (xi s' f' g')) x ix a) e1)
+        (\ e2 -> rfLift s' f' g' r n iy rho x ix e2) e } ;
+  reflect : (y : K2.Tm) -> Rf y = split {
+    var j -> rfVar j ;
+    xi s' f' g' | r -> rfXi s' f' g' r } ;
+
+  -- the transfer
+  gapAF (xaf : K2.XiAF) (n : W.N) : XK.DAF K2.Tm (ValN n) (TnR n) =
+    \ C le le-refl le-trans Z0 Z Z-mono prec prec-mono af ->
+    Restrict[C,le,le-refl,le-trans,XK.Inst K2.Tm Z0,\ c -> XK.InstV K2.Tm K2.Val C Z0 Z c,
+      \ c -> XK.InstV K2.Tm (ValN n) C Z0 Z c,
+      \ a b h e i -> (i.1,\ j lj -> Z-mono a b h (e.2.2 j) (i.2 j lj)),
+      \ a e i -> (i.1.1,i.2)].afR (\ c -> XK.InstR K2.Tm K2.emb C Z0 prec c) (\ c -> XK.InstR K2.Tm (TnR n) C Z0 prec c)
+      (\ a e e' ie ie' d -> reflect e'.1 n (\ i j -> prec a (e.2.2 i) (e'.2.2 j)) e.1 ie.1.2 ie'.1.2 d)
+      (xaf C le le-refl le-trans Z0 Z Z-mono prec prec-mono af) ;
+} ;

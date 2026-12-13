@@ -1,0 +1,24 @@
+-- Classical upper bound for Xi+. Only XiTailUpper uses LEM2 and DC2.
+import XiRankCheck ; open XiRankCheck.XiCurryDev ;
+module Theory
+ (ua : [l] Axioms[l].Univalence)
+ (images : [l] [k] Replacement[l,k].Images)
+ (surjections : [l] [k] [j] (Replacement[l,k].Surjectivity (images @l @k)) @j) {
+ open XiRankCheck.XiCurryDev.Theory[ua,images,surjections] ;
+ open XiRankCheck.Theory[ua,images,surjections] ;
+ import XiTailSubst ; import XiTailSection ; import XiTailApply ;
+ import XiTailCandidate ;
+ import XiTailArrow ;
+ import XiTailGuard ;
+ import XiTailStages ;
+ import XiTailHeight ; import XiTail ;
+ import XiTailSupport ;
+ import XiTailDescent ;
+ import XiTailFields ;
+ import XiTailHead ;
+ import XiTailChain ;
+ import XiTailCollect ;
+ import XiTailReady ;
+ import XiTailInduction ;
+ import XiTailUpper ;
+} ;

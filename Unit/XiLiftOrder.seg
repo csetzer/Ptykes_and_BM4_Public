@@ -1,0 +1,135 @@
+-- Raising absolute finite stages across a tower inclusion.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ;
+open XiPlacement[l] ;
+indexRefl : (n : Nat) -> Id Sign (indexCmp n n) eqW = split {
+  zero -> refl eqW ; suc n | r -> r } ;
+
+-- A comparison can move from equality to less-than when its right side grows.
+Weak : Sign -> Sign -> U l = split {
+  ltW -> \ t -> Id Sign t ltW ; eqW -> \ t -> IsT (isBelow t) ;
+  gtW -> \ t -> Top ; clashW -> \ t -> Top } ;
+weakRefl : (s : Sign) -> Weak s s = split {
+  ltW -> refl ltW ; eqW -> tt ; gtW -> tt ; clashW -> tt } ;
+weakToLt : (s : Sign) -> Weak s ltW = split {
+  ltW -> refl ltW ; eqW -> tt ; gtW -> tt ; clashW -> tt } ;
+weakBelow : (s t : Sign) -> IsT (isBelow s) -> Weak s t -> IsT (isBelow t) = split {
+  ltW -> \ t h e -> subst Sign (\ x -> IsT (isBelow x)) ltW t (sym Sign t ltW e) tt ;
+  eqW -> \ t h e -> e ; gtW -> \ t h e -> efq h ; clashW -> \ t h e -> efq h } ;
+weakTrans : (s t u : Sign) -> Weak s t -> Weak t u -> Weak s u = split {
+  ltW -> \ t u e f -> subst Sign (\ x -> Weak x u) t ltW e f ;
+  eqW -> \ t u h f -> weakBelow t u h f ; gtW -> \ t u h f -> tt ; clashW -> \ t u h f -> tt } ;
+weakEqHead : (t a b : Sign) -> IsT (isBelow t) -> Weak a b -> Weak a (thenCmp t b) = split {
+  ltW -> \ a b h f -> weakToLt a ; eqW -> \ a b h f -> f ;
+  gtW -> \ a b h f -> efq h ; clashW -> \ a b h f -> efq h } ;
+weakThen : (s t a b : Sign) -> Weak s t -> Weak a b -> Weak (thenCmp s a) (thenCmp t b) = split {
+  ltW -> \ t a b e f -> ap Sign Sign (\ x -> thenCmp x b) t ltW e ;
+  eqW -> weakEqHead ; gtW -> \ t a b e f -> tt ; clashW -> \ t a b e f -> tt } ;
+indexNext : (v u : Nat) -> Weak (indexCmp v u) (indexCmp v (suc u)) = split {
+  zero -> split { zero -> tt ; suc u -> refl ltW } ;
+  suc v | r -> split { zero -> tt ; suc u -> r u } } ;
+indexUp (v u : Nat) : (shift : Nat) -> Weak (indexCmp v u) (indexCmp v (add shift u)) = split {
+  zero -> weakRefl (indexCmp v u) ;
+  suc d | r -> weakTrans (indexCmp v u) (indexCmp v (add d u)) (indexCmp v (suc (add d u))) r (indexNext v (add d u)) } ;
+onIf (P0 : Word -> U l) (x y : Word) (hx : P0 x) (hy : P0 y) : (b : Bool) -> P0 (ifB Word b x y) = split {
+  true -> hx ; false -> hy } ;
+
+module RaisedHead (k d u : Nat) (b bs : Word)
+  (rb : (a : Word) -> Weak (sourceCmp a b) (sourceCmp a (raise k d b)))
+  (rs : (a : Word) -> Weak (sourceCmp a bs) (sourceCmp a (raise k d bs))) {
+    high : Word = finiteW (add d u) (raise k d b) (raise k d bs) ;
+    low : Word = finiteW u b (raise k d bs) ;
+    highCase : (a : Word) -> Weak (sourceCmp a (finiteW u b bs)) (sourceCmp a high) = split {
+      emptyW -> refl ltW ; topW r -> tt ; finiteW v x xs ->
+        weakThen (indexCmp v u) (indexCmp v (add d u))
+          (thenCmp (sourceCmp x b) (sourceCmp xs bs)) (thenCmp (sourceCmp x (raise k d b)) (sourceCmp xs (raise k d bs)))
+          (indexUp v u d) (weakThen (sourceCmp x b) (sourceCmp x (raise k d b))
+            (sourceCmp xs bs) (sourceCmp xs (raise k d bs)) (rb x) (rs xs)) } ;
+    lowCase : (a : Word) -> Weak (sourceCmp a (finiteW u b bs)) (sourceCmp a low) = split {
+      emptyW -> refl ltW ; topW r -> tt ; finiteW v x xs ->
+        weakThen (indexCmp v u) (indexCmp v u)
+          (thenCmp (sourceCmp x b) (sourceCmp xs bs)) (thenCmp (sourceCmp x b) (sourceCmp xs (raise k d bs)))
+          (weakRefl (indexCmp v u)) (weakThen (sourceCmp x b) (sourceCmp x b)
+            (sourceCmp xs bs) (sourceCmp xs (raise k d bs)) (weakRefl (sourceCmp x b)) (rs xs)) } ;
+
+  both (a : Word) : Weak (sourceCmp a (finiteW u b bs)) (sourceCmp a (raise k d (finiteW u b bs))) =
+    onIf (\ w -> Weak (sourceCmp a (finiteW u b bs)) (sourceCmp a w))
+      high low (highCase a) (lowCase a) (leb k u) ;
+} ;
+
+rightRaise (k d : Nat) : (b : Word) (a : Word) -> Weak (sourceCmp a b) (sourceCmp a (raise k d b)) = split {
+  emptyW -> \ a -> weakRefl (sourceCmp a emptyW) ;
+  topW b | rb -> split { emptyW -> refl ltW ; topW a -> rb a ; finiteW v a r -> refl ltW } ;
+  finiteW u b bs | rb rs -> RaisedHead[k,d,u,b,bs,rb,rs].both } ;
+
+raisingLt (k v : Nat) (a b : Word) (h : Id Sign (sourceCmp a b) ltW) :
+    Id Sign (sourceCmp a (liftWord k v b)) ltW =
+  subst Sign (\ s -> Weak s (sourceCmp a (liftWord k v b))) (sourceCmp a b) ltW h
+    (rightRaise k (distance k v) b a) ;
+
+-- A coherent triple records transitivity for both strict and equal
+-- forward steps. It composes lexicographically (first head, then tail).
+fromLt : Sign -> Sign -> U l = split {
+  ltW -> \ t -> Id Sign t ltW ; eqW -> \ t -> Id Sign t ltW ; gtW -> \ t -> Top ; clashW -> \ t -> Top } ;
+fromEq : Sign -> Sign -> U l = split {
+  ltW -> \ t -> Id Sign t ltW ; eqW -> \ t -> Id Sign t eqW ; gtW -> \ t -> Top ; clashW -> \ t -> Top } ;
+Chain : Sign -> Sign -> Sign -> U l = split {
+  ltW -> fromLt ; eqW -> fromEq ; gtW -> \ t u -> Top ; clashW -> \ t u -> Top } ;
+ltLast : (t u : Sign) -> Id Sign u ltW -> fromLt t u = split {
+  ltW -> \ u e -> e ; eqW -> \ u e -> e ; gtW -> \ u e -> tt ; clashW -> \ u e -> tt } ;
+ltMiddle : (s u : Sign) -> Id Sign u ltW -> Chain s ltW u = split {
+  ltW -> \ u e -> e ; eqW -> \ u e -> e ; gtW -> \ u e -> tt ; clashW -> \ u e -> tt } ;
+gtMiddle : (s u : Sign) -> Chain s gtW u = split { ltW -> \ u -> tt ; eqW -> \ u -> tt ; gtW -> \ u -> tt ; clashW -> \ u -> tt } ;
+clashMiddle : (s u : Sign) -> Chain s clashW u = split { ltW -> \ u -> tt ; eqW -> \ u -> tt ; gtW -> \ u -> tt ; clashW -> \ u -> tt } ;
+
+chainThen : (s t u a b c : Sign) -> Chain s t u -> Chain a b c ->
+    Chain (thenCmp s a) (thenCmp t b) (thenCmp u c) = split {
+  ltW -> split {
+    ltW -> \ u a b c e f -> ap Sign Sign (\ x -> thenCmp x c) u ltW e ;
+    eqW -> \ u a b c e f -> ltLast b (thenCmp u c) (ap Sign Sign (\ x -> thenCmp x c) u ltW e) ;
+    gtW -> \ u a b c e f -> tt ; clashW -> \ u a b c e f -> tt } ;
+  eqW -> split {
+    ltW -> \ u a b c e f -> ltMiddle a (thenCmp u c) (ap Sign Sign (\ x -> thenCmp x c) u ltW e) ;
+    eqW -> \ u a b c e f -> subst Sign (\ x -> Chain a b (thenCmp x c)) eqW u (sym Sign u eqW e) f ;
+    gtW -> \ u a b c e f -> gtMiddle a (thenCmp u c) ;
+    clashW -> \ u a b c e f -> clashMiddle a (thenCmp u c) } ;
+  gtW -> \ t u a b c e f -> tt ; clashW -> \ t u a b c e f -> tt } ;
+
+natChain : (i j k : Nat) -> Chain (indexCmp i j) (indexCmp j k) (indexCmp i k) = split {
+  zero -> split {
+    zero -> split { zero -> refl eqW ; suc k -> refl ltW } ;
+    suc j -> split { zero -> tt ; suc k -> ltLast (indexCmp j k) ltW (refl ltW) } } ;
+  suc i | r -> split {
+    zero -> \ k -> tt ;
+    suc j -> split { zero -> gtMiddle (indexCmp i j) gtW ; suc k -> r j k } } } ;
+
+sourceChain : (a b c : Word) -> Chain (sourceCmp a b) (sourceCmp b c) (sourceCmp a c) = split {
+  emptyW -> split {
+    emptyW -> split { emptyW -> refl eqW ; topW t -> refl ltW ; finiteW i a t -> refl ltW } ;
+    topW b -> split { emptyW -> tt ; topW c -> ltLast (sourceCmp b c) ltW (refl ltW) ; finiteW i a c -> tt } ;
+    finiteW j b bs -> split { emptyW -> tt ; topW c -> refl ltW ;
+      finiteW k c cs -> ltLast (sourceCmp (finiteW j b bs) (finiteW k c cs)) ltW (refl ltW) } } ;
+  topW a | r -> split {
+    emptyW -> \ c -> tt ;
+    topW b -> split { emptyW -> gtMiddle (sourceCmp a b) gtW ; topW c -> r b c ; finiteW k c cs -> gtMiddle (sourceCmp a b) gtW } ;
+    finiteW j b bs -> \ c -> tt } ;
+  finiteW i a as | ra rs -> split {
+    emptyW -> \ c -> tt ;
+    topW b -> split { emptyW -> tt ; topW c -> ltLast (sourceCmp b c) ltW (refl ltW) ; finiteW k c cs -> tt } ;
+    finiteW j b bs -> split {
+      emptyW -> gtMiddle (sourceCmp (finiteW i a as) (finiteW j b bs)) gtW ;
+      topW c -> ltMiddle (sourceCmp (finiteW i a as) (finiteW j b bs)) ltW (refl ltW) ;
+      finiteW k c cs -> chainThen (indexCmp i j) (indexCmp j k) (indexCmp i k)
+        (thenCmp (sourceCmp a b) (sourceCmp as bs)) (thenCmp (sourceCmp b c) (sourceCmp bs cs))
+        (thenCmp (sourceCmp a c) (sourceCmp as cs)) (natChain i j k)
+        (chainThen (sourceCmp a b) (sourceCmp b c) (sourceCmp a c)
+          (sourceCmp as bs) (sourceCmp bs cs) (sourceCmp as cs) (ra b c) (rs bs cs)) } } } ;
+
+sourceTrans (x a b : Word) (hx : Id Sign (sourceCmp x a) ltW) (ha : Id Sign (sourceCmp a b) ltW) :
+    Id Sign (sourceCmp x b) ltW =
+  subst Sign (\ t -> Chain ltW t (sourceCmp x b)) (sourceCmp a b) ltW ha
+    (subst Sign (\ s -> Chain s (sourceCmp a b) (sourceCmp x b)) (sourceCmp x a) ltW hx (sourceChain x a b)) ;
+
+ltThroughLift (k v : Nat) (x a b : Word) (hx : Id Sign (sourceCmp x a) ltW) (ha : Id Sign (sourceCmp a b) ltW) :
+    Id Sign (sourceCmp x (liftWord k v b)) ltW = raisingLt k v x b (sourceTrans x a b hx ha) ;

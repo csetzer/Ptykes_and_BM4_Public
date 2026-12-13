@@ -1,0 +1,142 @@
+-- Local preservation for pairs whose entries occur at two external orders.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module LC = LOCat[l] ; module LW = LOWF[l] ; module LT = LabTree[l] ;
+module SF = StabFun[l] ; module S = XiSum[l] ; module TP = ThetaParam[l] ;
+DL : U l+ = SF.SF[LC.ce] ;
+pull (A B : DP.LO) (f : DP.Map A B) (w : LW.WF B) : LW.WF A =
+  W.Pull[A.car,W.ltO A.car A.cmp,B.car,W.ltO B.car B.cmp,f.1,
+    \ x y h -> PL.trans _ _ _ _ (PL.ap W.O3 W.Bool W.isLt _ _ (f.2 x y)) h].pullWF w ;
+
+module Bounded (A B : DP.LO) (j : DP.Map A B) {
+  module L = LT.Lex[A,B] ;
+  Accept (p : L.Car) : U l = Id W.O3 (B.cmp p.2 (j.1 p.1)) lt ;
+  Car : U l = (p : L.Car) * Accept p ;
+  lo : DP.LO = new DP.LO[car := Car, cmp := \ p q -> L.cmp p.1 q.1,
+    ceq := \ p q h -> PL.Sigma-eq L.Car Accept p.1 q.1 p.2 q.2
+      (L.ceq p.1 q.1 h) (PtyxFinite[l].o3-set _ lt),
+    crefl := \ p -> L.lo.crefl p.1, cflip := \ p q -> L.lo.cflip p.1 q.1,
+    ctrans := \ p q r -> L.lo.ctrans p.1 q.1 r.1] ;
+  forget : DP.Map lo L.lo = (\ p -> p.1,\ p q -> refl (L.cmp p.1 q.1)) ;
+  wf (a : LW.WF A) (b : LW.WF B) : LW.WF lo =
+    pull lo L.lo forget (W.LexOrd[A.car,A.cmp,A.ceq,B.car,B.cmp].wfP a b) ;
+} ;
+oneD : DL = new SF.SF[LC.ce,G := \ _ -> LT.one, arr := \ A B f -> LC.idMap LT.one,
+  arr-id := \ A x -> refl x, arr-comp := \ A B C f g x -> refl x,
+  cont := \ A x -> inc ((n : W.N) * ((i : DP.Map (LC.ord n) A) * SF.Im LT.one LT.one (LC.idMap LT.one) x))
+    (zero,(LT.emptyMap A,(x,refl x))), stab := \ A B C f g x r s -> (x,refl x)] ;
+module Test (Y V : DP.LO) (i : DP.Map Y V) {
+  module B (E : DL) {
+    module B0 = Bounded[E.G Y,E.G V,E.arr Y V i] ;
+    lo : DP.LO = B0.lo ;
+    wf : LW.WF (E.G Y) -> LW.WF (E.G V) -> LW.WF lo = B0.wf ;
+  } ;
+  PairsPreserve : U l+ = (E : DL) -> LW.WF (E.G Y) -> LW.WF B[E].lo ;
+  ShiftPreserves : U l+ = (E : DL) -> LW.WF (E.G Y) -> LW.WF (E.G V) ;
+  sufficient (h : ShiftPreserves) : PairsPreserve = \ E w -> B[E].wf w (h E w) ;
+  module Top (E : DL) {
+    D : DL = S.SumO E oneD ;
+    include : DP.Map (E.G V) B[D].lo =
+      (\ v -> ((inr tt,inl v),refl lt),\ v w -> refl ((E.G V).cmp v w)) ;
+    wf (w : LW.WF (E.G Y)) : LW.WF (D.G Y) = TP.wfSm (E.G Y) LT.one w LT.wfUnit ;
+  } ;
+  necessary (h : PairsPreserve) : ShiftPreserves = \ E w ->
+    pull (E.G V) B[Top[E].D].lo Top[E].include (h Top[E].D (Top[E].wf w)) ;
+  atEmbedding (e : DP.Map V Y) : PairsPreserve =
+    sufficient (\ E w -> pull (E.G V) (E.G Y) (E.arr V Y e) w) ;
+} ;
+module Prefix (Y : DP.LO) {
+  Z : DP.LO = S.Sm LW.omega Y ; V : DP.LO = S.Sm LT.one Z ;
+  i : DP.Map Z V = (\ x -> inr x,\ x y -> refl (Z.cmp x y)) ;
+  shift : Z.car -> Z.car = split { inl n -> inl (suc n) ; inr y -> inr y } ;
+  f : V.car -> Z.car = split { inl x -> inl zero ; inr z -> shift z } ;
+  low : (z : Z.car) -> Id W.O3 (Z.cmp (inl zero) (shift z)) lt = split {
+    inl n -> refl lt ; inr y -> refl lt } ;
+  high : (z : Z.car) -> Id W.O3 (Z.cmp (shift z) (inl zero)) gt = split {
+    inl n -> refl gt ; inr y -> refl gt } ;
+  same : (x y : Z.car) -> Id W.O3 (Z.cmp (shift x) (shift y)) (Z.cmp x y) = split {
+    inl n -> split { inl m -> refl (W.cmpN n m) ; inr y -> refl lt } ;
+    inr x -> split { inl m -> refl gt ; inr y -> refl (Y.cmp x y) } } ;
+  sign : (x y : V.car) -> Id W.O3 (Z.cmp (f x) (f y)) (V.cmp x y) = split {
+    inl t -> split { inl u -> refl eq ; inr z -> low z } ;
+    inr z -> split { inl u -> high z ; inr w -> same z w } } ;
+  absorb : DP.Map V Z = (f,sign) ;
+  local : Test[Z,V,i].PairsPreserve = Test[Z,V,i].atEmbedding absorb ;
+} ;
+module Suffix (Z : DP.LO) (e : DP.Map (S.Sm Z LT.one) Z) {
+  seq : W.N -> Z.car = split { zero -> e.1 (inr tt) ; suc n | x -> e.1 (inl x) } ;
+  down : (n : W.N) -> Id W.O3 (Z.cmp (seq (suc n)) (seq n)) lt = split {
+    zero -> e.2 (inl (seq zero)) (inr tt) ;
+    suc n | h -> PL.trans _ _ _ _ (e.2 (inl (seq (suc n))) (inl (seq n))) h } ;
+  impossible (w : LW.WF Z) : W.Empty = DilMono[l].noDesc Z w seq down ;
+} ;
+
+-- A closed recursive child and the atom at the fresh point give an ordered
+-- copy of the closed block. This applies to every positive raw stage.
+module Anchor (H D : DL) (V : DP.LO) (a : V.car) {
+  Z : DP.LO = LC.ord zero ; T : DL = S.SumO LW.idD H ;
+  module B = Test[Z,V,LT.emptyMap V].B[T] ;
+  lexSame : (o : W.O3) -> Id W.O3 (W.lexO3 o (V.cmp a a)) o = split {
+    lt -> refl lt ; eq -> V.crefl a ; gt -> refl gt } ;
+  pair : DP.Map (H.G Z) B.lo =
+    (\ u -> ((inr u,inl a),refl lt),\ u v -> lexSame ((H.G Z).cmp u v)) ;
+  payload : DP.Map (D.G (H.G Z)) (D.G B.lo) = D.arr (H.G Z) B.lo pair ;
+} ;
+
+-- At the first stage the seed symbols below and above the nullary seed
+-- have the same arity. The comparison selects just the lower symbol.
+module SeedPair (V : DP.LO) (a : V.car) {
+  Z : DP.LO = LC.ord zero ;
+  Seed : DL = S.SumO LW.idD (S.SumO oneD LW.idD) ;
+  T : DL = S.SumO LW.idD Seed ;
+  j : DP.Map (T.G Z) (T.G V) = T.arr Z V (LT.emptyMap V) ;
+  module B = Bounded[T.G Z,T.G V,j] ;
+  c : (T.G Z).car = inr (inr (inl tt)) ;
+  low : (T.G V).car = inr (inl a) ;
+  high : (T.G V).car = inr (inr (inr a)) ;
+  allowed : B.Car = ((c,low),refl lt) ;
+  excluded (h : B.Accept (c,high)) : W.Empty = NSumLO[l].o3-gt-lt W.Empty h ;
+} ;
+
+-- In the ordinary ranked system a parent may precede its own child.
+module Inversion {
+  module K = XiRankChecks[l] ; module C = XiRankClosed[l] ;
+  D : DL = TP.PX[LT.one,LW.idD].obj ;
+  module R = XiPsiRules[l].Rules[D] ; module T = R.S ;
+  Z : DP.LO = LC.ord zero ; U1 : DP.LO = LC.ord K.one ;
+  p : U1.car = (zero,refl true) ;
+  full0 : T.Full zero (inl tt) = \ k f _ ->
+    inc ((g : DP.Map Z (LC.ord k)) * Id (DP.Map Z Z) (LC.compMap Z (LC.ord k) Z g f) (LC.idMap Z))
+      (LT.emptyMap (LC.ord k),C.Constants[zero].emptyEq Z _ _) ;
+  module Full1 (k : W.N) (f : DP.Map (LC.ord k) U1)
+    (hit : SF.Im (D.G (LC.ord k)) (D.G U1) (D.arr (LC.ord k) U1 f) (inr p)) {
+    pre : SF.Im (LC.ord k) U1 f p = TP.imInr LT.one LT.one (LC.ord k) U1 (LC.idMap LT.one) f p hit.1 hit.2 ;
+    g : DP.Map U1 (LC.ord k) = LW.pick (LC.ord k) pre.1 ;
+    law : Id (DP.Map U1 U1) (LC.compMap U1 (LC.ord k) U1 g f) (LC.idMap U1) =
+      LC.map-eq U1 U1 _ _ (\ x -> K.singleton _ x) ;
+  } ;
+  full1 : T.Full K.one (inr p) = \ k f h ->
+    inc ((g : DP.Map U1 (LC.ord k)) * Id (DP.Map U1 U1) (LC.compMap U1 (LC.ord k) U1 g f) (LC.idMap U1))
+      (Full1[k,f,h].g,Full1[k,f,h].law) ;
+  leaf : T.View = (zero,(K.one,(zero,(LT.emptyMap (T.V zero),(inl tt,full0))))) ;
+  parent : T.View = (K.one,(zero,(K.one,(LW.pick (T.V K.one) (K.one,inl tt),(inr p,full1))))) ;
+  high : T.RankTerm = (T.root leaf,R.introduce leaf (\ i -> W.ltN-zero-abs _ i.1 i.2)) ;
+  bound : T.Below zero (T.payload parent) high.1 = R.ascend zero (T.payload parent) leaf
+    (\ _ -> (refl lt,\ i -> W.ltN-zero-abs _ i.1 i.2)) ;
+  low : T.RankTerm = (T.root parent,R.introduce parent (\ i -> (high.2,bound))) ;
+  child : Id T.A.car (T.kid parent p) high.1 = refl high.1 ;
+  before : Id W.O3 (T.psi.cmp low high) lt = R.Pair[parent,leaf].compare ;
+  obstruction (X : DP.LO) (f : DP.Map T.psi X) (edge : Id W.O3 (X.cmp (f.1 high) (f.1 low)) lt) : W.Empty =
+    NSumLO[l].o3-gt-lt W.Empty (PL.trans _ _ _ _
+      (PL.sym _ _ _ (PL.ap W.O3 W.O3 W.flip _ _ before))
+      (PL.trans _ _ _ _ (PL.sym _ _ _ (T.psi.cflip low high)) (PL.trans _ _ _ _ (PL.sym _ _ _ (f.2 high low)) edge))) ;
+  module Literal (F : DL) (Y : DP.LO) (f : DP.Map T.psi (F.G Y)) {
+    module G = XiRankGuard[l].Profile[F] ; module P = XiRankFrontier[l].Placement[F,Y] ;
+    impossible (q p0 : G.Label) (i : DP.Map (LC.ord q.1) Y) (j : DP.Map (LC.ord p0.1) Y)
+      (childValue : Id (F.G Y).car (f.1 high) (P.val q i))
+      (parentValue : Id (F.G Y).car (f.1 low) (P.val p0 j)) (below : G.Below q p0) : W.Empty =
+      obstruction (F.G Y) f (PL.trans _ _ _ _ (W.ap2 (F.G Y).car (F.G Y).car W.O3
+        (F.G Y).cmp _ _ _ _ childValue parentValue) (P.Both[q,p0,i,j].strict below)) ;
+  } ;
+} ;

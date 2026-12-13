@@ -1,0 +1,142 @@
+-- Compression for all raw terms at depth d+1, including subterms
+-- with parameters. No finiteness bound on the coordinate multiplicity.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+import XiPlacementOrder ; import XiPlacementGuard ; import XiPlacementSource ;
+import XiTailOrdinalRaw ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open XiPlacementOrder[l] ; open XiPlacementGuard[l] ; open XiPlacementSource[l] ;
+open XiTailOrdinalRaw[l] ;
+atom (x : Nat) : Raw = point zero x zero ;
+cons (a r : Raw) : Raw = cell zero a r ;
+run (x : Nat) : Nat -> Raw = split {
+  zero -> nilR ; suc i | ih -> cons (atom x) ih } ;
+base (x i : Nat) : Raw = node zero (run x (suc i)) ;
+wrap (t : Raw) : Raw = node zero (cons t nilR) ;
+pad : Nat -> Raw -> Raw = split {
+  zero -> \ t -> t ; suc i | ih -> \ t -> wrap (ih t) } ;
+code (d : Nat) : Raw -> Raw = split {
+  nilR -> nilR ; cell p a r | ia ir -> cell p ia ir ;
+  point m x i -> pad (distance m d) (base x i) ;
+  node j r | ir -> ifB Raw (leb j zero) (pad (suc d) (node zero ir)) (node j ir) } ;
+congThen (q : Sign) (s t : Sign) (e : Id Sign s t) :
+  Id Sign (thenCmp q s) (thenCmp q t) = ap Sign Sign (thenCmp q) s t e ;
+thenId : (s : Sign) -> Id Sign (thenCmp s eqW) s = split {
+  ltW -> refl ltW ; eqW -> refl eqW ; gtW -> refl gtW ; clashW -> refl clashW } ;
+same (x : Nat) (s : Sign) : Id Sign (thenCmp (indexCmp x x) s) s =
+  ap Sign Sign (\ t -> thenCmp t s) _ eqW (indexSelf x) ;
+atomCmp (x y : Nat) : Id Sign (cmp (atom x) (atom y)) (indexCmp x y) = thenId _ ;
+runSame (x : Nat) : (i k : Nat) -> Id Sign (cmp (run x i) (run x k)) (indexCmp i k) = split {
+  zero -> split { zero -> refl eqW ; suc k -> refl ltW } ;
+  suc i | ih -> split {
+    zero -> refl gtW ;
+    suc k -> trans Sign _ _ _
+      (ap Sign Sign (\ t -> thenCmp t (cmp (run x i) (run x k)))
+        _ eqW (trans Sign _ _ _ (atomCmp x x) (indexSelf x))) (ih k) } } ;
+baseCmp (x i y k : Nat) : Id Sign (cmp (base x i) (base y k))
+   (thenCmp (indexCmp x y) (indexCmp i k)) =
+  trans Sign _ _ _
+    (ap Sign Sign (\ s -> thenCmp s (cmp (run x i) (run y k))) _ _ (atomCmp x y))
+    (thenCong (indexCmp x y) _ _ (\ h ->
+       subst Nat (\ v -> Id Sign (cmp (run x i) (run v k)) (indexCmp i k))
+         x y (indexEqual x y h) (runSame x i k))) ;
+padCmp : (n : Nat) (a b : Raw) -> Id Sign (cmp (pad n a) (pad n b)) (cmp a b) = split {
+  zero -> \ a b -> refl (cmp a b) ;
+  suc n | ih -> \ a b -> trans Sign _ _ _ (thenId (cmp (pad n a) (pad n b))) (ih a b) } ;
+padNode : (n : Nat) (r : Raw) -> (s : Raw) * Id Raw (pad n (node zero r)) (node zero s) = split {
+  zero -> \ r -> (r,refl (node zero r)) ;
+  suc n -> \ r -> (cons (pad n (node zero r)) nilR,refl (wrap (pad n (node zero r)))) } ;
+shorter (x i : Nat) : (n k : Nat) -> LeN (suc n) k -> (r : Raw) ->
+  Id Sign (cmp (pad n (base x i)) (pad k (node zero r))) ltW = split {
+  zero -> split {
+    zero -> \ h -> efq h ;
+    suc k -> \ h r -> ap Raw Sign (\ t -> cmp (base x i) (wrap t))
+      _ (node zero (padNode k r).1) (padNode k r).2 } ;
+  suc n | ih -> split {
+    zero -> \ h -> efq h ;
+    suc k -> \ h r -> trans Sign _ _ _ (thenId (cmp (pad n (base x i)) (pad k (node zero r))))
+       (ih k h r) } } ;
+longer (x i : Nat) : (n k : Nat) -> LeN (suc n) k -> (r : Raw) ->
+  Id Sign (cmp (pad k (node zero r)) (pad n (base x i))) gtW = split {
+  zero -> split {
+    zero -> \ h -> efq h ;
+    suc k -> \ h r -> ap Raw Sign (\ t -> cmp (wrap t) (base x i))
+      _ (node zero (padNode k r).1) (padNode k r).2 } ;
+  suc n | ih -> split {
+    zero -> \ h -> efq h ;
+    suc k -> \ h r -> trans Sign _ _ _ (thenId (cmp (pad k (node zero r)) (pad n (base x i))))
+       (ih k h r) } } ;
+distBound : (m d : Nat) -> LeN (distance m d) d = split {
+  zero -> leN-refl ; suc m | ih -> split { zero -> tt ; suc d -> leNext _ d (ih d) } } ;
+distCompare (x i y k : Nat) : (m n d : Nat) -> LeN m d -> LeN n d ->
+    Id Sign (cmp (pad (distance m d) (base x i)) (pad (distance n d) (base y k)))
+      (thenCmp (indexCmp n m) (thenCmp (indexCmp x y) (indexCmp i k))) = split {
+  zero -> split {
+    zero -> \ d a b -> trans Sign _ _ _ (padCmp d (base x i) (base y k)) (baseCmp x i y k) ;
+    suc n -> split { zero -> \ a b -> efq b ;
+      suc d -> \ a b -> longer y k (distance n d) (suc d) (distBound n d) (run x (suc i)) } } ;
+  suc m | ih -> split {
+    zero -> split { zero -> \ a b -> efq a ;
+      suc d -> \ a b -> shorter x i (distance m d) (suc d) (distBound m d) (run y (suc k)) } ;
+    suc n -> split { zero -> \ a b -> efq a ; suc d -> ih n d } } } ;
+Safe (d : Nat) : Raw -> U l = split {
+  nilR -> Top ; cell p a r | ia ir -> ia * ir ;
+  point m x i -> LeN m d ; node j r | ir -> ir } ;
+N (d : Nat) (t : Raw) : U l = (s : Raw) * Id Raw (code d t) (node zero s) ;
+pointN (d m x i : Nat) : N d (point m x i) = padNode (distance m d) (run x (suc i)) ;
+both (q : Sign) (s t u v : Sign) (e : Id Sign s t) (f : Id Sign u v) :
+   Id Sign (thenCmp q (thenCmp s u)) (thenCmp q (thenCmp t v)) =
+  congThen q _ _ (trans Sign _ _ _
+    (ap Sign Sign (\ x -> thenCmp x u) s t e) (congThen t u v f)) ;
+module Verify (d : Nat) {
+    nilNode : (j : Nat) (r : Raw) -> Id Sign (cmp nilR (code d (node j r))) ltW = split {
+      zero -> \ r -> refl ltW ; suc j -> \ r -> refl ltW } ;
+    cellNode (p : Nat) (a r : Raw) : (j : Nat) (s : Raw) ->
+      Id Sign (cmp (code d (cell p a r)) (code d (node j s))) ltW = split {
+      zero -> \ s -> refl ltW ; suc j -> \ s -> refl ltW } ;
+    nodeNil : (j : Nat) (r : Raw) -> Id Sign (cmp (code d (node j r)) nilR) gtW = split {
+      zero -> \ r -> refl gtW ; suc j -> \ r -> refl gtW } ;
+    nodeCell : (j : Nat) (r : Raw) (q : Nat) (b s : Raw) ->
+      Id Sign (cmp (code d (node j r)) (code d (cell q b s))) gtW = split {
+      zero -> \ r q b s -> refl gtW ; suc j -> \ r q b s -> refl gtW } ;
+    pointNode (m x i : Nat) : (j : Nat) (s : Raw) ->
+      Id Sign (cmp (code d (point m x i)) (code d (node j s))) ltW = split {
+      zero -> \ s -> shorter x i (distance m d) (suc d) (distBound m d) (code d s) ;
+      suc j -> \ s -> ap Raw Sign (\ t -> cmp t (node (suc j) (code d s))) _
+        (node zero (pointN d m x i).1) (pointN d m x i).2 } ;
+    nodePoint (m x i : Nat) : (j : Nat) (s : Raw) ->
+      Id Sign (cmp (code d (node j s)) (code d (point m x i))) gtW = split {
+      zero -> \ s -> longer x i (distance m d) (suc d) (distBound m d) (code d s) ;
+      suc j -> \ s -> ap Raw Sign (cmp (node (suc j) (code d s))) _
+        (node zero (pointN d m x i).1) (pointN d m x i).2 } ;
+    nodes : (j k : Nat) (r s : Raw) -> Id Sign (cmp (code d r) (code d s)) (cmp r s) ->
+      Id Sign (cmp (code d (node j r)) (code d (node k s))) (cmp (node j r) (node k s)) = split {
+      zero -> split {
+        zero -> \ r s h -> trans Sign _ _ _ (padCmp (suc d) (node zero (code d r)) (node zero (code d s))) h ;
+        suc k -> \ r s h -> refl ltW } ;
+      suc j -> split { zero -> \ r s h -> refl gtW ;
+        suc k -> \ r s h -> congThen (indexCmp j k) _ _ h } } ;
+comparison : (a b : Raw) -> Safe d a -> Safe d b ->
+   Id Sign (cmp (code d a) (code d b)) (cmp a b) = split {
+  nilR -> split {
+    nilR -> \ h f -> refl eqW ; cell q b s -> \ h f -> refl ltW ;
+    point n y k -> \ h f -> ap Raw Sign (cmp nilR) _ (node zero (pointN d n y k).1) (pointN d n y k).2 ;
+    node j r -> \ h f -> nilNode j r } ;
+  cell p a r | ia ir -> split {
+    nilR -> \ h f -> refl gtW ;
+    cell q b s -> \ h f -> both (indexCmp q p) _ _ _ _ (ia b h.1 f.1) (ir s h.2 f.2) ;
+    point n y k -> \ h f -> ap Raw Sign (cmp (code d (cell p a r))) _
+       (node zero (pointN d n y k).1) (pointN d n y k).2 ;
+    node j s -> \ h f -> cellNode p a r j s } ;
+  point m x i -> split {
+    nilR -> \ h f -> ap Raw Sign (\ t -> cmp t nilR) _ (node zero (pointN d m x i).1) (pointN d m x i).2 ;
+    cell q b s -> \ h f -> ap Raw Sign (\ t -> cmp t (code d (cell q b s))) _
+        (node zero (pointN d m x i).1) (pointN d m x i).2 ;
+    point n y k -> \ h f -> distCompare x i y k m n d h f ;
+    node j s -> \ h f -> pointNode m x i j s } ;
+  node j r | ir -> split {
+    nilR -> \ h f -> nodeNil j r ;
+    cell q b s -> \ h f -> nodeCell j r q b s ;
+    point m x i -> \ h f -> nodePoint m x i j r ;
+    node k s -> \ h f -> nodes j k r s (ir s h f) } } ;
+} ;

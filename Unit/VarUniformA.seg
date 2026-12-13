@@ -1,0 +1,175 @@
+-- A variable, abstract form of the uniform Kruskal theorem (VarUniform):
+-- step (b1) of the Kruskal analogue one type up (xi-collapse-note, step (b)).
+--
+-- Instead of the W-type of a container, the elements are an arbitrary set
+-- X over a poset (C, le) with a shape map sh : X0 -> S and kids
+-- kid x : P (sh x) -> X0, the child relation being well-founded.  The
+-- relation e c (at each state) is only required to be closed under the two
+-- Kruskal rules:
+--   eSub   e c x (kid u p) gives e c x u;
+--   toEmb  the lifting of e c between the kids of x and y gives e c x y;
+-- so e may be bigger than the Kruskal order (as the emb of XiKruskal is,
+-- with its coefficient and argument clauses).  Shapes carry validity Sv
+-- (labels valid at states), and the lifting Wl c depends on the state.
+-- waf: for every poset C' with a monotone map phi to C, every set Z over C'
+-- and almost-full increasing R, the lifting at phi a of R a is almost full
+-- (an element of W Z is valid at a when its shape is valid at phi a and
+-- its entries are valid at a).
+-- Conclusion: e is almost full over C.  The proof is VarUniform with the
+-- state threaded through (VarMinBad over C, phi = the first projection of
+-- C' = M(B)).
+level l ;
+module W = Dilator[l] ;
+module TB = TransBar[l] ;
+module VR = VarRamsey[l] ;
+module VH = VarHigman[l] ;
+module MBd = VarMinBad[l] ;
+module VU = VarUniform[l] ;
+
+oe (A B C : U l) (f : A -> C) (g : B -> C) (e : W.Or A B) : C = TB.orElim A B C f g e ;
+
+-- W Z with validity over C' and shapes validated at phi a
+VWA (S : U l) (P : S -> U l) (C : U l) (Sv : C -> S -> U l) (C' : U l) (phi : C' -> C)
+  (Z0 : U l) (Z : C' -> Z0 -> U l) (a : C') (w : VU.WZ S P Z0) : U l =
+  Sv (phi a) w.1 * ((p : P w.1) -> Z a (w.2 p)) ;
+
+-- the hypothesis on the lifting: preservation of almost-fullness along
+-- every monotone map phi : C' -> C
+WAF (C : U l) (le : C -> C -> U l)
+  (le-refl : (p : C) -> le p p) (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+  (S : U l) (P : S -> U l) (Sv : C -> S -> U l)
+  (Wl : C -> (Z0 Z1 : U l) -> (Z0 -> Z1 -> U l) -> (s : S) -> (P s -> Z0) -> (s' : S) -> (P s' -> Z1) -> U l) : U l+ =
+  (C' : U l) (le' : C' -> C' -> U l) (le-refl' : (p : C') -> le' p p)
+  (le-trans' : (p q r : C') -> le' p q -> le' q r -> le' p r)
+  (phi : C' -> C) (phi-mono : (p q : C') -> le' p q -> le (phi p) (phi q))
+  (Z0 : U l) (Z : C' -> Z0 -> U l) (Z-mono : (p q : C') -> le' p q -> (x : Z0) -> Z p x -> Z q x)
+  (R : C' -> Z0 -> Z0 -> U l) (R-mono : (p q : C') -> le' p q -> (x y : Z0) -> R p x y -> R q x y) ->
+  VR.On[C',le',le-refl',le-trans',Z0,Z].AFR R ->
+  VR.On[C',le',le-refl',le-trans',VU.WZ S P Z0,VWA S P C Sv C' phi Z0 Z].AFR
+    (\ a w w' -> Wl (phi a) Z0 Z0 (R a) w.1 w.2 w'.1 w'.2) ;
+
+module UniformA (C : U l) (le : C -> C -> U l)
+  (le-refl : (p : C) -> le p p) (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+  (X0 : U l) (X : C -> X0 -> U l) (X-mono : (p q : C) -> le p q -> (x : X0) -> X p x -> X q x)
+  (S : U l) (P : S -> U l) (Sv : C -> S -> U l)
+  (sh : X0 -> S) (kid : (x : X0) -> P (sh x) -> X0)
+  (wfK : TB.AccU[X0,\ v u -> (p : P (sh u)) * Id X0 (kid u p) v].WF)
+  (sh-valid : (c : C) (x : X0) -> X c x -> Sv c (sh x))
+  (kid-valid : (c : C) (x : X0) (p : P (sh x)) -> X c x -> X c (kid x p))
+  (e : C -> X0 -> X0 -> U l) (e-mono : (p q : C) -> le p q -> (x y : X0) -> e p x y -> e q x y)
+  (eSub : (c : C) (x v u : X0) -> ((p : P (sh u)) * Id X0 (kid u p) v) -> e c x v -> e c x u)
+  (Wl : C -> (Z0 Z1 : U l) -> (Z0 -> Z1 -> U l) -> (s : S) -> (P s -> Z0) -> (s' : S) -> (P s' -> Z1) -> U l)
+  (toEmb : (c : C) (x y : X0) -> Wl c X0 X0 (e c) (sh x) (kid x) (sh y) (kid y) -> e c x y)
+  (wl-mono : (c : C) (Z0 Z1 : U l) (R R' : Z0 -> Z1 -> U l) -> ((x : Z0) (y : Z1) -> R x y -> R' x y) ->
+     (s : S) (g : P s -> Z0) (s' : S) (g' : P s' -> Z1) -> Wl c Z0 Z1 R s g s' g' -> Wl c Z0 Z1 R' s g s' g')
+  (wl-pull : (c : C) (Z0 Z1 Z0' Z1' : U l) (h0 : Z0' -> Z0) (h1 : Z1' -> Z1) (R : Z0 -> Z1 -> U l)
+     (s : S) (g : P s -> Z0') (s' : S) (g' : P s' -> Z1') ->
+     Wl c Z0 Z1 R s (\ p -> h0 (g p)) s' (\ p -> h1 (g' p)) -> Wl c Z0' Z1' (\ x y -> R (h0 x) (h1 y)) s g s' g')
+  (wl-or : (c : C) (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (K : U l) (s : S) (g : P s -> Z0) (s' : S) (g' : P s' -> Z1) ->
+     Wl c Z0 Z1 (\ x y -> W.Or (R x y) K) s g s' g' -> W.Or K (Wl c Z0 Z1 R s g s' g'))
+  (waf : WAF C le le-refl le-trans S P Sv Wl) {
+
+  ltK (v u : X0) : U l = (p : P (sh u)) * Id X0 (kid u p) v ;
+  ltValid (c : C) (v u : X0) (l : ltK v u) (vu : X c u) : X c v =
+    W.subst X0 (X c) (kid u l.1) v l.2 (kid-valid c u l.1 vu) ;
+  module MB = MBd.On[C,le,le-refl,le-trans,X0,X,X-mono,ltK,wfK,ltValid,e,e-mono,eSub] ;
+
+  -- product letters: elements with their positions, sent to W Z
+  PL : U l = X0 * MB.H ;
+  pp (x : PL) : MB.H = consL x.1 x.2 ;
+  img (x : PL) : VU.WZ S P MB.Zl = (sh x.1,\ p -> (kid x.1 p,(x.1,x.2))) ;
+  Xs (a : MB.Cp) (x : PL) : U l = MB.Pre (pp x) a.2.1 ;
+  xsMono (a b : MB.Cp) (h : MB.lep a b) (x : PL) (m : Xs a x) : Xs b x = MB.preTrans (pp x) a.2.1 b.2.1 m h.2 ;
+  module VRS = VR.On[MB.Cp,MB.lep,MB.lep-refl,MB.lep-trans,PL,Xs] ;
+  fst (a : MB.Cp) : C = a.1 ;
+  fstMono (a b : MB.Cp) (h : MB.lep a b) : le a.1 b.1 = h.1 ;
+  WR (a : MB.Cp) (w w' : VU.WZ S P MB.Zl) : U l = Wl a.1 MB.Zl MB.Zl (MB.R a) w.1 w.2 w'.1 w'.2 ;
+  VWZ (a : MB.Cp) (w : VU.WZ S P MB.Zl) : U l = VWA S P C Sv MB.Cp fst MB.Zl MB.Xz a w ;
+  module VRW = VR.On[MB.Cp,MB.lep,MB.lep-refl,MB.lep-trans,VU.WZ S P MB.Zl,VWZ] ;
+  afW : VRW.AFR WR =
+    waf MB.Cp MB.lep MB.lep-refl MB.lep-trans fst fstMono MB.Zl MB.Xz MB.xzMono MB.R MB.rMono MB.afR ;
+  SR (a : MB.Cp) (x x' : PL) : U l = WR a (img x) (img x') ;
+  idC (a : MB.Cp) : MB.Cp = a ;
+  idCm (a b : MB.Cp) (h : MB.lep a b) : MB.lep a b = h ;
+  -- a letter of the history is valid, hence so is its shape
+  gX (a : MB.Cp) (x : PL) (m : Xs a x) : VWZ a (img x) =
+    (sh-valid a.1 x.1 (MB.validPre a.1 a.2.1 (pp x) m a.2.2.1).1,\ p -> (m,(p,refl (kid x.1 p)))) ;
+  module MWS = VH.Map[MB.Cp,MB.lep,MB.lep-refl,MB.lep-trans,VU.WZ S P MB.Zl,VWZ,MB.Cp,MB.lep,MB.lep-refl,MB.lep-trans,PL,Xs,xsMono,idC,idCm,img,gX] ;
+  rel1W (a : MB.Cp) (x : PL) : (s : W.List PL) -> VRW.rel1 WR (img x) a (MWS.mapL s) -> VRS.rel1 SR x a s = split {
+    nilL -> \ e1 -> e1 ; consL x' s -> \ e1 -> e1 } ;
+  relW (a : MB.Cp) : (s : W.List PL) -> VRW.rel2 WR a (MWS.mapL s) -> VRS.rel2 SR a s = split {
+    nilL -> \ e1 -> e1 ; consL x s -> rel1W a x s } ;
+  afS : VRS.AFR SR = \ a -> MWS.barMap (afW a).1 (VRW.rel2 WR) (VRS.rel2 SR) a (afW a).2 (\ a' l s inv e1 -> relW a' s e1) ;
+
+  -- the lifting of R between two positions in order: e, or the history is good
+  h0 (x : PL) (v : X0) : MB.Zl = (v,(x.1,x.2)) ;
+  wleaf (a : MB.Cp) (x x' : PL) (lq : VH.LtN (MB.len x.2) (MB.len x'.2)) (ee : SR a x x') :
+    W.Or (MB.K a) (e a.1 x.1 x'.1) =
+    oe (MB.K a) (Wl a.1 X0 X0 (e a.1) (sh x.1) (kid x.1) (sh x'.1) (kid x'.1)) (W.Or (MB.K a) (e a.1 x.1 x'.1))
+      (\ k -> inl k) (\ w -> inr (toEmb a.1 x.1 x'.1 w))
+      (wl-or a.1 X0 X0 (e a.1) (MB.K a) (sh x.1) (kid x.1) (sh x'.1) (kid x'.1)
+        (wl-mono a.1 X0 X0 (\ v v' -> MB.R a (h0 x v) (h0 x' v')) (\ v v' -> W.Or (e a.1 v v') (MB.K a))
+          (\ v v' r -> r lq) (sh x.1) (kid x.1) (sh x'.1) (kid x'.1)
+          (wl-pull a.1 MB.Zl MB.Zl X0 X0 (h0 x) (h0 x') (MB.R a) (sh x.1) (kid x.1) (sh x'.1) (kid x'.1) ee))) ;
+
+  -- the map G: the letters of a history
+  G : MB.H -> W.List PL = split { nilL -> nilL ; consL u h | r -> consL (u,h) r } ;
+  upS (B : VRS.Pred) : W.List PL -> VRS.Pred = split { nilL -> B ; consL x s | r -> VRS.up r x } ;
+  upBaseS (B : VRS.Pred) : (zs : W.List PL) (a : MB.Cp) (s : W.List PL) -> B a s -> upS B zs a s = split {
+    nilL -> \ a s e1 -> e1 ; consL x zs | r -> \ a s e1 -> inl (r a s e1) } ;
+  BS : VRS.Pred = VRS.rel2 SR ;
+
+  -- a good subsequence of G h1 (h1 a prefix of h) makes h good
+  Inv2 (h : MB.H) (x : PL) : W.List PL -> U l = split {
+    nilL -> W.Unit ; consL x' s -> MB.Pre (pp x') h * VH.LtN (MB.len (pp x)) (MB.len (pp x')) } ;
+  InvG (h h1 : MB.H) : W.List PL -> U l = split {
+    nilL -> W.Unit ; consL x s -> MB.Pre (pp x) h * (VH.LtN (MB.len h1) (MB.len (pp x)) * Inv2 h x s) } ;
+  invWeak (h h1 h2 : MB.H) (lt0 : VH.LtN (MB.len h2) (MB.len h1)) : (s : W.List PL) -> InvG h h1 s -> InvG h h2 s = split {
+    nilL -> \ i -> tt ;
+    consL x s -> \ i -> (i.1,(VH.ltTrans (MB.len h2) (MB.len h1) (MB.len (pp x)) lt0 i.2.1,i.2.2)) } ;
+  inv2From (h : MB.H) (x0 : PL) : (s : W.List PL) -> InvG h (pp x0) s -> Inv2 h x0 s = split {
+    nilL -> \ i -> tt ; consL x' s -> \ i -> (i.1,i.2.1) } ;
+  base2 (a : MB.Cp) (x : PL) (i1 : MB.Pre (pp x) a.2.1) : (s : W.List PL) -> Inv2 a.2.1 x s -> VRS.rel1 SR x a s -> MB.K a = split {
+    nilL -> \ i e1 -> W.absurdE (MB.K a) e1 ;
+    consL x' s -> \ i e1 -> oe (MB.K a) (e a.1 x.1 x'.1) (MB.K a)
+      (\ k -> k)
+      (\ f -> MB.goodAt a.2.1 x.1 x.2 x'.2 x'.1 a.1 (MB.tailsLt a.2.1 (pp x) (pp x') i1 i.1 i.2) f i.1)
+      (wleaf a x x' i.2 e1) } ;
+  base (a : MB.Cp) : (s : W.List PL) -> InvG a.2.1 nilL s -> VRS.rel2 SR a s -> MB.K a = split {
+    nilL -> \ i e1 -> W.absurdE (MB.K a) e1 ;
+    consL x s -> \ i e1 -> base2 a x i.1 s i.2.2 e1 } ;
+  leafG (a : MB.Cp) : (h1 : MB.H) -> MB.Pre h1 a.2.1 -> (s : W.List PL) -> InvG a.2.1 h1 s -> upS BS (G h1) a s -> MB.K a = split {
+    nilL -> \ pre s i e1 -> base a s i e1 ;
+    consL u h2 | r -> \ pre s i e1 ->
+      oe (upS BS (G h2) a s) (upS BS (G h2) a (consL (u,h2) s)) (MB.K a)
+        (\ e2 -> r (MB.preTrans h2 (consL u h2) a.2.1 (MB.preCons h2 u) pre) s
+          (invWeak a.2.1 (consL u h2) h2 (VH.ltSuc (MB.len h2)) s i) e2)
+        (\ e2 -> r (MB.preTrans h2 (consL u h2) a.2.1 (MB.preCons h2 u) pre) (consL (u,h2) s)
+          (pre,(VH.ltSuc (MB.len h2),inv2From a.2.1 (u,h2) s i)) e2) e1 } ;
+
+  -- induction on a bar of the lifted relation, Proposition 1 at each node
+  MainStmt (t : VRS.WT) : U l = (a : MB.Cp) -> VRS.Sec t (upS BS (G a.2.1)) a -> MB.VO1.E a.1 a.2.1 ;
+  mainT : (t : VRS.WT) -> MainStmt t = split {
+    z -> \ a s -> MB.VRX.leaf (MB.VO1.upH a.2.1) a.1 (leafG a a.2.1 (MB.preRefl a.2.1) nilL tt s) ;
+    sp st0 f | r -> \ a s -> MB.VO1.prop a.1 a.2.1 a.2.2.2 (\ c1 u l vu mu ->
+      r (MB.newSt a c1 l u vu mu) (u,a.2.1)
+        (MB.lep-trans st0 a (MB.newSt a c1 l u vu mu) s.1 (l,MB.preCons a.2.1 u))
+        (MB.preRefl (consL u a.2.1))
+        (MB.newSt a c1 l u vu mu)
+        (s.2 (MB.newSt a c1 l u vu mu) (u,a.2.1)
+          (MB.lep-trans st0 a (MB.newSt a c1 l u vu mu) s.1 (l,MB.preCons a.2.1 u))
+          (l,MB.preCons a.2.1 u)
+          (MB.preRefl (consL u a.2.1)))) } ;
+
+  -- the corollary of open induction
+  thmQ (h : MB.H) : U l = (st : C) -> MB.ValidH st h -> MB.VO1.E st h ;
+  stA (h : MB.H) (ih : (v : MB.H) -> MB.VO1.WD.LtW v h -> thmQ v) (st : C) (vh : MB.ValidH st h) : MB.Cp =
+    (st,(h,(vh,\ c l v hv vv -> ih v hv c vv))) ;
+  thmStep (h : MB.H) (ih : (v : MB.H) -> MB.VO1.WD.LtW v h -> thmQ v) : thmQ h = \ st vh ->
+    mainT (afS (stA h ih st vh)).1 (stA h ih st vh)
+      (VRS.secMono (afS (stA h ih st vh)).1 BS (upS BS (G h)) (stA h ih st vh)
+        (\ q l s e1 -> upBaseS BS (G h) q s e1) (afS (stA h ih st vh)).2) ;
+  thm (h : MB.H) : thmQ h = MB.VO1.WD.AW.ind thmQ thmStep h (MB.VO1.WD.wfW h) ;
+  -- the variable uniform Kruskal theorem: e is almost full over C
+  kruskalA : MB.VRX.AFR e = \ st -> thm nilL st tt ;
+} ;

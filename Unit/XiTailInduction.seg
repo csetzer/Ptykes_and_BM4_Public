@@ -1,0 +1,74 @@
+-- The constructive part of the upper bound. Ready points admit no
+-- infinite descent along end extensions. Induction on this relation
+-- suffices for accessibility of every point of the collapse.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module LW = LOWF[l] ;
+
+module X = XiTail[l] ;
+
+Q : CatEmb[l].CE = X.C ;
+module HD = XiTailHead[l] ; module C = HD.C ; module Ch = XiTailChain[l] ;
+
+module Co = XiTailCollect[l] ;
+
+module Proof (P : X.B.Obj) {
+  module M = XiTailReady[l].Fixed[P] ;
+  record Point {
+    Y : DP.LO ;
+    wf : LW.WF Y ;
+    t : (M.F Y).car ;
+    ready : M.Ready Y t ;
+  } ;
+  Below (a : Point) (Z : DP.LO) (z : (M.F Z).car) : U l =
+    (f : DP.Map a.Y Z) * (Ch.Initial a.Y Z f * Ch.Lt (M.F Z) z (M.move a.Y Z f a.t)) ;
+  Rel (a b : Point) : U l = Below a b.Y b.t ;
+  Good (a : Point) : U l = Ch.Acc (M.F a.Y) a.t ;
+  module Step (a : Point) (ih : (b : Point) -> Rel a b -> Good b) {
+    module Cone (Y : DP.LO) (x : (M.F Y).car) (p : Below a Y x)
+      (Z : DP.LO) (g : DP.Map Y Z) (i : Ch.Initial Y Z g) (y : (M.F Z).car)
+      (d : Ch.Lt (M.F Z) y (M.move Y Z g x)) {
+      f : DP.Map a.Y Y = p.1 ; h : DP.Map a.Y Z = LC.compMap a.Y Y Z f g ;
+      lt0 : Ch.Lt (M.F Z) (M.move Y Z g x) (M.move a.Y Z h a.t) =
+        PL.trans _ _ _ _ (PL.ap _ _ ((M.F Z).cmp (M.move Y Z g x)) _ _ (PL.sym _ _ _ (M.seq a.Y Y Z f g a.t)))
+          (Ch.lower (M.F Y) (M.F Z) (M.map Y Z g) _ _ p.2.2) ;
+      result : Below a Z y = (h,(Ch.compose a.Y Y Z f g p.2.1 i,
+        (M.F Z).ctrans y (M.move Y Z g x) (M.move a.Y Z h a.t) d lt0)) ;
+    } ;
+    module B = M.Reduce[Below a,\ Y x p Z g i y d -> Cone[Y,x,p,Z,g,i,y,d].result,
+      \ Y w x p r -> ih (new Point[Y := Y,wf := w,t := x,ready := r]) p] ;
+    module A = W.Acc[(M.F a.Y).car,W.ltO (M.F a.Y).car (M.F a.Y).cmp] ;
+    smaller (y : (M.F a.Y).car) (d : A.Lt y a.t) : Below a a.Y y =
+      (LC.idMap a.Y,(Ch.ident a.Y,PL.trans _ _ _ _
+        (PL.ap _ _ ((M.F a.Y).cmp y) _ _ ((X.xiPlus.G P).arr-id a.Y a.t)) (W.isLt-sound _ d))) ;
+    result : Good a = A.acc a.t (\ y d -> B.result a.Y a.wf y (smaller y d)) ;
+  } ;
+  module All (g : (a : Point) -> Good a) {
+    module B = M.Reduce[\ Y x -> W.Unit,\ Y x p Z f i y d -> tt,
+      \ Y w x p r -> g (new Point[Y := Y,wf := w,t := x,ready := r])] ;
+    dil : LW.IsDil (X.xiPlus.G P) = \ Y w x -> B.result Y w x tt ;
+  } ;
+  module Chain (s : W.N -> Point) (d : (i : W.N) -> Rel (s i) (s (suc i))) {
+    seq : Ch.Seq = new Ch.Seq[F := \ i -> (s i).Y,a := \ i -> (d i).1,init := \ i -> (d i).2.1] ;
+    module J = Ch.Union[seq] ;
+    Z : DP.LO = J.Z ; A : Q.Obj = M.A Z ;
+    wf : LW.WF Z = J.wf (\ i -> (s i).wf) ;
+    x (i : W.N) : (M.F Z).car = M.move (s i).Y Z (J.f i) (s i).t ;
+    z (i : W.N) : (C.obj.G A).car = (HD.Root[A].head).1 (x i) ;
+    b (i : W.N) : Co.Bound[A,z i] = (s i).ready Z wf (J.f i) (J.init i) ;
+    module At (i : W.N) {
+      Y : DP.LO = (s i).Y ; V : DP.LO = (s (suc i)).Y ;
+      g : DP.Map Y V = seq.a i ; f : DP.Map V Z = J.f (suc i) ;
+      h : Id (DP.Map Y Z) (J.f i) (LC.compMap Y V Z g f) = LC.map-eq Y Z _ _ (\ y -> J.At[i,y].eq) ;
+      e : Id (M.F Z).car (x i) (M.move V Z f (M.move Y V g (s i).t)) =
+        PL.trans _ _ _ _ (PL.ap (DP.Map Y Z) _ (\ k -> M.move Y Z k (s i).t) _ _ h)
+          (PL.sym _ _ _ (M.seq Y V Z g f (s i).t)) ;
+      smaller : Ch.Lt (M.F Z) (x (suc i)) (x i) = PL.trans _ _ _ _
+        (PL.ap _ _ ((M.F Z).cmp (x (suc i))) _ _ e) (Ch.lower (M.F V) (M.F Z) (M.map V Z f) _ _ (d i).2.2) ;
+      down : Ch.Lt (C.obj.G A) (z (suc i)) (z i) =
+        Ch.lower (M.F Z) (C.obj.G A) HD.Root[A].head _ _ smaller ;
+    } ;
+    exclude (p : XiRankClosed[l].Ptyx P) : W.Empty = Co.Collect[A,z,b].exclude wf p (\ i -> At[i].down) ;
+  } ;
+} ;

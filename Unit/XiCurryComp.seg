@@ -1,0 +1,276 @@
+-- Composition of stable functors:  G : C -> Stab(LO) and
+-- P : Stab(LO) -> Stab(LO) stable (XiCurry.SFS)  =>  P o G : C -> Stab(LO)
+-- stable.
+--   * functor laws: from those of P, along the equalities of morphisms
+--     G(id) = id, G(f;g) = G f ; G g of Stab(LO) (O.mor-eq);
+--   * stability: P.stab at the pull-back Pb of G f, G f' in Stab(LO), then
+--     transport along v : Pb -> G(P0) (P0 = pull-back in C), the factorisation
+--     (StabDir.Lift) of Pb -> G X through G(p1;f), which exists by the
+--     stability of G (a point (a, b) of Pb is a point of G Y and of G Y'
+--     with the same image);
+--   * continuity: P.cont gives a finite code K and i : Decode K -> G X; the
+--     images of the finitely many generators of K come from finite objects
+--     of C (G.cont), one finite object fin c -> X covers them all
+--     (directedness of C, by recursion on the number of generators: coll),
+--     hence all points of Decode K (a point is the image of a generator),
+--     and i factors through G(fin c) -> G X (StabDir.Lift).
+-- The recursion needs one finite object mapping into X to start from:
+-- hypothesis fin0 (not part of CatEmb.CE; necessary: G X empty and P
+-- constant non-empty).  fin0 holds for every Stab(C') over a CEF with an
+-- inhabited type of codes (the empty code, emptyCode / fin0S), in
+-- particular for Stab(LO) and for Stab(Stab(LO) x LO).
+-- Instances: substitution of stable functors Stab(LO) -> Stab(LO)
+-- (subst2), and postcomposition of curried Xi with any stable P (postXi).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CE = CatEmb[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module SC = StabCode[l] ;
+module SDi = StabDir[l] ;
+module SPb = StabPb[l] ;
+module LC = LOCat[l] ;
+module LCF = LOCEF[l] ;
+module LW = LOWF[l] ;
+module CFP = CatEmbFinProd[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+module XC = XiCurry[l] ;
+module XCX = XiCurryXi[l] ;
+module O = SF.Over[LC.ce] ;
+
+DL : U l+ = SF.SF[LC.ce] ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+F : CF.CEF = LCF.cef ;
+C2 : CE.CE = LW.C2 ;
+
+----------------------------------------------------------------------
+-- the empty code over a CEF with an inhabited type of codes, and its
+-- (unique) morphism into any stable functor
+module EmptyCode (E : CF.CEF) (f0 : E.C.Fin) {
+  gen (i : W.N) : E.C.Fin = f0 ;
+  module PP = SC.Pts[E,zero,gen] ;
+  Pt (d : E.C.Fin) : U l = PP.Pt (E.C.fin d) ;
+  ord (d : E.C.Fin) (p q : Pt d) : W.O3 = W.ltN-zero-abs W.O3 p.1 p.2.1 ;
+  inv (d d' : E.C.Fin) (l0 : E.C.Mor (E.C.fin d) (E.C.fin d')) (p q : Pt d) :
+      Id W.O3 (ord d' (PP.post (E.C.fin d) (E.C.fin d') l0 p) (PP.post (E.C.fin d) (E.C.fin d') l0 q)) (ord d p q) =
+    W.ltN-zero-abs (Id W.O3 (ord d' (PP.post (E.C.fin d) (E.C.fin d') l0 p) (PP.post (E.C.fin d) (E.C.fin d') l0 q)) (ord d p q)) p.1 p.2.1 ;
+  orefl (d : E.C.Fin) (p : Pt d) : Id W.O3 (ord d p p) eq = W.ltN-zero-abs (Id W.O3 (ord d p p) eq) p.1 p.2.1 ;
+  oflip (d : E.C.Fin) (p q : Pt d) : Id W.O3 (ord d q p) (W.flip (ord d p q)) =
+    W.ltN-zero-abs (Id W.O3 (ord d q p) (W.flip (ord d p q))) p.1 p.2.1 ;
+  otrans (d : E.C.Fin) (p q r : Pt d) (h1 : Id W.O3 (ord d p q) lt) (h2 : Id W.O3 (ord d q r) lt) : Id W.O3 (ord d p r) lt =
+    W.ltN-zero-abs (Id W.O3 (ord d p r) lt) p.1 p.2.1 ;
+  oeq (d : E.C.Fin) (p q : Pt d) (h : Id W.O3 (ord d p q) eq) : Id (Pt d) p q = W.ltN-zero-abs (Id (Pt d) p q) p.1 p.2.1 ;
+  code : SC.Code[E] = new SC.Code[E, m := zero, gen := gen, ord := ord, inv := inv, orefl := orefl, oflip := oflip,
+    otrans := otrans, oeq := oeq] ;
+  module D = SC.Decode[E,code] ;
+  module M (X : SF.SF[E.C]) {
+    module OE = SF.Over[E.C] ;
+    a (c : E.C.Fin) : DP.Map (D.obj.G (E.C.fin c)) (X.G (E.C.fin c)) =
+      (\ p -> W.ltN-zero-abs (X.G (E.C.fin c)).car p.1 p.2.1,
+       \ p q -> W.ltN-zero-abs (Id W.O3 ((X.G (E.C.fin c)).cmp (W.ltN-zero-abs (X.G (E.C.fin c)).car p.1 p.2.1) (W.ltN-zero-abs (X.G (E.C.fin c)).car q.1 q.2.1))
+         ((D.obj.G (E.C.fin c)).cmp p q)) p.1 p.2.1) ;
+    nat : OE.Nat D.obj X a = \ c d k y ->
+      W.ltN-zero-abs (Id (X.G (E.C.fin d)).car ((X.arr (E.C.fin c) (E.C.fin d) k).1 ((a c).1 y)) ((a d).1 ((D.obj.arr (E.C.fin c) (E.C.fin d) k).1 y))) y.1 y.2.1 ;
+    cart : OE.Cart D.obj X a = \ c d k y r ->
+      W.ltN-zero-abs (SF.Im (D.obj.G (E.C.fin c)) (D.obj.G (E.C.fin d)) (D.obj.arr (E.C.fin c) (E.C.fin d) k) y) y.1 y.2.1 ;
+    mor : OE.Mor D.obj X = (a,(nat,cart)) ;
+  } ;
+} ;
+-- every object of Stab(C') receives a map from a finite object
+fin0S (E : CF.CEF) (f0 : E.C.Fin) (X : SF.SF[E.C]) :
+    Ex ((K : SC.Code[E]) * SF.Over[E.C].Mor (SC.Decode[E,K].obj) X) =
+  inc ((K : SC.Code[E]) * SF.Over[E.C].Mor (SC.Decode[E,K].obj) X) (EmptyCode[E,f0].code,EmptyCode[E,f0].M[X].mor) ;
+
+----------------------------------------------------------------------
+-- THE COMPOSITE
+module Comp (C : CE.CE) (fin0 : (X : C.Obj) -> Ex ((c : C.Fin) * C.Mor (C.fin c) X))
+    (G : XC.SFS[C]) (P : XC.SFS[C2]) {
+  GG (X : C.Obj) : DL = G.G X ;
+  Ga (X Y : C.Obj) (m : C.Mor X Y) : O.Mor (G.G X) (G.G Y) = G.arr X Y m ;
+  QG (X : C.Obj) : DL = P.G (G.G X) ;
+  Qa (X Y : C.Obj) (m : C.Mor X Y) : O.Mor (QG X) (QG Y) = P.arr (G.G X) (G.G Y) (G.arr X Y m) ;
+  -- P on equal morphisms
+  pA (Y Z : DL) (a b : O.Mor Y Z) (e : Id (O.Mor Y Z) a b) (n : W.N) (y : ((P.G Y).G (Ord n)).car) :
+      Id ((P.G Z).G (Ord n)).car (((P.arr Y Z a).1 n).1 y) (((P.arr Y Z b).1 n).1 y) =
+    PL.ap (O.Mor Y Z) ((P.G Z).G (Ord n)).car (\ M -> ((P.arr Y Z M).1 n).1 y) a b e ;
+
+  arr-id (X : C.Obj) (n : W.N) (y : ((QG X).G (Ord n)).car) : Id ((QG X).G (Ord n)).car (((Qa X X (C.idm X)).1 n).1 y) y =
+    PL.trans ((QG X).G (Ord n)).car (((Qa X X (C.idm X)).1 n).1 y) (((P.arr (GG X) (GG X) (O.idS (GG X))).1 n).1 y) y
+      (pA (GG X) (GG X) (Ga X X (C.idm X)) (O.idS (GG X))
+        (O.mor-eq (GG X) (GG X) (Ga X X (C.idm X)) (O.idS (GG X)) (\ c z -> G.arr-id X c z)) n y)
+      (P.arr-id (GG X) n y) ;
+  arr-comp (X Y Z : C.Obj) (f : C.Mor X Y) (g : C.Mor Y Z) (n : W.N) (y : ((QG X).G (Ord n)).car) :
+      Id ((QG Z).G (Ord n)).car (((Qa Y Z g).1 n).1 (((Qa X Y f).1 n).1 y)) (((Qa X Z (C.comp X Y Z f g)).1 n).1 y) =
+    PL.trans ((QG Z).G (Ord n)).car (((Qa Y Z g).1 n).1 (((Qa X Y f).1 n).1 y))
+        (((P.arr (GG X) (GG Z) (O.compS (GG X) (GG Y) (GG Z) (Ga X Y f) (Ga Y Z g))).1 n).1 y) (((Qa X Z (C.comp X Y Z f g)).1 n).1 y)
+      (P.arr-comp (GG X) (GG Y) (GG Z) (Ga X Y f) (Ga Y Z g) n y)
+      (pA (GG X) (GG Z) (O.compS (GG X) (GG Y) (GG Z) (Ga X Y f) (Ga Y Z g)) (Ga X Z (C.comp X Y Z f g))
+        (O.mor-eq (GG X) (GG Z) (O.compS (GG X) (GG Y) (GG Z) (Ga X Y f) (Ga Y Z g)) (Ga X Z (C.comp X Y Z f g))
+          (\ c z -> G.arr-comp X Y Z f g c z)) n y) ;
+
+  --------------------------------------------------------------------
+  -- stability
+  module St (X Y Y' : C.Obj) (f : C.Mor Y X) (f' : C.Mor Y' X) (n : W.N) (y : ((QG X).G (Ord n)).car)
+      (r : SF.Im ((QG Y).G (Ord n)) ((QG X).G (Ord n)) ((Qa Y X f).1 n) y)
+      (r' : SF.Im ((QG Y').G (Ord n)) ((QG X).G (Ord n)) ((Qa Y' X f').1 n) y) {
+    GX : DL = GG X ;
+    Gf : O.Mor (GG Y) GX = Ga Y X f ;
+    Gf' : O.Mor (GG Y') GX = Ga Y' X f' ;
+    module PB = SPb.Pull[F.C,GX,GG Y,GG Y',Gf,Gf'] ;
+    Pb : DL = PB.obj ;
+    pr : O.Mor Pb GX = O.compS Pb (GG Y) GX PB.pr1 Gf ;
+    st : SF.Im ((P.G Pb).G (Ord n)) ((QG X).G (Ord n)) ((P.arr Pb GX pr).1 n) y = P.stab GX (GG Y) (GG Y') Gf Gf' n y r r' ;
+    P0 : C.Obj = C.pb X Y Y' f f' ;
+    pf : C.Mor P0 X = C.comp P0 Y X (C.p1 X Y Y' f f') f ;
+    Gpf : O.Mor (GG P0) GX = Ga P0 X pf ;
+    -- a point of Pb is in the image of G(p1;f)
+    cov (c : W.N) (p : (Pb.G (Ord c)).car) : SF.Im ((GG P0).G (Ord c)) (GX.G (Ord c)) (Gpf.1 c) ((pr.1 c).1 p) =
+      G.stab X Y Y' f f' c ((pr.1 c).1 p) (p.1,refl ((pr.1 c).1 p))
+        (p.2.1,PL.trans (GX.G (Ord c)).car ((Gf'.1 c).1 p.2.1) (PB.s' (Ord c) p.2.1) ((pr.1 c).1 p)
+          (PL.sym (GX.G (Ord c)).car (PB.s' (Ord c) p.2.1) ((Gf'.1 c).1 p.2.1) (PB.E'.fin-eq c p.2.1))
+          (PL.trans (GX.G (Ord c)).car (PB.s' (Ord c) p.2.1) (PB.s (Ord c) p.1) ((pr.1 c).1 p)
+            (PL.sym (GX.G (Ord c)).car (PB.s (Ord c) p.1) (PB.s' (Ord c) p.2.1) p.2.2)
+            (PB.E.fin-eq c p.1))) ;
+    module L = SDi.Lift[F.C,Pb,GG P0,GX,pr,Gpf,cov] ;
+    x : ((QG P0).G (Ord n)).car = ((P.arr Pb (GG P0) L.mor).1 n).1 st.1 ;
+    res : SF.Im ((QG P0).G (Ord n)) ((QG X).G (Ord n)) ((Qa P0 X pf).1 n) y =
+      (x,PL.trans ((QG X).G (Ord n)).car (((Qa P0 X pf).1 n).1 x) (((P.arr Pb GX (O.compS Pb (GG P0) GX L.mor Gpf)).1 n).1 st.1) y
+        (P.arr-comp Pb (GG P0) GX L.mor Gpf n st.1)
+        (PL.trans ((QG X).G (Ord n)).car (((P.arr Pb GX (O.compS Pb (GG P0) GX L.mor Gpf)).1 n).1 st.1) (((P.arr Pb GX pr).1 n).1 st.1) y
+          (pA Pb GX (O.compS Pb (GG P0) GX L.mor Gpf) pr L.eq n st.1)
+          st.2)) ;
+  } ;
+
+  --------------------------------------------------------------------
+  -- continuity
+  WitQ (X : C.Obj) (n : W.N) (y : ((QG X).G (Ord n)).car) : U l =
+    (c : C.Fin) * ((j : C.Mor (C.fin c) X) * SF.Im ((QG (C.fin c)).G (Ord n)) ((QG X).G (Ord n)) ((Qa (C.fin c) X j).1 n) y) ;
+  WitP (X : C.Obj) (n : W.N) (y : ((QG X).G (Ord n)).car) : U l =
+    (K : C2.Fin) * ((i : C2.Mor (C2.fin K) (GG X)) * SF.Im ((P.G (C2.fin K)).G (Ord n)) ((QG X).G (Ord n)) ((P.arr (C2.fin K) (GG X) i).1 n) y) ;
+  module Ct (X : C.Obj) (n : W.N) (y : ((QG X).G (Ord n)).car) (t : WitP X n y) {
+    K : SC.Code[F] = t.1 ;
+    DK : DL = C2.fin K ;
+    i : O.Mor DK (GG X) = t.2.1 ;
+    GX : DL = GG X ;
+    m : W.N = K.m ;
+    gn (g : W.N) : W.N = K.gen g ;
+    gp (g : W.N) (hg : CF.Lt g m) : (DK.G (Ord (gn g))).car = (g,(hg,LC.idMap (Ord (gn g)))) ;
+    xg (g : W.N) (hg : CF.Lt g m) : (GX.G (Ord (gn g))).car = ((i.1 (gn g)).1 (gp g hg)) ;
+    ImG (c : C.Fin) (j : C.Mor (C.fin c) X) (e : W.N) (x : (GX.G (Ord e)).car) : U l =
+      SF.Im ((GG (C.fin c)).G (Ord e)) (GX.G (Ord e)) ((Ga (C.fin c) X j).1 e) x ;
+    CovT (c : C.Fin) (j : C.Mor (C.fin c) X) (m' : W.N) : U l =
+      (g : W.N) (hg : CF.Lt g m) -> CF.Lt g m' -> ImG c j (gn g) (xg g hg) ;
+    Coll (m' : W.N) : U l = (c : C.Fin) * ((j : C.Mor (C.fin c) X) * CovT c j m') ;
+    -- an image along j = k ; j' is an image along j'
+    liftIm (c d : C.Fin) (k : C.Mor (C.fin c) (C.fin d)) (j' : C.Mor (C.fin d) X) (j : C.Mor (C.fin c) X)
+        (ek : Id (C.Mor (C.fin c) X) (C.comp (C.fin c) (C.fin d) X k j') j) (e : W.N) (x : (GX.G (Ord e)).car)
+        (w : ImG c j e x) : ImG d j' e x =
+      ((((Ga (C.fin c) (C.fin d) k).1 e).1 w.1),
+       PL.trans (GX.G (Ord e)).car (((Ga (C.fin d) X j').1 e).1 (((Ga (C.fin c) (C.fin d) k).1 e).1 w.1))
+           (((Ga (C.fin c) X (C.comp (C.fin c) (C.fin d) X k j')).1 e).1 w.1) x
+         (G.arr-comp (C.fin c) (C.fin d) X k j' e w.1)
+         (PL.trans (GX.G (Ord e)).car (((Ga (C.fin c) X (C.comp (C.fin c) (C.fin d) X k j')).1 e).1 w.1) (((Ga (C.fin c) X j).1 e).1 w.1) x
+           (PL.ap (C.Mor (C.fin c) X) (GX.G (Ord e)).car (\ M -> ((Ga (C.fin c) X M).1 e).1 w.1) (C.comp (C.fin c) (C.fin d) X k j') j ek)
+           w.2)) ;
+    -- the witness for generator g does not depend on the proof of g < m
+    xgIrr (g : W.N) (hg hg' : CF.Lt g m) : Id (GX.G (Ord (gn g))).car (xg g hg) (xg g hg') =
+      PL.ap (CF.Lt g m) (GX.G (Ord (gn g))).car (xg g) hg hg' (W.HB.uip (W.ltN g m) true hg hg') ;
+    imT (c : C.Fin) (j : C.Mor (C.fin c) X) (e : W.N) (x x' : (GX.G (Ord e)).car) (ex : Id (GX.G (Ord e)).car x x') (w : ImG c j e x) : ImG c j e x' =
+      (w.1,PL.trans (GX.G (Ord e)).car (((Ga (C.fin c) X j).1 e).1 w.1) x x' w.2 ex) ;
+    -- adding generator m0, when m0 < m
+    module Add (m0 : W.N) (cl : Coll m0) (hm : CF.Lt m0 m)
+        (t0 : (c : C.Fin) * ((j : C.Mor (C.fin c) X) * ImG c j (gn m0) (xg m0 hm)))
+        (u : (d : C.Fin) * ((j : C.Mor (C.fin d) X) * ((k : C.Mor (C.fin cl.1) (C.fin d)) * ((k' : C.Mor (C.fin t0.1) (C.fin d)) *
+          (Id (C.Mor (C.fin cl.1) X) (C.comp (C.fin cl.1) (C.fin d) X k j) cl.2.1 * Id (C.Mor (C.fin t0.1) X) (C.comp (C.fin t0.1) (C.fin d) X k' j) t0.2.1))))) {
+      d : C.Fin = u.1 ;
+      jd : C.Mor (C.fin d) X = u.2.1 ;
+      new0 (g : W.N) (hg : CF.Lt g m) (eg : Id W.N g m0) : ImG d jd (gn g) (xg g hg) =
+        idJ W.N m0 (\ g0 e0 -> (hg0 : CF.Lt g0 m) -> ImG d jd (gn g0) (xg g0 hg0))
+          (\ hg0 -> imT d jd (gn m0) (xg m0 hm) (xg m0 hg0) (xgIrr m0 hm hg0)
+            (liftIm t0.1 d u.2.2.2.1 jd t0.2.1 u.2.2.2.2.2 (gn m0) (xg m0 hm) t0.2.2))
+          g (PL.sym W.N g m0 eg) hg ;
+      res : Coll (suc m0) =
+        (d,(jd,\ g hg hl -> CF.or-elim (CF.Lt g m0) (Id W.N g m0) (ImG d jd (gn g) (xg g hg))
+          (\ h -> liftIm cl.1 d u.2.2.1 jd cl.2.1 u.2.2.2.2.1 (gn g) (xg g hg) (cl.2.2 g hg h))
+          (\ eg -> new0 g hg eg)
+          (CF.lt-split g m0 hl))) ;
+    } ;
+    -- m0 is not below m: nothing to add
+    skip (m0 : W.N) (cl : Coll m0) (nh : CF.Lt m0 m -> W.Empty) : Coll (suc m0) =
+      (cl.1,(cl.2.1,\ g hg hl -> CF.or-elim (CF.Lt g m0) (Id W.N g m0) (ImG cl.1 cl.2.1 (gn g) (xg g hg))
+        (\ h -> cl.2.2 g hg h)
+        (\ eg -> CF.efq (ImG cl.1 cl.2.1 (gn g) (xg g hg)) (nh (PL.subst W.N (\ g0 -> CF.Lt g0 m) g m0 eg hg)))
+        (CF.lt-split g m0 hl))) ;
+    stepH (m0 : W.N) (cl : Coll m0) : W.Or (CF.Lt m0 m) (CF.Lt m0 m -> W.Empty) -> Ex (Coll (suc m0)) = split {
+      inl hm -> TC.bind ((c : C.Fin) * ((j : C.Mor (C.fin c) X) * ImG c j (gn m0) (xg m0 hm))) (Coll (suc m0))
+        (\ t0 -> TC.map ((d : C.Fin) * ((j : C.Mor (C.fin d) X) * ((k : C.Mor (C.fin cl.1) (C.fin d)) * ((k' : C.Mor (C.fin t0.1) (C.fin d)) *
+            (Id (C.Mor (C.fin cl.1) X) (C.comp (C.fin cl.1) (C.fin d) X k j) cl.2.1 * Id (C.Mor (C.fin t0.1) X) (C.comp (C.fin t0.1) (C.fin d) X k' j) t0.2.1)))))
+          (Coll (suc m0)) (\ u -> Add[m0,cl,hm,t0,u].res) (C.dir X cl.1 t0.1 cl.2.1 t0.2.1))
+        (G.cont X (gn m0) (xg m0 hm)) ;
+      inr nh -> inc (Coll (suc m0)) (skip m0 cl nh) } ;
+    coll : (m0 : W.N) -> Ex (Coll m0) = split {
+      zero -> TC.map ((c : C.Fin) * C.Mor (C.fin c) X) (Coll zero)
+        (\ s -> (s.1,(s.2,\ g hg hl -> W.ltN-zero-abs (ImG s.1 s.2 (gn g) (xg g hg)) g hl))) (fin0 X) ;
+      suc m0 | r -> TC.bind (Coll m0) (Coll (suc m0)) (\ cl -> stepH m0 cl (W.decB (W.ltN m0 m) true)) r } ;
+    -- one finite object covering every point of Decode K
+    module Fin (cl : Coll m) {
+      c : C.Fin = cl.1 ;
+      j : C.Mor (C.fin c) X = cl.2.1 ;
+      Gj : O.Mor (GG (C.fin c)) GX = Ga (C.fin c) X j ;
+      covAll (e : W.N) (p : (DK.G (Ord e)).car) : ImG c j e ((i.1 e).1 p) =
+        (((GG (C.fin c)).arr (Ord (gn p.1)) (Ord e) p.2.2).1 (cl.2.2 p.1 p.2.1 p.2.1).1,
+         PL.trans (GX.G (Ord e)).car (((Gj.1 e).1 (((GG (C.fin c)).arr (Ord (gn p.1)) (Ord e) p.2.2).1 (cl.2.2 p.1 p.2.1 p.2.1).1)))
+             ((GX.arr (Ord (gn p.1)) (Ord e) p.2.2).1 ((Gj.1 (gn p.1)).1 (cl.2.2 p.1 p.2.1 p.2.1).1)) ((i.1 e).1 p)
+           (PL.sym (GX.G (Ord e)).car ((GX.arr (Ord (gn p.1)) (Ord e) p.2.2).1 ((Gj.1 (gn p.1)).1 (cl.2.2 p.1 p.2.1 p.2.1).1))
+             ((Gj.1 e).1 (((GG (C.fin c)).arr (Ord (gn p.1)) (Ord e) p.2.2).1 (cl.2.2 p.1 p.2.1 p.2.1).1))
+             (Gj.2.1 (gn p.1) e p.2.2 (cl.2.2 p.1 p.2.1 p.2.1).1))
+           (PL.trans (GX.G (Ord e)).car ((GX.arr (Ord (gn p.1)) (Ord e) p.2.2).1 ((Gj.1 (gn p.1)).1 (cl.2.2 p.1 p.2.1 p.2.1).1))
+               ((GX.arr (Ord (gn p.1)) (Ord e) p.2.2).1 (xg p.1 p.2.1)) ((i.1 e).1 p)
+             (PL.ap (GX.G (Ord (gn p.1))).car (GX.G (Ord e)).car (GX.arr (Ord (gn p.1)) (Ord e) p.2.2).1
+               ((Gj.1 (gn p.1)).1 (cl.2.2 p.1 p.2.1 p.2.1).1) (xg p.1 p.2.1) (cl.2.2 p.1 p.2.1 p.2.1).2)
+             (PL.trans (GX.G (Ord e)).car ((GX.arr (Ord (gn p.1)) (Ord e) p.2.2).1 (xg p.1 p.2.1))
+                 ((i.1 e).1 ((DK.arr (Ord (gn p.1)) (Ord e) p.2.2).1 (gp p.1 p.2.1))) ((i.1 e).1 p)
+               (i.2.1 (gn p.1) e p.2.2 (gp p.1 p.2.1))
+               (PL.ap (DK.G (Ord e)).car (GX.G (Ord e)).car (i.1 e).1 ((DK.arr (Ord (gn p.1)) (Ord e) p.2.2).1 (gp p.1 p.2.1)) p
+                 (PL.ap (DP.Map (Ord (gn p.1)) (Ord e)) (DK.G (Ord e)).car (\ M -> (p.1,(p.2.1,M)))
+                   (LC.compMap (Ord (gn p.1)) (Ord (gn p.1)) (Ord e) (LC.idMap (Ord (gn p.1))) p.2.2) p.2.2
+                   (LC.map-eq (Ord (gn p.1)) (Ord e) (LC.compMap (Ord (gn p.1)) (Ord (gn p.1)) (Ord e) (LC.idMap (Ord (gn p.1))) p.2.2) p.2.2
+                     (\ z -> refl (p.2.2.1 z)))))))) ;
+      module L = SDi.Lift[F.C,DK,GG (C.fin c),GX,i,Gj,covAll] ;
+      z : ((P.G DK).G (Ord n)).car = t.2.2.1 ;
+      res : WitQ X n y =
+        (c,(j,(((P.arr DK (GG (C.fin c)) L.mor).1 n).1 z,
+          PL.trans ((QG X).G (Ord n)).car (((Qa (C.fin c) X j).1 n).1 (((P.arr DK (GG (C.fin c)) L.mor).1 n).1 z))
+              (((P.arr DK GX (O.compS DK (GG (C.fin c)) GX L.mor Gj)).1 n).1 z) y
+            (P.arr-comp DK (GG (C.fin c)) GX L.mor Gj n z)
+            (PL.trans ((QG X).G (Ord n)).car (((P.arr DK GX (O.compS DK (GG (C.fin c)) GX L.mor Gj)).1 n).1 z) (((P.arr DK GX i).1 n).1 z) y
+              (pA DK GX (O.compS DK (GG (C.fin c)) GX L.mor Gj) i L.eq n z)
+              t.2.2.2)))) ;
+    } ;
+    res : Ex (WitQ X n y) = TC.map (Coll m) (WitQ X n y) (\ cl -> Fin[cl].res) (coll m) ;
+  } ;
+  cont (X : C.Obj) (n : W.N) (y : ((QG X).G (Ord n)).car) : Ex (WitQ X n y) =
+    TC.bind (WitP X n y) (WitQ X n y) (\ t -> Ct[X,n,y,t].res) (P.cont (GG X) n y) ;
+
+  sfs : XC.SFS[C] = new XC.SFS[C, G := QG, arr := Qa, arr-id := arr-id, arr-comp := arr-comp, cont := cont,
+    stab := \ X Y Y' f f' n y r r' -> St[X,Y,Y',f,f',n,y,r,r'].res] ;
+} ;
+
+----------------------------------------------------------------------
+-- INSTANCES
+-- Stab(LO): every prae-dilator receives the empty code
+fin0LO (X : DL) : Ex ((K : C2.Fin) * C2.Mor (C2.fin K) X) = fin0S F zero X ;
+-- substitution of stable functors Stab(LO) -> Stab(LO):  D |-> P1(P2(D))
+subst2 (P1 P2 : XC.SFS[C2]) : XC.SFS[C2] = Comp[C2,fin0LO,P2,P1].sfs ;
+-- Stab(Stab(LO) x LO): codes of Stab(LO) x LO are inhabited by (empty code, 0)
+SC2 : CE.CE = XCX.SC2 ;
+f0P : CFP.prodLO.C.Fin = (EmptyCode[F,zero].code,zero) ;
+fin0P (S : SC2.Obj) : Ex ((K : SC2.Fin) * SC2.Mor (SC2.fin K) S) = fin0S CFP.prodLO f0P S ;
+-- postcomposition of curried Xi:  S |-> P(Xi(S)),  a stable functor Stab(PC) -> Stab(LO)
+postXi (P : XC.SFS[C2]) : XC.SFS[SC2] = Comp[SC2,fin0P,XCX.xiS,P].sfs ;
+-- the composites are what they should be, definitionally
+test-subst2 (P1 P2 : XC.SFS[C2]) (X : DL) : Id DL ((subst2 P1 P2).G X) (P1.G (P2.G X)) = refl (P1.G (P2.G X)) ;
+test-postXi (P : XC.SFS[C2]) (S : SC2.Obj) : Id DL ((postXi P).G S) (P.G (XiFunctor[l].xiOb S)) = refl (P.G (XiFunctor[l].xiOb S)) ;

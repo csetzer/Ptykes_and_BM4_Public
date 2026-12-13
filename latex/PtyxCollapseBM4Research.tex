@@ -1,0 +1,4498 @@
+
+\long\def\ResearchGuide{%
+\subsection{How to read the construction}
+
+There are two independent tests in the argument.
+The first is imposed on every head by the
+definition of the collapse. It consults only
+the finite joint table of the head and one
+opened component. The second test is specific
+to BM4. It makes provision for a future change
+of the middle coordinates. The distinction
+is visible in the following proof structure.
+
+\begin{center}
+\begin{tabular}{@{}p{.43\linewidth}p{.49\linewidth}@{}}
+\hline
+Question & Where it is answered \\ \hline
+Which operations are numerical? &
+The input tables and opening rule in
+Section~\ref{tables}. \\
+Why does going to a larger order terminate? &
+The single generator of Lemma~\ref{common}
+and the choices in Theorem~\ref{collapse}. \\
+What can be recovered at the empty order? &
+The local ranks of Lemma~\ref{ranks} and the
+sequential reversal in Theorem~\ref{sequential}. \\
+
+Which bodies must the caller check? &
+The two scans of Definition~\ref{scans} and
+the support calculation in Theorem~\ref{embed}. \\
+What changes during a copy? &
+The transport proof in Theorem~\ref{closure}
+and the sharp test in Theorem~\ref{thm:xi-two-extra}. \\
+Where is the strength of the theory used? &
+The coded model in Section~\ref{forward} and
+its fixed number of applications in
+Theorem~\ref{scheme}. \\
+Which sentences are obtained? &
+The root and guard analysis in
+Section~\ref{guarded}. \\ \hline
+\end{tabular}
+\end{center}
+
+The main result is the interpretation and
+its separation into finite checks and a
+well-ordering principle. We use neither a
+correction of a stability analysis nor a
+comparison with a pre-existing collapsing
+function for the ordinal of \(\T\). In
+particular, the two meanings of height here
+are elementary. Expression height counts
+nested component bodies. Matrix height counts
+rows. Neither is the level at a forest node,
+which is its middle entry.
+}
+
+\long\def\ResearchTables{%
+\subsection{Reading checking tables by hand}
+
+A single source symbol of arity two can
+permit equal labels, increasing labels and
+decreasing labels. Its internal comparison
+matrix then distinguishes three normalized
+symbols of arities one, two and two. In a
+comparison of the last two we have four
+formal places, possibly carrying fewer than
+four different points. Every overlap matters.
+For instance, on two lists \((x_1,x_2)\) and
+\((y_1,y_2)\) with
+\(x_1<y_2=x_2<y_1\), the tagged order of
+places \((x_1,x_2,y_1,y_2)\) gives
+\[
+ \begin{pmatrix}
+ = & < & < & < \\
+ > & = & < & = \\
+ > & > & = & > \\
+ > & = & < & =
+ \end{pmatrix}.
+\]
+The two normalized symbols use the increasing
+pairs \((1,2)\) and \((2,3)\) respectively.
+The second symbol remembers that its original
+arguments were in decreasing order.
+
+At the next type this entire table can be
+part of an input. Given two unary symbols
+we must know their comparisons on the three
+joint placements \(<,=,>\). A checking table
+can inspect any of those entries and still
+returns a Boolean value. A comparison table
+on two admitted records returns one of the
+three order signs. Evaluating an operation
+on a generator gives a new family of tables
+by these rules.
+
+\begin{example}[Two nested evaluations]
+Put \(P(E)(X)=E(E(X))\). A record chooses
+an outer symbol \(a\) and an increasing list
+of terms \(b_i[\vec x_i]\) for its arguments.
+First the checking table verifies the tuples
+and the arity of \(a\). It then uses the joint
+tables of the \(b_i\) to check increase.
+For two such records, sort their inner terms
+together, retaining equalities. This gives
+the joint placement for the two outer symbols.
+If the same atom serves at both levels its
+name is used once in the support. Its two roles
+are still recorded. The result preserves
+well-orders by two applications of the input
+dilator.
+\end{example}
+
+\begin{example}[A checking entry depending on an old label]
+Take a head \(s\) with two ordinal places and
+one unary generator place. Allow all such
+records and compare the two ordinal entries
+lexicographically, breaking ties by comparing
+the unary symbols on the same single argument.
+This is a \(2\)-ptyx. For a well-order input
+the tie order is a suborder of the input
+generator evaluated at one point.
+Write
+\[
+ h(u,x)=s[x,x\,;\,\langle y\rangle
+             s[u,y\,;\,\langle z\rangle z]] .
+\]
+The inner head passes since its opened component
+is a label. For the outer test put \(y\) above
+the old labels. Compare \((u,y)\) with \((x,x)\).
+If \(u=x\), the second entry decides against
+admission since \(y>x\). Consequently
+\[
+       \operatorname{chk}_{h}(M)=1
+            \quad\Longleftrightarrow\quad u<x .
+\]
+For two admitted instances the comparison reads
+\(x,x'\) first. At equality it opens the two
+unary symbols at the same point and compares
+\(u,u'\). Thus the output comparison is precisely
+lexicographic on \((x,u)\). To obtain a closed
+example add a final symbol with no ordinal
+places and one binary generator place, ordered
+by evaluation on the same increasing pair.
+It admits \(\langle u,x\rangle h(u,x)\) as
+its component since \(u<x\) and its opened
+head belongs to the earlier summand.
+\end{example}
+}
+
+\long\def\ResearchDescent{%
+\subsection{Why the enlarged orders cause no circularity}
+
+For a fixed starting order \(X\), being well
+founded below \(t\) in \(O_P(X)\) alone gives
+no information about the new predecessors that
+could appear in \(O_P(X+Y)\). We therefore
+quantify over the future tail already in the
+definition of goodness. The two transitions
+in the proof use that quantifier differently.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\hline
+Choice & Retained order & Witness for the next term\\
+\hline
+Insecure placement & \(X+Y\) & new tail \(V'\)
+and descent \(d'\)\\
+Ready head & \(X+V\) & empty tail and rest of \(d\)\\
+\hline
+\end{tabular}
+\end{center}
+
+In the first case \(V\) was evidence about a
+possible future and can be dropped. Points
+already in \(X\) cannot be dropped. In the
+second case \(V\) becomes part of the retained
+order. Thus the orders actually retained are
+nested initial segments. This explains why
+their sum of increments is well-ordered.
+An increasing chain of arbitrary order
+embeddings would not suffice. For instance
+embed each finite order \([n]\) into \([n+1]\)
+by sending \(i\) to \(i+1\). The successive
+new least points descend in the union.
+
+There is also a reason for waiting until a
+head is ready before recording it. Its
+witnessing descent already supplies a smaller
+term. Taking that step immediately would
+forfeit the reason that the symbols collected
+in Lemma~\ref{common} form a dilator. The
+negative answer in the coded model rules
+out the bad placements even for the as yet
+unconstructed final order \(Z+B\).
+
+\begin{corollary}[The generator of all secure symbols]
+For a given well-order \(X\), take as generator
+symbols all secure components over \(X\), with
+their joint tables. The resulting generator
+\(G_X\) is a dilator. The ready terms embed in
+\(X+P(G_X)(X)\).
+\end{corollary}
+\begin{proof}
+The security test is \(\Pi^1_2\), so the symbol
+set exists in \(\T\). At a well-order \(B\)
+evaluation embeds \(G_X(B)\) into \(W(X+B)\)
+by the full use of the bound places. For a
+ready head retain its ordinal labels and read
+each open component as its symbol of \(G_X\).
+The joint tables are unchanged. Labels map
+into the first summand. This proves both
+assertions directly from security and
+Lemma~\ref{persistent}, without first applying
+the conclusion of Theorem~\ref{collapse}.
+\end{proof}
+}
+
+\long\def\ResearchWalk{%
+\subsection{The comparison at a rise}
+
+Here are details of the comparison induction in
+Theorem~\ref{embed}. They also give a way to
+check its signs independently of the collapse.
+Consider two displayed roots of the same colour.
+The bases may differ. Give the exits in their
+two ordinary openings a common linear order
+which restricts on each side to the original
+order of its exit trees, with equality preserved
+and reflected. Write \(A\) for this order.
+
+\paragraph{One change of base.}
+At either root of base \(b\), read the children
+in their original order. Use the following three
+tags, compared in the order shown.
+\begin{description}
+\item[0.] A child below \(b\) has its name in \(A\).
+\item[1.] A child at \(b\) has its colour and
+its recursively read list, still over \(A\).
+\item[2.] A child at \(b+1\) has its colour and
+its recursively read list over \(A+R\).
+\end{description}
+Here \(R\) consists of all first returns to
+the respective base in the two rising branches
+being compared. In collecting them, stop also
+at lower levels. Identify and order the returns
+by the tag-one rule, using their colour and
+list over \(A\). This comparison uses proper
+subtrees. For a finite family one may use
+the union of all their return lists, since
+restriction to a subfamily preserves all
+comparisons. Each return is thus read in two
+roles, as a tree to be compared over \(A\)
+and as a name when reading above the base.
+
+\paragraph{Why this gives exactly the ordinary sign.}
+Induct on the maximum size of the original
+trees. The three tags separate an exit, a
+displayed child of relative level zero and
+one of relative level one. For matching last
+tags, consider the two normalized words below
+the rising roots. A first stop is either an
+old exit or a displayed return of relative
+level zero. The former precedes the latter.
+Two returns compare by their recursively read
+trees by induction. A continuation above the
+base exceeds either kind of stop, and subtracting
+one from both continuing levels preserves
+their comparison. Thus replacing stops by names
+in \(A+R\) preserves the first difference,
+including a proper prefix inside a return.
+On either side this new name order is faithful
+because lower trees precede every return and
+the single-side order on returns is their
+original order. This proves the induction
+hypothesis needed for the higher reading.
+Equality is preserved in both directions.
+
+\paragraph{Why these tags are the ones in the tables.}
+In the notation of Definition~\ref{ops} the
+three tags correspond to \(B_i,L_i,H_i+J_i\).
+Within the last tag, colour \(i+1\) is represented
+by a head of \(J_i\), never by one of its bare
+labels. Within \(L_i\) and \(H_i\) the summand
+gives the colour. At matching colour \(j\le i\)
+the section reads the two bodies over the
+common earlier orders followed by
+\(X_j+Y_{ji}\), with \(L_i\) appended for a rise.
+The joint tuples need only the used part of
+these orders by Lemma~\ref{support}. At colour
+\(i+1\) the new input is precisely \(L_i\).
+Thus the finite order \(R\) embeds into the
+return summand by the smaller comparisons.
+This verifies the reading on candidates before
+their own admission tests.
+
+For the guard at \(u\) against \(v\in G(u)\),
+take \(A\) to be the joint order by original
+exit trees. The enclosing path from \(u\) to
+\(v\) appends each intervening level once.
+The exits of \(v\) below \(m_u\) keep their
+names. Its remaining exits come after every
+old name, including every exit on the right.
+This is exactly the joint placement above.
+For the guard one therefore uses the ordinary
+right side even when one later needs the
+stronger test for closure.
+
+\subsection{Following a call through two colours}
+
+Here is the first nontrivial instance of the
+downward recursion. At bound one use the
+outer pair \((X,E)\) and the inner pair
+\((Y,D)\). Define
+\[
+\begin{aligned}
+ L &= E(Y)+D(0),\\
+ Q_{X,E}(D)(Y)&=
+       \omega^{X+Y+L+E(Y+L)+D(L)},\\
+ F_{X,E}&=\XiP(Q_{X,E}),\\
+ P(E)(X)&=\omega^{X+E(0)+E(E(0))+F_{X,E}(E(0))}
+                      +\omega^{E(0)}.
+\end{aligned}
+\]
+A rising one from an outer zero uses the
+last summand of the exponent at \(Y=E(0)\).
+In a one record, a same-level zero uses
+\(E(Y)\), a rising zero uses \(E(Y+L)\),
+a same-level one uses \(D(0)\) and a rising
+one uses \(D(L)\). In the second case the
+labels in \(Y\) and the return arguments in
+\(L\) remain distinguishable even if the same
+generator symbol supplied some of each.
+
+\begin{example}[A return becoming an exit]
+Write \(D=(0,0,0)\), \(C=(1,1,1)\) and
+\(L=(2,0,0)\) locally for three columns.
+Consider \(DCLC\). The last \(C\) has bottom,
+middle and top parent \(D\). The cut copies
+\(DCL\). All three columns move up one place
+in bottom depth. The last of the three has
+no middle parent, so only the first two
+increase in middle level. The expansion at
+parameter one is
+\[
+             DCL\,(1,1,0)(2,2,1)(3,0,0).
+\]
+The two zero heads at depths zero and one
+begin their normalized comparisons alike.
+At the next position after the one child
+the new head has an exit below its own level.
+At the old head ordinary normalization still
+displays the zero leaf. Strict normalization
+at that head already uses the leaf as an exit.
+Both sides then read the same leaf, and
+the later word ends earlier. This is the
+first instance of the repeated-block prefix
+argument in Section~\ref{copies}.
+\end{example}
+
+\begin{example}[A comparison outside the copied block]
+Starting at \(A_3\), successive expansion
+parameters \(1,1,0,1,0,1,1,1,0\) give
+\[
+ (0,0,0)(1,1,1)(2,2,2)(3,3,0)(4,2,2).
+\]
+The last middle search skips levels three
+and two, reaching the colour-one pivot at
+level one. The next expansion at parameter
+one replaces the last column by
+\((4,2,1)(5,3,2)(6,4,0)\).
+The first scan for the final zero gives the
+following list of (level, colour) pairs:
+\[
+          (3,2),(2,1),(2,2),(1,1),(0,0).
+\]
+The old zero at depth three was skipped
+because the running bound there is two.
+The second scan passes both colour-one
+pivots and reaches the original root. The
+new zero is a leaf, so its opening is smaller
+by the empty list. This comparison illustrates
+why a proof confined to a single translated
+block would leave an obligation outstanding.
+\end{example}
+}
+
+\long\def\ResearchPivot{%
+\subsection{How many copies must be tested?}
+
+We can characterize exactly the extra
+comparison at a single top cut. For this
+question assume only ordinary tests at the
+source. The strengthened inequality will
+appear as a necessary condition at specified
+occurrences.
+
+\begin{definition}[Ordinary comparisons and the pivot test]
+\label{def:xi-pivot-test}
+\leavevmode
+\begin{definitionparts}
+\item Call a forest \emph{ordinary} if it passes
+Definition~\ref{scans} with
+\(N_b(T_u)\) in place of \(S_b(T_u)\) in (c).
+Keep all structural, sibling and tie tests.
+Call the original tests \emph{strengthened}.
+\item Fix an ordinary forest \(F\) whose last
+leaf \(z\) has a top parent \(p\). Put
+\(b=m_p\), \(k=t_p\), \(\delta=m_z-b\).
+Use the native expansion \(F[q]\) of
+\cite[Definition~1.1]{Hunter:BM4}, with
+\(q\) extra copies, so the blocks are numbered
+\(0,\ldots,q\). Denote their pivots by \(p_i\).
+A proper descendant of \(p\) is active if all
+levels after \(p\) on its path exceed \(b\).
+\item Let \(D_p\) consist of the proper active
+nodes \(v\) with \(t_v=k\) whose second scan
+selects \(p\). Write \(T_v^-\) for \(T_v\)
+with \(z\) deleted if present. Define
+\[
+\begin{aligned}
+ Q^-_p &\iff
+   \forall v\in D_p\quad N_{m_v}(T_v^-)<S_b(T_p),\\
+ Q_p &\iff
+   \forall v\in D_p\quad N_{m_v}(T_v)<S_b(T_p).
+\end{aligned}
+\]
+Neither test alters the right side. The terminal
+leaf has colour \(k+1\), so it is never in \(D_p\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[The last attachment cannot conceal a failure]
+\label{lem:xi-decisive-exit}
+Let \(v\in D_p\) lie on the path to \(z\), and
+put \(c=m_v\). There is a first node \(w\) after
+\(v\) on this path with \(m_w<c\). Moreover
+\(b<m_w<c\). The comparison of \(N_c(T_v)\)
+with \(S_b(T_p)\) is decided at or before
+the start of the exit at \(w\).
+\end{lemma}
+
+\begin{proof}
+On the backward scan from \(z\) every weak
+minimum strictly between \(z\) and \(p\) has
+colour at least \(k+1\). Indeed the strict
+minima there have colour at least \(t_z\)
+by the top parent rule. Ties inherit this
+bound from the nearer member, starting also
+with \(z\), by the first scan. The colour edge
+bound gives \(t_z=k+1\). Hence \(v\), of colour
+\(k\), is skipped. This proves existence of
+\(w\), possibly \(z\) itself. The whole path
+after \(p\) has levels above \(b\).
+
+Read exits in expanded preorder as in
+Lemma~\ref{prefix}.
+Assume agreement up to the position of \(w\).
+At equal relative depth the right side cannot
+be inside an earlier exit, since the matching
+left path to \(w\) has not yet stopped. A
+displayed node on the right exceeds the left
+exit. A right exit starts at a level at most
+\(b\), strictly below \(m_w\). Thus there is
+a decision independent even of the colour of
+\(w\). Relative depth, if different, already
+decides the comparison.
+\end{proof}
+
+\begin{theorem}[Two extra copies suffice]
+\label{thm:xi-two-extra}
+For the top cut of Definition~\ref{def:xi-pivot-test},
+\[
+ \begin{array}{c|c}
+  \text{copy parameter}&
+  \text{necessary and sufficient for }F[q]
+       \text{ to be ordinary}\\ \hline
+  0 & \text{always}\\
+  1 & Q^-_p\\
+  q\geq2 & Q_p
+ \end{array}
+\]
+Consequently \(F[2]\) is ordinary if and only
+if every \(F[q]\) is ordinary.
+\end{theorem}
+
+\begin{proof}
+We check the comparisons in both directions.
+By the parent rule a proper descendant belongs
+to the middle descendants of \(p\) exactly when
+its intervening path, including the descendant,
+stays strictly above \(b\). Indeed the middle
+chain enumerates the strictly decreasing minima
+backwards. Thus block \(i\) adds \(i\delta\) to
+the active middle entries including the pivot.
+All bottom depths in that block receive the
+same bottom shift. Temporarily restore its
+terminal leaf. In the actual expansion it is
+deleted in the last block and elsewhere replaced
+by the next pivot with the same middle entry
+and colour lowered by one.
+
+\emph{Comparisons away from a shifted pivot.}
+We record why these require only the ordinary
+hypotheses of the source.
+\begin{enumerate}
+\item Structural and sibling tests use the
+translated active path, the unchanged first
+inactive subtrees and the decrease at replacement,
+as in Theorem~\ref{closure}.
+For two proper active endpoints both ordinary
+normalizations commute with translation, with
+exit names compared by their transported order.
+This is the proper-base calculation of
+Theorem~\ref{closure}. Deleting
+or replacing the leaf preserves strictness by
+the fixed-prefix argument. For an ancestor of
+length \(n\), a side subtree has length at most
+\(n-2\), and a descendant containing the leaf
+decreases within its old length at most \(n-1\).
+This also handles comparisons in block zero
+and from there to earlier ancestors.
+\item An inactive subtree is copied unchanged.
+On leaving it the running bound is at most
+\(b\), so all shifted pivots and proper attachment
+nodes are skipped. The old scan resumes at
+\(p_0\). A proper active endpoint passing its
+own pivot in the second scan has colour below
+\(k\). It passes all earlier attachment minima
+and pivots for the same reason. Its outside
+caller has base \(a\le b\). The proof of
+the outside comparison in Theorem~\ref{closure} applies also
+to \(N_a\), whose exits have levels strictly
+below \(a\). The same fixed prefixes suffice.
+\item Each new pivot meets the preceding pivot
+in the second scan by the weak-minimum calculation
+of Lemma~\ref{lem:xi-decisive-exit}. A first
+tie is settled by colour. The successive-pivot
+comparison is strict already against the smaller
+right side by the repeated-block prefix proof of
+Theorem~\ref{closure}.
+That calculation uses only the unchanged colours,
+the shifts and the stopping levels.
+\end{enumerate}
+
+\emph{Comparisons to a shifted pivot.}
+The remaining comparisons are exactly those
+from copies of \(v\in D_p\) to \(p_i\), \(i>0\).
+All intervening levels shift together, so the
+scans select precisely these pairs. In a restored
+block normalization at \(b+i\delta\) gives \(S_b(T_p)\).
+At the proper left base \(c+i\delta\) the displayed
+entries normalize as before. An exit at level
+at most \(b\) is unchanged. An exit above \(b\)
+stays above every right exit and below every
+displayed node. Thus the comparison sign against
+this right side is unchanged.
+
+In the last block the left side is pruned.
+It has length at most \(|T_p|-2\), whether or
+not it contained the leaf. Its comparison with
+the pruned right side therefore has the same
+sign as against the restored right side, including
+a possible proper prefix. This gives exactly
+\(Q^-_p\).
+
+In a nonfinal shifted block a side subtree has
+the same length bound and is unchanged from the
+restored version. For a subtree containing \(z\),
+Lemma~\ref{lem:xi-decisive-exit} gives a decision
+within its old length, before the right side
+changes. Even if the deciding exit starts at
+\(z\), the replacement retains its level and
+the decision ignores its colour and continuation.
+Thus this block tests exactly \(Q_p\). Such a
+block exists precisely for \(q\ge2\).
+Finally \(Q_p\) implies \(Q^-_p\) by pruning.
+This proves all entries of the table.
+\end{proof}
+}
+
+\long\def\ResearchFamily{%
+\subsection{Separating all the intervening orders}
+
+The three calls of Example~\ref{ex:two-orders}
+are part of a family of generated matrices.
+We give their histories constructively so
+that the issue of retaining earlier arguments
+arises on the actual BM4 domain.
+
+\begin{definition}[A family using all intervening orders]
+\label{def:xi-bit-forest}
+Fix \(r\ge1\) and \(I\subseteq\{1,\ldots,r\}\).
+\begin{definitionparts}
+\item Start \(F_I\) with the spine of columns
+\((j,j,j)\) for \(0\le j\le r\), followed by
+\(v=(r+1,r+1,0)\).
+\item Give \(v\) the children
+\(a_l=(r+2,l,0)\) in the order \(l=r,\ldots,0\).
+For \(l\in I\) give \(a_l\) the single leaf
+\((r+3,l-1,0)\). There are no other columns.
+\end{definitionparts}
+\end{definition}
+
+\begin{proposition}[Generation by zero and one steps]
+\label{prop:xi-bit-generation}
+Every \(F_I\) is generated from \(A_{r+1}\)
+using parameters zero and one only.
+\end{proposition}
+
+\begin{proof}
+Use the parent and copy rules of
+\cite[Definition~1.1]{Hunter:BM4}. A zero step
+deletes the last column. A one step followed
+by zero steps can retain just the first one
+or two columns of the added block when present.
+All depth shifts below refer to the bottom row.
+
+\emph{Lowering the terminal column.}
+For a positive colour keep just the copied
+pivot. Its depth and middle level are those
+of the terminal column and its colour decreases
+by one. At colour zero and positive middle
+level keep just the copied middle parent.
+Depth stays fixed and the level decreases by
+one. The colour can then be lowered again.
+These unit decreases follow from the edge
+bounds on the two parent chains. In particular
+one can always reach level and colour zero.
+
+\emph{Leaving a spare child.}
+First lower the final colour of \(A_{r+1}\)
+to zero. In the last step retain two columns.
+The pivot is the original root, and the next
+copied column comes from \((1,1,1)\). Thus
+\(v\) is followed by \((r+2,r+2,1)\).
+More generally suppose the fixed ancestors
+contain the spine through level \(j\), and all
+ancestors after that spine point have middle
+level strictly above \(j\). Lower a terminal
+column of depth \(D\) from a level above \(j\)
+to level \(j\) and colour zero. The middle step
+reaching \(j\) copies the spine point of colour
+\(j\). For \(j>0\) the subsequent final top
+step again copies the root. Keeping two
+columns gives
+\[
+                  (D,j,0)(D+1,j+1,1).
+\]
+For \(j=0\) keep two at the middle step
+instead. The bottom shift alone moves the
+second column, giving \((D+1,1,1)\) as required.
+In each use the copied interval contains the
+second spine column, since the terminal depth
+is at least two.
+
+\emph{Leaving a spare sibling.}
+Given a last child, lower it to level and
+colour zero. Its bottom parent is now the
+pivot. Keeping just the first column of the
+new block gives a bare duplicate of that
+parent as its next sibling. Any children
+preceding the lowered child remain in the
+original parent.
+
+Starting with the spare child of \(v\), make
+\(a_r,\ldots,a_1\) in turn. At \(a_l\) use the
+spare-child calculation with \(j=l\).
+If \(l\notin I\), apply the spare-sibling
+calculation immediately. If \(l\in I\), first
+make the required child at \(j=l-1\) with its
+own spare child. Apply the sibling calculation
+to obtain a spare copy of the required child,
+then again to obtain a bare copy of \(a_l\).
+In either case this last copy starts the next
+step at level \(l\). Lower the final spare
+sibling to level and colour zero to make \(a_0\).
+This constructs exactly the indicated word.
+\end{proof}
+
+\begin{theorem}[Distinct placements on three generator symbols]
+\label{thm:xi-bit-support}
+Read the forests of
+Definition~\ref{def:xi-bit-forest} at colour
+bound \(r\). In the outer root head, before
+the forest wrapper, every block of
+\[
+              E_0(X_1+\cdots+X_r+L_r)
+\]
+supplies an argument to one atom. The heads
+are ordered by the binary numbers
+\(\sum_{l\in I}2^{l-1}\). For nonempty \(I\)
+all \(2^r-1\) heads have exactly the same three
+atoms in their outer generator support.
+\end{theorem}
+
+\begin{proof}
+At the empty outer order let \(e\) be the
+colour-zero head with empty child list.
+Write \(g[z]\) for the open head with the one
+label \(z\) as its list and
+\(f[z_0,\ldots,z_r]\) for the open head with
+list \(z_r,\ldots,z_0\) on increasing arguments.
+These symbols have arities \(0,1,r+1\).
+Their lists have no generator requirements.
+They belong to the first list summand of
+\(P_0\), as distinct from the forest wrapper.
+
+Each spine rise uses \(J_i\), so \(X_{i+1}=L_i\).
+Put \(D_l=X_{l+1}\) for \(l<r\) and \(D_r=L_r\).
+In the colour-zero summand of \(D_l\) we have
+\(E_0(D_0+\cdots+D_{l-1})\). Write \(e_l\)
+for the copy of the nullary entry there.
+The argument supplied by block \(D_l\) is
+\[
+ x_l=\begin{cases}
+       g[e_{l-1}] & l\in I,\\
+       e_l & l\notin I.
+     \end{cases}
+\]
+Here the argument of \(g\) lies in the preceding
+block even if that block supplies a different
+\(x_{l-1}\). Every extra leaf is bare.
+The rise from colour \(r\) to zero at \(v\)
+therefore uses exactly
+\(f[x_0,\ldots,x_r]\) in \(H_r\).
+The tuple is increasing by the sum tags.
+
+By Lemma~\ref{support} its
+outer generator support consists of \(f\),
+of \(e\) already from \(x_0\), and of \(g\)
+precisely for nonempty \(I\). The intervening
+spine heads add no other outer symbols.
+Their current positive-colour generators are
+unused. At the outer head the opening of
+\(e\) gives an empty list. The openings of
+\(f\) and \(g\) begin with an ordinal label
+in the enlarged old order, below the first
+entry of the transported head in \(J_0\).
+Thus all guards pass directly.
+
+In two such heads the spine comparisons reach
+the same atom \(f\). It compares its arguments
+from \(r\) down to zero. At the greatest differing
+index the empty list precedes the one-label
+list. This is also the native order, since
+continuation into a child exceeds passage to
+the next sibling. This proves both assertions.
+\end{proof}
+
+For example, at \(r=2\) the four tuples in
+increasing order are
+\[
+\begin{array}{c|ccc}
+ I&X_1&X_2&L_2\\ \hline
+ \varnothing&e_0&e_1&e_2\\
+ \{1\}&e_0&g[e_0]&e_2\\
+ \{2\}&e_0&e_1&g[e_1]\\
+ \{1,2\}&e_0&g[e_0]&g[e_1]
+\end{array}
+\]
+The last two rows agree outside \(X_2\) and
+have identical generator support. Identifying
+them after forgetting that argument would
+destroy strict comparison. Even in the first
+row three occurrences of the same generator
+symbol are three different ordinal arguments.
+The image test uses a set of symbols, whereas
+the comparison needs their placements.
+}
+
+\long\def\ResearchUniform{%
+\subsection{A second uniformity obstruction}
+
+For clarity write \(\mathrm{Min}(R)\) for
+the minimum principle of a binary relation
+\(R\). The preceding result is uniform in
+the code of the root at fixed bound. Could
+one at least quantify over the bounds for
+the diagonal instances of this very formula?
+
+\begin{theorem}[The colour bound cannot also be quantified]
+\label{thm:xi-segment-nonuniform}
+There is no single \(\T\) proof of
+\[
+ \forall r\ge1\ \forall c\ \bigl(
+ d(c)=A_{r+1}\ \longrightarrow\
+ \mathrm{Min}(\Gamma\land \mathcal R_c)\bigr).
+\]
+\end{theorem}
+
+\begin{proof}
+Put \(U=\texttt{Segment.segment 4 1}\), the
+canonical strict cut below \(\mathsf{Seed}_4\).
+For a number \(x\) write
+\(C_x(z)\iff z=x\lor U(z,x)\).
+Consider the following further arithmetic
+sentence \(K\):
+\[
+\begin{split}
+ \forall x\ \exists r\ge1\ \exists c\ \bigl(
+ &d(c)=A_{r+1}\ \land{}\\
+ &\forall z,y\,
+ (C_x(z)\land U(y,z)\ \longrightarrow\
+                C_x(y)\land \mathcal R_c(y,z))\bigr).
+\end{split}
+\]
+It is true on standard numbers. For an isolated
+code the edge requirement is vacuous. Otherwise
+\(x\) names a generated three-row matrix or one
+of smaller height by \texttt{Segment.seed} and
+\texttt{MatrixCut.presents}. Choose a strictly
+larger diagonal by Lemma~\ref{cut}
+and its canonical code. Transitivity and the
+standard interpretation on all pairs give the
+required inclusions, including at \(z=x\).
+
+Assume the displayed uniform theorem. In any
+model of \(\T\) satisfying \(K\land\Gamma\),
+take a member \(x\) of a nonempty set \(P\).
+Choose \(r,c\) by \(K\). The set
+\(P\cap C_x\) exists by arithmetic comprehension
+and contains \(x\). Its \(\mathcal R_c\)-minimal member
+is \(U\)-minimal in \(P\) by the last clause of
+\(K\). Here \(r\) need not be standard. The
+assumed uniform proof is precisely what licenses
+that instance.
+
+Thus \(K\land\Gamma\) would witness
+\texttt{MatrixCut.HasGuard 2} for \(U\).
+By the same padding and strictness argument
+this gives \(\beta_3<p_2\), contrary
+to the upper bound in
+\cite{hzyhhzy:FiniteRowBounds:2026}.
+This also follows from
+\texttt{MatrixCut.hasGuard\_iff}
+\cite{hzyhhzy:OpenForests:2026}.
+The extra sentence \(K\) is used only in the
+obstruction argument.
+\end{proof}
+}
+
+\long\def\ResearchChecks{%
+\section{From the calculations to independent checks}
+\label{checks}
+
+The mathematical proofs above apply to all
+finite arguments at the specified bound.
+The following checks have a more limited role.
+They separate failures of an individual table
+or code from questions about well-ordering.
+
+\begin{description}[leftmargin=0pt,labelsep=0pt,style=nextline]
+\item[\texttt{BM4CutWitness.lean}]
+The definition of the parent chains uses
+strict minima. The first comparison scan
+allows ties instead. The file calculates
+both expansions of the eight-column example.
+The sole failure in the strengthened source
+is at column four. With two extra copies
+the sole failure of the ordinary test is at
+column eleven against column seven.
+
+\item[\texttt{BM4Support.lean}]
+The general list lemmas check composition
+of substitutions, coverage of the image
+and the removal of bound names. Four
+separate calculations from \(A_3\) use
+histories of lengths \(55,59,69,73\) and
+verify the strengthened tests for the four
+cases of Theorem~\ref{thm:xi-bit-support}
+at bound two.
+
+\item[\texttt{BM4Scan.lean}]
+For the generator uses of Theorem~\ref{embed},
+\texttt{childFormula} gives the decomposition
+over \(C(u)\). The theorem \texttt{intervalSupport}
+identifies their support with the image of the
+equal-colour reports under any naming map.
+The theorem \texttt{liftIff} gives the image
+test on these records. The proof uses the
+bottom search of \texttt{BM4CutWitness.lean}.
+
+\item[\texttt{BM4Names.lean}]
+At a caller of level \(b\), compact each exit
+of the ordinary word into a single key. Keep
+the keys rooted below \(b\) as old names.
+Replace the others by their increasing ranks.
+The theorem \texttt{canonical} shows that the
+symbol is unchanged by any increasing placement
+of its fresh arguments followed by abstraction.
+The theorem \texttt{comparison} recovers the
+sign of the expanded words from the joint
+matrix. The caller has arity zero in its own
+context. By \texttt{passesAll} either version
+of forest acceptance therefore suffices for
+all ordinary opening tests in this representation.
+For the last two rows of the table following
+Theorem~\ref{thm:xi-bit-support}, \texttt{sharedEnds}
+verifies equality of the ternary symbols and
+strict comparison at their middle argument.
+
+\item[\texttt{BM4Rise.lean}]
+For each accepted word the program recovers
+the forest at each position. It verifies the
+four cases for a child in expanded records.
+At a rise the newly exposed arguments are the
+first returns, with repetitions before sorting
+(\texttt{riseArguments}). For an earlier caller,
+insert the newly abstracted old keys before
+the existing places and shift the indices of
+those existing places by the number of new keys.
+This gives direct abstraction (\texttt{staged}).
+The assembled calls give the normalized comparison
+and satisfy the opening tests
+(\texttt{assembledSign}, \texttt{allGuards}).
+
+\item[\texttt{BM4Transport.lean}]
+At a fixed cut the map on old keys preserves
+the whole comparison table (\texttt{allMatrices}).
+For a change of cut, relabelling within each
+level commutes with inserting the earlier places
+(\texttt{changeCut}). The checks
+\texttt{separateFails} and \texttt{crossing}
+explain why the joint order and the blocks matter.
+For independent inputs the file proves exact
+lifting of admitted \(L_i,H_i\) entries and
+of the projection of \(J_i\) onto free names
+(\texttt{lowImage}, \texttt{highImage},
+\texttt{underImage}).
+
+\item[\texttt{BM4Section.lean}]
+The file implements the height recursion of
+Definition~\ref{def:xi-open-components}.
+Checking and comparison of the input heads are
+parameters that read the indicated tables.
+The proof of \texttt{comparison} uses the maximum
+of the two height bounds. In \texttt{openMap}
+the right head retains its brackets and its old
+labels. Thus the comparison is available before
+testing admission of that head.
+The file proves invariance of the guard under
+increasing placements (\texttt{finiteOpening})
+and checks the singleton cases of Examples 2.4
+and 2.5.
+
+For the next colour take the actual admitted
+\(L_i\) entries as labels. For fixed input rules
+the proofs \texttt{sectionComparison},
+\texttt{sectionAdmission} and \texttt{sectionImage}
+give comparison, reflection of admission and
+exact lifting under simultaneous embeddings.
+The rule interface permits queries on arbitrary
+placements.
+
+\item[\texttt{BM4Last.lean}]
+At \(r>0\), \(J_r=0\), the file implements the
+lists over \(B_r+L_r+H_r\). To place two tuples
+count all occurrences strictly below each entry
+in their joint matrix. Ties give the same number
+and a strict increase adds at least one occurrence.
+Thus gaps after ties are harmless. For example
+\((0,1)\) and \((0,2)\) give placements \((0,2)\)
+and \((0,3)\).
+
+The theorem \texttt{fromInputs} assumes that old
+keys have the correct joint signs, earlier tables
+agree on realized matrices, and current bodies
+agree with their codes on increasing placements.
+Given the indicated symbols and argument tuples,
+it proves the original forest comparison on the
+two lists. The proof first compares the returns
+in \(L_r\), then uses their signs in \(H_r\).
+
+For a direct check at \(r=1\), take
+\[
+\begin{aligned}
+ &(0,0,0)(1,1,1)(2,2,1)(3,1,j)(2,2,0)\\
+ &\qquad (3,1,1)(2,1,1)(2,1,0)(2,0,0)
+ \qquad(j=0,1).
+\end{aligned}
+\]
+The two words pass the strengthened test. At
+the second column both have two rising children,
+two same-level children and one lower exit.
+Only the argument of the first rise changes.
+Lean checks its key, both section admissions
+with the earlier symbols supplied, and the same
+strict sign as in the words
+(\texttt{Trial.recordKeys}, \texttt{Trial.acceptedTerms},
+\texttt{Trial.agree}).
+
+\item[\texttt{BM4Placement.lean}]
+Two placements factor through the ranks in their
+joint image. The common increasing map back to
+the original points fixes old parameters and
+extends by the identity under new brackets.
+Thus a finite test suffices for the body
+comparison at all increasing placements
+(\texttt{testIff}, \texttt{certifiedForest}).
+For a list of exits wrapped repeatedly in a
+unary rise which returns its argument, the two
+comparisons agree for all lists and all numbers
+of repetitions (\texttt{towerCorrect}). They
+compare the numbers of rises first, then the
+placed lists. Lean checks the guard for two
+rises over slots \(2,1,0\). Of the \(63\) joint
+placements, the pair \((0,3,4),(1,2,4)\)
+explains why interchanging the last two slots
+in both codes fails. The leading exits tie and
+\(3>2\) changes to \(0<1\).
+
+\item[\texttt{BM4Branch.lean}]
+One rising entry applies a body of arity \(d\)
+to \(d\) nullary returns. The four rectangles
+of return signs determine the argument matrix.
+The ranks of equal keys on opposite sides agree.
+Within a strictly increasing tuple they increase
+strictly. Thus agreement of the return signs
+with their keys and of the open bodies with
+their codes gives the call comparison
+(\texttt{branchOrder}) and the local candidate
+check (\texttt{candidateOk}).
+
+For any increasing tuple of keys, use singleton
+exit lists for the returns and list the fresh
+slots in reverse order in the body. Each child
+opens strictly below the weakened caller since
+an exit list precedes a rise. Lean proves
+admission and lexicographic comparison of the
+reversed tuples, even at different arities
+(\texttt{Reverse.admittedRecord} and
+\texttt{Reverse.reverseOrder}).
+
+\item[\texttt{BM4Lead.lean}]
+Follow the first entry as long as it applies
+a current rising body. Count these steps when
+the path ends at an empty list, an exit or
+a lower application. Unequal counts decide the
+sign. The argument ranks only place the two
+bodies, preserving the remaining counts.
+
+Wrap every singleton return and the open body
+of the preceding record in \(d\) unary rises
+each. Lean proves admission for every \(d\)
+and the same comparison at fixed \(d\).
+For \(d>0\) the resulting head has count two.
+Wrapping that entire head in a further unary
+rise gives count one. The local check passes
+but the retained head opens above its caller
+(\texttt{Iterated.boundary}). This rules out
+unrestricted wrapping. For supported normalized
+codes beginning with consecutive nodes of depth
+and level \(0,1,\ldots\) at the same colour,
+the scan excludes a longer such path on the
+left when the suffixes stop below the next
+node. Matching these paths to the section
+bodies and resolving ties in general remain
+open (\texttt{Flat.scan}, \texttt{Flat.transfer}).
+
+\item[\texttt{BM4Tie.lean}]
+For unary returns followed by exit lists,
+the initial length stays one at every positive
+nesting depth. Comparing the returns may leave
+equal codes, in which case comparison resumes
+at the following exits. A proper prefix still
+decides strictly since the next sibling has
+depth one and the remaining return cells have
+depth at least two. This proves the suffix
+comparison on this fragment.
+
+A decoder recovers these nested rows from
+closed normalized codes and verifies their
+weak decrease. Lean proves exact recognition,
+admission over the old key order and agreement
+with native comparison for accepted words at
+a common base (\texttt{Decode.decodeIff},
+\texttt{Decode.decoded}, \texttt{Decode.decodedOrder}).
+Four words of six to eight columns exercise the
+tied opening and all sixteen pair comparisons.
+Earlier colours are still parameters.
+
+\item[\texttt{BM4Wrapper.lean}]
+The list of roots, isolation of single trees
+and reduction to their nullary symbols
+(Section~\ref{wrapper-reduction}).
+\item[\texttt{BM4Supply.lean}]
+Construction of the last-colour child lists
+and recursive verification of their local guards
+(Section~\ref{last-supply}).
+\item[\texttt{BM4Joint.lean}]
+Recursive comparison and simultaneous substitution
+at arbitrary joint placements of the local tables
+(Section~\ref{joint-substitution}).
+\item[\texttt{BM4Bind.lean}]
+Abstraction of free points under binders and
+one finite comparison test for all pairs of cuts
+(Section~\ref{bind-all-cuts}).
+\item[\texttt{BM4Segment.lean}]
+The minimum arguments are parameterized by
+the available predicates. They use closure
+under the indicated images and restrictions.
+The parameter for a coded history is separate
+from Lean's own finite transitive closure,
+since the latter would not justify an
+induction of nonstandard length.
+
+\item[\texttt{CheckBM4Cuts.py}]
+Enumerate by adjoining one last column to
+an accepted prefix. This is exhaustive at
+each size, since last-leaf deletion preserves
+ordinary tests by Lemma~\ref{prefix}. Through
+seven columns there are \(172\,509\) nonempty
+ordinary forests, including \(52\,213\) with
+a top cut. At parameters zero through three
+the direct test on each of these top expansions
+agrees with the criterion of
+Theorem~\ref{thm:xi-two-extra}. The program
+uses a flat word for the direct comparison
+and a recursive collection of occurrences
+for the pivot test. All \(172\,488\) strengthened
+sources pass after each of the four expansions.
+
+\item[\texttt{BM4SupportChecks.py}]
+The program generates all \(126\) examples
+of Proposition~\ref{prop:xi-bit-generation}
+at bounds one through six, checks the
+strengthened tests and compares the resulting
+words in binary index order.
+\end{description}
+
+\subsection{Comparing branches in a common order}
+
+A return may be an old parameter on one side
+and an open place on the other. We isolate
+the comparison in Theorem~\ref{embed} before
+admission of the nested sections. The Lean
+declarations below are in the namespace
+\texttt{BM4Tie.Branching} unless indicated.
+
+\begin{definition}[Branch comparison]
+\leavevmode
+\begin{definitionparts}
+\item At cut \(b\) a displayed node carries
+its relative level and colour. A stopped
+subtree gives a leaf. It carries its old key
+if its level is below \(b\), and otherwise
+the position of that key in the increasing
+tuple of distinct keys used as places.
+Each key begins with its level.
+\item Compare root labels in the order
+old keys, places, displayed nodes. Compare
+keys in their original order, places by a
+joint table and node labels lexicographically.
+On equality compare the children, then the
+remaining siblings. An empty list precedes
+a nonempty one.
+\item For \(a\le b\), collect the distinct
+old keys of level at least \(a\) in increasing
+order. Prefix this list to the tuple. Replace
+each collected key by its position, shifting
+all previous places by the length of the
+list. Write \(R_a\) for this operation.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Resumption at a sibling]
+Recursive comparison agrees with lexicographic
+comparison of the preorder codes with depth
+written before each label. This holds for
+every table of signs between places.
+\end{lemma}
+\begin{proof}
+For forests starting at depth \(d\), allow
+each code a continuation, empty or starting
+at depth less than \(d\). Compare the forests
+first and the continuations on equality.
+If only one forest ends, its continuation
+is empty or starts at a smaller depth than
+the other root, so its code is smaller.
+For matching root labels, the remaining
+siblings and the old continuation together
+form a continuation for the children at
+\(d+1\). Apply induction first to the
+children and then to the siblings
+(\texttt{compareTail}). The same boundary
+lets the parser recover the forest and return
+the unconsumed suffix (\texttt{roundTrip}).
+\end{proof}
+
+\begin{proposition}[Changing the cut]
+For two calls in accepted words at cuts
+\(b,c\), let \(a\le\min(b,c)\).
+\begin{definitionparts}
+\item After applying \(R_a\) on both sides,
+recursive comparison with the joint table
+of the resulting tuples gives the comparison
+of the normalized subtrees. At equal root
+levels this gives native subtree comparison.
+\item If the second scan reports \(v\) to
+\(u\), the strict comparison of \(v\) with
+\(u\) survives lowering their common cut
+from \(m_u\) to \(a\le m_u\), using the
+table of ranks in the union of the two tuples.
+\end{definitionparts}
+\end{proposition}
+\begin{proof}
+All newly collected keys precede every
+previous place by level. Hence \(R_a\)
+gives the same code and tuple as abstraction
+at \(a\) in one step. Decoding recovers the
+branching structure, including repeated uses
+of one place. Apply the lemma and the
+common-cut calculation for normalized words.
+At equal root levels undoing the common
+normalization preserves the comparison.
+For (b) the scan gives strict inequality at
+the original cut. Part (a) preserves this
+sign. Sorting the union and assigning ranks
+preserves each cross comparison, including
+equalities. See \texttt{recutRecord},
+\texttt{mixed}, \texttt{native} and
+\texttt{finiteGuard}.
+\end{proof}
+
+\begin{example}[Unequal cuts]
+Take \(x=(000)(111)(200)(311)\)
+and \(y=(000)(111)(200)\), obtained from
+\((000)(111)(222)\) by the respective parameter
+sequences \(1101101\) and \(11011010\).
+Lean checks both histories in
+\texttt{BM4Support.mixedCutHistory}.
+At position one, counting from zero, the
+subtree in \(x\) properly extends that in
+\(y\). With cut one on the left and cut zero
+on the right the first exit is old on the
+left and a place on the right. This gives
+the opposite sign. Moving both to cut zero
+recovers the strict extension comparison
+(\texttt{Witness.reversal}).
+\end{example}
+
+\begin{example}[A shared parameter]
+In the accepted word
+\[
+ (000)(111)(222)(300)(411)(221)(332)(400)(400)
+\]
+position five reports to position one.
+At cut zero the two tuples are \((e)\) and
+\((e,t)\), where \(e\) is the bare level-zero
+exit and \(t\) has in addition a child of
+level and colour one. The first unequal
+exits compare \(e<t\). Placing the left
+tuple at position two and the right tuple
+at positions zero and one preserves each
+internal order, yet gives \(2>1\).
+The shared \(e\) must occupy a single place.
+See \texttt{Witness.reported} and
+\texttt{Witness.lostOverlap}. Only acceptance
+is used for this example.
+\end{example}
+
+\subsection{Admission of a branching rise}
+\label{fork-admission}
+
+We now construct actual sections for a fragment
+of the preceding comparison. Work at the last
+positive colour \(r\), with the old keys as
+parameters. The number of returns, their
+multiplicities and the lengths of their exit
+lists are unrestricted. All declarations in
+this subsection are in \texttt{BM4Tie.Forks}.
+
+\begin{definition}[A rise with return rows]
+\leavevmode
+\begin{definitionparts}
+\item Let \(K\) be the order of old keys.
+A row is a finite list in \(K\). An item is
+either an old key or a return carrying a row.
+Use the sum order \(K+K^{<\omega}\), with
+lexicographic order on rows. For an item
+list \(s\), let \(D(s)\) assert weak decrease
+of \(s\) and of every row in it.
+\item The head \(F_0(s)\) has one rising child.
+Its children are the items, in occurrence
+order. An old key is an exit. A return is
+a node back at the original level with the
+indicated exits as children. In relative
+levels the head, rise and return are labelled
+\(0,1,0\), all of colour \(r\).
+\item List the distinct rows increasingly.
+Use a nullary section for each such row.
+The open body is the exit list obtained
+by replacing every return in \(s\) by the
+fresh place of its row, leaving old exits
+unchanged. Apply this body to the listed
+nullary sections. Write \(F_{i+1}(s)\) for
+the unary rise with body the singleton
+fresh place and sole return \(F_i(s)\).
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[Branching followed by unary rises]
+For all finite item lists \(s,t\) and natural
+numbers \(i,j\) the following hold.
+\begin{definitionparts}
+\item \(F_i(s)\) is admitted exactly when
+\(D(s)\) holds.
+\item The section comparison of \(F_i(s)\)
+and \(F_j(t)\) first compares \(i,j\), then
+compares \(s,t\) lexicographically on a tie.
+\item On accepted words at a common root level,
+if the decoder returns \((i,s)\) and \((j,t)\),
+these sections are admitted and their comparison
+is the native subtree comparison.
+\end{definitionparts}
+\end{theorem}
+\begin{proof}
+A key is a list of lists of natural numbers.
+To encode a row, put an empty list before
+each key and prepend \(1\) to each constituent
+list of the key. If one key properly extends
+another, the next constituent on the longer
+side begins with \(1\), whereas the shorter
+side either ends or starts the next key with
+the empty list. Thus the encoding preserves
+comparison, including at the empty row
+(\texttt{packOrder}).
+
+For \(F_0\) the comparison of the nullary
+returns is row comparison. The four rectangles
+of these comparisons therefore supply the
+joint order of the arguments. The open bodies
+read this order at every occurrence. The
+result is precisely item list comparison
+(\texttt{order}). Each fresh place occurs
+because the tuple contains only rows used
+in \(s\). The open body and all returns
+start with an exit or are empty, hence open
+strictly below a head starting with a rise.
+Weak decrease gives their local admissions.
+Conversely admission checks the open body
+and each distinct row. The positions in the
+tuple reflect row order, so these checks imply
+\(D(s)\) (\texttt{exactAdmission}).
+
+The delicate comparison is \(F_0(s)\) against
+\(F_{j+1}(t)\). Both start with a single rise.
+Every row of \(s\) precedes \(F_j(t)\), since
+the latter starts with a rise. This fact
+determines the mixed rectangles. Concretely,
+the temporary key \([[1]]\) for \(F_j(t)\)
+lies above all row codes, which are empty
+or start with the empty list. The open body
+on the right reads that single argument.
+The left body is empty or starts with an old
+key or a strictly smaller argument. Thus
+\(F_0(s)<F_{j+1}(t)\) (\texttt{againstCap}).
+Two unary rises compare their sole returns.
+Induction now gives (b), in particular
+\(F_i(s)<F_{i+1}(s)\). This is the guard
+for the retained return. The singleton body
+opens below the rise, and admission of the
+wrapper requires admission of its return.
+This proves (a) at every height
+(\texttt{stackOrder}, \texttt{stackAdmission}).
+
+The decoder removes a unary rise only when
+the sole return itself starts with a rise.
+A return with an empty row remains a return.
+Re-encoding checks the entire depth word
+and the sorting test is equivalent to admission
+(\texttt{stackIff}). Recursive comparison of
+the expanded shapes obeys (b) as well
+(\texttt{flatOrder}). The common-cut comparison
+then gives (c) (\texttt{stackNative}).
+\end{proof}
+
+\begin{example}[A repeated argument]
+In the accepted word
+\[
+ (000)(111)(221)(311)(400)(400)
+ (311)(400)(311)(400)(311)(300)
+\]
+start at position one. Write \(e\) for the
+bare level-zero exit. The four return rows
+are \([e,e],[e],[e],[]\), followed by an old
+exit \(e\). The tuple has length three and
+the open body reads \(2,1,1,0,e\), where
+the numbers denote fresh places. Lean checks
+this word and the word with a further unary
+rise, including strict native comparison
+(\texttt{Trial.both}). These are acceptance
+tests. No expansion history is required.
+\end{example}
+
+We can dispense with the temporary upper key.
+The first return supplies the bound needed
+for all the other returns at the same rise.
+
+\subsection{Independently branching returns}
+
+Continue at the last positive colour \(r\).
+The declarations below are in
+\texttt{BM4Tie.Nested}.
+
+\begin{definition}[Finite plans]
+\leavevmode
+\begin{definitionparts}
+\item At bound zero allow a terminal \(T(x)\)
+for each row \(x\) of old keys. At bound
+\(n+1\) allow the same terminals and also
+\(R(s)\), where each item of the finite list
+\(s\) is an old key or a return \([p]\)
+carrying a plan of bound \(n\). In the tree
+\(R(s)\) has just one rising child, with
+children \(s\) as in the preceding subsection.
+Each return resumes at relative level zero
+with its own plan. In particular \(R([])\)
+still has a rise.
+\item Compare terminals by their rows and put
+them before all rising plans. Compare rising
+plans lexicographically by their item lists,
+with old keys before returns and returns
+compared by their plans. Ignore unused height.
+Call a plan sorted if every row and every
+item list in it is weakly decreasing.
+\item Write \(C_n(p)\) for its section at
+height \(n+1\). A terminal gives the nullary
+section with exits \(x\). For \(R(s)\) use
+one fresh place for each distinct return plan
+in increasing order. Replace its occurrences
+by that place in the open exit list. Supply
+the recursively compiled sections as arguments
+in the same increasing order.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Bound from the first return]
+For every sorted plan \(p\), every \(q\ge p\)
+and every tail \(s\),
+\[
+                 p<R([q]::s).
+\]
+Consequently each return plan of a sorted
+\(R(t)\) lies strictly below \(R(t)\).
+\end{lemma}
+\begin{proof}
+Induct on \(p\). A terminal, an empty rise
+or a rise beginning with an old key gives
+the strict comparison immediately. Otherwise
+\(p=R([z]::u)\). The induction hypothesis
+for \(z\), with \(z\) itself as upper bound,
+gives \(z<p\). Hence \(z<q\), which decides
+the first item comparison. For the consequence,
+if \([p]\) occurs in \(t\), weak decrease
+forces its first item to be a return \([q]\)
+with \(q\ge p\). Apply the first assertion
+to \(p\) (\texttt{boundNode}, \texttt{belowNode}).
+\end{proof}
+
+\begin{theorem}[Recursive returns]
+For arbitrary finite bounds \(n,m\) and plans
+\(p,q\) at those bounds the following hold.
+\begin{definitionparts}
+\item Section comparison of \(C_n(p),C_m(q)\)
+agrees with plan comparison, even before
+testing admission.
+\item \(C_n(p)\) is admitted exactly when
+\(p\) is sorted.
+\item At bound \(n\) the decoder returns
+\(p\) exactly on the depth code of its
+expansion with \(C_n(p)\) admitted.
+For accepted words at equal root levels
+with successful scans, section comparison
+agrees with native subtree comparison.
+\end{definitionparts}
+\end{theorem}
+\begin{proof}
+For (a) give each plan a row as name.
+Start a terminal with the empty key and
+append its row. Start a rise with the key
+\([[1]]\) and append one key per item.
+Prefix an old key by the empty list.
+For a return prefix the packed name of its
+plan by \([1]\). The delimiter calculation
+above proves that name comparison is plan
+comparison. At fixed bound names determine
+plans (\texttt{raisedSign}, \texttt{injName}).
+
+Induct on \(\max(n,m)\). Terminals compare
+by exit lists, and the empty list or a first
+exit precedes a rise. For two rises apply
+induction to all pairs of arguments within
+and across the two tuples. This gives all
+four rectangles of the joint table, including
+equal names in different tuples. Reading the
+two open lists in this table restores item
+comparison at every occurrence
+(\texttt{compareReal}).
+
+For (b) induct on the bound. A terminal
+checks precisely its row. At a rise, old keys
+and increasing fresh places reflect item order.
+Thus the open list checks precisely local
+weak decrease. Every fresh place occurs.
+Part (a) gives the required tuple comparisons.
+The open list opens below the rise. For each
+retained argument the lemma gives strict
+comparison with the head by (a), also after
+weakening both into the shared context since
+the old labels retain their comparisons.
+Induction admits all arguments. Conversely,
+admission checks the open list and each
+distinct argument. Equal names at this bound
+give the same plan, so induction recovers
+sorting at every occurrence
+(\texttt{layerAdmission}, \texttt{exact}).
+
+For (c) decode the tree, inspect it to the
+given bound, test sorting and compare the
+re-encoded expansion with the entire input.
+Inspection recovers each expanded plan by
+induction, so (b) proves the equivalence
+(\texttt{readPlanIff}). Comparison of expanded
+trees follows the same recursion as in (a)
+(\texttt{agree}). Apply the common-cut theorem
+at the common root level (\texttt{native}).
+Sorting is tested separately from acceptance.
+\end{proof}
+
+\begin{example}
+Let \(a=T([])\), \(b=T([e])\) for the bare
+exit \(e\), and \(q=R([[a],[a]])\). Take
+\(p=R([[b],[a]])\) and
+\(p'=R([[b],[a],[a]])\).
+The two plans
+\[
+ R([[p],[q]]) < R([[p'],[q]])
+\]
+branch in both returns. The first return
+decides by proper extension of its item list.
+Lean checks both accepted words at position
+one and the strict section comparison
+(\texttt{Trial.checked}, \texttt{Trial.strict}).
+\end{example}
+
+We next allow several rising children in
+the source by changing the representation.
+The target still uses one rise at a time.
+We give two encodings. The first is independent
+of a height bound. The second keeps arbitrary
+labels but requires a common bound.
+
+\subsection{Several rising children}
+
+\begin{definition}[Labelled trees and profiles]
+\leavevmode
+\begin{definitionparts}
+\item A tree has a root labelled by a pair
+\((l,t)\) of natural numbers (relative level
+and colour) and a finite list of children.
+A child is an old exit or a tree. The bound
+\(i\) counts edges from the root, including
+edges to exits. Thus bound zero permits only
+a labelled root with no children.
+\item Compare root labels lexicographically,
+then child lists lexicographically, with exits
+before trees. Call a tree sorted if every
+child list is weakly decreasing in this order.
+\item A profile \(s\) assigns one pair to
+each depth. A tree follows \(s\) if every
+labelled node at depth \(d\) has label \(s(d)\).
+Exits retain their old keys.
+\item For a tree following \(s\), replace
+each labelled node with child list \(u\)
+by \(R(u')\), where \(u'\) keeps each exit
+and replaces each labelled child by a return
+carrying its recursively obtained plan.
+Even a labelled leaf becomes \(R([])\).
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[One profile, arbitrary depths]
+On trees following one profile, the sections
+of these plans preserve comparison, even
+with different height bounds. Admission is
+equivalent to sorting. For accepted words
+at equal root levels the comparison is native
+whenever the two profile scans succeed.
+\end{theorem}
+\begin{proof}
+Compare the child lists at a fixed depth.
+Two labelled children have equal labels,
+so their comparison reduces to their lists
+at the next depth, with profile
+\(d\mapsto s(d+1)\). A comparison involving
+an exit is unchanged. Induction therefore
+gives the plan comparison, including the case
+where one list is a proper prefix. Applied
+to all sibling pairs the same argument gives
+the sorting equivalence. Now apply the
+recursive returns theorem.
+
+In \texttt{BM4Tie.Profile} the scan reads
+the children up to the supplied bound.
+It checks the reconstructed code against
+the whole input, using the profile to restore
+the labels, and tests sorting. Inspection
+inverts reconstruction (\texttt{inverse},
+\texttt{parseIff}). The common-cut comparison
+gives the last assertion (\texttt{native}).
+For example, at position one in the two words
+\[
+ (000)(111)(221)(311)(221)
+ \quad\hbox{and}\quad
+ (000)(111)(221)(311)(221)(311)
+\]
+the two rising children have equal first
+subtrees across the comparison. The second
+subtrees decide strictly in favour of the
+longer word (\texttt{Trial.strict}).
+\end{proof}
+
+\begin{example}[Failure across profiles]
+At position one take
+\[
+ a=(000)(111)(221),\qquad
+ b=(000)(111)(211)(311).
+\]
+Both words pass acceptance. The first child
+in \(a\) has relative level one and the first
+in \(b\) has relative level zero. Thus
+\(a>b\) at these roots. Erasing the labels
+compares a leaf with a nonempty chain and
+gives \(a<b\) (\texttt{Trial.reversed}).
+This concerns only the change of representation.
+\end{example}
+
+\subsection{Retaining arbitrary labels at a common bound}
+
+A closed plan can carry the label in the first
+argument. For this to work the argument must
+precede all children in the decreasing list,
+even a child with a larger label. The following
+construction uses no additional old keys.
+The Lean declarations are in \texttt{BM4Tie.Header}.
+
+\begin{definition}[Closed first argument]
+\leavevmode
+\begin{definitionparts}
+\item Put \(U(p)=R([[p]])\), the rise with
+one return. Write \([p]^j\) for the list of
+\(j\) copies of the return carrying \(p\),
+and use juxtaposition for concatenation.
+Set \(B=R([])\) and
+\(N_l=R([T([])]^{l+1})\).
+\item For a label \(a=(l,t)\) put
+\[
+ H_0(a)=R([N_l]^1[B]^t),\qquad
+ H_{i+1}(a)=U(U(H_i(a))).
+\]
+\item At a node of remaining bound \(i\)
+and label \(a\), form \(E_i(x)\) by a rise
+with first return \(H_i(a)\), followed by
+its children in order. Keep exits unchanged
+and replace each labelled child \(y\) by
+the return carrying \(E_{i-1}(y)\).
+At bound zero the first return stands alone.
+The plan bounds for \(H_i,E_i\) are
+\(2i+2,2i+3\), respectively.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Separation of the first argument]
+At each fixed \(i\), \(H_i\) preserves label
+comparison and gives sorted plans. For all
+labels \(a,b\) and trees \(x\) of bound \(i\),
+\[
+ U(H_i(a))>H_i(b),\qquad
+ H_{i+1}(a)>E_i(x).
+\]
+\end{lemma}
+\begin{proof}
+The first return of \(H_0\) compares by
+\(l+1\), and the rest by \(t\). Since
+\(N_l>B\), the list is sorted. Moreover
+\(H_0(a)>N_j\) for every \(j\), since the
+first returns compare \(N_l\) with \(T([])\).
+This proves the first inequality at zero.
+The operation \(U\) preserves comparison
+and sorting, giving the induction step.
+For the second inequality compare first
+returns. If \(b\) labels the root of \(x\),
+they are \(U(H_i(a))\) and \(H_i(b)\)
+(\texttt{dominates}, \texttt{higher}).
+\end{proof}
+
+\begin{theorem}[Arbitrary labels at fixed depth bound]
+Fix \(i\). For all trees of bound at most \(i\),
+the sections of \(E_i\) preserve comparison
+and are admitted exactly on sorted trees.
+On accepted words at equal root levels,
+successful scans with this common bound
+give the native comparison.
+\end{theorem}
+\begin{proof}
+The first argument compares the labels.
+On a tie the remaining list compares the
+children by induction. At each node the lemma
+puts the first argument above every encoded
+child, and returns are above exits. Thus
+weak decrease of the new list is equivalent
+to weak decrease of the original list.
+The first argument is itself sorted. Apply
+induction to the other arguments and then
+the recursive returns theorem. In Lean,
+\texttt{padName} and \texttt{padOk} justify
+raising a child plan's available bound by
+one without changing its name or sorting.
+
+Inspection now reads the actual labels.
+Reconstruction checks the entire code, and
+the sorting test is equivalent to admission
+(\texttt{parseIff}, \texttt{admissionIff}).
+The common-cut comparison gives
+\texttt{native}. At bound two this recovers
+\(a>b\) above and admits the tree at position
+one of \((000)(111)(221)(211)(311)\), where
+the two children occur together
+(\texttt{Trial.repaired}).
+\end{proof}
+
+\begin{proposition}[Dependence on the bound]
+For all \(x,y\) of bounds \(i,i+1\), respectively,
+the section of \(E_i(x)\) lies strictly below
+that of \(E_{i+1}(y)\).
+\end{proposition}
+\begin{proof}
+For their root labels \(a,b\) the lemma gives
+\(H_i(a)<U(H_i(b))<H_{i+1}(b)\).
+These first arguments decide the comparison
+(\texttt{drift}).
+\end{proof}
+
+Thus one can compare any finite family of
+these trees by choosing one common bound.
+Even the same tree changes value on increasing
+that bound. Padding a plan and recomputing
+the encoding at a larger bound are different
+operations. A uniform interpretation still
+requires a way to compare across bounds.
+Neither scan derives sorting from acceptance
+alone or handles free slots in an open body.
+
+\begin{theorem}[Sorting alone cannot suffice]
+There is no map from all sorted labelled
+trees of arbitrary finite depth into a single
+well-founded relation preserving their strict
+comparisons. This holds already for unary
+trees of colour one with two levels.
+\end{theorem}
+\begin{proof}
+Write \(L(x)\) for a node labelled \((0,1)\)
+with sole child \(x\), and \(P\) for the leaf
+labelled \((1,1)\). Put
+\[
+             x_j=L^{j+1}(P).
+\]
+Every list has length at most one, so each
+\(x_j\) is sorted. After the common \(j+1\)
+nodes the comparison of \(x_{j+1}\) with
+\(x_j\) compares \(L(P)\) with \(P\). Thus
+\(x_{j+1}<x_j\). The image would be an
+infinite descent. In \texttt{BM4Tie.Obstruction}
+see \texttt{sortedRoot}, \texttt{descent}
+and \texttt{impossible}.
+\end{proof}
+
+\begin{example}[Where the scan intervenes]
+The first extension of the path in \(a\)
+gives the candidate word
+\[
+             (000)(111)(211)(321).
+\]
+At position two the scan retaining ties
+finds position one at the same level.
+The subtree at two has a higher first child
+than the subtree at one. Thus it is strictly
+larger, whereas the guard requires it to be
+strictly smaller. Lean checks the failed
+guard and rejection (\texttt{rejected}).
+The descending family concerns the enlarged
+domain obtained by dropping acceptance.
+\end{example}
+
+This distinguishes two uses of a bound.
+The closed first argument controls a fixed
+finite depth. To treat unbounded depths with
+varying labels, a proof must use further
+information. The strict comparison at a
+repeated level is one such condition already
+present in the source.
+
+\subsection{Splitting a path at returns to its base}
+
+For the first time in this construction we
+can dispense both with a common depth bound
+and with a prescribed profile. Follow first
+children from a root to a leaf. Assume that
+the colour is constant on this path and that
+the path never falls below its initial level.
+We use just the first scan, which retains
+ties. The Lean declarations in this subsection
+and the next are in \texttt{BM4Tie.Unary}.
+
+\begin{definition}[Guarded paths]
+\label{def:unguardedbase}
+\leavevmode
+\begin{definitionparts}
+\item Fix a natural number \(b\). A path at
+\(b\) is a finite list of levels, empty or
+starting at \(b\), with no entry below \(b\)
+and each next entry at most one greater than
+its predecessor. Compare paths lexicographically,
+a proper prefix being smaller.
+\item A path \(s\) is guarded if whenever
+\[
+ s=p\,a\,d\,a\,t,\qquad
+             \text{every entry of }d\text{ exceeds }a,
+\]
+we have \(a\,t<a\,d\,a\,t\). Here juxtaposition
+denotes concatenation and a single level
+denotes the corresponding one-element list.
+The two occurrences need not be adjacent.
+\item Write
+\(s=b\,d_1\,b\,d_2\cdots b\,d_k\)
+by splitting at every occurrence of \(b\).
+Each \(d_j\) is a path at \(b+1\), possibly
+empty. Form the plan
+\[
+ C_b(s)=R\bigl(
+    [C_{b+1}(d_1)]\cdots[C_{b+1}(d_k)]
+              \bigr),
+\]
+where each bracket denotes one return.
+In particular \(C_b([])=R([])\).
+Every recursive input is shorter.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Comparison with a continuation]
+Let \(s,t\) be paths at \(b\). Let \(u,v\)
+be empty or start below \(b\). The comparison
+of \(s\,u\) and \(t\,v\) first compares
+\(C_b(s)\) and \(C_b(t)\) and, on equality,
+compares \(u\) and \(v\).
+\end{lemma}
+\begin{proof}
+If one path is empty and the other nonempty,
+the first continuation is empty or starts
+strictly below the first level of the other
+path. If both are nonempty, cancel the first
+\(b\). Compare the first blocks at \(b+1\).
+Their continuations start at \(b\), lower
+still, or are empty. Induction therefore
+compares these blocks before the remaining
+list of blocks. On equality continue at \(b\)
+with one fewer block on each side.
+
+In Lean the available level range is
+\(b\le a<b+n\). Read from right to left,
+closing the accumulated block at each \(b\).
+The unit bound on rises ensures that each
+nonempty block starts at \(b+1\)
+(\texttt{splitAtLevel}, \texttt{decode}).
+The two inputs may use different sufficient
+bounds \(n,m\) throughout
+(\texttt{compareTail}, \texttt{compareTerm}).
+Thus increasing an available bound preserves
+the value of this encoding.
+\end{proof}
+
+\begin{theorem}[Uniform admission from the guard]
+The section of \(C_b(s)\) at target colour
+one is admitted for every guarded path at
+\(b\). Section comparison agrees with path
+comparison.
+\end{theorem}
+\begin{proof}
+For adjacent blocks \(d_j,d_{j+1}\) compare
+the two suffixes starting at the corresponding
+occurrences of \(b\). The guard puts the
+later suffix strictly below the earlier.
+After cancelling \(b\), the lemma at \(b+1\)
+excludes \(d_j<d_{j+1}\). Thus the list of
+arguments decreases weakly.
+
+For recursion keep the actual continuation
+after a block. It is empty or begins below
+the base of that block. Dropping a prefix
+preserves the guard on the remaining suffix,
+so the same argument applies inside the block
+with this continuation still present.
+This proves sorting at every node
+(\texttt{stepBound}, \texttt{siblings},
+\texttt{safeSorted}). Apply the recursive
+returns theorem for admission and the lemma
+with empty continuations for comparison.
+\end{proof}
+
+\begin{theorem}[Well-foundedness of the path order]
+For each \(b\) the lexicographic order of
+all guarded paths at \(b\) is well-founded.
+There is no common upper bound required on
+their levels or lengths.
+\end{theorem}
+\begin{proof}
+Use finite hereditary lists. Write \(N(x)\)
+for a node with list of children \(x\).
+Compare nodes by lexicographic comparison
+of their child lists. Require weak decrease
+at every node. The plans above have just
+this form. We give the accessibility proof
+independently of well-foundedness of the
+ambient collapse.
+
+The empty node is accessible. For accessible
+\(a\) prove by accessibility induction on
+\(a\) that
+\[
+ N(x)\text{ accessible}\quad\Longrightarrow
+ \quad N(a::x)\text{ accessible}.
+\]
+Accessibility here tests only predecessors
+which satisfy hereditary weak decrease, even
+if the proposed upper bound does not.
+Use a second accessibility induction on
+\(N(x)\). A nonempty predecessor \(N(d::y)\)
+either starts with \(d<a\) or has \(d=a\)
+and \(N(y)<N(x)\). In the first case every
+entry of \(d::y\) is below \(a\). Starting
+with the empty node, prepend these entries
+from right to left using the outer hypothesis.
+In the second case apply the inner hypothesis
+to \(N(y)\). This proves the implication
+(\texttt{consAcc}). Structural induction now
+gives accessibility of every hereditary
+decreasing node (\texttt{herAcc}).
+Pull accessibility back along the comparison
+of the preceding theorem, choosing a finite
+level bound separately for each predecessor
+(\texttt{pathAcc}, \texttt{wellFounded}).
+\end{proof}
+
+\subsection{The first path in a branching tree}
+
+\begin{definition}[Path and remainder]
+For a complete subtree at position \(v\)
+in an accepted word, let \(P_v\) list the
+levels on the path obtained by taking first
+children. Let \(Q_v\) be the native subtree
+reading with its first \(|P_v|\) columns
+removed. Keep the original relative depths
+in \(Q_v\). Restrict attention to roots at
+a fixed level \(b\) whose first path has
+constant colour \(c\) and no level below \(b\).
+There is no such restriction on side branches.
+\end{definition}
+
+\begin{lemma}[Projection of the tie test]
+Every \(P_v\) in this domain is guarded.
+\end{lemma}
+\begin{proof}
+The edge check gives the upper bound of
+one on rises. First-child positions are
+consecutive, and their bottom ancestor lists
+are obtained by prepending the parent.
+For two occurrences of \(a\) separated only
+by levels above \(a\), the scan at the later
+position skips precisely those intervening
+positions before selecting the earlier one
+(\texttt{hit}). Acceptance therefore compares
+the later full subtree strictly below the
+earlier one.
+
+A strict comparison of first paths in
+either direction gives the same comparison
+of the full readings. At a differing level
+the depths and colours agree. At the end
+of a proper prefix the next column, if
+present, resumes at a smaller depth than
+the continuing path on the other side
+(\texttt{prefixRead}, \texttt{project}).
+Thus the later path cannot be larger.
+The two suffix paths have different lengths,
+so equality is impossible. This is the
+required strict guard (\texttt{safe},
+\texttt{follow}).
+\end{proof}
+
+\begin{theorem}[Comparison and stabilization]
+\leavevmode
+\begin{definitionparts}
+\item The sections of \(C_b(P_v)\) are
+admitted. Native comparison first compares
+these sections, then \(Q_v\) on a tie.
+For unary subtrees this is the full
+interpretation, with no separate sorting test.
+\item In any infinite sequence of such roots
+with strictly descending native readings,
+the first paths are eventually identical
+and the remainders then descend strictly.
+\end{definitionparts}
+\end{theorem}
+\begin{proof}
+Apply the lemma and uniform admission.
+A strict path comparison decides the full
+comparison as above. Equal paths give
+identical initial columns, so cancel them
+(\texttt{factor}, \texttt{nativeLead}).
+In the unary case both remainders are empty
+(\texttt{admission}, \texttt{native}).
+For (b) the paths decrease weakly. By
+well-foundedness they eventually stabilize,
+leaving strict comparison of the remainders
+(\texttt{stable}).
+\end{proof}
+
+\begin{example}
+At position one in the accepted word
+\[
+ (000)(111)(221)(331)(421)(511)(621)
+\]
+the path \(1,2,3,2,1,2\) has blocks
+\((2,3,2)\) and \((2)\). The first has
+blocks \((3)\) and the empty block.
+Deleting the last column makes the path
+smaller. Appending \((221)\) to the original
+word leaves the path unchanged and adds the
+single column \([1,0,2,1]\) to the native
+remainder. Lean checks all three words and
+both strict comparisons (\texttt{Trial.test}).
+\end{example}
+
+The remainders are forests with saved depths.
+Their first roots need not satisfy the path
+hypotheses at the original base. The next
+question is how to retain the common path
+when resuming comparison at a side branch.
+Stabilization alone does not exclude a
+descent moving to successively later branches.
+
+\subsection{Resuming below the starting level}
+
+The assumption that the first path stays
+above or at its initial level can be removed.
+A drop below the base ends one comparison
+and supplies a smaller base for the next one.
+Keep the constant colour assumption.
+We continue in \texttt{BM4Tie.Unary}.
+
+\begin{definition}[A cut at a strict minimum]
+\label{def:colour-chain}
+\leavevmode
+\begin{definitionparts}
+\item Allow any finite list of natural numbers
+with the unit bound on rises and the guard
+of Definition~\ref{def:unguardedbase}~(b).
+Call such a list a chain. There is no lower
+bound supplied by the initial entry.
+\item If \(s\) is empty or starts at most
+at \(b\), write \(s=p_b(s)q_b(s)\), where
+\(p_b(s)\) is the longest initial segment
+whose entries are at least \(b\).
+Thus \(p_b(s)\) is empty or starts at \(b\),
+and \(q_b(s)\) is empty or starts below \(b\).
+\item Let \(K_b(s)=C_b(p_b(s))\).
+The input to the recursive construction is
+the first segment. Keep \(q_b(s)\) as the
+continuation when applying the guard.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Comparison at a cut]
+For chains \(s,t\) empty or starting at most
+at \(b\), both sections of \(K_b(s),K_b(t)\)
+are admitted. Compare these sections first,
+then \(q_b(s),q_b(t)\) on equality.
+This gives the comparison of \(s,t\).
+\end{lemma}
+\begin{proof}
+The first segment has the unit bound on rises.
+For a finite level range one may take
+\(1+\sum_{a\in s}a\) places starting at \(b\),
+counting occurrences. The proof of
+\texttt{safeSorted} applies with the entire
+continuation, since \(p_b(s)q_b(s)=s\)
+is guarded. This avoids any assumption about
+deleting the continuation in a guard test.
+Apply comparison with a continuation at \(b\)
+(\texttt{runAdmission}, \texttt{runComparison}).
+\end{proof}
+
+\begin{theorem}[Well-foundedness with drops]
+\label{thm:drop-wf}
+The lexicographic order of all chains is
+well-founded. In particular the stabilization
+of first paths holds for accepted subtrees
+with common constant colour on their first
+paths, even with different initial levels and
+arbitrary drops on the paths.
+\end{theorem}
+\begin{proof}
+Prove by induction on \(b\) that every chain
+empty or starting below \(b\) is accessible
+among all chains. At zero only the empty
+chain qualifies. At \(b+1\), every predecessor
+also starts at most at \(b\) or is empty.
+Cut at \(b\). The remainder is again a chain,
+since dropping a prefix preserves the guard
+and the unit bound on rises. It is accessible
+by the induction hypothesis.
+
+Use accessibility induction on the hereditary
+list for \(K_b(s)\), then on the remainder.
+A predecessor with smaller first list is
+covered by the outer induction, as its own
+remainder too is accessible. For an equal
+first list the remainder strictly decreases,
+so the inner induction applies. This proves
+accessibility at \(b+1\) (\texttt{pairAcc},
+\texttt{lowAcc}). Each finite chain is covered
+by taking the successor of its first entry,
+or zero for the empty chain
+(\texttt{wellFoundedChains}).
+
+The projection of the tie test and the
+cancellation of equal first paths did not
+require a lower bound. Thus the paths in a
+descending sequence decrease weakly in the
+order just proved well-founded. Once constant,
+they leave strict descent in the remainders
+(\texttt{leadOk}, \texttt{stableWithDrops}).
+\end{proof}
+
+\begin{example}
+Start at position two of the preceding
+seven-column word. Its first path is
+\(2,3,2,1,2\). The cut at two gives
+\((2,3,2)\) and the continuation \((1,2)\)
+(\texttt{dropExample}). A lower level in
+this continuation differs from resuming
+at a sibling in the original tree. The
+latter still requires the saved depths.
+\end{example}
+
+\subsection{The caller test controls changes of colour}
+
+A different cut allows colours to vary.
+Read consecutive columns for as long as
+depth and level both rise by one at each
+step. On such a stretch the normalized
+comparison sees the colours in exactly the
+positions occupied by levels in the earlier
+path argument. We can therefore use the
+chain theorem a second time. This time the
+guard comes from the caller scan.
+All declarations below are in
+\texttt{BM4Tie.Climb} in \texttt{BM4Tie.lean}.
+
+\begin{definition}[Stretches of simultaneous rise]
+\leavevmode
+\begin{definitionparts}
+\item For natural numbers \(d,m\) and a
+nonempty colour list \(s=(a_0,\ldots,a_{r-1})\),
+put
+\[
+ B(d,m,s)=
+ \bigl((d+i,m+i,a_i)\bigr)_{i<r}.
+\]
+A stretch is a contiguous occurrence of such
+a word. In a subtree use depth relative to
+the root, retaining the actual levels and
+colours.
+\item Split the subtree into maximal stretches.
+Count the first column once and add one at
+each adjacent pair where the second depth
+or level fails to be the successor of the
+first. The empty word has count zero
+(\texttt{count}).
+\item A continuation after \(B(d,m,s)\)
+satisfies the boundary condition if empty
+or if its first depth and level precede
+\((d+r,m+r)\) lexicographically
+(\texttt{stop}).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[The colours form a guarded chain]
+In an accepted word, in either scan mode,
+the colour list of every stretch is a chain
+in the sense of Definition~\ref{def:colour-chain}.
+\end{lemma}
+\begin{proof}
+Each step goes to the first child.
+The bottom ancestor list of that child
+starts with the parent and continues with
+the parent's bottom ancestors. Since the
+level also rises by one, the scan retaining
+level ties visits the parent and continues
+with the parent's scan. The edge check
+bounds the new colour by the old colour
+plus one (\texttt{parent}, \texttt{edgeLaw}
+in \texttt{BM4Rise}).
+
+Suppose the colours contain \(a\,u\,a\,t\)
+with all entries of \(u\) greater than \(a\).
+The caller search from the second \(a\)
+skips the intervening positions, selecting
+the first \(a\) (\texttt{nextFind}, \texttt{hit}).
+Let \(i,j\) be the earlier and later positions.
+Since the level at \(j\) is strictly higher,
+the caller test compares normalized readings.
+It puts the reading at \(j\) strictly below
+the one at \(i\), with the chosen mode on
+the right. The strict right reading is at
+most the ordinary normalized one
+(\texttt{BM4Names.strictSmaller}), so the
+strict inequality holds between ordinary
+normalized readings.
+
+Starting at either position, the \(h\)-th
+column of the remaining stretch contributes
+\([h,1,h,c_h]\) to the normalized reading,
+where \(c_h\) is its colour and \(h\) starts
+at zero (\texttt{digitsPrefix}). The later
+colour suffix \(a\,t\) is shorter than
+\(a\,u\,a\,t\). If it were larger, a first
+differing colour would already reverse the
+comparison of the full readings. The two
+suffixes cannot be equal by length. Hence
+\(a\,t<a\,u\,a\,t\), as required
+(\texttt{safeColours}, \texttt{good}).
+This argument also applies when the stretch
+ends inside a larger subtree.
+\end{proof}
+
+The preceding lemma gives a direct link to
+the collapse. At the initial colour \(b\)
+of a stretch, apply \texttt{runAdmission}
+to the colour list. This admits the section
+up to the first strictly lower colour.
+For equal initial colours compare these
+sections by \texttt{runComparison}. On a tie
+resume with the colour continuations at
+a smaller base. This gives a sequence of
+section comparisons. We have yet to represent
+a whole branching subtree by one section.
+
+\begin{example}[Delaying a colour increase]
+Take the lists \(s_j=1^{j+1}2\), with the
+exponent denoting repetition. The words
+\(B(1,1,s_j)\) decrease strictly with \(j\).
+There are no level ties within these words.
+For \(s_{j+1}\) the second \(1\) returns to
+the first \(1\), but its colour suffix is
+strictly larger. Lean excludes every such
+occurrence in either mode
+(\texttt{reversal}, \texttt{excluded}).
+For instance, in \((000)(111)(221)(332)\)
+position two selects position one. The
+levels differ, and the caller test fails
+(\texttt{Trial.casesChecked}).
+\end{example}
+
+\begin{lemma}[Comparison at a boundary]
+Every maximal stretch of an accepted subtree
+satisfies the boundary condition with its
+remaining columns. To compare two nonempty
+readings compare, in order, the starting
+depths, starting levels, colour lists of
+the first stretches, and remaining readings.
+\end{lemma}
+\begin{proof}
+Depth can increase by at most one. If it
+increases by one, the previous position
+is the parent, so the level can increase
+by at most one. Maximality excludes equality
+with the next pair of successors. Subtracting
+the initial root depth preserves the depth
+comparisons (\texttt{boundPrefix},
+\texttt{subPrefix}, \texttt{collect}).
+
+For equal starting depths and levels, cancel
+the common colour prefix. A differing colour
+decides immediately. If only one list ends,
+the boundary condition puts its continuation
+below the next column of the longer stretch,
+also when that continuation is empty.
+If both end, compare the remainders without
+recalculating their depths
+(\texttt{resume}, \texttt{split}).
+\end{proof}
+
+\begin{theorem}[A fixed number of stretches]
+For each natural number \(k\) the native
+strict comparison on accepted subtree
+readings of count at most \(k\) is
+well-founded. There is no separate bound
+on stretch lengths, levels or colours.
+\end{theorem}
+\begin{proof}
+Enlarge the domain to words of at most
+\(k\) stretches with the boundary condition
+and guarded colour chains. The empty word
+is least. For nonempty words at bound
+\(k+1\) the preceding lemma reduces the
+comparison to a lexicographic product of
+two natural number orders, the chain order
+of Theorem~\ref{thm:drop-wf} and the order
+at bound \(k\). The latter is well-founded
+by induction (\texttt{wfPieces}).
+
+For a subtree the columns with the initial
+depth restored form a prefix of the original
+word starting at its root. The colour lemma
+therefore applies at every cut
+(\texttt{certifyAt}). The computed count
+provides the required decomposition
+(\texttt{counted}). Pull back the product
+argument along the native reading
+(\texttt{boundedNative}).
+\end{proof}
+
+\begin{example}
+At position one in the two accepted words
+\[
+\begin{aligned}
+ &(000)(111)(222)(331)(221)(331),\\
+ &(000)(111)(222)(331)(221)(332)
+\end{aligned}
+\]
+the first stretch has colours \((1,2,1)\).
+Both readings resume at relative depth one,
+level two. The last colours decide the
+comparison, since \((1,1)<(1,2)\).
+Lean checks both acceptances, the two counts
+and the native comparison
+(\texttt{Trial.casesChecked}).
+\end{example}
+
+\begin{theorem}[Stabilization of every finite prefix]
+In a hypothetical infinite strict descent of
+accepted subtree readings, for every \(k\)
+the following hold.
+\begin{definitionparts}
+\item Eventually every count exceeds \(k\).
+\item Eventually the first \(k\) complete
+stretches agree column for column, and the
+remaining readings descend strictly.
+\end{definitionparts}
+\end{theorem}
+\begin{proof}
+If counts at most \(k\) occurred arbitrarily
+late, transitivity would yield a descent in
+the order of the preceding theorem
+(\texttt{escape}).
+
+No reading in an infinite descent is empty.
+The starting depths decrease weakly and
+eventually agree. The starting levels then
+do likewise. From this point the colour lists
+of the first stretches decrease weakly and
+eventually agree by well-foundedness of the
+chain order. This fixes the entire first
+stretch. The boundary lemma leaves strict
+descent of the remainders (\texttt{firstStable}).
+These remainders still decompose into finitely
+many stretches satisfying the same conditions.
+Induct on \(k\), allowing a later starting
+index at each step (\texttt{finitePrefix},
+\texttt{stabilization}).
+\end{proof}
+
+The starting index can depend on \(k\).
+Consequently this does not prove a uniform
+well-ordering for arbitrary counts. The
+product argument used only the guard inside
+each stretch. It remains to use comparisons
+with ancestors in earlier stretches when
+resuming after a boundary.
+
+\subsection{Counting departures along one path}
+
+A wide tree may contribute many stretches
+to the preceding count even if no path
+passes through more than two of them.
+We can remove the dependence on width by
+using the comparison of siblings in the
+acceptance test. The Lean declarations here
+are in \texttt{BM4Tie.Side}.
+
+\begin{definition}[Path bound]
+Consider a complete bottom subtree in an
+accepted word, with either scan mode.
+\begin{definitionparts}
+\item Give an edge from a parent to its
+first child weight zero if the child's level
+is the successor of the parent's level.
+Give every other edge weight one.
+Write \(b(T)\) for the maximum sum of
+weights on a path from the root of \(T\)
+to a leaf. A single vertex has bound zero.
+\item Follow the zero-weight edges from the
+root until none is available. Call this
+path the spine. At each spine vertex remove
+the next spine child with its subtree, if
+present, from the list of children. The
+remaining children with their subtrees form
+the side forest there.
+\item A row is the list of native readings
+of the roots of a side forest, with depth
+relative to each such root. Keep the rows
+in order from the last spine vertex back to
+the first, including empty rows.
+\end{definitionparts}
+\end{definition}
+
+The function \texttt{cost} takes a forest
+and an optional level. Only the first root
+can enter at cost zero, and only if its
+level matches the supplied level. Thus for
+\(b(T)\) we supply the children of the root
+and the successor of its level. For a side
+forest we supply no level. In particular,
+if \(b(T)\leq k+1\), every tree in every
+side forest has bound at most \(k\).
+At bound zero all rows are empty.
+
+\begin{lemma}[Order within a row]
+Each row is weakly decreasing in native order.
+\end{lemma}
+\begin{proof}
+Let \(i,j\) be consecutive sibling roots,
+with \(i\) earlier. The columns strictly
+between them are exactly the descendants
+of \(i\). All have greater depth than \(j\),
+while \(i\) has the same depth as \(j\).
+Hence the backward search at \(j\) for the
+nearest depth at most its own returns \(i\)
+(\texttt{deeper}, \texttt{previous}).
+The sorting clause of the checker compares
+their complete readings and excludes a
+strict increase. Transitivity gives the
+claim for every pair
+(\texttt{adjacent}, \texttt{orderRow}).
+\end{proof}
+
+\begin{lemma}[Comparison along the spine]
+Native comparison agrees with lexicographic
+comparison of the following three entries
+in the indicated order.
+\begin{definitionparts}
+\item The level of the root.
+\item The spine colours in forward order.
+\item The list of rows in return order.
+\end{definitionparts}
+All list comparisons are lexicographic,
+with a proper prefix smaller.
+\end{lemma}
+\begin{proof}
+The spine is exactly the first maximal
+stretch. At its last vertex a first child,
+if present, has level strictly below the
+next expected level by the edge condition.
+Returning to an earlier vertex instead
+gives a smaller depth than expected.
+Thus the boundary lemma applies. The colour
+list satisfies the caller guard by the
+preceding subsection (\texttt{spine},
+\texttt{guard}).
+
+On a tie the two spines have equal length.
+Preorder now visits the side forests in
+return order. For a forest starting at
+depth \(d\), allow on each side a continuation
+which is empty or starts at depth below \(d\).
+Compare the lists of root readings first,
+then the continuations on equality.
+Indeed, if just one forest ends, its
+continuation loses to a further root.
+For two nonempty forests compare the first
+columns, then their child forests at depth
+\(d+1\), then the remaining siblings at
+depth \(d\). This induction also shows that
+reading each root at relative depth zero
+preserves the comparison (\texttt{forestSign}).
+Successive side forests start at strictly
+decreasing depths whenever nonempty. Applying
+the calculation at each of the equally many
+row positions gives the third entry
+(\texttt{suffixSign}, \texttt{sign}).
+\end{proof}
+
+\begin{theorem}[A fixed path bound]
+For each natural number \(k\), strict native
+comparison of accepted subtree readings with
+\(b(T)\leq k\) is well-founded. Consequently
+in any infinite strict descent the path
+bounds eventually exceed each fixed \(k\).
+\end{theorem}
+\begin{proof}
+Induct on \(k\). Root levels are natural
+numbers and the guarded colour lists are
+well-ordered by the chain theorem. Fixing
+these entries fixes the number of rows.
+At zero each row is empty. At the successor
+step the induction hypothesis applies to
+every entry of every row. Weakly decreasing
+finite lists over this order are well-ordered
+lexicographically. To see this, induct on
+the first entry and then on the tail in
+the list order. A smaller first entry bounds
+all subsequent entries strictly below the
+old first entry, so repeated use of the
+outer induction constructs the shorter-rank
+list from right to left. An equal first
+entry leaves the inner induction on the
+tail (\texttt{consAcc}, \texttt{rows}).
+A fixed finite product of these row orders
+is well-founded (\texttt{tuples}). The
+comparison lemma now gives the induction
+step (\texttt{layer}, \texttt{native}).
+Infinitely many terms at a bounded path
+cost would give a descending subsequence
+there by transitivity (\texttt{escapePaths}).
+\end{proof}
+
+\begin{example}
+After \((0,0,0),(1,1,1)\) put seven copies
+of \((2,2,1)\). At the second column the
+first child continues the initial stretch.
+Each of its six siblings starts a new one.
+The stretch count is seven but the path
+bound is one. Lean checks strict-mode
+acceptance and both numbers
+(\texttt{fanCheck}).
+\end{example}
+
+Thus an increasing number of siblings alone
+cannot sustain descent. The remaining case
+requires paths with arbitrarily many
+positive-weight edges. The proof does not
+yet control the comparisons with earlier
+callers along such paths.
+
+\subsection{The forward argument without a path bound}
+
+The last two subsections explored a direct
+induction on readings. The proof of
+Theorem~\ref{embed} takes a different route.
+It fixes the colour bound \(r\), permits
+arbitrary paths and uses the collapse theorem.
+Here we specify the part of this route checked
+in \texttt{XiForward} in \texttt{BM4Tie.lean}.
+
+\begin{definition}[Data for the transfer]
+\leavevmode
+\begin{definitionparts}
+\item Each term \(x\) has a context \(X_x\)
+and a natural number height. Write \(y\prec x\)
+when \(X_y\) extends \(X_x\) at the end and
+\(y\) lies below the image of \(x\).
+Assume transitivity, a common end extension
+for every countable chain of end extensions,
+and preservation of strict comparisons on
+moving both terms to a common extension.
+Write \(y\prec_0 x\) for the restriction
+to \(X_y=X_x\).
+\item For \(Z\) extending \(X_x\), take a
+symbol used by the image of \(x\) in \(Z\).
+Each evaluation of this symbol at a further
+input \(B\) gives a term \(y\) over \(Z+B\).
+Call this a placement at \(x\). Assume
+\(y\prec x\) and strictly smaller height for
+each such placement. This includes the case
+where the fresh tuple lies entirely in the
+last block of a longer extension.
+\item For any symbol set \(S\) over \(Z\),
+let \(I_B\) consist of all its evaluations
+at \(B\), and \(H\) of all terms over \(Z\)
+using only symbols in \(S\). Require strict
+comparison preserving maps
+\[
+  E_S(B)\longrightarrow I_B,\qquad
+  H\longrightarrow Z+P(E_S)(Z).
+\]
+Here \(Z\) is well-ordered. Assume the
+preservation law for these tables,
+\[
+ (\forall B\ \mathrm{WF}(E_S(B)))\ \Longrightarrow\
+ \mathrm{WF}(P(E_S)(Z)).
+\]
+In Lean the two orders on the left and
+right of this implication are supplied
+separately by \texttt{Presentation}. The
+law is \texttt{ptyxLaw}.
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[Abstract transfer]
+Under these hypotheses \(\prec_0\) is
+well-founded. Thus a strict comparison
+preserving encoding of the accepted forests
+at fixed colour bound into one context
+suffices for their well-foundedness.
+\end{theorem}
+\begin{proof}
+Call \(x\) bad if some \(y\prec x\) is
+inaccessible for \(\prec_0\). This is
+equivalent to the descent witness in
+Section~\ref{forward}. From an inaccessible
+term one can successively choose inaccessible
+predecessors in its fixed context. Conversely
+accessibility excludes such a sequence
+(\texttt{badIff}).
+
+Suppose some term is bad. As long as a bad
+placement exists take one. Height decreases,
+so we reach a bad ready term
+(\texttt{firstReady}). Its witness \(y\) is
+itself bad, since otherwise all its
+same-context predecessors would be accessible.
+Start again at \(y\). Transitivity gives a
+strictly descending sequence of ready terms
+in successive end extensions.
+
+Take their common extension \(Z\) and let
+\(S\) be the union of the transported supports.
+Every term in \(I_B\) is a placement at one
+of the ready terms. It is therefore good and
+hence accessible in its own context.
+All these contexts equal \(Z+B\), so
+\(I_B\) is well-founded (\texttt{commonInput}).
+The first map, the preservation law and the
+second map now give well-foundedness of \(H\).
+The transported sequence contradicts this
+(\texttt{noReadyRun}, \texttt{fromTables}).
+Thus every term is good, proving accessibility
+in each fixed context (\texttt{collapse}).
+Pull back along the given forest encoding
+(\texttt{forestTransfer}).
+\end{proof}
+
+The last declaration uses the actual word
+checker in either mode and bounds only the
+colours. It takes the encoding and its strict
+comparison law as hypotheses. Instantiating
+the tables and constructing that encoding
+from the nested substitutions remain Lean
+obligations. The use of classical choice
+here also leaves the coded-model argument
+in Theorem~\ref{collapse} to the paper.
+The path bounds in the preceding subsections
+are unnecessary for this transfer.
+
+\subsection{Pruning, cut colours and the top pivot}
+
+We check parts of Theorem~\ref{closure}
+directly on the padded three-row words.
+The declarations in \texttt{BM4Support.Prune}
+use the two scans of \texttt{checkAt}.
+They are independent of the forward argument.
+
+\begin{definition}[Expansion on padded words]
+\leavevmode
+\begin{definitionparts}
+\item Let \(D_r=((i,i,i))_{0\le i\le r}\).
+Thus \(D_r=A_r\) for \(r\ge1\).
+\item Let \(F_q(w)\) be \texttt{BM4Support.step}
+with parameter \(q\). At zero it deletes the
+last column. Otherwise it selects the highest
+available parent and copies the block, or
+deletes the column if there is no parent.
+It keeps three rows, including zero padding.
+\item Write \(u\triangleleft w\) when one or
+more such steps, each from a nonempty word,
+lead from \(w\) to \(u\) (\texttt{Below}).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Arbitrary pruning]
+Every prefix of an accepted word is accepted
+in the same mode.
+\end{lemma}
+\begin{proof}
+Cut immediately before position \(n\), numbering
+from zero. At each surviving \(i\) the searches
+consult only unchanged columns. For each of
+the readings, including the strict normalization,
+the new reading is the old one truncated to
+at most \(n-i\) columns (\texttt{readEq}).
+Indeed the subtree is cut at that position,
+and each retained column's exit test depends
+only on itself and earlier columns.
+
+Every comparison at \(i\) is with some
+\(j<i\). Truncate the left list at \(n-i\)
+and the right at \(n-j\). Both weak and
+strict inequalities from left to right
+persist. Induct on the smaller allowance.
+A first difference decides the comparison
+as before if reached. After equal entries
+remove both and reduce both allowances by
+one. If the left allowance is exhausted,
+the right still has room for an entry.
+For an originally strict comparison it must
+have an entry whenever both lists have agreed
+up to that point. This proves \texttt{truncate}
+and hence \texttt{prefixAccepted}.
+\end{proof}
+
+\begin{lemma}[The diagonal and its cut]
+Every \(D_r\) is accepted in either mode.
+For a nonempty word \(w\), \(F_q(w)\) is
+strictly smaller in column order. Any colour
+bound on the columns preceding the last one
+bounds every colour of \(F_q(w)\).
+Consequently, for any word comparable with
+\(D_{r+1}\) under \(\triangleleft\) or equal
+to it,
+\[
+ w\triangleleft D_{r+1}
+ \quad\Longleftrightarrow\quad
+ \forall i<|w|\ (t_i\le r).
+\]
+\end{lemma}
+\begin{proof}
+On the diagonal both level scans retain
+all preceding columns. The preceding column,
+when present, has strictly smaller depth,
+level and colour (\texttt{diagonalAccepted}).
+For a copy step the zero block completes
+exactly the prefix preceding the cut.
+The first new pivot agrees with the cut
+column below the selected row and is smaller
+there by the strict minimum test. Deletion
+gives a proper prefix. Each copied colour
+comes from before the cut (\texttt{expansion}).
+Apply this bound first to the proper prefix
+of \(D_{r+1}\), then induct on further steps.
+Conversely a word bounded by \(r\) cannot
+equal or lead to \(D_{r+1}\), which contains
+colour \(r+1\) (\texttt{exactCut}).
+The comparability hypothesis isolates the
+use of the generated domain in
+Lemma~\ref{cut}.
+\end{proof}
+
+\begin{lemma}[Passing the ties before a top pivot]
+Let \(i\) be any position of an accepted word.
+Write \(R(i)\) for its first scan, retaining
+equal levels. For \(t\le t_i\), search the
+strict middle chain for the first colour
+strictly below \(t\).
+\begin{definitionparts}
+\item If there is no such position, \(t=0\).
+\item If the search finds \(p\), then
+\(t=t_p+1\) and \(R(i)\) consists of a list
+of positions of colours at least \(t\),
+followed by \(p\) and then \(R(p)\).
+\end{definitionparts}
+In particular the native top pivot at \(i\)
+is the first member of \(R(i)\) eligible
+at threshold \(t_p\).
+\end{lemma}
+\begin{proof}
+Keep \(t\) fixed while moving to the first
+member \(j\) of \(R(i)\). Each bottom ancestor
+has its own bottom chain as the remaining
+suffix (\texttt{links}). Thus a tie leaves
+the strict middle chain unchanged, while a
+strict drop removes its first member \(j\)
+(\texttt{paired}). In a tie, comparison of
+the initial columns in the first guard gives
+\(t_j\ge t_i\). At a strict drop either
+\(t_j\ge t\) again, or \(j=p\) and the edge
+test gives \(t_p<t\le t_i\le t_p+1\).
+In both continuing cases apply induction
+at \(j<i\). An empty weak scan leaves no
+strict middle parent, forcing level and
+colour zero. This proves \texttt{passage}
+and \texttt{noTarget}. Set \(t=t_i\) for
+\texttt{pivot} and \texttt{noTop}.
+\end{proof}
+
+
+The pivot lemma concerns the original word.
+We next use it to identify callers after copying.
+
+\subsection{The outside caller at a top cut}
+\label{sec:crossing-lean}
+
+Consider a top cut in a word \(w\) accepted
+in either mode. A proper active node may be
+copied many times while its caller remains
+in the prefix preceding the pivot. We verify
+both the search and the comparison in this
+case. The declarations below are in
+\texttt{BM4Names.Cross} in
+\texttt{BM4Support.lean}.
+
+\begin{definition}[Positions in a copy]
+\leavevmode
+\begin{definitionparts}
+\item Let \(z=|w|-1\), let \(p\) be the top
+parent of \(z\), and put \(b=m_p\).
+For \(q\ge0\) let \(y\) be the result of
+\texttt{expandTop} with parameter \(q\).
+The predicate \texttt{Cut} records these
+three equations.
+\item For \(0\le k\le q\) put
+\[
+ r_k=k(z-p),\quad e_k=k(d_z-d_p),\quad
+ h_k=k(m_z-b),\qquad
+ \rho_k(i)=
+ \begin{cases}
+ i&i<p,\\
+ r_k+i&i\ge p.
+ \end{cases}
+\]
+Extend \(\rho_k\) to search results by
+leaving failure unchanged.
+\item Fix \(v<z\) with \(p\) on the strict
+middle chain of \(v\). This is the proper
+active case. Write \(C_w(v)\) for the result
+of the second scan, including a possible
+stop at a strictly smaller colour.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Exact transport of the second scan]
+\label{lem:copy-search}
+For every such \(k\) and \(v\),
+\[
+ C_y(\rho_k(v))=\rho_k(C_w(v)).
+\]
+\end{lemma}
+\begin{proof}
+Use a search state immediately before
+position \(j\) with depth bound \(d\),
+running level \(m\) and fixed colour
+threshold \(t\) (\texttt{seek}). Moving
+backwards, skip depths at least \(d\).
+At a smaller depth reset the depth bound.
+Test the colour and reset the level only
+if the level is at most \(m\).
+
+First compare this search inside one block
+with the search at \(r_k+j\), using bounds
+\(d+e_k,m+h_k\) and the same threshold.
+Assume the strict level minima of the
+remaining bottom path still include \(p\).
+Every column between \(p\) and \(z\) has
+\(p\) as bottom ancestor. Thus depth
+decisions agree. When a column enters the
+bottom path before \(p\), it too has \(p\)
+as strict middle ancestor. Indeed, if the
+column is skipped by the strict level test,
+starting the remaining strict search at
+its larger level still retains \(p\)
+(\texttt{increase}). Hence both compared
+levels shift by \(h_k\), even in the case
+of a tie. Induction backwards now gives
+the stated transport, provided that when
+\(t<t_p\) the searches beyond the two pivots
+give the same answer (\texttt{Cut.through}).
+
+Prove this proviso by induction on \(k\).
+The prefix before \(p\) is unchanged.
+At the next pivot the starting depth and
+level are precisely those of the preceding
+block's translated terminal leaf. Apply the
+one-block result at \(z\) in that block.
+By the preceding pivot lemma all intervening
+weak minima have colour at least \(t_z>t_p\).
+The search therefore passes them and \(p\)
+at threshold \(t<t_p\). Its answer is
+outside the block or empty, and is fixed
+by the position map (\texttt{Cut.pivotSeek}).
+Apply the result at \(v\) with \(t=t_v\)
+(\texttt{Cut.selected}).
+\end{proof}
+
+\begin{lemma}[Translation against the original caller]
+\label{lem:copy-sign}
+Suppose \(u<p\) and \(a=m_u\le b\).
+Restore the terminal leaf before translating
+the subtree at \(v\). Its ordinary normalized
+reading after translation has the same
+comparison sign against the original
+normalized reading at \(u\) as before
+translation. Either normalization at \(u\)
+is allowed.
+\end{lemma}
+\begin{proof}
+Put \(c=m_v>b\). On paths below \(v\),
+translation adds \(h_k\) until the first
+level at most \(b\), leaving that point and
+its descendants unchanged. This follows
+by tracing strict minima on the bottom
+path (\texttt{active}, \texttt{lifted}).
+In particular, a later rise inside an
+inactive subtree remains inactive.
+
+For each possible next depth remember whether
+its parent path has already entered an exit.
+Maintain three such Boolean tables, for
+inactivity, the left normalization and the
+right normalization. They start empty.
+Only while the readings agree do we need
+the three tables to agree. Unequal depths
+decide the comparison immediately.
+At a common depth inside a remembered exit
+the left column is unchanged. At a fresh
+depth consider its original level \(m\).
+\begin{definitionparts}
+\item If \(m\le b\), the left column starts
+an unchanged exit.
+\item If \(m\ge c\), the left column stays
+displayed, since its translated relative
+level is \((m+h_k)-(c+h_k)=m-c\).
+\item If \(b<m<c\), the left column starts
+an exit whose level changes from \(m\)
+to \(m+h_k\). Both entries exceed every
+possible new right exit level, which is at
+most \(a\), and both precede every displayed
+right entry. Equality is impossible here.
+\end{definitionparts}
+In the first two cases a matching right
+column has the same exit tag. Updating the
+three tables at the common depth therefore
+preserves agreement. This proves the sign
+identity by induction on the lists
+(\texttt{cross}, \texttt{restoredSign}).
+\end{proof}
+
+\begin{theorem}[Survival of an outside comparison]
+If \(C_w(v)=u<p\), then \(C_y(\rho_k(v))=u\).
+If the colours at these two positions in
+\(y\) agree, their guard succeeds in the
+original mode.
+\end{theorem}
+\begin{proof}
+The caller assertion follows from
+Lemma~\ref{lem:copy-search}. The weak scan at
+\(v\) passes \(p\) before reaching \(u\),
+so \(m_u\le b\) (\texttt{resume}). The
+endpoint colours are unchanged. In the
+equal-colour case the source guard is strict.
+Apply Lemma~\ref{lem:copy-sign}.
+
+The restored left reading has length at most
+\(|w|-v<z-u\), since \(u<p<v\). The right
+reading keeps its prefix truncated at \(z-u\)
+by the pruning calculation. Thus the strict
+comparison still holds against the actual
+right reading (\texttt{keepRight}).
+On the left, the last block loses the restored
+leaf. At an earlier attachment the next
+pivot has the translated leaf's depth and
+level and a strictly smaller colour. If the
+leaf is in the reading this colour decides
+before any new suffix. Otherwise the reading
+is unchanged. Hence the actual left reading
+is at most the restored one
+(\texttt{Cut.leftBound}). Transitivity
+finishes the proof (\texttt{Cut.crossing}).
+\end{proof}
+
+\begin{corollary}[Caller of the next pivot]
+For \(k<q\), the second scan at
+\(\rho_{k+1}(p)\) selects \(\rho_k(p)\).
+\end{corollary}
+\begin{proof}
+Start the one-block search of
+Lemma~\ref{lem:copy-search} at \(z\) with
+threshold \(t_p\). It selects \(p\) by the
+pivot lemma, so the proviso about searching
+beyond \(p\) is vacuous. The translated state
+is exactly the state at the next pivot,
+including its colour threshold
+(\texttt{Cut.preceding}).
+\end{proof}
+
+\begin{example}[An exit changes while its caller stays fixed]
+Use the accepted word
+\[
+ (0,0,0)(1,1,1)(2,2,2)(3,3,0)(4,2,0)(2,2,2).
+\]
+Here \(p=1,z=5,v=3\) and the caller is
+\(u=0\). With \(q=k=2\), the new position
+of \(v\) is \(11\). Its two normalized
+columns change from
+\[
+ [0,1,0,0], [1,0,2,0]\quad\hbox{to}\quad
+ [0,1,0,0], [1,0,4,0].
+\]
+The right reading displays its second
+column, so the left exit precedes it in
+both comparisons. Lean checks the words,
+both searches and the copied guard
+(\texttt{Example.highExitExample}).
+\end{example}
+
+
+\subsection{Comparison and admission of the pivots}
+\label{sec:pivot-lean}
+
+The reading at a pivot can extend through
+arbitrarily many further copies. We show that
+moving to a later pivot simply shortens this
+reading at the right. We continue to use
+the notation of Section~\ref{sec:crossing-lean}.
+
+\begin{definition}[Readings at a pivot]
+\leavevmode
+\begin{definitionparts}
+\item Put \(L=z-p,\ D=d_z-d_p,\ \delta=m_z-b\).
+All three are positive by the top parent test.
+Write \(p_i=p+iL\) for \(0\le i\le q\).
+Call \(j\in[p,z)\) active if \(j=p\) or
+\(p\) lies on its strict middle chain.
+\item Write \(R_i^s\) for the normalized reading
+at \(p_i\) in \(y\), with \(s=0\) for ordinary
+and \(s=1\) for strict. The display threshold is
+\(a=b+i\delta+s\). A column is displayed if
+on its bottom path, including the column itself,
+every position strictly after \(p_i\) has
+level at least \(a\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Independence of the starting pivot]
+\label{lem:pivot-pattern}
+Suppose \(i>0\) or \(s=1\).
+For \(0\le h\le q-i\) and \(p\le j<z\),
+the column at \(\rho_{i+h}(j)\) contributes
+to \(R_i^s\) the entry
+\[
+ \begin{cases}
+ [d_j+hD-d_p,1,m_j+h\delta-b,t_j]
+    &\text{if \(j\) is active},\\
+ [d_j+hD-d_p,0,m_j,t_j]
+    &\text{otherwise}.
+ \end{cases}
+\]
+\end{lemma}
+\begin{proof}
+Every proper column in the block has depth
+greater than that of its pivot, and the pivots
+increase in depth. Thus the subtree at \(p_i\)
+extends to the end of \(y\).
+
+On the original bottom path from \(j>p\)
+to \(p\), activity means that every level
+up to but excluding \(p\) is greater than
+\(b\). Indeed, this says exactly that \(p\)
+sets a new strict minimum. For an active
+column all those path positions are themselves
+active. In block \(\ell=i+h\) their levels
+therefore increase by \(\ell\delta\), reaching
+at least \(b+1+\ell\delta\ge a\).
+For an inactive column some such position
+has level at most \(b\). It is inactive too,
+so its level stays at most \(b<a\).
+The bottom path up to the block pivot is
+unchanged apart from translation, since all
+depths shift by the same amount.
+
+It remains to check the path beyond each
+block pivot. The first pivot \(p_i\) is
+exempt. Each subsequent pivot has level
+at least \(a\). Its path back to the preceding
+pivot is the translated path from \(z\) to \(p\),
+since \(p_{\ell+1}=\ell L+z\) has depth
+\(d_z+\ell D\). This path passes the test
+by activity of \(z\) in the source, that is,
+\(p\) lies on its strict middle chain.
+Induction over the blocks gives the display
+test everywhere (\texttt{Cut.window},
+\texttt{Cut.visible}). Subtracting the initial
+depth and, for displayed columns, the initial
+level gives the formula (\texttt{Cut.formula}).
+\end{proof}
+
+\begin{theorem}[Proper prefix at every later pivot]
+For \(0\le i<k\le q\), \(R_k^0\) is a proper
+prefix of \(R_i^1\), shorter by exactly
+\((k-i)L\) entries. The guard against \(p_i\)
+at \(p_k\) succeeds in either mode.
+\end{theorem}
+\begin{proof}
+The first \(q-k+1\) blocks agree entry by
+entry by Lemma~\ref{lem:pivot-pattern}.
+The respective lengths are \((q-k+1)L\)
+and \((q-i+1)L\) (\texttt{Cut.prefixRead},
+\texttt{Cut.exactGap}). Since the level rises,
+the guard uses normalized readings. A proper
+prefix is strictly smaller. For the ordinary
+guard use also \(R_i^1\le R_i^0\)
+(\texttt{strictSmaller}, \texttt{Cut.pivots}).
+No acceptance hypothesis was needed here.
+\end{proof}
+
+\begin{lemma}[Admission at a new pivot]
+If \(w\) is accepted in mode \(s\), then
+\(\texttt{checkAt}\) succeeds in \(y\) in
+mode \(s\) at every \(p_{k+1}\) with \(k<q\).
+\end{lemma}
+\begin{proof}
+At \(kL+z\) the translated terminal column
+has its colour lowered from \(t_z\) to \(t_p\).
+The bottom parent, first strict middle minimum
+and first weak middle minimum of \(z\) transfer
+to block \(k\). Indeed the bottom search
+reaches \(p\), and every path position before
+it is active, so depth and level comparisons
+are preserved up to and including \(p\)
+(\texttt{Cut.parentHead}, \texttt{Cut.scanHead}).
+This gives the shape and edge conditions,
+and the absolute colour bound persists.
+In case of a level tie the old guard forces
+the colour at the first weak minimum to be at
+least \(t_z\), by the first columns. The
+lowered colour now decides strictly.
+
+The nearest preceding position of depth at
+most the terminal depth occurs within the
+block, since \(p\) qualifies. In the equal
+depth case let \(j\) be that sibling in \(w\).
+Sorting gives \(m_j\ge m_z\) and, on equality,
+\(t_j\ge t_z\). The two bottom ancestor paths
+coincide since all intervening depths are
+greater. Starting at the larger level still
+retains \(p\) (\texttt{increase}). Thus \(j\)
+is active, its level shifts too, and the new
+sibling comparison is decided strictly at
+the first column (\texttt{Cut.sibling}).
+Finally the second scan selects \(p_k\) by
+\texttt{Cut.preceding}. Apply the preceding
+theorem (\texttt{Cut.pivotCheck}).
+\end{proof}
+
+\begin{theorem}[Reduction to proper copied positions]
+Suppose \(w\) is accepted in mode \(s\).
+Then \(y\) is accepted in that mode if and only
+if the following tests all succeed:
+\[
+ \texttt{checkAt}(y,s,\rho_k(j))
+ \qquad(1\le k\le q,\quad p<j<z).
+\]
+\end{theorem}
+\begin{proof}
+Necessity follows from the definition.
+For sufficiency we first verify every retained
+position \(v<z\), including \(p\). Searches
+and individual coordinates there are unchanged.
+Consider a comparison with an earlier \(u<v\).
+The right reading agrees with its old value
+after truncating both to \(z-u\) entries.
+The left reading is either unchanged of length
+at most \(z-v\), or strictly smaller than its
+old value of length at most \(z+1-v\).
+Indeed, if the old reading reached the terminal
+column, that column is deleted or replaced at
+equal depth and level by one of smaller colour.
+The display decision there is unchanged in the
+replacement case (\texttt{Cut.partBound}).
+
+In the unchanged case \(z-v<z-u\), so even a
+strict comparison decided by proper prefix
+survives. In the decreased case \(z+1-v\le z-u\),
+so the old left reading is still weakly below
+the new right reading. Transitivity now gives
+strict decrease. This handles both strict and
+weak tests (\texttt{Cut.retainedOrder},
+\texttt{Cut.retainedCheck}). The new pivots
+pass by the lemma. All other positions are
+precisely those in the hypothesis
+(\texttt{Cut.remaining}).
+\end{proof}
+
+In particular the reduction proves acceptance
+
+when \(q=0\) or \(L=1\).
+
+\subsection{The return to the original pivot}
+\label{sec:inactive-return}
+
+For an inactive position the bottom search
+can meet many copies of the pivot. The first
+scan, which records level minima on that path,
+ignores all the new pivots. Even when it
+retains a pivot on equality, it retains the
+original one.
+
+\begin{definition}[Return map]
+\leavevmode
+\begin{definitionparts}
+\item Fix \(0\le k\le q\). Call \(i\) inactive
+if \(p<i<z\) and \(p\) does not occur on the
+strict middle chain of \(i\) in \(w\).
+\item For positions \(j<z\) put
+\[
+ \sigma_k(j)=
+ \begin{cases}
+ j & j\le p,\\
+ kL+j & p<j.
+ \end{cases}
+\]
+Apply this map entry by entry to lists, and
+leave a failed search unchanged. The maps
+\(\sigma_k\) and \(\rho_k\) differ only at
+\(p\) when \(k>0\).
+\item Write \(M_w^0(i)\) and \(M_w^1(i)\)
+for the lists of strict and weak level minima,
+respectively, on the bottom path of \(i\),
+starting with bound \(m_i\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Exact return of both lists]
+For inactive \(i\) and \(t=0,1\),
+\[
+ M_y^t(\rho_k(i))=\sigma_k(M_w^t(i)),
+ \qquad
+ C_y(\rho_k(i))=\sigma_k(C_w(i)).
+\]
+Every entry of \(M_w^t(i)\) strictly after
+\(p\) is inactive.
+\end{lemma}
+\begin{proof}
+The running bound starts at the unchanged
+level \(m_i\). Follow the bottom path in
+the block, where all depths have the same
+shift. Maintain the assertion that the
+remaining strict scan with the current
+bound \(m\) omits \(p\). This holds initially
+by inactivity.
+
+Suppose the next bottom ancestor \(j>p\)
+has level at most \(m\). The strict scan
+continues from \(j\) with bound \(m_j\),
+also when equality causes it to skip \(j\).
+Consequently \(j\) is inactive, so its level
+is unchanged. Both scans make their respective
+original decisions. If \(m_j>m\), its level
+can only increase and both scans skip it.
+The assertion persists in either case.
+
+At the pivot we therefore have \(m\le b\).
+The path from \(p_k\) back to \(p\), including
+\(p_k\) but excluding \(p\), has all levels
+strictly above \(b\). Indeed, apply the
+display test of Lemma~\ref{lem:pivot-pattern}
+at \(p_0\) with threshold \(b+1\) to \(p_k\).
+Both searches skip this entire interval
+(\texttt{Cut.lowScan}, \texttt{Cut.skipCopies}).
+At \(p\) they resume on the original path
+with the same bound. This proves the list
+identity (\texttt{Cut.inactivePath},
+\texttt{Cut.inactiveScan}). Colours agree
+at corresponding entries, so the first
+weak minimum passing the colour test also
+corresponds (\texttt{Cut.inactiveCaller}).
+\end{proof}
+
+\begin{example}[A tie across two copies]
+Take
+\[
+ w=(0,0,0)(1,1,1)(2,0,0)(1,1,1).
+\]
+Here \(p=0\) and \(i=2\) is inactive.
+For \(q=k=2\) the copy of \(i\) is at \(8\).
+Its bottom ancestors are \(7,6,3,0\), with
+levels \(3,2,1,0\). Starting at level zero,
+the weak scan retains only \(0\), and the
+caller is \(0\), although the local pivot
+is at \(6\). Lean checks the expansion, path,
+caller and acceptance of both words in both
+modes (\texttt{Example.originalPivot}).
+\end{example}
+
+\begin{lemma}[Unchanged readings]
+Every reading at \(\rho_k(i)\) for inactive
+\(i\) agrees with the corresponding reading
+at \(i\) in \(w\).
+\end{lemma}
+\begin{proof}
+An active descendant of \(i\) would have
+\(i\) on its bottom path before reaching
+\(p\). All levels along that part of the
+path exceed \(b\), so \(i\) itself would be
+active (\texttt{Cut.activeAncestor}). This
+argument applies also to the terminal \(z\),
+whose strict middle chain contains \(p\).
+Thus the subtree ends before \(z\) and all
+its positions are inactive. The depth test
+ending the subtree is preserved even if the
+first position outside it is \(z\), since
+the replacement pivot has the translated
+terminal depth or the word ends there.
+Relative depths, levels and colours throughout
+the subtree agree (\texttt{Cut.inactiveCells}).
+These data determine both the raw reading and
+the normalized readings by \texttt{flatRead}
+and \texttt{renderRead} (\texttt{Cut.inactiveRead}).
+\end{proof}
+
+\begin{theorem}[Reduction to active positions]
+\label{thm:active-remaining}
+Suppose \(w\) is accepted in mode \(s\).
+Every inactive position passes all checks
+in every copy. Hence \(y\) is accepted in
+mode \(s\) if and only if
+\[
+ \texttt{checkAt}(y,s,\rho_k(i))=\texttt{true}
+ \quad\text{for all }1\le k\le q,\ i<z
+ \text{ with }p\in M_w^0(i).
+\]
+\end{theorem}
+\begin{proof}
+Fix an inactive \(i\). Its colour and level
+are unchanged. Its bottom parent is in the
+same block, with the same depth difference
+and a level at least as large as before
+(\texttt{Cut.bottomHit}). This gives the shape
+condition. The strict list identity preserves
+the edge condition.
+
+For the tie and caller tests, an entry
+\(j>p\) compares two inactive positions.
+Both readings are unchanged. For \(j\le p\)
+the right position stays fixed. The left
+reading equals that at \(i\) in block zero,
+so the retained comparison of
+Section~\ref{sec:pivot-lean} applies directly
+(\texttt{Cut.inactiveGuard}).
+
+For sorting, the search for the nearest
+preceding position of depth at most \(d_i\)
+stays in the block and gives the translated
+position (\texttt{Cut.nearCopy}). On equal
+depth it is a sibling strictly after \(p\). For an
+inactive sibling both raw readings agree with
+their old values. For an active sibling the
+old sorting test gives \(m_i\le m_j\), and
+when \(k>0\) the sibling's level increases
+strictly. The first columns now decide the
+comparison. Block zero is already covered by
+the retained comparison. This completes the
+local check (\texttt{Cut.inactiveSort},
+\texttt{Cut.inactiveCheck}). Apply the reduction
+of Section~\ref{sec:pivot-lean} to obtain the
+equivalence (\texttt{Cut.activeRemaining}).
+\end{proof}
+
+
+\subsection{Closure under the top expansion}
+\label{sec:top-closure-lean}
+
+We finish the top case of Theorem~\ref{closure}
+for the strict checker on padded words.
+Two tests for leaving a subtree occur in the
+proof. A level can be too low for display
+in a normalized reading and still be high
+enough to increase under copying. The point
+is to recover the decision to increase it
+from the part of the comparison already read.
+
+\begin{definition}[Restored readings and masks]
+\leavevmode
+\begin{definitionparts}
+\item Fix \(0\le k\le q\), put \(\eta=k\delta\)
+and take a proper active position \(i<z\).
+In its source subtree retain the terminal
+column if present. Translate each depth by
+\(kD\), increase active levels by \(\eta\)
+and leave all colours unchanged. Reading this
+word relative to the translated root gives
+the \emph{restored reading} (\texttt{Cut.virtual}).
+We allow raw, ordinary and strict readings.
+\item A mask \(h\) assigns a Boolean to each
+relative depth \(d\). At the next column of
+depth \(d\), \(h(d)\) records whether a
+proper ancestor has already caused a stop.
+If the current column passes the stop test
+with Boolean result \(l\) (true means stop),
+replace \(h(e)\) by \(l\lor h(d)\) for
+\(e>d\), leaving the other values unchanged.
+\item The activity mask \(h\) starts everywhere
+false and stops at \(m\le b\). Here \(m\)
+is the source level at the current column.
+The translated level is therefore
+\[
+ F_{h,d}(m)=
+ \begin{cases}
+ m & h(d)\text{ or }m\le b,\\
+ m+\eta & \text{otherwise}.
+ \end{cases}
+\]
+Indeed the root is proper active, and the
+first level at most \(b\) starts an inactive
+subtree (\texttt{Cut.liftedCells}).
+\item A reading has its own mask \(g\).
+For a normalized reading it starts everywhere
+false. At a proper descendant it stops below
+the threshold \(a\), where \(a=m_i\) or
+\(m_i+1\), respectively. The root is exempt.
+For a raw reading start \(g\) everywhere
+true. We say \(g\) covers \(h\) if
+\(h(d)\) implies \(g(d)\) at every depth.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Comparison in the restored block]
+\label{lem:shared-activity-mask}
+For any two proper active roots in the block
+the sign of the comparison of their restored
+readings equals the original sign. The choice
+of reading may be made independently on each
+side.
+\end{lemma}
+\begin{proof}
+Both reading masks cover their respective
+activity masks since \(a>b\). In the translated
+reading the threshold is \(a+\eta\). At any
+column already inside an exit the raw tag
+persists. Otherwise a level at most \(b\)
+causes an exit in both readings, and for a
+higher level the increase cancels against
+that of the threshold. Thus the tag persists
+and the updated reading mask is unchanged
+(\texttt{Cut.stepMask}). Displayed levels
+relative to the root are unchanged as well.
+
+Induct along the common prefix, maintaining
+one activity mask \(h\) for the two sides.
+Depth and tag differences still decide first.
+At equal depth and raw tag, both levels are
+transformed by the same strictly increasing
+map \(F_{h,d}\). For displayed entries the
+relative levels agree with their former
+values. Colours are unchanged. This proves
+preservation of the column comparison
+(\texttt{Cut.lineSign}).
+
+If the columns agree, the updated activity
+masks still agree. For raw entries the old
+levels agree, so the two stop decisions are
+identical. For displayed entries neither
+side can be inactive, by coverage. In either
+case the induction continues. The end of a
+list is preserved, giving the assertion
+also for proper prefixes (\texttt{Cut.sharedMask},
+\texttt{Cut.internalSign}).
+\end{proof}
+
+\begin{lemma}[Actual block comparisons]
+Let \(p<j<i<z\) be proper active positions.
+Every weak or strict comparison with \(i\)
+on the left and \(j\) on the right persists
+at \(\rho_k(i),\rho_k(j)\). A successful
+strict-mode guard at \(i\) against \(p\)
+also persists at \(\rho_k(i)\) against \(p_k\).
+\end{lemma}
+\begin{proof}
+Put \(n=z-i\). For any reading, let \(x\)
+denote the restored list and \(x'\) the
+actual list. Then
+\[
+ x'\!\upharpoonright n=x\!\upharpoonright n,
+ \qquad |x|\le n+1,\qquad
+ x'<x\ \text{or}\ (x'=x\text{ and }|x|\le n),
+\]
+where restriction takes at most the indicated
+number of entries. Indeed the depth tests
+agree up to the boundary. If the restored
+terminal column belongs to the subtree,
+it is deleted or replaced at equal depth
+and level by a column of smaller colour.
+The decision precedes any new suffix
+(\texttt{Cut.blockBoundary}).
+
+The right list keeps its prefix of length
+at most \(z-j\) in the same sense. Since
+\(n+1\le z-j\), a strict decrease on the
+left suffices even for an old weak comparison.
+An unchanged left list has length at most
+\(n<z-j\), so a proper prefix decision remains
+strict. Apply Lemma~\ref{lem:shared-activity-mask}
+and this argument to the restored comparison
+(\texttt{Cut.preserve}, \texttt{Cut.internalOrder}).
+
+For \(j=p\) the level rises to the endpoint,
+so the guard uses the ordinary left reading
+against the strict right reading. The restored
+left reading preserves its sign against the
+original strict reading at \(p\) by the
+calculation of Section~\ref{sec:crossing-lean}
+with right base \(b\) (\texttt{restoredSign}).
+By Section~\ref{sec:pivot-lean} the actual
+strict reading at \(p_k\) agrees through the
+first \(z-p\) entries with that at \(p_0\),
+hence with the source there. The same length
+argument applies (\texttt{Cut.pivotPrefix},
+\texttt{Cut.pivotGuard}). This step uses the
+strict source guard at the pivot.
+\end{proof}
+
+\begin{theorem}[Strict top-cut closure]
+\label{thm:strict-top-lean}
+Let \(w\) pass the strict checker and let
+\(\texttt{expandTop}(w,q)\) return \(y\),
+where \(q\) is any natural number. Then
+\(y\) passes the strict checker and \(y<w\)
+in native lexicographic order. Every colour
+bound on the source positions before the
+terminal column holds throughout \(y\).
+\end{theorem}
+\begin{proof}
+By Theorem~\ref{thm:active-remaining} it
+suffices for acceptance to check each proper
+active \(i\) in an added block. Its first
+bottom ancestor and first strict and weak
+level minima occur at or after \(p\).
+All positions on this path down to \(p\)
+are active. Thus the depth and level tests
+translate together and colours stay fixed
+(\texttt{Cut.activeParent}, \texttt{Cut.activeHead}).
+This proves the shape, colour and edge tests.
+A level tie occurs strictly after \(p\),
+so the preceding lemma preserves its guard.
+
+The nearest preceding position of depth at
+most \(d_i\) translates within the block.
+In case of equality its level is at least
+\(m_i\) by the original sibling order. Its
+bottom ancestor path coincides with that of
+\(i\), so starting at this larger level still
+retains \(p\). Both siblings are proper active
+and their raw comparison persists.
+
+Finally, Section~\ref{sec:crossing-lean}
+identifies the second caller and settles
+the guard for a caller before \(p\).
+A caller strictly after \(p\) is active by
+its position on the bottom path. The preceding
+lemma covers this case and the pivot case
+(\texttt{Cut.activeCallerGuard}). This proves
+\texttt{Cut.activeCheck} and hence
+\texttt{Cut.topClosure}. Strict decrease and
+the colour bound follow from the top case
+of Section~11.12. The combined Lean theorem
+is \texttt{BM4Names.Cross.expandTopStrict}.
+\end{proof}
+
+
+\subsection{The lower cuts and closure under expansion}
+\label{sec:lower-closure-lean}
+
+In both lower cuts the levels and colours of
+the copied columns are unchanged. What differs
+is the path back to the original prefix. In a
+bottom cut the copies are siblings. In a middle
+cut each new pivot has the preceding pivot
+among its bottom ancestors. We use the notation
+of Section~11.12. The lower-cut proofs are in
+\texttt{BM4Names.Cross.Lower}.
+
+\begin{definition}[Lower repetitions]
+\leavevmode
+\begin{definitionparts}
+\item Let \(z=|w|-1\) and \(p\) be a bottom
+ancestor of \(z\). Put \(L=z-p\). Choose
+\(h\ge0\) with
+\[
+ d_p+h<d_z\quad\text{or}\quad
+ (d_p+h=d_z\ \text{and}\ m_p<m_z).
+\]
+Keep the prefix before \(p\). For \(0\le k\le q\)
+append, in order, the columns
+\((d_i+kh,m_i,t_i)\) for \(p\le i<z\).
+Write \(y\) for the result, \(p_k=p+kL\),
+and \(\rho_k(i)=i\) before \(p\),
+\(\rho_k(i)=i+kL\) otherwise (\texttt{Repeat}).
+\item A bottom repetition has \(h=0\).
+For a middle repetition require that \(p\)
+be the first strict middle minimum of \(z\)
+and take \(h=d_z-d_p\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Comparisons in lower repetitions]
+\label{lem:lower-boundary}
+For \(j<i<z\) any weak or strict comparison
+of a reading at \(i\) against one at \(j\)
+persists at \(\rho_k(i),\rho_k(j)\).
+All checks at the original positions \(i<z\)
+persist in the original mode.
+\end{lemma}
+\begin{proof}
+A reading at \(\rho_k(i)\) agrees with the
+original reading up to truncation of both
+at \(z-i\). For \(i<p\) use block zero.
+Otherwise all depths in the block have the
+same shift, which cancels on subtraction.
+If the old reading included \(z\), the new
+reading ends there or the replacement has
+smaller relative depth or, at equal relative
+depth, smaller level. In the last case a
+displayed column can become an exit, lowering
+its tag. An exit stays an exit. If the tag
+stays fixed the level comparison is strict,
+since displayed levels are at least the base.
+Thus the boundary estimate in
+Section~\ref{sec:top-closure-lean} applies
+(\texttt{Repeat.lowerLast}, \texttt{Repeat.boundary}).
+Use \(z-i<z-j\) and \texttt{Cut.preserve}.
+At every original position all ancestor and
+sibling searches are unchanged, so this also
+proves \texttt{Repeat.checkZero}.
+\end{proof}
+
+\begin{lemma}[Bottom repetition]
+A bottom repetition preserves acceptance
+in either mode.
+\end{lemma}
+\begin{proof}
+Between successive pivots every depth is
+strictly greater than \(d_p\). At depth
+bound \(d_p\) the bottom search skips the
+entire preceding block, including its pivot.
+It follows by induction backwards that the
+bottom path of \(\rho_k(i)\) is precisely
+the image under \(\rho_k\) of the old path
+(\texttt{Repeat.bottomPath}). Levels and colours
+agree, hence both scans correspond. Apply
+Lemma~\ref{lem:lower-boundary} to their guards.
+
+At a proper position in a block the sibling
+search stays within the block, since the pivot
+qualifies. At \(p_{k+1}\) it finds \(p_k\).
+Each pivot subtree ends at the next pivot
+or at the end of the word. Its raw reading
+is the original one truncated at \(L\)
+(\texttt{Repeat.pivotRaw}). Equality therefore
+settles this last comparison. The shape and
+edge tests follow from the path identity.
+This proves \texttt{bottomClosure}.
+\end{proof}
+
+\begin{definition}[Search with a colour test]
+For a backward bottom search starting just
+before \(j\) with depth bound \(d\), take
+level minima with initial bound \(m\), allowing
+ties if \(t=1\). Return the first retained
+position whose colour satisfies \(f\), or
+failure (\texttt{Middle.query}). The constant
+true test gives the first strict or weak
+minimum. Allowing ties and testing whether
+the colour is at most that of the endpoint
+gives the second caller.
+\end{definition}
+
+\begin{lemma}[Return at a middle repetition]
+At a proper position \(p<i<z\) all three
+search results are transported by \(\rho_k\).
+At \(p_{k+1}\) the first strict middle parent
+is that of the original \(p\), including
+possible failure. The first weak minimum and
+the second caller are both \(p_k\).
+\end{lemma}
+\begin{proof}
+Put \(b=m_p\). On the bottom path from \(z\)
+to \(p\) all intervening levels are at least
+\(m_z>b\), since \(p\) is the first strict
+minimum. The path from \(p_{k+1}\) back to
+\(p_k\) is its translate. A search at bound
+\(m\le b\) skips these intervening positions
+(\texttt{Middle.bridge}). It selects \(p_k\)
+exactly when \(m=b\), ties are allowed and
+\(f(t_p)\) holds. Otherwise it continues with
+the same bound (\texttt{Middle.pivotQuery}).
+This proves the assertions at a new pivot.
+
+Starting at a proper position, the decisions
+down to the local pivot agree with the source
+decisions. If the search passes that pivot,
+the remaining bound is at most \(b\). Either
+it is smaller, ties are excluded, or the
+pivot colour failed the test. Thus no earlier
+copy of the pivot can be selected. Iterating
+the preceding calculation returns the search
+to the old prefix (\texttt{Middle.resumeLow},
+\texttt{Middle.activeQuery}). This proves
+transport of the results even though the
+weak list can acquire additional entries.
+\end{proof}
+
+\begin{lemma}[Middle repetition]
+A middle repetition preserves acceptance
+in either mode.
+\end{lemma}
+\begin{proof}
+At a proper position the first bottom parent
+and the sibling candidate translate within
+the block. Apply the return lemma to the
+remaining searches and
+Lemma~\ref{lem:lower-boundary} to their
+comparisons (\texttt{Middle.properCheck}).
+
+Each pivot subtree extends to the end of \(y\).
+After subtraction of the root depth each
+successive block has the same relative
+coordinates as the corresponding block at
+the preceding pivot. The raw reading at
+\(p_{k+1}\) is therefore a proper prefix of
+that at \(p_k\), shorter by \(L\). The levels
+agree, so this settles both pivot guards
+(\texttt{Middle.pivotGuard}). The original
+strict parent gives the edge test. For shape,
+use the translated bottom parent of \(z\)
+and \(m_p<m_z\). If the new pivot has a
+preceding sibling, the old sorting test at
+\(z\) gives that sibling level at least \(m_z\).
+Thus the new comparison is strict at its
+first column (\texttt{Middle.pivotCheck}).
+This proves \texttt{Middle.closure}.
+\end{proof}
+
+\begin{theorem}[Closure of the strict padded checker]
+\label{thm:padded-step-closure}
+For every nonempty strictly accepted word \(w\)
+and every natural number \(q\), \(F_q(w)\)
+is strictly accepted and \(F_q(w)<w\) in
+native lexicographic order. Every colour bound
+on the positions before the last column of \(w\)
+holds throughout \(F_q(w)\).
+\end{theorem}
+\begin{proof}
+Deletion is prefix acceptance. For a top
+expansion use Theorem~\ref{thm:strict-top-lean}.
+Otherwise the rule selects the first middle
+parent if present, then the first bottom
+parent if present, and deletes if neither
+exists. Every proper position in the copied
+interval has \(p\) as bottom ancestor. Thus
+the depth shift of the executable rule is
+exactly \(kh\) throughout the block. The two
+repetition lemmas give acceptance. Combine
+with the decrease and colour calculation
+of Section~11.12 (\texttt{BM4Support.Prune.stepClosure}).
+\end{proof}
+
+\begin{corollary}[Generated words]
+If \(u\triangleleft D_{r+1}\), then \(u\)
+passes the strict checker and has all colours
+at most \(r\).
+\end{corollary}
+\begin{proof}
+The diagonal is accepted. Before its last
+column every colour is at most \(r\).
+Induct on the nonempty expansion history
+(\texttt{BM4Support.Prune.generatedBound}).
+\end{proof}
+
+The corollary requires no comparability
+assumption. It concerns the local padded
+operation. Identifying this operation with
+the external finite-row implementation and
+verifying the concrete embedding in \(\Xi^+\)
+are separate tasks.
+
+\subsection{The root list and reduction to single trees}
+\label{wrapper-reduction}
+
+The last summand of \(P_0\) in
+Definition~\ref{ops} takes a nonincreasing list
+of elements of \(E_0(0)\). We verify the list
+operation on the local tables. The point of
+isolating a tree is that a symbol taken from
+the middle of a forest might a priori depend
+on the preceding roots.
+
+\begin{definition}[Root symbols]
+\leavevmode
+\begin{definitionparts}
+\item Fix a colour bound \(r\) and either acceptance
+test. For an accepted padded word \(w\) let
+\(R(w)\) list, in occurrence order, the heads
+of the normalized local calls at the depth-zero
+positions, with both base indices zero.
+\item Compare two heads by their joint table on
+the empty diagram. Write \(S_r\) for the set
+of heads obtained from accepted words of bound
+\(r\) with exactly one root. Write \(<_{S}\)
+for the strict sign of this comparison on \(S_r\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Isolation]
+Every entry of \(R(w)\) belongs to \(S_r\)
+if \(w\) has bound \(r\).
+\end{lemma}
+\begin{proof}
+Drop the prefix before a root at position \(i\).
+In the backwards search for successive strict
+depth minima, reaching depth zero precludes
+any further minimum. Thus at every position
+\(i+j\) the search stays in the suffix.
+Induction on the search gives the same minima
+and caller after subtracting \(i\). For \(j>0\)
+the root itself qualifies in the search for
+a previous depth at most the current depth.
+At \(j=0\) the new sibling test is vacuous.
+The intervals determining the relative columns
+are unchanged. Hence the readings used by both
+guards agree under the shift
+(\texttt{Drop.reading}, \texttt{Drop.acceptedDrop}).
+
+Now truncate just before the next root, or at
+the end. Prefix closure preserves acceptance.
+The bound is inherited and all depths after
+the first are positive. The relative word of
+the chosen tree is unchanged, so normalization
+gives the identical head
+(\texttt{sameEntry}, \texttt{occursAlone}).
+\end{proof}
+
+\begin{theorem}[Reduction to root symbols]
+For either test, \(R\) embeds the accepted
+forest order of bound \(r\) into the
+lexicographic order of finite nonincreasing
+lists from \(S_r\). The forest order is
+well-founded if and only if \(<_{S}\) is
+well-founded.
+\end{theorem}
+\begin{proof}
+A root has level and colour zero. There is
+no return below zero and no old label.
+The head is nullary, with no argument slots
+or free labels. Thus the padding used for the
+empty joint diagram cannot affect a comparison.
+By the local comparison law, reading two such
+heads compares their normalized bodies. At
+equal base zero this is the comparison of the
+two original tree words
+(\texttt{closedRoot}, \texttt{rootSign}).
+
+Parsing at depth zero exhausts the word and
+serialization recovers it. The comparison of
+the lists therefore gives the native sign,
+including equality and the case of a proper
+prefix. In the numerical keys the column
+\((d,m,t)\) becomes \([d,0,m,t]\), which
+preserves and reflects comparison. The sibling
+test makes the list nonincreasing
+(\texttt{native}, \texttt{injective},
+\texttt{checked}). This also proves that the
+comparison on represented symbols is a linear
+order, since on single trees it gives exactly
+the word comparison.
+
+For the forward implication represent each
+symbol by its single tree. Conversely, if
+the symbols are well-ordered, so are their
+finite nonincreasing lists by the Cantor list
+argument. Pull back along \(R\). In Lean
+\texttt{singleReduction} applies the list
+argument to the keys of isolated trees and
+\texttt{symbolReduction} transfers the result
+to their heads.
+\end{proof}
+
+\begin{corollary}[Local expansion histories]
+If the ordinary \(S_r\) is well-ordered, the
+nonempty expansion relation on proper descendants
+of the padded diagonal \(D_{r+1}\) is well-founded.
+\end{corollary}
+\begin{proof}
+By \texttt{generatedBound} these words satisfy
+strict acceptance at bound \(r\). This implies
+ordinary acceptance by \texttt{ordinaryAccepted}.
+Each nonempty history decreases the native order
+by transitivity (\texttt{historyLt}). Apply the
+theorem in ordinary mode
+(\texttt{fromOrdinaryRoots}).
+\end{proof}
+
+The hypothesis on \(S_r\) remains to be proved
+in Lean. The check \texttt{rootChecks} verifies
+the guard for the supports reported by the local
+call. To finish Theorem~\ref{embed} one must
+still construct the inner records under
+simultaneous substitution and identify their
+components with the ones tested by the guard.
+The root list alone supplies no such identification.
+
+\subsection{Supplying the arguments at the last colour}
+\label{last-supply}
+
+At colour \(r\) there is no \(J_r\) in
+Definition~\ref{ops}. Still, the arguments of a
+lower-colour symbol in \(H_r\) can themselves
+contain symbols of colour \(r\). We construct
+the entries in \(B_r+L_r+H_r\) and follow these
+references recursively. Throughout this section
+a symbol is a normalized local table. The
+verification concerns the tables evaluated
+on the names of the given trees.
+
+\begin{example}[A hidden return]
+Number the columns of
+\[
+ (0,0,0)(1,1,1)(2,2,0)(3,1,1)
+\]
+from zero. At column \(1\) the only child is
+column \(2\). Its colour is zero, so checking
+only the outer symbol of the child would give
+no test at colour one. Its argument, however,
+is the tree at column \(3\). The level scan
+from \(3\) skips \(2\) and reaches \(1\).
+The colours agree there. Hence the leaf at
+\(3\) must open strictly below the head at \(1\).
+They have the same root label after normalization
+and the leaf has the shorter child list.
+See \texttt{BM4Scan.returnArgument} for the scan.
+\end{example}
+
+\begin{definition}[Local tables at the last colour]
+\leavevmode
+\begin{definitionparts}
+\item Fix a node \(u\) of level \(b\) and colour
+\(r\) in an accepted word \(w\) of colour bound
+\(r\). Choose numerical cuts
+\(a_0\le\cdots\le a_r=b\). A name for an exit
+is its native tree key, beginning with its level
+and colour. An old key of level \(k<b\) belongs
+to the first block \(i\) with \(k<a_i\).
+Repeated cuts allow empty blocks.
+\item A symbol has a colour tag \(j\) and the
+normalized head abstracted at \(a_j\).
+Compare different tags by colour and equal
+tags by the joint table. For a child below
+\(b\) use its old key. At level \(b\) apply
+its symbol to the distinct exit keys of levels
+in \([a_j,b)\), in increasing order.
+\item At a rise to \(b+1\) use the same old
+part, followed by one entry of \(L_r\) for
+each distinct first return to level \(b\),
+in native order. Construct these entries by
+the level-\(b\) rule in (b), each with its
+own colour cut. Keep all occurrences of the
+corresponding slots in the body.
+\item Inspect the symbol of each application
+and also those of the \(L_r\) arguments in
+(c). For each inspected symbol of colour \(r\)
+require the strict opening test at \(u\).
+\end{definitionparts}
+\end{definition}
+
+\begin{example}[An old argument and a return]
+\label{mixed-slots}
+Append \((3,0,0)\) to the preceding example.
+The new leaf is a second child of column \(2\).
+Use \(b=r=1\). With \(a_0=0\) the argument list
+at column \(2\) contains first the leaf at \(4\)
+in \(Y_{01}\), then the leaf at \(3\) in \(L_1\).
+Their order reverses their order of occurrence.
+With \(a_0=1\) the leaf at \(4\) is retained
+in the symbol and only the return at \(3\)
+occupies a slot. The caller of \(3\) is still
+\(1\). Lean checks both tuples, strict acceptance
+and the opening test in \texttt{BM4Supply.mixedReturn}.
+\end{example}
+
+\begin{lemma}[Supplying a rise]
+The argument list in (c) has the prescribed
+arity and is strictly increasing in
+\(Y_{jr}+L_r\). Its joint comparisons with
+another such list give the native comparisons
+of the keys, including coincidences between
+the two lists.
+\end{lemma}
+\begin{proof}
+Every exposed old key names a whole tree.
+Indeed, recurse on the parsed forest. At a stop,
+unfolding the stored argument recovers the
+original child forest. At a displayed node
+recurse through the children and the remaining
+siblings (\texttt{exitPoint}). A key at level
+\(k\in[a_j,b)\) has block index greater than
+\(j\) by monotonicity of the cuts. Hence it
+belongs to \(Y_{jr}\).
+
+The first returns are complete trees of level
+\(b\) and colour at most \(r\). The low
+application for each is legal by the preceding
+argument and its comparison is native by
+\texttt{BM4Last.lowSign}. Every old key precedes
+every return since its level is smaller.
+Thus all four parts of the joint diagram agree
+with the diagram on keys. The splitting of
+the normalized tuple at \(b\) gives the length
+and strict increase of the combined tuple
+(\texttt{values}, \texttt{okTransfer},
+\texttt{high} in \texttt{BM4Supply}).
+\end{proof}
+
+\begin{theorem}[Recursive closure of the local lists]
+For either acceptance test and every choice
+of cuts as above, the child list at \(u\) is
+legal and nonincreasing. For two such nodes
+at the same level and colour, with common cuts,
+list comparison gives the original tree sign.
+This sign is unchanged if both lists are
+rebuilt with another common choice of cuts.
+
+Every inspected symbol of colour \(r\) passes
+the test in (d) and comes from a column \(v>u\)
+with caller \(u\) and level \(b\) or \(b+1\).
+The construction repeats there, retaining
+\(a_j\) for \(j<r\) and replacing \(a_r\) by
+the level of \(v\). Abstracting the resulting
+head back at \(b\) gives exactly the inspected
+symbol.
+\end{theorem}
+\begin{proof}
+Apply the lemma and the two simpler entry
+rules to the immediate children. Their original
+tree keys form the sorted row of the parsed
+forest. The joint comparison of the entries
+transfers sorting and all three comparison signs.
+At equal root labels the tree comparison is
+that of the rows. Both choices of cuts give
+this same sign (\texttt{build}, \texttt{nativeSign},
+\texttt{cutIndependent}).
+
+For an immediate application at level \(b\)
+or \(b+1\), the first level ancestor is \(u\).
+For a returned argument, all intervening levels
+are strictly above \(b\). Thus again the first
+level ancestor is \(u\), even if the outer
+application has smaller colour. At equal
+colour the second scan selects \(u\).
+Acceptance gives the ordinary guard, also in
+strict mode by \texttt{BM4Wrapper.ordinaryAccepted}.
+The joint table therefore gives the required
+strict sign (\texttt{childGuard}, \texttt{tailGuard}).
+
+Write \(\nu_u(v)\) for the normalized symbol
+of \(v\) at the cut of \(u\). Since \(a_r=b\),
+the inspected symbol is \(\nu_u(v)\). Staged
+abstraction gives
+\[
+ \operatorname{extend}_{b}(\nu_v(v))=\nu_u(v).
+\]
+The remaining word length \(|w|-v\) is strictly
+smaller than \(|w|-u\). Induction on this
+number supplies the recursive lists
+(\texttt{recursiveLists}).
+\end{proof}
+
+The descent here is inside one finite word.
+It does not prove well-foundedness of the
+forest order. In particular, rebuilding two
+lists at a common cut differs from comparing
+their open bodies at arbitrary joint placements.
+To obtain admission in the iterated collapse
+we still need that comparison for the recursively
+constructed bodies and the interpretation of
+the earlier generators and the \(J_i\) entries.
+
+\subsection{Simultaneous substitution in the local tables}
+\label{joint-substitution}
+
+What happens if the same two open bodies are
+placed differently? A return in the left body
+can now coincide with one in the right body.
+We compare the bodies recursively, using the
+comparisons of their returns as entries in the
+next table. We prove that the calculation agrees
+with the single flattened table, and that each
+intermediate diagram is realised on one order.
+
+\begin{example}[A tie at the first occurrence]
+Use the five columns of Example~\ref{mixed-slots}.
+At column \(2\) take the cut zero. The symbol
+has two places, used in the order \(1,0\).
+Place the left tuple at \((0,2)\) and the right
+tuple at \((1,2)\). The first comparison gives
+\(2=2\), so we must continue to \(0<1\).
+Exchanging the tuples gives the greater sign.
+Using \((0,2)\) on both sides gives equality
+(\texttt{BM4Joint.overlap}).
+\end{example}
+
+\begin{definition}[Recursive comparison]
+\leavevmode
+\begin{definitionparts}
+\item On the left fix a base \(b\), a cut
+\(a\le b\) and a numbering of exit keys at or
+above the cut. Use \(b',a'\) and a second
+numbering on the right. At the outer bases
+read an exit below its cut by its old key
+and every other exit by its numbered slot.
+Old keys precede slots. Compare slots by
+the given cross entries of the joint table.
+Write \(E_0\) for this comparison of exits.
+\item At stage \(d\) the two bases are
+\(l=b+d\) and \(l'=b'+d\). Compare forests
+lexicographically, with proper prefix smaller.
+A root below the current base is an exit.
+Two exits use \(E_d\). An exit precedes a
+displayed node. Compare displayed nodes by
+relative level, then colour, then child list.
+At matching relative level zero keep the stage.
+At a matching positive level advance one stage.
+\item At the next stage the new exits have
+levels \(l,l'\), respectively. Keep \(E_d\) on
+older exits and put them before the new ones.
+For two new exits compare their whole trees
+at stage \(d\) with \(E_d\). This defines
+the entries of \(E_{d+1}\) as needed.
+\end{definitionparts}
+\end{definition}
+
+The last clause only needs a return comparison
+inside a pair of proper child forests. More
+precisely, start with a budget at least the
+larger of the two forest sizes, counting nodes.
+Give the preceding budget minus one to the
+child comparison, the comparison of the
+remaining siblings and the comparisons of the
+new returns. At zero only empty forests remain.
+An older entry uses the comparison already
+given to this stage.
+
+\begin{lemma}[Changing the stage]
+At every joint comparison matrix the recursive
+calculation gives the sign of the flattened
+outer bodies.
+\end{lemma}
+\begin{proof}
+Keep the two outer bases fixed throughout.
+The induction hypothesis at budget \(h\) and
+stage \(d\) requires the exit test to agree
+with the outer comparison on pairs of whole
+exit trees of size at most \(h\). At stage
+zero this holds by the definition of a slot.
+
+Induct on the budget. At a mixed comparison,
+an exit below \(l\) is either already an outer
+exit or is displayed with relative level less
+than \(d\). In either case it precedes a node
+displayed at the current stage on the other
+side. Two displayed levels have each been
+decreased by \(d\), preserving their sign.
+At a rise the mixed argument applies again
+to old and new exits. Two new exits have the
+correct sign by the induction hypothesis
+at the preceding stage with smaller budget.
+Thus the extended comparison satisfies the
+hypothesis needed for the children. A tie
+resumes at the remaining siblings. This proves
+\texttt{substitution}. The serialisation of the
+outer bodies gives precisely their normalized
+codes, proving \texttt{allTables}.
+\end{proof}
+
+\begin{definition}[The induced joint table]
+\leavevmode
+\begin{definitionparts}
+\item Start with two accepted rooted words and
+strictly increasing placements of their outer
+slots in the natural numbers. A forest is
+reachable on its side if obtained from the
+rooted tree by finitely many of the following
+steps, including zero steps. Take the remaining
+siblings, isolate the first tree, descend to the
+children of a root displayed at the outer base,
+or take a whole exit tree at any later stage.
+\item For reachable forests \(F,G\) and stage
+\(d\), stop at levels below \(b+d,b'+d\).
+Normalize each resulting body at a common
+generator cut \(k\le\min(a,a')\).
+For each argument key reconstruct the tree,
+read it at its outer base and replace its
+outer slots by their placed values.
+\item Compare the resulting words in preorder.
+At a common depth use old key, placed slot,
+displayed node in that order. Within a class
+use the old key order, the order of the placed
+numbers or the pair of relative level and
+colour. Use the resulting signs on the tagged
+union of the two argument lists.
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[Simultaneous substitution]
+The induced table is realised on a linear order
+with each argument tuple strictly increasing.
+Reading the two normalized bodies on this
+table gives the recursive comparison of \(F,G\)
+at the outer bases.
+\end{theorem}
+\begin{proof}
+First check which slots are used. If a tree
+is taken as an exit at a later stage, every
+stop visible inside it at the outer base was
+already visible in the enclosing forest.
+Indeed, on the path to this tree every previous
+node was displayed even at the later stage.
+If the tree itself is an outer exit, the only
+visible stop in it is its root. Induction over
+the steps of reachability therefore keeps every
+required slot in the outer domain
+(\texttt{covered}, \texttt{support}).
+
+A point of the realising order is a list of
+cell codes. For an old key \(K\), a placed
+number \(i\), and a node of relative level
+\(m\) and colour \(t\), the respective codes
+at depth \(e\) are
+\[
+  [(e,0)]\mathbin{{+}\!\!{+}}K,\qquad
+  [(e,1),(i)],\qquad [(e,2),(m,t)] .
+\]
+Each code is one point in the alphabet of the
+list order. This keeps the end of an old key
+distinct from the start of the next cell.
+The four parts of the joint table are comparisons
+in this one order. Within each side the outer
+placement preserves the slot order on the
+support just verified. Undoing normalization
+therefore gives the original comparison of
+the argument keys. Since the keys were listed
+in strictly increasing order, so are their
+images (\texttt{internal}, \texttt{pointOrder},
+\texttt{realised}).
+
+Finally compare the two forests stopped at
+the new bases. For two slot occurrences the
+lookup recovers their keys, even when a key
+occurs several times. The induced entry compares
+the corresponding whole trees at the outer
+bases. Keys retained below \(k\) are old on
+both sides and precede every promoted key.
+This uses the common cut. The mixed and
+displayed cases now follow as in the lemma
+on changing the stage. This proves the
+factorisation through the new symbols
+(\texttt{factor}). Combining the two assertions
+gives \texttt{BM4Joint.simultaneous}.
+\end{proof}
+
+\begin{corollary}[Two independently advanced cuts]
+Suppose the reachable forests are single trees
+rooted at levels \(b+d,b'+d\). On each side
+take the local call for that root, either at
+its level or as a rise from one level below.
+Let \(i,j\) be the respective generator cuts,
+each at most its local calling level. They
+may exceed the original outer cuts.
+For \(k\le\min(a,a',i,j)\), recut both calls
+at \(k\). The joint table on the resulting
+tuples is realised and the comparison is
+the outer comparison of the two trees.
+\end{corollary}
+\begin{proof}
+For a supplied symbol \(s\) and tuple \(V\)
+the recut operation returns
+\[
+  \bigl(\operatorname{extend}_k(s),
+    \operatorname{earlier}_k(s)
+    \mathbin{{+}\!\!{+}} V\bigr).
+\]
+Here the first list enumerates the distinct
+old keys promoted at \(k\), in increasing
+order. It precedes the original tuple.
+Staged abstraction and tuple splitting identify
+these data with the symbol and tuple obtained
+by cutting the given tree directly at \(k\).
+This is \texttt{atEarlier}. Apply simultaneous
+substitution to the two recut calls
+(\texttt{advanced}). Thus the comparison needs
+no reconstruction of the original word from
+either supplied call.
+\end{proof}
+
+\paragraph{Application to the last colour.}
+For matched tags with the same generator cut,
+\texttt{localEntry} identifies the table read
+by the application of Section~\ref{last-supply}
+under the cut hypotheses above.
+At equal root labels the closed comparison
+is the sign of the constructed child lists
+(\texttt{nativeLists}). Every current-colour
+reference of those lists selects a body that
+compares strictly below the caller at every
+joint matrix (\texttt{recursiveGuard}).
+The caller has no fresh slots at its own base.
+
+These are results for the local normalized
+symbols. The remaining step for actual collapse
+terms is to assemble the recursively supplied
+bodies into the finite records of
+\texttt{BM4Section}, prove their admission and
+identify their comparison with this calculation.
+The corollary handles advanced cuts on local
+symbols. For section records one must still
+show that abstraction through the nested
+binders implements this same recut operation.
+The inner collapses \(J_i\) also remain to be
+interpreted in Lean.
+
+\subsection{One comparison test for all cuts}
+\label{bind-all-cuts}
+
+Can one verify a pair of records before deciding
+which returns will be retained? Yes, provided the
+records have exactly the indicated free points.
+At cut zero every return is a slot. We can then
+test every possible interleaving, including ties,
+by the finite test of \texttt{BM4Placement}.
+A single comparison in the original order would
+give only one of these interleavings.
+
+\begin{definition}[Abstraction of a record]
+\leavevmode
+\begin{definitionparts}
+\item Fix the rules and the environment of old
+generators of \texttt{BM4Section}. Let \(K\) be
+the ordered set of exit keys. For a raw body \(R\)
+write \(N_a(R)\) for the increasing list without
+repetitions of its exit keys of level at least
+\(a\). Write \(S_a(R)\) for its symbol at cut
+\(a\). Positions start at zero.
+\item Let \(x\) be a section tree with free points
+in \(K\). Its support is \emph{exact for} \(R\)
+if, for every predicate \(Q\) on \(K\), all free
+points of \(x\) satisfy \(Q\) precisely when all
+members of \(N_0(R)\) do. An occurrence under
+a binder still counts if it is free.
+\item Form \(x_a\) by the following map to the
+ordered sum \(K+\mathbb N\). Retain a key of
+level below \(a\) in the left summand. Send
+each other occurring key to its position in
+\(N_a(R)\) in the right summand. Under each
+binder extend the map by the identity on the
+newly bound variables. Leave old generators
+unchanged. For an increasing placement \(u\) of
+the right block write \(x_a[u]\) for the result
+of replacing slot \(i\) by \(u(i)\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Change of cut under binders]
+Suppose \(x\) has exact support for \(R\).
+Then \(x_a\) is admitted if and only if \(x\)
+is admitted. Its free slots are exactly the
+positions of \(N_a(R)\). For \(a\le b\), one
+obtains \(x_a\) from \(x_b\) by moving the
+occurring retained keys of levels in \([a,b)\)
+to an initial block of slots in increasing order
+and shifting the previous slots by its length.
+\end{lemma}
+
+\begin{proof}
+Restrict the point domain to \(N_0(R)\). The
+image lemma for section trees gives a preimage
+of \(x\) under the inclusion. On this domain
+abstraction preserves every sign. Indeed the
+first row of an exit key is its singleton level,
+so every retained key precedes every moved key.
+Among moved keys the index in the sorted list
+preserves the sign. Apply admission invariance
+to the inclusion and to abstraction on the
+restricted domain. This restriction matters
+because lookup outside the list need not be
+injective. Exact support gives both the slot
+bound and an occurrence at each position.
+Finally \(N_a(R)\) is the concatenation of the
+intervening list and \(N_b(R)\). The two maps
+thus agree on free occurrences and lift equally
+under every binder
+(\texttt{BM4Bind.legal}, \texttt{full},
+\texttt{stage}).
+\end{proof}
+
+\begin{theorem}[One test for independent cuts]
+Let \(x,y\) have exact supports for \(R,T\),
+respectively. The finite placement test for
+\(x_0,y_0\) against \(S_0(R),S_0(T)\) succeeds
+if and only if for every \(a,b\) and all
+increasing placements \(u,v\) of the respective
+blocks we have
+\[
+  \operatorname{cmp}(x_a[u],y_b[v])
+  =\operatorname{reads}(S_a(R),S_b(T),M_{u,v}).
+\]
+Here \(M_{u,v}\) compares the placed positions
+in one copy of \(\mathbb N\).
+\end{theorem}
+
+\begin{proof}
+Rank the union of \(N_0(R)\) and \(N_0(T)\)
+without repetitions. Let its size be \(p\).
+Send a retained key to its rank and a placed
+slot \(j\) to \(p+j\), all in the right summand.
+Unused ranks do no harm. This map preserves
+every sign on the combined support, including
+equality across the two records. In particular
+a key retained on only one side is compared as
+an old point there and as a slot on the other.
+
+Read the resulting numbers in the order of
+\(N_0(R)\) and \(N_0(T)\) to obtain two strictly
+increasing placements at cut zero. The change
+of cut lemma identifies the resulting trees
+with the images of the placed trees. Restricting
+to their combined support as before, comparison
+invariance gives the same record sign.
+For the symbols, depths and node entries stay
+fixed. Each pair of exits has the same sign by
+the common ranking. Lexicographic comparison
+therefore gives the same table entry. The test at
+zero identifies these two signs. Conversely take
+\(a=b=0\) and use the finite placement theorem.
+The slot bounds follow from the lemma and the
+construction of the symbols
+(\texttt{BM4Bind.oneTest}).
+\end{proof}
+
+\begin{corollary}[Recovery of the original comparison]
+Under the support hypotheses, a successful test
+gives the comparison of \(x,y\) as the direct
+comparison of the two raw bodies with all exits
+read by their original keys.
+\end{corollary}
+
+\begin{proof}
+Choose both cuts above all levels occurring in
+the two lists. There are no slots. The point map
+is the left inclusion on the support. Apply the
+theorem and the common-cut identity for symbols
+(\texttt{BM4Bind.native}).
+\end{proof}
+
+This reduces the verification for a family of
+records to constructing its unabstracted trees,
+proving exact support and admission, and proving
+the zero-cut test for each pair. The test is
+finite for a given pair. A uniform proof for
+the recursively generated family is still
+needed, as is the interpretation of \(J_i\).
+
+\paragraph{Reproduction.}
+The standalone source bundle includes the
+three editions of this paper, their PDFs and
+the nineteen files just described. In the unpacked
+directory \texttt{make} typesets all editions.
+The target \texttt{make check} there uses
+Lean 4.36 and Python 3. The Lean files use the
+standard library. They do not import the
+finite-row development.
+
+\paragraph{Questions for further work.}
+First, can one prove the replay implication
+inside the analysed fragment for the original
+comparison formulas? The guarded proof avoids
+this question. Second, what is the exact order
+type of the full closed collapse at each bound?
+The embedding controls the forest suborder.
+It does not provide a normal form for every
+closed term of the ambient collapse. Third,
+a formal proof of the interpretation would
+need to derive the component table hypotheses
+at the last colour, handle the earlier colours,
+identify the admitted nested sections with the
+expanded records and establish the transport argument
+for arbitrary copied intervals. The finite
+examples provide tests for those definitions.
+}
+
+\input{PtyxHexagon.tex}

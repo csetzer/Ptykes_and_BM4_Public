@@ -1,0 +1,146 @@
+-- Ordinary formation, comparison, and the hereditary guard independently of Xi.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ; module LC = LOCat[l] ;
+module G = XiPsiGuard[l] ; module PG = PtyxGerm[l] ;
+module SF = StabFun[l] ; module TC = TruncationCombinators[l] ; module CF = CatEmbFin[l] ;
+Ord : W.N -> DP.LO = LC.ord ;
+-- Take one height above a finite dependent tuple of representatives.
+Stages (m : W.N) : U l = (i : W.N) -> CF.Lt i m -> W.N ;
+Upper (m : W.N) (f : Stages m) : U l = (n : W.N) * ((i : W.N) (h : CF.Lt i m) -> PG.LeN (f i h) n) ;
+module More (m : W.N) (f : Stages (suc m)) (b : Upper m (\ i h -> f (suc i) h)) {
+  a : W.N = f zero (refl true) ; n : W.N = W.plus a b.1 ;
+  result : Upper (suc m) f = (n,G.prepend m (\ i h -> PG.LeN (f i h) n) (PG.leL a b.1)
+    (\ i h -> PG.le-trans (f (suc i) h) b.1 n (b.2 i h) (PG.leR a b.1))) ;
+} ;
+upper : (m : W.N) (f : Stages m) -> Upper m f = split {
+  zero -> \ f -> (zero,\ i h -> W.ltN-zero-abs _ i h) ;
+  suc m | rec -> \ f -> More[m,f,rec (\ i h -> f (suc i) h)].result } ;
+module Rules (D : SF.SF[LC.ce]) {
+  module S = G.Terms[D] ; module B = S.B ; module C = B.Union ;
+  Tag : DP.LO = B.layer S.A ;
+  tag (v : S.View) : Tag.car = (S.rank v,S.payload v) ;
+  germ (v : S.View) : C.G = (suc v.1,(S.rank v,S.arg v)) ;
+  Represents (x : S.A.car) : U l = (v : S.View) * Id S.A.car (S.root v) x ;
+  atStage : (n : W.N) (q : (B.V n).car) -> Ex (Represents ((C.iota n).1 q)) = split {
+    zero -> \ q -> W.ltN-zero-abs _ q.1 q.2 ;
+    suc n -> \ q -> TC.map (S.Normal (B.V n) q.2) (Represents ((C.iota (suc n)).1 q))
+      (\ w -> ((n,(q.1,(w.1,(w.2.1,(w.2.2.1,w.2.2.2.1))))),PL.ap (D.G (B.V n)).car S.A.car
+        (\ y -> (C.iota (suc n)).1 (q.1,y)) _ _ w.2.2.2.2)) (S.trace (B.V n) q.2) } ;
+  covered : (x : S.A.car) -> Ex (Represents x) =
+    C.ind (\ x -> Ex (Represents x)) (\ x -> prop (Represents x)) (\ t -> atStage t.1 t.2) ;
+  atTag (v : S.View) (n : W.N) (h : PG.LeN v.1 n) : Id Tag.car
+    ((B.lift (B.V n) S.A (C.iota n)).1 (C.push (germ v) (suc n) h)) (tag v) =
+    PL.ap S.H.car Tag.car (\ a -> (S.rank v,a)) _ _ (PL.trans _ _ _ _
+      (D.arr-comp (B.V v.1) (B.V n) S.A (B.up v.1 n h) (C.iota n) (S.arg v))
+      (B.EA.eqArr (B.V v.1) S.A (LC.compMap (B.V v.1) (B.V n) S.A (B.up v.1 n h) (C.iota n)) (C.iota v.1)
+        (\ x -> PL.sym _ _ _ (C.cl-push (v.1,x) n h)) (S.arg v))) ;
+  module Pair (v w : S.View) {
+    n : W.N = W.plus v.1 w.1 ; h : PG.LeN v.1 n = PG.leL v.1 w.1 ; k : PG.LeN w.1 n = PG.leR v.1 w.1 ;
+    p : (B.V (suc n)).car = C.push (germ v) (suc n) h ; q : (B.V (suc n)).car = C.push (germ w) (suc n) k ;
+    f : DP.Map (B.V (suc n)) Tag = B.lift (B.V n) S.A (C.iota n) ;
+    compare : Id W.O3 (S.A.cmp (S.root v) (S.root w)) (Tag.cmp (tag v) (tag w)) =
+      PL.trans _ _ _ _ (C.cmp-cl (germ v) (germ w)) (PL.trans _ _ _ _ (C.cmpG-at (germ v) (germ w) (suc n) h k)
+        (PL.trans _ _ _ _ (PL.sym _ _ _ (f.2 p q)) (W.ap2 Tag.car Tag.car W.O3 Tag.cmp _ _ _ _ (atTag v n h) (atTag w n k)))) ;
+    same (e : Id S.A.car (S.root v) (S.root w)) : Id Tag.car (tag v) (tag w) = Tag.ceq (tag v) (tag w)
+      (PL.trans _ _ _ _ (PL.sym _ _ _ compare) (PL.trans _ _ _ _ (PL.ap S.A.car W.O3 (\ t -> S.A.cmp t (S.root w)) _ _ e) (S.A.crefl (S.root w)))) ;
+  } ;
+  kids (v : S.View) : DP.Map (Ord (S.size v)) S.A = LC.compMap (Ord (S.size v)) (B.V v.1) S.A v.2.2.2.1 (C.iota v.1) ;
+  symbol (v : S.View) : (D.G (Ord (S.size v))).car = v.2.2.2.2.1 ;
+  onKids (v : S.View) : Id S.H.car ((D.arr (Ord (S.size v)) S.A (kids v)).1 (symbol v)) (S.payload v) =
+    PL.sym _ _ _ (D.arr-comp (Ord (S.size v)) (B.V v.1) S.A v.2.2.2.1 (C.iota v.1) (symbol v)) ;
+  -- Fullness forces each child to occur in any other presentation of the same payload.
+  module Match (v w : S.View) (er : Id S.A.car (S.root v) (S.root w)) {
+    e : Id Tag.car (tag v) (tag w) = Pair[v,w].same er ;
+    equalRank : Id W.N (S.rank v) (S.rank w) = PL.ap Tag.car W.N (\ t -> t.1) _ _ e ;
+    equalArg : Id S.H.car (S.payload v) (S.payload w) = PL.ap Tag.car S.H.car (\ t -> t.2) _ _ e ;
+    M : DP.LO = Ord (S.size v) ; N : DP.LO = Ord (S.size w) ; module P = LC.PB[S.A,M,N,kids v,kids w] ;
+    hit : SF.Im (D.G P.P) S.H (D.arr P.P S.A (LC.compMap P.P M S.A P.p1 (kids v))) (S.payload v) =
+      D.stab S.A M N (kids v) (kids w) (S.payload v) (symbol v,onKids v) (symbol w,PL.trans _ _ _ _ (onKids w) (PL.sym _ _ _ equalArg)) ;
+    before : Id (D.G M).car ((D.arr P.P M P.p1).1 hit.1) (symbol v) = DP.map-inj (D.G M) S.H (D.arr M S.A (kids v)) _ _
+      (PL.trans _ _ _ _ (D.arr-comp P.P M S.A P.p1 (kids v) hit.1) (PL.trans _ _ _ _ hit.2 (PL.sym _ _ _ (onKids v)))) ;
+    In (i : M.car) : U l = SF.Im N S.A (kids w) (S.kid v i) ;
+    module Fin (u : SF.Over[LC.ce].Wit D P.P hit.1) {
+      f : DP.Map (Ord u.1) M = LC.compMap (Ord u.1) P.P M u.2.1 P.p1 ;
+      pre : SF.Im (D.G (Ord u.1)) (D.G M) (D.arr (Ord u.1) M f) (symbol v) =
+        (u.2.2.1,PL.trans _ _ _ _ (PL.sym _ _ _ (D.arr-comp (Ord u.1) P.P M u.2.1 P.p1 u.2.2.1))
+          (PL.trans _ _ _ _ (PL.ap _ _ (D.arr P.P M P.p1).1 _ _ u.2.2.2) before)) ;
+      Sec : U l = (g : DP.Map M (Ord u.1)) * Id (DP.Map M M) (LC.compMap M (Ord u.1) M g f) (LC.idMap M) ;
+      lift (i : M.car) (t : Sec) : In i = (p.2.1,PL.trans _ _ _ _ (PL.sym _ _ _ p.2.2)
+        (PL.ap _ _ (kids v).1 _ _ (PL.ap (DP.Map M M) M.car (\ a -> a.1 i) _ _ t.2)))
+        where { p : P.Car = u.2.1.1 (t.1.1 i) ; } ;
+      result (i : M.car) : In i = TC.rec Sec @l (In i) (SF.im-prop N S.A (kids w) (S.kid v i)) (lift i) (v.2.2.2.2.2 u.1 f pre) ;
+    } ;
+    child (i : M.car) : In i = TC.rec (SF.Over[LC.ce].Wit D P.P hit.1) @l (In i) (SF.im-prop N S.A (kids w) (S.kid v i))
+      (\ u -> Fin[u].result i) (D.cont P.P hit.1) ;
+  } ;
+  Local (v : S.View) : U l = (i : (Ord (S.size v)).car) -> S.Hered (S.kid v i) * S.Below (S.rank v) (S.payload v) (S.kid v i) ;
+  eliminate (v : S.View) (g : S.Hered (S.root v)) : Local v = \ i -> (S.childGood _ g v (refl (S.root v)) i,S.childBound _ g v (refl (S.root v)) i) ;
+  module Other (v : S.View) (g : Local v) (w : S.View) (h : Id S.A.car (S.root w) (S.root v)) (i : (Ord (S.size w)).car) {
+    module M = Match[w,v,h] ; j : (Ord (S.size v)).car = (M.child i).1 ;
+    good : S.Hered (S.kid w i) = PL.subst S.A.car S.Hered _ _ (M.child i).2 (g j).1 ;
+    below : S.Below (S.rank w) (S.payload w) (S.kid w i) = PL.subst S.A.car (S.Below (S.rank w) (S.payload w)) _ _ (M.child i).2
+      (PL.subst Tag.car (\ p -> S.Below p.1 p.2 (S.kid v j)) _ _ (PL.sym _ _ _ M.e) (g j).2) ;
+  } ;
+  introduce (v : S.View) (g : Local v) : S.Hered (S.root v) = split {
+    zero -> tt ; suc k -> \ w h i -> (Other[v,g,w,h,i].good k,Other[v,g,w,h,i].below k) } ;
+  -- The cutoff test at one node is precisely the recursive G^+ rule.
+  Test (r : W.N) (p : S.H.car) (v : S.View) : U l = Id W.Bool (W.ltN (S.rank v) r) false ->
+    Id W.O3 (S.H.cmp (S.payload v) p) lt * ((i : (Ord (S.size v)).car) -> S.Below r p (S.kid v i)) ;
+  descend (r : W.N) (p : S.H.car) (v : S.View) (a : S.Below r p (S.root v)) : Test r p v = \ ge ->
+    ((a (suc zero) v (refl (S.root v)) ge).1,\ i k -> (a (suc k) v (refl (S.root v)) ge).2 i) ;
+  module Cut (r : W.N) (p : S.H.car) (v : S.View) (a : Test r p v)
+    (w : S.View) (h : Id S.A.car (S.root w) (S.root v)) (ge : Id W.Bool (W.ltN (S.rank w) r) false) {
+    module M = Match[w,v,h] ;
+    active : Id W.Bool (W.ltN (S.rank v) r) false = PL.subst W.N (\ s -> Id W.Bool (W.ltN s r) false) _ _ M.equalRank ge ;
+    sign : Id W.O3 (S.H.cmp (S.payload w) p) lt = PL.trans _ _ _ _ (PL.ap S.H.car W.O3 (\ t -> S.H.cmp t p) _ _ M.equalArg) (a active).1 ;
+    children (i : (Ord (S.size w)).car) : S.Below r p (S.kid w i) =
+      PL.subst S.A.car (S.Below r p) _ _ (M.child i).2 ((a active).2 (M.child i).1) ;
+  } ;
+  ascend (r : W.N) (p : S.H.car) (v : S.View) (a : Test r p v) : S.Below r p (S.root v) = split {
+    zero -> tt ; suc k -> \ w h ge -> (Cut[r,p,v,a,w,h,ge].sign,\ i -> Cut[r,p,v,a,w,h,ge].children i k) } ;
+
+  -- Arbitrary finite tuples of terms can be used as the children of a new node.
+  module Tuple (m : W.N) (e : DP.Map (Ord m) S.A) {
+    Factor : U l = (n : W.N) * ((f : DP.Map (Ord m) (B.V n)) * ((i : (Ord m).car) -> Id S.A.car ((C.iota n).1 (f.1 i)) (e.1 i))) ;
+    Reps : U l = (i : W.N) (h : CF.Lt i m) -> C.Rep (e.1 (i,h)).1 ;
+    module Common (reps : Reps) {
+      b : Upper m (\ i h -> (reps i h).1.1) = upper m (\ i h -> (reps i h).1.1) ;
+      n : W.N = b.1 ;
+      f (i : (Ord m).car) : (B.V n).car = C.push (reps i.1 i.2).1 n (b.2 i.1 i.2) ;
+      eq (i : (Ord m).car) : Id S.A.car ((C.iota n).1 (f i)) (e.1 i) =
+        PL.trans _ _ _ _ (PL.sym _ _ _ (C.cl-push (reps i.1 i.2).1 n (b.2 i.1 i.2))) (C.cl-rep (e.1 i) (reps i.1 i.2)) ;
+      mono (i j : (Ord m).car) : Id W.O3 ((B.V n).cmp (f i) (f j)) ((Ord m).cmp i j) =
+        PL.trans _ _ _ _ (PL.sym _ _ _ ((C.iota n).2 (f i) (f j)))
+          (PL.trans _ _ _ _ (W.ap2 S.A.car S.A.car W.O3 S.A.cmp _ _ _ _ (eq i) (eq j)) (e.2 i j)) ;
+      result : Factor = (n,((f,mono),eq)) ;
+    } ;
+    factor : Ex Factor = TC.map Reps Factor (\ reps -> Common[reps].result)
+      (G.choice m (\ i h -> C.Rep (e.1 (i,h)).1) (\ i h -> (e.1 (i,h)).2)) ;
+    module Form (r : W.N) (s : (D.G (Ord m)).car) (full : S.Full m s) {
+      Formed : U l = (v : S.View) * (Id Tag.car (tag v) (r,(D.arr (Ord m) S.A e).1 s) *
+        ((i : (Ord m).car) -> SF.Im (Ord (S.size v)) S.A (kids v) (e.1 i))) ;
+      module Make (t : Factor) {
+        v : S.View = (t.1,(r,(m,(t.2.1,(s,full))))) ;
+        tagEq : Id Tag.car (tag v) (r,(D.arr (Ord m) S.A e).1 s) = PL.ap S.H.car Tag.car (\ x -> (r,x)) _ _
+          (PL.trans _ _ _ _ (PL.sym _ _ _ (onKids v)) (B.EA.eqArr (Ord m) S.A (kids v) e t.2.2 s)) ;
+        result : Formed = (v,(tagEq,\ i -> (i,t.2.2 i))) ;
+      } ;
+      form : Ex Formed = TC.map Factor Formed (\ t -> Make[t].result) factor ;
+    } ;
+  } ;
+  -- Induction on the finite construction of terms survives the quotient by height.
+  module Induction (P : S.A.car -> U l) (propP : (x : S.A.car) -> PL.isProp (P x))
+    (step : (v : S.View) -> ((i : (Ord (S.size v)).car) -> P (S.kid v i)) -> P (S.root v)) {
+    At (n : W.N) : U l = (x : (B.V n).car) -> P ((C.iota n).1 x) ;
+    module Next (n : W.N) (ih : At n) (x : (B.V (suc n)).car) (w : S.Normal (B.V n) x.2) {
+      v : S.View = (n,(x.1,(w.1,(w.2.1,(w.2.2.1,w.2.2.2.1))))) ;
+      result : P ((C.iota (suc n)).1 x) = PL.subst S.A.car P _ _
+        (PL.ap (D.G (B.V n)).car S.A.car (\ a -> (C.iota (suc n)).1 (x.1,a)) _ _ w.2.2.2.2) (step v (\ i -> ih (w.2.1.1 i))) ;
+    } ;
+    stages : (n : W.N) -> At n = split {
+      zero -> \ x -> W.ltN-zero-abs _ x.1 x.2 ; suc n | rec -> \ x -> TC.rec (S.Normal (B.V n) x.2) @l
+        (P ((C.iota (suc n)).1 x)) (propP ((C.iota (suc n)).1 x)) (\ w -> Next[n,rec,x,w].result) (S.trace (B.V n) x.2) } ;
+    all : (x : S.A.car) -> P x = C.ind P propP (\ z -> stages z.1 z.2) ;
+  } ;
+} ;

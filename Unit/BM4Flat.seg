@@ -1,0 +1,69 @@
+-- An actual two-stage realization of all forests consisting entirely
+-- of leaves at level zero. One shared generator suffices at every length.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module PL = Prelude[l] ; module W = Dilator[l] ; module DP = DilPtyx[l] ;
+module LW = LOWF[l] ; module LC = LOCat[l] ; module R = XiRankClosed[l] ;
+module T = XiTailStages[l] ; module TA = XiTailArrow[l] ; module X = XiTail[l] ;
+module I = BM4Input[l] ; module F = BM4Forest[l] ; module V = BM4View[l] ;
+module J = BM4ToXi[l] ; module TS = XiTailSupport[l] ;
+one : W.N = suc zero ;
+
+-- The source, including the empty forest.
+flat : W.N -> V.Forest = split { zero -> endF ; suc n | h -> tree zero zero endF h } ;
+ordered : (n : W.N) -> F.Sorted (V.root zero zero endF) (flat n) = split {
+  zero -> tt ; suc n -> tt } ;
+valid : (n : W.N) -> F.shape zero (flat n) F.start = split {
+  zero -> tt ; suc n | ih -> ((((tt,tt),(tt,(tt,refl ltW))),ordered n),(tt,ih)) } ;
+module S = BM4Scan[l] ;
+safe : (n : W.N) -> S.scan (flat n) S.emptyQ = split {
+  zero -> tt ; suc n | ih -> (refl ltW,(tt,ih)) } ;
+source (n : W.N) : F.W zero = (flat n,(valid n,safe n)) ;
+native : (m n : W.N) -> Id W.O3 (J.sign (V.native (flat m) (flat n))) (W.cmpN m n) = split {
+  zero -> split { zero -> refl eq ; suc n -> refl lt } ;
+  suc m | ih -> split { zero -> refl gt ; suc n -> ih n } } ;
+
+module Repeat (Y : DP.LO) (y : Y.car) {
+  module E = EpsTerm[l].Eps[Y] ;
+  word : W.N -> E.T = split { zero -> zT ; suc n | h -> eT y h } ;
+  fits : (n : W.N) -> Id W.Bool (E.leH (inl y) (word n)) true = split {
+    zero -> refl true ; suc n -> PL.ap W.O3 W.Bool (\ o -> W.notB (EpsTerm[l].gtB o)) _ _ (Y.crefl y) } ;
+  nf : (n : W.N) -> Id W.Bool (E.nf (word n)) true = split {
+    zero -> refl true ; suc n | h -> W.andB-intro (E.nf (word n)) (E.leH (inl y) (word n)) h (fits n) } ;
+  plain : (n : W.N) -> Id W.Bool (I.Words.Letters[Y].plain (word n)) true = split {
+    zero -> refl true ; suc n | h -> h } ;
+  point (n : W.N) : (I.Words.power.G Y).car = ((word n,nf n),plain n) ;
+  sign : (m n : W.N) -> Id W.O3 (E.cmp (word m) (word n)) (W.cmpN m n) = split {
+    zero -> split { zero -> refl eq ; suc n -> refl lt } ;
+    suc m | ih -> split { zero -> refl gt ; suc n ->
+      W.ap2 W.O3 W.O3 W.O3 W.lexO3 _ eq _ (W.cmpN m n) (Y.crefl y) (ih n) } } ;
+} ;
+
+A : X.C.Obj = (I.P,R.Z) ; B : X.C.Obj = TA.tail A zero ;
+module L = T.Step[T.Start.state] ;
+module Lists = BM4Roots[l].Into[zero,R.Z] ;
+-- Empty body, over the empty presentation.
+module Leaf {
+  c : R.C.Fin = (XiRankChecks[l].E0.code,zero) ;
+  D : R.C.Obj = R.C.fin c ; Y : R.C.Obj = L.L.F.F B ;
+  i : R.C.Mor D Y = (XiRankChecks[l].E0.M[Y.1].mor,LabTree[l].emptyMap Y.2) ;
+  z : (I.P.G D).car = inl ((zT,refl true),refl true) ;
+  p : L.L.Val B = (I.P.arr D Y i).1 z ;
+  module Support = TS.Exact[T.Start.state.T,T.Start.state.e,B,p] ;
+  w : Support.Wit = (c,(i,(z,refl p))) ;
+  check : Support.Fin[w].Checks = \ g h -> W.ltN-zero-abs _ g h ;
+  good : L.L.Good B (inr p) = inc (L.L.Witness B p) (Support.Fin[w].all check) ;
+  body : Lists.M.src.car = (I.Body.obj.arr D Y i).1 ((zT,refl true),refl true) ;
+} ;
+
+-- Every root is the same empty-body node, so use the one-point order.
+V1 : DP.LO = LC.ord one ;
+module Rep = Repeat[V1,(zero,refl true)] ;
+target : DP.LO = I.U0.G R.Z ;
+roots : DP.Map (I.Words.power.G V1) target =
+  Lists.lists V1 (LW.pick Lists.M.src Leaf.body) (\ v -> Leaf.good) ;
+image (n : W.N) : target.car = roots.1 (Rep.point n) ;
+comparison (m n : W.N) : Id W.O3 (target.cmp (image m) (image n))
+    (J.sign (V.native (source m).1 (source n).1)) =
+  PL.trans W.O3 _ _ _ (roots.2 (Rep.point m) (Rep.point n))
+    (PL.trans W.O3 _ _ _ (Rep.sign m n) (PL.sym W.O3 _ _ (native m n))) ;

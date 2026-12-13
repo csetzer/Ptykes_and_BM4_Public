@@ -1,0 +1,15 @@
+-- Standalone checker entry for the ranked higher collapse.
+import XiCurryDev ; open XiCurryDev ;
+module Theory
+ (ua : [l] Axioms[l].Univalence)
+ (images : [l] [k] Replacement[l,k].Images)
+ (surjections : [l] [k] [j] (Replacement[l,k].Surjectivity (images @l @k)) @j) {
+ open XiCurryDev.Theory[ua,images,surjections] ;
+ import XiSum ; import NSumLO ; import XiNSum ;
+ import XiRankGuard ; import XiRankStages ; import XiRankRestriction ;
+ import XiRankDiagonal ; import XiRankApply ; import XiRankIteration ;
+ import XiRankHeight ; import XiRankLimit ; import XiRankSeeds ; import XiRanked ;
+ import XiRankChecks ; import XiRankClosed ; import XiOneCollapse ;
+ import XiPsiRaw ; import XiPsiGuard ; import XiPsiRules ; import XiPsiFixed ;
+ import XiPsiForest ; import XiPsiInterpret ; import XiPsiAdmission ; import XiPsiEmbedding ;
+} ;

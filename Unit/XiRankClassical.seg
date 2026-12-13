@@ -1,0 +1,108 @@
+-- Classical reduction of well-foundedness of the guarded order to descent
+-- through explicit full finite seeds.  Every descending tail escapes every
+-- fixed raw stage. XiDilatorTest.noDescent excludes this case.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module LW = LOWF[l] ; module SF = StabFun[l] ; module TC = TruncationCombinators[l] ;
+module CF = CatEmbFin[l] ; module NS = NSumLO[l] ; module R = XiRanked[l] ;
+module L = XiRankLimit[l] ; module I = XiRankIteration[l] ; module RC = XiRankClosed[l] ;
+module Classical = GirardClassical[l] ;
+module Stages (P : I.C.Obj) (p : RC.Ptyx P) {
+  module T = R.Terms[P] ;
+  wf : (n : W.N) -> LW.IsDil (T.X n) = split {
+    zero -> LW.idD-dil ;
+    suc n | ih -> \ Y w -> ThetaParam[l].wfSm Y (NS.NSum[\ _ -> (T.D n).G Y].lo) w
+      (NS.nsWF (\ _ -> (T.D n).G Y) (\ _ -> p (T.X n) ih Y w)) } ;
+} ;
+-- If a point is inaccessible, dependent choice follows inaccessible predecessors.
+-- Pick the seed at each step as part of the state of that same choice.
+module Fiber (P : I.C.Obj) (Y : DP.LO) {
+  A : L.C.Obj = (P,Y) ; U0 : DP.LO = L.G A ; X : DP.LO = (R.xi.G P).G Y ;
+  module AC = W.Acc[X.car,W.ltO X.car X.cmp] ;
+  Certificate : U l = (z : U0.car) * R.Seeds.Present A z ;
+  term (s : Certificate) : X.car = (s.1,inc (R.Seeds.Present A s.1) s.2) ;
+  sign (s t : Certificate) : U l = Id W.O3 (X.cmp (term s) (term t)) lt ;
+  Desc (s : W.N -> Certificate) : U l = (n : W.N) -> sign (s (suc n)) (s n) ;
+  InStage (n : W.N) (s : Certificate) : U l = SF.Im (L.Fiber[A].F n) U0 (L.Fiber[A].U0.iota n) s.1 ;
+  index (start : W.N) : W.N -> W.N = split { zero -> start ; suc k | r -> suc r } ;
+  Escapes (s : W.N -> Certificate) : U l = (n start : W.N) -> Ex ((i : W.N) * (InStage n (s (index start i)) -> W.Empty)) ;
+  Obstruction : U l = (s : W.N -> Certificate) * (Desc s * Escapes s) ;
+  exclude (w : LW.WF X) (b : Obstruction) : W.Empty = DilMono[l].noDesc X w (\ i -> term (b.1 i)) b.2.1 ;
+
+  module Bounded (p : RC.Ptyx P) (wY : LW.WF Y) (s : W.N -> Certificate) (d : Desc s) (n start : W.N)
+    (bound : (i : W.N) -> InStage n (s (index start i))) {
+    V : DP.LO = L.Fiber[A].F n ; f : DP.Map V U0 = L.Fiber[A].U0.iota n ;
+    atIndex (i : W.N) : V.car = (bound i).1 ;
+    down (i : W.N) : Id W.O3 (V.cmp (atIndex (suc i)) (atIndex i)) lt =
+      PL.trans _ _ _ _ (PL.sym _ _ _ (f.2 (atIndex (suc i)) (atIndex i)))
+        (PL.trans _ _ _ _ (W.ap2 U0.car U0.car W.O3 U0.cmp _ _ _ _ (bound (suc i)).2 (bound i).2) (d (index start i))) ;
+    absurd : W.Empty = DilMono[l].noDesc V (Stages[P,p].wf n Y wY) atIndex down ;
+  } ;
+
+  module WithChoice (lem : Classical.LEM) (dc : Classical.DC) (p : RC.Ptyx P) (wY : LW.WF Y) {
+    decide (B : U l) (pb : PL.isProp B) (nn : (B -> W.Empty) -> W.Empty) : B =
+      CF.or-elim B (B -> W.Empty) B (\ x -> x) (\ nb -> CF.efq B (nn nb)) (lem B pb) ;
+    escape (s : W.N -> Certificate) (d : Desc s) (n start : W.N) : Ex ((i : W.N) * (InStage n (s (index start i)) -> W.Empty)) =
+      decide (Ex Miss) (prop Miss) (\ no -> Bounded[p,wY,s,d,n,start,
+        \ i -> decide (InStage n (s (index start i))) (SF.im-prop (L.Fiber[A].F n) U0 (L.Fiber[A].U0.iota n) (s (index start i)).1)
+          (\ absent -> no (inc Miss (i,absent)))].absurd)
+      where { Miss : U l = (i : W.N) * (InStage n (s (index start i)) -> W.Empty) ; } ;
+    Bad (x : X.car) : U l = AC.AccP x -> W.Empty ;
+    -- The comparison for Xi only depends on the raw point of a certificate.
+    fromSeed (x : X.car) (z : R.Seeds.Present A x.1) : Id X.car (term (x.1,z)) x =
+      X.ceq (term (x.1,z)) x (U0.crefl x.1) ;
+    BadSeed : U l = (s : Certificate) * Bad (term s) ;
+    rel (a b : BadSeed) : U l = sign b.1 a.1 ;
+    liftBad (x : X.car) (bad : Bad x) (z : R.Seeds.Present A x.1) : BadSeed =
+      ((x.1,z),PL.subst X.car Bad x (term (x.1,z)) (PL.sym _ _ _ (fromSeed x z)) bad) ;
+    At (a : BadSeed) : U l = (b : BadSeed) * rel a b ;
+    child (a : BadSeed) (y : X.car) (h : AC.Lt y (term a.1)) (bad : Bad y) : Ex (At a) =
+      TC.map (R.Seeds.Present A y.1) (At a) (\ z -> (liftBad y bad z,W.isLt-sound (X.cmp y (term a.1)) h)) y.2 ;
+    total (a : BadSeed) : Ex (At a) = decide (Ex (At a)) (prop (At a)) (\ none ->
+      a.2 (AC.acc (term a.1) (\ y h -> decide (AC.AccP y) (ThetaWF[l].AccProp[X.car,W.ltO X.car X.cmp].accProp y)
+        (\ bad -> none (child a y h bad))))) ;
+    Chain (a : BadSeed) : U l = (t : W.N -> BadSeed) * (Id BadSeed (t zero) a * ((i : W.N) -> rel (t i) (t (suc i)))) ;
+    obstruct (a : BadSeed) : Ex Obstruction =
+      TC.map (Chain a) Obstruction (\ t -> (\ i -> (t.1 i).1,(t.2.2,escape (\ i -> (t.1 i).1) t.2.2))) (dc BadSeed rel a total) ;
+    fromBad (x : X.car) (b : Bad x) : Ex Obstruction = TC.bind (R.Seeds.Present A x.1) Obstruction
+      (\ z -> obstruct (liftBad x b z)) x.2 ;
+    wf (no : Obstruction -> W.Empty) : LW.WF X = \ x -> decide (AC.AccP x)
+      (ThetaWF[l].AccProp[X.car,W.ltO X.car X.cmp].accProp x) (\ b -> TC.rec Obstruction @l W.Empty CF.empty-prop no (fromBad x b)) ;
+  } ;
+} ;
+NoDescent : U l+ = (P : I.C.Obj) -> RC.Ptyx P -> (Y : DP.LO) -> LW.WF Y -> Fiber[P,Y].Obstruction -> W.Empty ;
+criterion (lem : Classical.LEM) (dc : Classical.DC) : (RC.XiPtyx -> NoDescent) * (NoDescent -> RC.XiPtyx) =
+  (\ h P p Y w -> Fiber[P,Y].exclude (h P p Y w),
+   \ no P p Y w -> Fiber[P,Y].WithChoice[lem,dc,p,w].wf (no P p Y w)) ;
+
+-- The omega-recursion benchmark from Freund--Rathjen, in typed form.
+-- A predicate may quantify over sets of naturals. The earlier rows form
+-- a family indexed by j < n. Excluded middle gives the next Boolean row.
+module OmegaRecursion (lem : Classical.LEM) {
+  SetN : U l = W.N -> W.Bool ;
+  module AC = W.Acc[W.N,W.ltO W.N W.cmpN] ;
+  History (n : W.N) : U l = (j : W.N) -> AC.Lt j n -> SetN ;
+  Dec (P : U l) : U l = W.Or P (P -> W.Empty) ;
+  bit (P : U l) : Dec P -> W.Bool = split { inl x -> true ; inr nx -> false } ;
+  yes (P : U l) : (d : Dec P) -> Id W.Bool (bit P d) true -> P = split {
+    inl p -> \ _ -> p ; inr np -> \ h -> W.absurdB P h } ;
+  intro (P : U l) : (d : Dec P) -> P -> Id W.Bool (bit P d) true = split {
+    inl p -> \ _ -> refl true ; inr np -> \ p -> CF.efq (Id W.Bool false true) (np p) } ;
+  module Iterate (phi : (n : W.N) -> History n -> W.N -> U l)
+    (propPhi : (n : W.N) (earlier : History n) (x : W.N) -> PL.isProp (phi n earlier x)) {
+    step (n : W.N) (earlier : History n) (x : W.N) : W.Bool =
+      bit (phi n earlier x) (lem (phi n earlier x) (propPhi n earlier x)) ;
+    build (n : W.N) (a : AC.AccP n) : SetN = AC.ind (\ _ -> SetN) step n a ;
+    row (n : W.N) : SetN = build n (W.wfN n) ;
+    before (n : W.N) : History n = \ j _ -> row j ;
+    equation (n : W.N) : Id SetN (row n) (step n (before n)) =
+      PL.ap (AC.AccP n) SetN (build n) (W.wfN n) (AC.acc n (\ j _ -> W.wfN j))
+        (ThetaWF[l].AccProp[W.N,W.ltO W.N W.cmpN].accProp n (W.wfN n) (AC.acc n (\ j _ -> W.wfN j))) ;
+    satisfies (n x : W.N) : (Id W.Bool (row n x) true -> phi n (before n) x) * (phi n (before n) x -> Id W.Bool (row n x) true) =
+      (\ h -> yes P d (PL.trans _ _ _ _ (PL.sym _ _ _ eq) h),
+       \ v -> PL.trans _ _ _ _ eq (intro P d v))
+      where { P : U l = phi n (before n) x ; d : Dec P = lem P (propPhi n (before n) x) ;
+        eq : Id W.Bool (row n x) (bit P d) = PL.ap SetN W.Bool (\ s -> s x) _ _ (equation n) ; } ;
+  } ;
+} ;

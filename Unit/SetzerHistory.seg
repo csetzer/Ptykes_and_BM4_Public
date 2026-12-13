@@ -1,0 +1,151 @@
+-- Deterministic selection in a linear order. Histories are well-ordered
+-- subsets. Whether an entry is permitted depends only on its strict past.
+-- The union of all histories is itself a history and admits no further step.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module SI = SetzerIndexSystem[l] ; module SC = SetzerClassical[l] ; module Co = SetzerCone[l] ;
+module CF = CatEmbFin[l] ; module TC = TruncationCombinators[l] ;
+module Order (A : DP.LO) {
+  T : U l = A.car ; Set : U l = T -> W.Bool ;
+  Has (p : Set) (x : T) : U l = Id W.Bool (p x) true ;
+  hp (p : Set) (x : T) : PL.isProp (Has p x) = W.HB.uip (p x) true ;
+  Lt (x y : T) : U l = SI.strict A x y ;
+  irr (x : T) (h : Lt x x) : W.Empty = DSumLO[l].eqLtC W.Empty
+    (PL.trans W.O3 eq _ lt (PL.sym _ _ _ (A.crefl x)) h) ;
+  Bnd (p : Set) (x : T) : U l = (z : T) -> Has p z -> Lt z x ;
+  Cut (p : Set) (x z : T) : W.Bool = W.andB (p z) (W.isLt (A.cmp z x)) ;
+  cutL (p : Set) (x z : T) : Has (Cut p x) z -> Has p z = W.andB-l (p z) (W.isLt (A.cmp z x)) ;
+  cutR (p : Set) (x : T) : Bnd (Cut p x) x = \ z h -> W.isLt-sound _ (W.andB-r (p z) (W.isLt (A.cmp z x)) h) ;
+  cutIn (p : Set) (x z : T) (hz : Has p z) (h : Lt z x) : Has (Cut p x) z =
+    W.andB-intro (p z) (W.isLt (A.cmp z x)) hz (PL.ap W.O3 W.Bool W.isLt _ lt h) ;
+  Agree (p q : Set) (x : T) : U l = (z : T) -> Lt z x -> (Has p z -> Has q z) * (Has q z -> Has p z) ;
+  same (p : Set) (x : T) : Agree p p x = \ z h -> (\ v -> v,\ v -> v) ;
+  comp (p q v : Set) (x : T) (f : Agree p q x) (g : Agree q v x) : Agree p v x =
+    \ z h -> (\ a -> (g z h).1 ((f z h).1 a),\ a -> (f z h).2 ((g z h).2 a)) ;
+  cutAgree (p : Set) (x : T) : Agree p (Cut p x) x = \ z h -> (\ u -> cutIn p x z u h,cutL p x z) ;
+  module Sub (p : Set) {
+    Car : U l = (x : T) * Has p x ;
+    module Ac = W.Acc[Car,\ u v -> W.isLt (A.cmp u.1 v.1)] ;
+  } ;
+  module Calculus (lem : SC.LEM) {
+    Dec (V : U l) : U l = W.Or V (V -> W.Empty) ;
+    bit (V : U l) : Dec V -> W.Bool = split { inl v -> true ; inr nv -> false } ;
+    yes (V : U l) : (e : Dec V) -> Id W.Bool (bit V e) true -> V = split {
+      inl v -> \ _ -> v ; inr nv -> \ h -> W.absurdB V h } ;
+    intro (V : U l) : (e : Dec V) -> V -> Id W.Bool (bit V e) true = split {
+      inl v -> \ _ -> refl true ; inr nv -> \ v -> CF.efq (Id W.Bool false true) (nv v) } ;
+    module ExistsSet (F : T -> U l) {
+      dec (t : T) : Dec (Ex (F t)) = lem (Ex (F t)) (prop (F t)) ;
+      set (t : T) : W.Bool = bit (Ex (F t)) (dec t) ;
+      add (t : T) (v : F t) : Has set t = intro (Ex (F t)) (dec t) (inc (F t) v) ;
+      elim (t : T) (V : U l) (vp : PL.isProp V) (f : F t -> V) (h : Has set t) : V =
+        TC.rec (F t) @l V vp f (yes (Ex (F t)) (dec t) h) ;
+    } ;
+    -- A history can be read in any set which has the same strict past.
+    module Sequences (Rule : Set -> T -> U l)
+      (exclusive : (p : Set) (x y : T) -> Bnd p x -> Lt x y -> Rule p x -> Rule p y -> W.Empty) {
+      record History {
+        set : Set ; wf : Sub[set].Ac.WF ;
+        entry : (x : T) -> Has set x -> (p : Set) -> Agree set p x -> Rule p x ;
+      } ;
+      -- If x < y and the second history omits x, induction makes the past
+      -- of x in the first history equal to the past of y in the second.
+      -- Exclusivity then rules out these two different next entries.
+      module Gap (h k : History) (x : Sub[h.set].Car) (y : Sub[k.set].Car) (xy : Lt x.1 y.1)
+        (left : (z : T) -> Has h.set z -> Lt z x.1 -> Has k.set z)
+        (right : (z : T) -> Has k.set z -> Lt z y.1 ->
+          (Lt x.1 z -> Has k.set x.1) * (Lt z x.1 -> Has h.set z)) (missing : Has k.set x.1 -> W.Empty) {
+        p : Set = Cut h.set x.1 ;
+        beforeX (z : T) (hz : Has k.set z) (zy : Lt z y.1) : Lt z x.1 =
+          Co.Around[A,x.1,\ t -> Has k.set t -> Lt t y.1 -> Lt t x.1,
+            \ t tx ht ty -> tx,\ hx hx' -> CF.efq (Lt x.1 x.1) (missing hx),
+            \ t xt ht ty -> CF.efq (Lt t x.1) (missing ((right t ht ty).1 xt))].run z hz zy ;
+        samePast : Agree k.set p y.1 = \ z zy -> (\ hz ->
+          cutIn h.set x.1 z ((right z hz zy).2 (beforeX z hz zy)) (beforeX z hz zy),
+          \ hz -> left z (cutL h.set x.1 z hz) (cutR h.set x.1 z hz)) ;
+        absurd : W.Empty = exclusive p x.1 y.1 (cutR h.set x.1) xy
+          (h.entry x.1 x.2 p (cutAgree h.set x.1)) (k.entry y.1 y.2 p samePast) ;
+      } ;
+      module Pair (h k : History) {
+        H : U l = Sub[h.set].Car ; K : U l = Sub[k.set].Car ;
+        Q (x : H) (y : K) : U l = (Lt x.1 y.1 -> Has k.set x.1) * (Lt y.1 x.1 -> Has h.set y.1) ;
+        module At (x : H) (y : K) (lft : (z : H) -> Lt z.1 x.1 -> Q z y)
+          (rgt : (z : K) -> Lt z.1 y.1 -> Q x z) {
+          lr (xy : Lt x.1 y.1) : Has k.set x.1 =
+            CF.or-elim (Has k.set x.1) (Has k.set x.1 -> W.Empty) (Has k.set x.1) (\ a -> a)
+              (\ no -> CF.efq (Has k.set x.1) Gap[h,k,x,y,xy,
+                \ z hz zx -> (lft (z,hz) zx).1 (A.ctrans z x.1 y.1 zx xy),
+                \ z hz zy -> rgt (z,hz) zy,no].absurd) (W.decB (k.set x.1) true) ;
+          rl (yx : Lt y.1 x.1) : Has h.set y.1 =
+            CF.or-elim (Has h.set y.1) (Has h.set y.1 -> W.Empty) (Has h.set y.1) (\ a -> a)
+              (\ no -> CF.efq (Has h.set y.1) Gap[k,h,y,x,yx,
+                \ z hz zy -> (rgt (z,hz) zy).2 (A.ctrans z y.1 x.1 zy yx),
+                \ z hz zx -> ((lft (z,hz) zx).2,(lft (z,hz) zx).1),no].absurd) (W.decB (h.set y.1) true) ;
+        } ;
+        -- Induct on the two histories. Each history contains every entry of
+        -- the other which lies below one of its own entries.
+        agree (x : H) : (y : K) -> Q x y =
+          Sub[h.set].Ac.ind (\ u -> (v : K) -> Q u v) (\ u earlier v ->
+            Sub[k.set].Ac.ind (Q u) (\ t past ->
+              (At[u,t,\ z hz -> earlier z (PL.ap W.O3 W.Bool W.isLt _ lt hz) t,
+                \ z hz -> past z (PL.ap W.O3 W.Bool W.isLt _ lt hz)].lr,
+               At[u,t,\ z hz -> earlier z (PL.ap W.O3 W.Bool W.isLt _ lt hz) t,
+                \ z hz -> past z (PL.ap W.O3 W.Bool W.isLt _ lt hz)].rl)) v (k.wf v)) x (h.wf x) ;
+      } ;
+      Witness (x : T) : U l = (h : History) * Has h.set x ;
+      module Union = ExistsSet[Witness] ;
+      Uset : Set = Union.set ;
+      old (h : History) (x : T) (hx : Has h.set x) : Has Uset x = Union.add x (h,hx) ;
+      initial (h : History) (x : T) (hx : Has h.set x) : Agree h.set Uset x =
+        \ z zx -> (old h z,Union.elim z (Has h.set z) (hp h.set z)
+          (\ w -> (Pair[w.1,h].agree (z,w.2) (x,hx)).1 zx)) ;
+      -- Accessibility transfers from an initial segment to the union, at every old point.
+      lift (h : History) (u : Sub[h.set].Car) : (hu : Has Uset u.1) -> Sub[Uset].Ac.AccP (u.1,hu) =
+        Sub[h.set].Ac.ind (\ v -> (hv : Has Uset v.1) -> Sub[Uset].Ac.AccP (v.1,hv))
+          (\ v ih hv -> Sub[Uset].Ac.acc (v.1,hv) (\ z hz ->
+            ih (z.1,((initial h v.1 v.2) z.1 (W.isLt-sound _ hz)).2 z.2) hz z.2)) u (h.wf u) ;
+      uwf : Sub[Uset].Ac.WF = \ u -> Union.elim u.1 (Sub[Uset].Ac.AccP u)
+        (ThetaWF[l].AccProp[Sub[Uset].Car,\ z v -> W.isLt (A.cmp z.1 v.1)].accProp u)
+        (\ w -> lift w.1 (u.1,w.2) u.2) u.2 ;
+      -- Rule need not itself be a proposition. For existence elimination below
+      -- the caller gives its proof of propositionhood.
+      module Max (rp : (p : Set) (x : T) -> PL.isProp (Rule p x)) {
+        report (x : T) (hx : Has Uset x) (p : Set) (eq : Agree Uset p x) : Rule p x =
+          Union.elim x (Rule p x) (rp p x) (\ w -> w.1.entry x w.2 p
+            (comp w.1.set Uset p x (initial w.1 x w.2) eq)) hx ;
+        whole : History = new History[set := Uset,wf := uwf,entry := report] ;
+        module Append (x : T) (bound : Bnd Uset x) (atX : (q : Set) -> Agree Uset q x -> Rule q x) {
+          New (z : T) : U l = W.Or (Has Uset z) (Id T x z) ;
+          module V = ExistsSet[New] ;
+          push (z : T) (h : Has Uset z) : Has V.set z = V.add z (inl h) ;
+          fresh : Has V.set x = V.add x (inr (refl x)) ;
+          past (z : T) (h : Lt z x) : Has V.set z -> Has Uset z =
+            V.elim z (Has Uset z) (hp Uset z) (CF.or-elim (Has Uset z) (Id T x z) (Has Uset z) (\ v -> v)
+              (\ e -> CF.efq (Has Uset z) (irr x (PL.subst T (\ v -> Lt v x) z x (PL.sym _ _ _ e) h)))) ;
+          oldPast (z : T) (hz : Has Uset z) : Agree Uset V.set z = \ t tz ->
+            (push t,past t (A.ctrans t z x tz (bound z hz))) ;
+          base (u : Sub[Uset].Car) : (v : Has V.set u.1) -> Sub[V.set].Ac.AccP (u.1,v) =
+            Sub[Uset].Ac.ind (\ z -> (v : Has V.set z.1) -> Sub[V.set].Ac.AccP (z.1,v))
+              (\ z ih v -> Sub[V.set].Ac.acc (z.1,v) (\ t ht -> ih
+                (t.1,past t.1 (A.ctrans t.1 z.1 x (W.isLt-sound _ ht) (bound z.1 z.2)) t.2) ht t.2)) u (uwf u) ;
+          top (hx : Has V.set x) : Sub[V.set].Ac.AccP (x,hx) =
+            Sub[V.set].Ac.acc (x,hx) (\ t ht -> base (t.1,past t.1 (W.isLt-sound _ ht) t.2) t.2) ;
+          AllAcc (z : T) : U l = (v : Has V.set z) -> Sub[V.set].Ac.AccP (z,v) ;
+          vwf : Sub[V.set].Ac.WF = \ u -> V.elim u.1 (Sub[V.set].Ac.AccP u)
+            (ThetaWF[l].AccProp[Sub[V.set].Car,\ a b -> W.isLt (A.cmp a.1 b.1)].accProp u)
+            (CF.or-elim (Has Uset u.1) (Id T x u.1) (Sub[V.set].Ac.AccP u) (\ h -> base (u.1,h) u.2)
+              (\ e -> PL.subst T AllAcc x u.1 e top u.2)) u.2 ;
+          At (z : T) : U l = (q : Set) -> Agree V.set q z -> Rule q z ;
+          atNew : At x = \ q e -> atX q (comp Uset V.set q x (\ t h -> (push t,past t h)) e) ;
+          entry (z : T) (hz : Has V.set z) (q : Set) (eq : Agree V.set q z) : Rule q z =
+            V.elim z (Rule q z) (rp q z) (CF.or-elim (Has Uset z) (Id T x z) (Rule q z)
+              (\ h -> report z h q (comp Uset V.set q z (oldPast z h) eq))
+              (\ e -> PL.subst T At x z e atNew q eq)) hz ;
+          extended : History = new History[set := V.set,wf := vwf,entry := entry] ;
+          included : Has Uset x = old extended x fresh ;
+        } ;
+      } ;
+    } ;
+  } ;
+} ;

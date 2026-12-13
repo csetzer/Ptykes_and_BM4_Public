@@ -1,0 +1,242 @@
+-- Online parser for the local-rank search. The pending tasks depend
+-- only on the numerical schedule and bits. A negative length expands
+-- to exactly that many body letters, including zero as an immediate end.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module KT = KBTree[l] ; module LT = LabTree[l] ; module GR = Girard[l] ;
+module S = XiTailSearch[l] ; module C = XiTailCode[l] ; module R = XiTailRanks[l] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ;
+D : CatEmb[l].CE = S.D ;
+
+Bits : U l = W.N -> W.Bool ;
+data Task : U l = lengthT (i k : W.N) | bodyT (i k n : W.N) | rankT (i j : W.N) ;
+Tasks : U l = W.List Task ;
+-- Enumerate in increasing order and prepend the chosen tasks to rest.
+range (emit : W.N -> Tasks -> Tasks) : W.N -> Tasks -> Tasks = split {
+  zero -> \ rest -> rest ;
+  suc n | r -> \ rest -> r (emit n rest) } ;
+put (A : U l) (xs : W.N -> A) (i : W.N) (x : A) (j : W.N) : A = W.ifW A (W.eqN i j) x (xs j) ;
+here (A : U l) (xs : W.N -> A) (i : W.N) (x : A) : Id A (put A xs i x i) x =
+  PL.ap W.Bool A (\ b -> W.ifW A b x (xs i)) _ _ (W.eqN-refl i) ;
+away (A : U l) (xs : W.N -> A) (i : W.N) (x : A) (j : W.N) (e : Id W.Bool (W.eqN i j) false) :
+  Id A (put A xs i x j) (xs j) = PL.ap W.Bool A (\ b -> W.ifW A b x (xs j)) _ _ e ;
+mapIf (A B : U l) (f : A -> B) (x y : A) : (b : W.Bool) ->
+  Id B (W.ifW B b (f x) (f y)) (f (W.ifW A b x y)) = split {
+  false -> refl (f y) ; true -> refl (f x) } ;
+mapPut (A B : U l) (f : A -> B) (xs : W.N -> A) (i : W.N) (x : A) :
+  Id (W.N -> B) (put B (\ j -> f (xs j)) i (f x)) (\ j -> f (put A xs i x j)) =
+  FE.funext W.N (\ _ -> B) _ _ (\ j -> mapIf A B f x (xs j) (W.eqN i j)) ;
+test : (b : W.Bool) -> (Id W.Bool b true -> W.Bool) -> W.Bool = split {
+  false -> \ f -> false ; true -> \ f -> f (refl true) } ;
+testEq : (b : W.Bool) (f g : Id W.Bool b true -> W.Bool) ->
+  ((h : Id W.Bool b true) -> Id W.Bool (f h) (g h)) -> Id W.Bool (test b f) (test b g) = split {
+  false -> \ f g e -> refl false ; true -> \ f g e -> e (refl true) } ;
+
+Letter (A : D.Obj) : U l = (S.Alphabet A).car ;
+Val (A : D.Obj) : U l = (A.1.G C.O).car ;
+Opt (A : D.Obj) : U l = W.Or W.Unit (Val A) ;
+Row (A : D.Obj) : U l = W.N -> Opt A ;
+Table (A : D.Obj) : U l = W.N -> Row A ;
+Neg (A : D.Obj) : U l = W.N -> LT.LL A.2 ;
+record State (A : D.Obj) {
+  next : W.N ;
+  todo : Tasks ;
+  bits : Bits ;
+  neg : Neg A ;
+  pos : Table A ;
+  buf : LT.LL A.2 ;
+} ;
+st (A : D.Obj) (k : W.N) (ts : Tasks) (b : Bits) (d : Neg A) (p : Table A) (w : LT.LL A.2) : State[A] =
+  new State[A,next := k,todo := ts,bits := b,neg := d,pos := p,buf := w] ;
+start (A : D.Obj) : State[A] = st A zero nilL (\ _ -> false) (\ _ -> nilL) (\ i j -> inl tt) nilL ;
+Out (A : D.Obj) : U l = W.Bool * State[A] ;
+bad (A : D.Obj) : Out A = (false,start A) ;
+write (A : D.Obj) (p : Table A) (i j : W.N) (y : Val A) : Table A =
+  put (Row A) p i (put (Opt A) (p i) j (inr y)) ;
+rev (Y : DP.LO) : LT.LL Y -> LT.LL Y = KT.revL (LT.Lab Y).car ;
+less (Y : DP.LO) (x y : LT.LL Y) : W.Bool = W.isLt (KT.kbG (LT.Lab Y).car (LT.Lab Y).cmp x y) ;
+
+module Family (T : W.N -> W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+  (enum : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true)) {
+  module Sch = C.Schedule[dec,enum] ;
+  module Col (i : W.N) {
+    module G = GR.Girard[T i,dec] ;
+    module H = C.Tree[G.ok,G.inv,G.pcl] ;
+  } ;
+  F (i : W.N) : S.K.Obj = Col[i].G.D ;
+  due (k i j : W.N) : W.Bool = W.andB (Sch.canon j)
+    (W.andB (Col[i].H.validH (Sch.at j)) (W.eqN (Sch.due i (Sch.at j)) k)) ;
+  emit (k i j : W.N) (ts : Tasks) : Tasks = W.ifW Tasks (due k i j) (consL (rankT i j) ts) ts ;
+  ranks (k : W.N) (b : Bits) (i : W.N) (ts : Tasks) : Tasks =
+    W.ifW Tasks (b i) (range (emit k i) (suc k) ts) ts ;
+  negative (k : W.N) (b : Bits) (i : W.N) (ts : Tasks) : Tasks =
+    W.ifW Tasks (b i) ts (consL (lengthT i k) ts) ;
+  plan (k : W.N) (b : Bits) : Tasks =
+    range (negative k b) (suc k) (range (ranks k b) (suc k) nilL) ;
+  module Read (A : D.Obj) {
+    Y : DP.LO = A.2 ;
+    edge (n m : W.N) (k : DP.Map (C.Fin n) (C.Fin m)) (y : Val A) : Opt A -> W.Bool = split {
+      inl z -> false ; inr x -> R.check A.1 n m k x y } ;
+    parent (p : Table A) (i : W.N) (y : Val A) (r : C.REntry) : W.List C.RStep -> W.Bool = split {
+      nilL -> true ;
+      consL s ss -> test (Col[i].H.validSteps r (consL s ss)) (\ h ->
+        edge s.1 s.2.2.1 Col[i].H.Newest[r,s,ss,h].k y (p i (Sch.code (r,ss)))) } ;
+    valid (p : Table A) (i j : W.N) (y : Val A) : W.Bool =
+      parent p i y (Sch.at j).1 (Sch.at j).2 ;
+    -- Girard words are stored in forward KB order once complete.
+    check (i k : W.N) (x old : LT.LL Y) : W.Bool =
+      W.andB (Col[i].G.LTG.LG.P Y x) (W.ifW W.Bool (W.eqN i k) true (less Y x old)) ;
+
+
+    bit (a : State[A]) (b : W.Bool) : Out A =
+      (true,st A (suc a.next) (plan a.next bs) bs a.neg a.pos nilL)
+      where { bs : Bits = put W.Bool a.bits a.next b ; } ;
+    answer (a : State[A]) : W.N -> Out A = split {
+      zero -> bit a false ;
+      suc n -> W.ifW (Out A) (W.eqN n zero) (bit a true) (bad A) } ;
+    finish (a : State[A]) (i k : W.N) (ts : Tasks) (x : LT.LL Y) : Out A =
+      (check i k x (a.neg i),st A a.next ts a.bits (put (LT.LL Y) a.neg i x) a.pos nilL) ;
+    more (a : State[A]) (i k : W.N) (ts : Tasks) (w : LT.LL Y) : W.N -> Out A = split {
+      zero -> finish a i k ts (rev Y w) ;
+      suc n -> (true,st A a.next (consL (bodyT i k n) ts) a.bits a.neg a.pos w) } ;
+    rank (a : State[A]) (i j : W.N) (ts : Tasks) (y : Val A) : Out A =
+      (valid a.pos i j y,st A a.next ts a.bits a.neg (write A a.pos i j y) nilL) ;
+    plain (a : State[A]) (t : W.N) (ts : Tasks) : Task -> Out A = split {
+      lengthT i k -> more a i k ts nilL t ;
+      bodyT i k n -> more a i k ts (consL (t,inl tt) a.buf) n ;
+      rankT i j -> bad A } ;
+    coord (a : State[A]) (t : W.N) (x : Y.car) (ts : Tasks) : Task -> Out A = split {
+      lengthT i k -> bad A ;
+      bodyT i k n -> more a i k ts (consL (t,inr x) a.buf) n ;
+      rankT i j -> bad A } ;
+    internal (a : State[A]) (t : W.N) (y : Val A) (ts : Tasks) : Task -> Out A = split {
+      lengthT i k -> bad A ; bodyT i k n -> bad A ;
+      rankT i j -> W.ifW (Out A) (W.eqN t zero) (rank a i j ts y) (bad A) } ;
+    first (a : State[A]) (t : W.N) : (LT.Opt (S.S.G A)).car -> Out A = split {
+      inl z -> answer a t ; inr x -> bad A } ;
+    onData (a0 : State[A]) (t0 : W.N) (q0 : Task) (ts0 : Tasks) : (S.S.G A).car -> Out A =
+        split { inl x -> coord a0 t0 x ts0 q0 ; inr y -> internal a0 t0 y ts0 q0 } ;
+    field (a : State[A]) (t : W.N) (q : Task) (ts : Tasks) : (LT.Opt (S.S.G A)).car -> Out A = split {
+      inl z -> plain a t ts q ;
+      inr x -> onData a t q ts x } ;
+    dispatch (a : State[A]) (z : Letter A) : Tasks -> Out A = split {
+      nilL -> first a z.1 z.2 ;
+      consL q ts -> field a z.1 q ts z.2 } ;
+    read (a : State[A]) (z : Letter A) : Out A = dispatch a z a.todo ;
+    run : S.Word A -> State[A] = split {
+      nilL -> start A ; consL z w | r -> (read r z).2 } ;
+    step (w : S.Word A) (z : Letter A) : W.Bool = (read (run w) z).1 ;
+    ok : S.Word A -> W.Bool = split {
+      nilL -> true ; consL z w | r -> W.andB r (step w z) } ;
+    closed : (w v : S.Word A) -> Id W.Bool (ok (KT.appL (Letter A) w v)) true -> Id W.Bool (ok v) true = split {
+      nilL -> \ v h -> h ;
+      consL z w | r -> \ v h -> r v (W.andB-l (ok (KT.appL (Letter A) w v)) (step (KT.appL (Letter A) w v) z) h) } ;
+  } ;
+
+
+  module Move (A B : D.Obj) (f : D.Mor A B) {
+    module I = Read[A] ; module J = Read[B] ;
+    lab : Letter A -> Letter B = LT.lm (S.S.G A) (S.S.G B) (S.S.arr A B f) ;
+    word : LT.LL A.2 -> LT.LL B.2 = LT.mapL A.2 B.2 f.2 ;
+    val : Val A -> Val B = (S.V.arr A.1 B.1 f.1).1 ;
+    opt : Opt A -> Opt B = split { inl z -> inl z ; inr x -> inr (val x) } ;
+    row (r : Row A) (j : W.N) : Opt B = opt (r j) ;
+    table (p : Table A) (i : W.N) : Row B = row (p i) ;
+    neg (d : Neg A) (i : W.N) : LT.LL B.2 = word (d i) ;
+    push (a : State[A]) : State[B] = st B a.next a.todo a.bits (neg a.neg) (table a.pos) (word a.buf) ;
+    out (x : Out A) : Out B = (x.1,push x.2) ;
+    writeEq (p : Table A) (i j : W.N) (y : Val A) :
+      Id (Table B) (write B (table p) i j (val y)) (table (write A p i j y)) =
+      PL.trans _ _ _ _ (PL.ap (Row B) (Table B) (put (Row B) (table p) i) _ _
+        (mapPut (Opt A) (Opt B) opt (p i) j (inr y)))
+        (mapPut (Row A) (Row B) row p i (put (Opt A) (p i) j (inr y))) ;
+    edge (n m : W.N) (k : DP.Map (C.Fin n) (C.Fin m)) (y : Val A) :
+      (x : Opt A) -> Id W.Bool (J.edge n m k (val y) (opt x)) (I.edge n m k y x) = split {
+      inl z -> refl false ; inr x -> R.Invariance[A.1,B.1,f.1].eqn n m k x y } ;
+    parent (p : Table A) (i : W.N) (y : Val A) (r : C.REntry) :
+      (ss : W.List C.RStep) -> Id W.Bool (J.parent (table p) i (val y) r ss) (I.parent p i y r ss) = split {
+      nilL -> refl true ;
+      consL s ss -> testEq (Col[i].H.validSteps r (consL s ss))
+        (\ h -> J.edge s.1 s.2.2.1 Col[i].H.Newest[r,s,ss,h].k (val y) (table p i (Sch.code (r,ss))))
+        (\ h -> I.edge s.1 s.2.2.1 Col[i].H.Newest[r,s,ss,h].k y (p i (Sch.code (r,ss))))
+        (\ h -> edge s.1 s.2.2.1 Col[i].H.Newest[r,s,ss,h].k y (p i (Sch.code (r,ss)))) } ;
+    rank (a : State[A]) (i j : W.N) (ts : Tasks) (y : Val A) :
+      Id (Out B) (J.rank (push a) i j ts (val y)) (out (I.rank a i j ts y)) =
+      W.ap2 W.Bool (Table B) (Out B) (\ b p -> (b,st B a.next ts a.bits (neg a.neg) p nilL)) _ _ _ _
+        (parent a.pos i y (Sch.at j).1 (Sch.at j).2) (writeEq a.pos i j y) ;
+    lessEq (x y : LT.LL A.2) : Id W.Bool (less B.2 (word x) (word y)) (less A.2 x y) =
+      PL.ap W.O3 W.Bool W.isLt _ _ (KT.kbG-map (LT.Lab A.2).car (LT.Lab B.2).car
+        (LT.Lab A.2).cmp (LT.Lab B.2).cmp (LT.lm A.2 B.2 f.2) (LT.lmMap A.2 B.2 f.2).2 x y) ;
+    check (i k : W.N) (x y : LT.LL A.2) :
+      Id W.Bool (J.check i k (word x) (word y)) (I.check i k x y) =
+      W.ap2 W.Bool W.Bool W.Bool (\ b d -> W.andB b (W.ifW W.Bool (W.eqN i k) true d)) _ _ _ _
+        (Col[i].G.LTG.LG.okMap A.2 B.2 f.2 x) (lessEq x y) ;
+    finish (a : State[A]) (i k : W.N) (ts : Tasks) (x : LT.LL A.2) :
+      Id (Out B) (J.finish (push a) i k ts (word x)) (out (I.finish a i k ts x)) =
+      W.ap2 W.Bool (Neg B) (Out B) (\ b d -> (b,st B a.next ts a.bits d (table a.pos) nilL)) _ _ _ _
+        (check i k x (a.neg i)) (mapPut (LT.LL A.2) (LT.LL B.2) word a.neg i x) ;
+    more (a : State[A]) (i k : W.N) (ts : Tasks) (w : LT.LL A.2) : (n : W.N) ->
+      Id (Out B) (J.more (push a) i k ts (word w) n) (out (I.more a i k ts w n)) = split {
+      zero -> PL.trans _ _ _ _ (PL.ap _ _ (J.finish (push a) i k ts) _ _
+        (KT.rev-map (LT.Lab A.2).car (LT.Lab B.2).car (LT.lm A.2 B.2 f.2) w)) (finish a i k ts (rev A.2 w)) ;
+      suc n -> refl (out (I.more a i k ts w (suc n))) } ;
+
+
+    plain (a : State[A]) (t : W.N) (ts : Tasks) : (q : Task) ->
+      Id (Out B) (J.plain (push a) t ts q) (out (I.plain a t ts q)) = split {
+      lengthT i k -> more a i k ts nilL t ;
+      bodyT i k n -> more a i k ts (consL (t,inl tt) a.buf) n ;
+      rankT i j -> refl (bad B) } ;
+    coord (a : State[A]) (t : W.N) (x : A.2.car) (ts : Tasks) : (q : Task) ->
+      Id (Out B) (J.coord (push a) t (f.2.1 x) ts q) (out (I.coord a t x ts q)) = split {
+      lengthT i k -> refl (bad B) ;
+      bodyT i k n -> more a i k ts (consL (t,inr x) a.buf) n ;
+      rankT i j -> refl (bad B) } ;
+    internal (a : State[A]) (t : W.N) (y : Val A) (ts : Tasks) : (q : Task) ->
+      Id (Out B) (J.internal (push a) t (val y) ts q) (out (I.internal a t y ts q)) = split {
+      lengthT i k -> refl (bad B) ; bodyT i k n -> refl (bad B) ;
+      rankT i j -> PL.trans _ _ _ _
+        (PL.ap (Out B) (Out B) (\ z -> W.ifW (Out B) (W.eqN t zero) z (bad B)) _ _ (rank a i j ts y))
+        (mapIf (Out A) (Out B) out (I.rank a i j ts y) (bad A) (W.eqN t zero)) } ;
+    answer (a : State[A]) : (t : W.N) ->
+      Id (Out B) (J.answer (push a) t) (out (I.answer a t)) = split {
+      zero -> refl (out (I.bit a false)) ;
+      suc n -> mapIf (Out A) (Out B) out (I.bit a true) (bad A) (W.eqN n zero) } ;
+    cell : (S.S.G A).car -> (S.S.G B).car = (S.S.arr A B f).1 ;
+    payload : (LT.Opt (S.S.G A)).car -> (LT.Opt (S.S.G B)).car = LT.omap (S.S.G A) (S.S.G B) (S.S.arr A B f) ;
+    first (a : State[A]) (t : W.N) : (x : (LT.Opt (S.S.G A)).car) ->
+      Id (Out B) (J.first (push a) t (payload x)) (out (I.first a t x)) = split {
+      inl z -> answer a t ; inr x -> refl (bad B) } ;
+    dataEq (a : State[A]) (t : W.N) (q : Task) (ts : Tasks) : (x : (S.S.G A).car) ->
+      Id (Out B) (J.onData (push a) t q ts (cell x)) (out (I.onData a t q ts x)) = split {
+      inl x -> coord a t x ts q ; inr y -> internal a t y ts q } ;
+    field (a : State[A]) (t : W.N) (q : Task) (ts : Tasks) : (x : (LT.Opt (S.S.G A)).car) ->
+      Id (Out B) (J.field (push a) t q ts (payload x)) (out (I.field a t q ts x)) = split {
+      inl z -> plain a t ts q ; inr x -> dataEq a t q ts x } ;
+    dispatch (a : State[A]) (z : Letter A) : (ts : Tasks) ->
+      Id (Out B) (J.dispatch (push a) (lab z) ts) (out (I.dispatch a z ts)) = split {
+      nilL -> first a z.1 z.2 ; consL q ts -> field a z.1 q ts z.2 } ;
+    read (a : State[A]) (z : Letter A) :
+      Id (Out B) (J.read (push a) (lab z)) (out (I.read a z)) = dispatch a z a.todo ;
+    next (z : Letter A) (w : S.Word A) (e : Id (State[B]) (J.run (S.move A B f w)) (push (I.run w))) :
+      Id (Out B) (J.read (J.run (S.move A B f w)) (lab z)) (out (I.read (I.run w) z)) =
+      PL.trans _ _ _ _ (PL.ap (State[B]) (Out B) (\ a -> J.read a (lab z)) _ _ e) (read (I.run w) z) ;
+    run : (w : S.Word A) -> Id (State[B]) (J.run (S.move A B f w)) (push (I.run w)) = split {
+      nilL -> refl (start B) ;
+      consL z w | r -> PL.ap (Out B) (State[B]) (\ a -> a.2) _ _ (next z w r) } ;
+    step (w : S.Word A) (z : Letter A) :
+      Id W.Bool (J.step (S.move A B f w) (lab z)) (I.step w z) =
+      PL.ap (Out B) W.Bool (\ a -> a.1) _ _ (next z w (run w)) ;
+    inv : (w : S.Word A) -> Id W.Bool (J.ok (S.move A B f w)) (I.ok w) = split {
+      nilL -> refl true ;
+      consL z w | r -> W.ap2 W.Bool W.Bool W.Bool W.andB _ _ _ _ r (step w z) } ;
+  } ;
+  ok (A : D.Obj) : S.Word A -> W.Bool = Read[A].ok ;
+  inv (A B : D.Obj) (f : D.Mor A B) : (w : S.Word A) -> Id W.Bool (ok B (S.move A B f w)) (ok A w) =
+    Move[A,B,f].inv ;
+  closed (A : D.Obj) : (w v : S.Word A) -> Id W.Bool (ok A (KT.appL (Letter A) w v)) true -> Id W.Bool (ok A v) true =
+    Read[A].closed ;
+  module Assembly = XiTailAssembly[l].Assemble[F,ok,inv,closed] ;
+  P : StabFun[l].SF[D] = Assembly.B.P ;
+} ;

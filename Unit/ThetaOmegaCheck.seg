@@ -1,0 +1,26 @@
+-- Standalone Unit entry point for the omega iteration of the BH derivative.
+import XiCurryDev ; open XiCurryDev ;
+module Theory
+ (ua : [l] Axioms[l].Univalence)
+ (images : [l] [k] Replacement[l,k].Images)
+ (surjections : [l] [k] [j] (Replacement[l,k].Surjectivity (images @l @k)) @j) {
+ open XiCurryDev.Theory[ua,images,surjections] ;
+ import ThetaFlat ; import ThetaOmega ; import ThetaOmegaColimit ; import ThetaOmegaFunctor ;
+ import ThetaOmegaWF ; import ThetaOmegaBound ; import NSumLO ;
+ import ThetaOmegaLevels ; import ThetaOmegaSeed ; import ThetaOmegaDil ; import ThetaOmegaFixed ;
+ module GeneratedIndices { import DSumLO ; import SetzerIndexSystem ; import SetzerClassical ; import SetzerCone ; import SetzerHistory ; import SetzerWellOrdering ; } ;
+ -- The second arrow preserves an outer atom. Applying a fresh flat
+ -- collapse at stage one sends that very atom strictly higher.
+ module Checks {
+  level l ;
+  module SecondArrow (D : ThetaOmega[l].DL) (c : Dilator[l].N) (x : LOCat[l].Pt c) {
+   open Base ; open ScottOrder[l] ;
+   module W = Dilator[l] ; module TP = ThetaParam[l] ; module Fl = ThetaFlat[l] ;
+   module A = Fl.Flat[D,LOCat[l].ord c] ; module T = ThetaOmega[l].Tower[D,Fl.Seed[D].mor] ;
+   a : A.V.Car = (A.atom x,(A.atomNF x,refl true)) ;
+   module B = Fl.Seed[TP.thPar D].At[c,a] ; module K = B.K ;
+   distinct : Id W.O3 (B.A.V.lo.cmp (((T.link (suc zero)).1 c).1 a) (Fl.Seed[TP.thPar D].component c a)) lt =
+     B.A.Below[K.n,K.f,K.z,K.At[LOCat[l].ord c].nz,x].less ;
+  } ;
+ } ;
+} ;

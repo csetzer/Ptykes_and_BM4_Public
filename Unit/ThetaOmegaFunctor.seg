@@ -1,0 +1,62 @@
+-- An embedding D -> E induces maps at every height. Their squares commute
+-- with the flat inclusions, so they descend to the colimit in praedilators.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module SF = StabFun[l] ; module LC = LOCat[l] ; module TP = ThetaParam[l] ;
+module Om = ThetaOmega[l] ; module CL = ThetaOmegaColimit[l] ; module Flat = ThetaFlat[l] ;
+module PG = PtyxGerm[l] ; module O = SF.Over[LC.ce] ;
+DL : U l+ = Om.DL ;
+module At (D : DL) {
+  j : O.Mor D (TP.thPar D) = Flat.Seed[D].mor ;
+  module L = CL.Limit[D,j] ; module T = L.T ;
+} ;
+module Along (D E : DL) (f : O.Mor D E) {
+  module A = At[D] ; module B = At[E] ;
+  on : (n : W.N) -> O.Mor (A.T.S n) (B.T.S n) = split {
+    zero -> f ; suc n | prev -> TP.thParM (A.T.S n) (B.T.S n) prev } ;
+  Square (i k : W.N) (u : O.Mor (A.T.S i) (A.T.S k)) (v : O.Mor (B.T.S i) (B.T.S k)) : U l =
+    O.MorEq (A.T.S i) (B.T.S k) (O.compS _ (A.T.S k) _ u (on k)) (O.compS _ (B.T.S i) _ (on i) v) ;
+  lift (i k : W.N) (u : O.Mor (A.T.S i) (A.T.S k)) (v : O.Mor (B.T.S i) (B.T.S k)) (s : Square i k u v) :
+    Square (suc i) (suc k) (TP.thParM (A.T.S i) (A.T.S k) u) (TP.thParM (B.T.S i) (B.T.S k) v) =
+    \ c x -> PL.trans _ _ _ _ (TP.ThParLawsC[A.T.S i,A.T.S k,B.T.S k,u,on k].thParM-comp c x)
+      (PL.trans _ _ _ _ (PL.ap (O.Mor (A.T.S i) (B.T.S k)) _ (\ t -> ((TP.thParM (A.T.S i) (B.T.S k) t).1 c).1 x) _ _
+        (O.mor-eq _ _ _ _ s))
+        (PL.sym _ _ _ (TP.ThParLawsC[A.T.S i,B.T.S i,B.T.S k,on i,v].thParM-comp c x))) ;
+  base : (k : W.N) -> Square zero k (A.T.fromBase k) (B.T.fromBase k) = split {
+    zero -> \ c x -> refl ((f.1 c).1 x) ;
+    suc k | rec -> \ c x -> PL.trans _ _ _ _
+      (lift zero k (A.T.fromBase k) (B.T.fromBase k) rec c ((A.j.1 c).1 x))
+      (PL.ap _ _ ((TP.thParM E (B.T.S k) (B.T.fromBase k)).1 c).1 _ _ Flat.Change[D,E,f,c,x].result) } ;
+  square : (i k : W.N) (h : PG.LeN i k) -> Square i k (A.T.up i k h) (B.T.up i k h) = split {
+    zero -> \ k _ -> base k ; suc i | rec -> split {
+      zero -> \ h c x -> W.ltN-zero-abs _ i h ;
+      suc k -> \ h -> lift i k (A.T.up i k h) (B.T.up i k h) (rec k h) } } ;
+  cone (i : W.N) : O.Mor (A.T.S i) B.T.omega = O.compS (A.T.S i) (B.T.S i) B.T.omega (on i) (B.L.leg i) ;
+  coh (i k : W.N) (h : PG.LeN i k) : O.MorEq (A.T.S i) B.T.omega (O.compS _ (A.T.S k) _ (A.T.up i k h) (cone k)) (cone i) =
+    \ c x -> PL.trans _ _ _ _ (PL.ap _ _ ((B.L.leg k).1 c).1 _ _ (square i k h c x)) (B.L.coherent i k h c (((on i).1 c).1 x)) ;
+  module U0 = A.L.Universal[B.T.omega,cone,coh] ;
+  mor : O.Mor (Om.derivativeOmega D) (Om.derivativeOmega E) = U0.mediator ;
+} ;
+module Identity (D : DL) {
+  module A = Along[D,D,O.idS D] ;
+  finite : (n : W.N) -> Id (O.Mor (A.A.T.S n) (A.A.T.S n)) (A.on n) (O.idS (A.A.T.S n)) = split {
+    zero -> refl (O.idS D) ; suc n | rec -> PL.trans _ _ _ _
+      (PL.ap _ _ (TP.thParM (A.A.T.S n) (A.A.T.S n)) _ _ rec) (A.A.T.Fid (A.A.T.S n)) } ;
+  law : Id (O.Mor A.A.T.omega A.A.T.omega) (O.idS A.A.T.omega) A.mor = A.U0.unique (O.idS A.A.T.omega)
+    (\ n c x -> PL.sym _ _ _ (PL.ap (O.Mor (A.A.T.S n) (A.A.T.S n)) _ (\ u -> ((A.A.L.leg n).1 c).1 ((u.1 c).1 x)) _ _ (finite n))) ;
+} ;
+module Composition (D E H : DL) (f : O.Mor D E) (g : O.Mor E H) {
+  module A = Along[D,E,f] ; module B = Along[E,H,g] ; module C = Along[D,H,O.compS D E H f g] ;
+  finite : (n : W.N) -> Id (O.Mor (A.A.T.S n) (B.B.T.S n)) (O.compS _ (A.B.T.S n) _ (A.on n) (B.on n)) (C.on n) = split {
+    zero -> refl (O.compS D E H f g) ; suc n | rec -> A.A.T.Fcomp (A.A.T.S n) (A.B.T.S n) (B.B.T.S n) (A.on n) (B.on n) (C.on n) rec } ;
+  combined : O.Mor A.A.T.omega B.B.T.omega = O.compS A.A.T.omega A.B.T.omega B.B.T.omega A.mor B.mor ;
+  law : Id (O.Mor A.A.T.omega B.B.T.omega) combined C.mor = C.U0.unique combined
+    (\ n c x -> PL.trans _ _ _ _ (PL.ap _ _ (B.mor.1 c).1 _ _ (A.U0.factor n c x))
+      (PL.trans _ _ _ _ (B.U0.factor n c (((A.on n).1 c).1 x))
+        (PL.ap (O.Mor (A.A.T.S n) (B.B.T.S n)) _ (\ u -> ((B.B.L.leg n).1 c).1 ((u.1 c).1 x)) _ _ (finite n)))) ;
+} ;
+-- Pt2 records the operation on objects and arrows with its functor laws.
+functor : Ptyx2Cat[l].Pt2 = new Ptyx2Cat[l].Pt2[PG := Om.derivativeOmega, Pm := \ D E f -> Along[D,E,f].mor,
+  pmId := \ D c x -> PL.sym _ _ _ (PL.ap (O.Mor (Om.derivativeOmega D) (Om.derivativeOmega D)) _ (\ u -> (u.1 c).1 x) _ _ Identity[D].law),
+  pmC := \ D E H f g -> PL.sym _ _ _ Composition[D,E,H,f,g].law] ;

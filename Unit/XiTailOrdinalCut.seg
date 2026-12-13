@@ -1,0 +1,116 @@
+-- Finite-index bounds for the actual Buchholz cut, with no choice of
+-- enumeration. The leading index of the first argument suffices.
+import Base ; import Prelude ; import Lib ;
+import XiPlacement ; import XiPlacementGuard ; import XiPlacementOrder ;
+import XiPlacementSource ; import XiPlacementComparison ; import XiBuchholzBoundary ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ;
+open XiPlacement[l] ; open XiPlacementGuard[l] ; open XiPlacementOrder[l] ;
+open XiPlacementSource[l] ; open XiBuchholzBoundary[l] ;
+module C = XiPlacementComparison[l] ;
+
+below (x y : Word) : U l = IsT (isBelow (sourceCmp x y)) ;
+leHead : (s r : Sign) -> IsT (isBelow (thenCmp s r)) -> IsT (isBelow s) = split {
+  ltW -> \ r h -> tt ; eqW -> \ r h -> tt ; gtW -> \ r h -> h ; clashW -> \ r h -> h } ;
+idxLe : (i j : Nat) -> IsT (isBelow (indexCmp i j)) -> LeN i j = split {
+  zero -> \ j h -> tt ;
+  suc i | ih -> split { zero -> \ h -> h ; suc j -> ih j } } ;
+idxLt : (i j : Nat) -> LeN (suc i) j -> Id Sign (indexCmp i j) ltW = split {
+  zero -> split { zero -> \ h -> efq h ; suc j -> \ h -> refl ltW } ;
+  suc i | ih -> split { zero -> \ h -> efq h ; suc j -> ih j } } ;
+ltBelow (x y : Word) (e : Lt x y) : below x y =
+  subst Sign (\ s -> IsT (isBelow s)) ltW (sourceCmp x y) (sym Sign _ _ e) tt ;
+lead : Word -> Nat = split {
+  emptyW -> zero ; topW r -> zero ; finiteW i a r -> suc i } ;
+leadLe : (x y : Word) -> Finite y -> below x y -> LeN (lead x) (lead y) = split {
+  emptyW -> \ y f h -> tt ; topW r -> \ y f h -> tt ;
+  finiteW i a r -> split { emptyW -> \ f h -> efq h ; topW t -> \ f h -> efq f ;
+    finiteW j b s -> \ f h -> idxLe i j (leHead (indexCmp i j)
+      (thenCmp (sourceCmp a b) (sourceCmp r s)) h) } } ;
+tailLead (i : Nat) (a : Word) : (r : Word) -> firstLe (finiteW i a emptyW) r ->
+    LeN (lead r) (suc i) = split {
+  emptyW -> \ h -> tt ; topW t -> \ h -> efq h ;
+  finiteW j b s -> \ h -> idxLe j i (leHead (indexCmp j i)
+    (thenCmp (sourceCmp b a) eqW) h) } ;
+under (m : Nat) (r : Word) : (a : Word) -> Finite a -> LeN (lead a) m ->
+  Lt a (finiteW m emptyW r) = split {
+  emptyW -> \ f h -> refl ltW ; topW t -> \ f h -> efq f ;
+  finiteW j b s -> \ f h -> C.ltFirst (indexCmp j m)
+    (thenCmp (sourceCmp b emptyW) (sourceCmp s r)) (idxLt j m h) } ;
+
+-- All direct and indirect argument bounds, including through smaller indices.
+Bodies (n : Nat) (a : Word) : U l =
+  (v : Nat) (b : Word) -> Guard zero a v b -> LeN (lead b) n ;
+bodyGuard (n : Nat) (a : Word) (f : Finite a) (g : Guarded zero a)
+  (h : LeN (lead a) n) : Bodies n a = \ v b p ->
+    leN-trans _ (lead a) n (leadLe b a f (ltBelow b a (g v b p))) h ;
+here (i : Nat) (a r : Word) : Guard zero (finiteW i a r) i a = guardHere i a r tt ;
+inner (n i : Nat) (a r : Word) (h : Bodies n (finiteW i a r)) : Bodies n a =
+  \ v b p -> h v b (guardIn i a r tt v b p) ;
+later (n i : Nat) (a r : Word) (h : Bodies n (finiteW i a r)) : Bodies n r =
+  \ v b p -> h v b (guardTail i a r v b p) ;
+
+rank : Word -> Nat = split {
+  emptyW -> zero ; topW r -> zero ; finiteW i a r -> lead a } ;
+rankLe : (a b : Word) -> outerZero a -> outerZero b -> Finite b ->
+  below a b -> LeN (rank a) (rank b) = split {
+  emptyW -> \ b p q f h -> tt ; topW r -> \ b p q f h -> tt ;
+  finiteW i a r -> split {
+    emptyW -> \ p q f h -> efq h ; topW t -> \ p q f h -> efq f ;
+    finiteW j b s -> \ p q f h -> leadLe a b f.1 (leHead (sourceCmp a b) (sourceCmp r s)
+      (subst Sign (\ z -> IsT (isBelow (thenCmp z (thenCmp (sourceCmp a b) (sourceCmp r s)))))
+        (indexCmp i j) eqW (trans Sign _ (indexCmp zero j) _
+          (ap Nat Sign (\ k -> indexCmp k j) i zero p.1)
+          (ap Nat Sign (indexCmp zero) j zero q.1)) h)) } } ;
+
+rankTail (i : Nat) (a : Word) (p : Id Nat i zero) (f : Finite a) :
+  (r : Word) -> outerZero r -> firstLe (finiteW i a emptyW) r ->
+    LeN (rank r) (lead a) = split {
+  emptyW -> \ q h -> tt ; topW t -> \ q h -> efq q ;
+  finiteW j b s -> \ q h -> rankLe (finiteW j b emptyW) (finiteW i a emptyW)
+    (q.1,tt) (p,tt) (f,tt) h } ;
+weaken (m n : Nat) (h : LeN m n) (a : Word) (p : Bodies m a) : Bodies n a =
+  \ v b g -> leN-trans _ m n (p v b g) h ;
+atZero (i : Nat) (e : Id Nat i zero) (a : Word) (g : Guarded i a) :
+  Guarded zero a = subst Nat (\ j -> Guarded j a) i zero e g ;
+Pieces (n : Nat) : Word -> U l = split {
+  emptyW -> Top ; topW r -> Empty ;
+  finiteW j x t -> LeN (lead x) n * (Bodies n x * Bodies n t) } ;
+assemble (n : Nat) : (a : Word) (v : Nat) (b : Word) -> Guard zero a v b ->
+  Pieces n a -> LeN (lead b) n = split {
+  guardHere j x t e -> \ h -> h.1 ;
+  guardIn j x t e v b g -> \ h -> h.2.1 v b g ;
+  guardTail j x t v b g -> \ h -> h.2.2 v b g ;
+  guardTop t v b g -> \ h -> efq h } ;
+join (n : Nat) (a : Word) (h : Pieces n a) : Bodies n a =
+  \ v b g -> assemble n a v b g h ;
+cutBodies : (a : Word) -> Cut a -> Bodies (rank a) a = split {
+  emptyW -> \ h -> join zero emptyW tt ;
+  topW r -> \ h -> efq h.1 ;
+  finiteW i a r | ia ir -> \ h -> join (lead a) (finiteW i a r)
+    (leN-refl (lead a),(bodyGuard (lead a) a h.1.1
+      (atZero i h.2.2.1.1 a h.2.1.1) (leN-refl (lead a)),
+    weaken (rank r) (lead a) (rankTail i a h.2.2.1.1 h.1.1 r h.2.2.1.2 h.2.2.2.1) r
+      (ir (h.1.2,(h.2.1.2.2,(h.2.2.1.2,h.2.2.2.2.2)))))) } ;
+
+pref (m : Nat) (r : Word) : Word = finiteW m emptyW r ;
+prefGuard (m : Nat) (r : Word) (f : Finite r) (h : Bodies m r) :
+  Guarded zero (pref m r) = \ v b g -> under m r b
+    (finiteChild zero (pref m r) v b g (toBodies (pref m r) (tt,f)))
+    (join m (pref m r) (tt,(join m emptyW tt,h)) v b g) ;
+prefSorted (m : Nat) : (r : Word) -> Finite r -> Sorted r ->
+  LeN (lead r) m -> Sorted (pref m r) = split {
+  emptyW -> \ f h e -> (tt,(tt,tt)) ;
+  topW s -> \ f h e -> efq f ;
+  finiteW j b s -> \ f h e ->
+    (ltBelow (finiteW j b emptyW) (pref m emptyW)
+      (under m emptyW (finiteW j b emptyW) (f.1,tt) e),(tt,h)) } ;
+voidG : Word -> U l = split { emptyW -> Top ; finiteW i a r -> Empty ; topW r -> Empty } ;
+voidGuard (k : Nat) : (a : Word) (v : Nat) (b : Word) -> Guard k a v b ->
+  voidG a -> Empty = split {
+  guardHere j x t e -> \ h -> h ;
+  guardIn j x t e v b g -> \ h -> h ;
+  guardTail j x t v b g -> \ h -> h ;
+  guardTop t v b g -> \ h -> h } ;
+prefHer (m : Nat) (r : Word) (h : Hereditary r) : Hereditary (pref m r) =
+  (\ v b g -> efq (voidGuard m emptyW v b g tt),(tt,h)) ;

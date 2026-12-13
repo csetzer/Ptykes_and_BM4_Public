@@ -1,0 +1,67 @@
+-- Ordered sums over an arbitrary category of embeddings, as in XiSum.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module LW = LOWF[l] ; module PL = Prelude[l] ; module SF = StabFun[l] ;
+module CE = CatEmb[l] ; module TC = TruncationCombinators[l] ;
+module TS = XiTailSection[l] ; module TA = XiTailApply[l] ;
+module R = XiRankChecks[l] ;
+module S = XiSum[l] ;
+module SumSF (C0 : CE.CE) (D1 D2 : SF.SF[C0]) {
+  G (Y : C0.Obj) : DP.LO = S.Sm (D1.G Y) (D2.G Y) ;
+  arr (Y Z : C0.Obj) (f : C0.Mor Y Z) : DP.Map (G Y) (G Z) = S.smap (D1.G Y) (D2.G Y) (D1.G Z) (D2.G Z) (D1.arr Y Z f) (D2.arr Y Z f) ;
+  arr-id (Y : C0.Obj) : (y : (G Y).car) -> Id (G Y).car ((arr Y Y (C0.idm Y)).1 y) y = split {
+    inl x -> PL.ap (D1.G Y).car (G Y).car (\ u -> inl u) ((D1.arr Y Y (C0.idm Y)).1 x) x (D1.arr-id Y x) ;
+    inr z -> PL.ap (D2.G Y).car (G Y).car (\ u -> inr u) ((D2.arr Y Y (C0.idm Y)).1 z) z (D2.arr-id Y z) } ;
+  arr-comp (A B C : C0.Obj) (f : C0.Mor A B) (g : C0.Mor B C) : (y : (G A).car) ->
+      Id (G C).car ((arr B C g).1 ((arr A B f).1 y)) ((arr A C (C0.comp A B C f g)).1 y) = split {
+    inl x -> PL.ap (D1.G C).car (G C).car (\ u -> inl u) ((D1.arr B C g).1 ((D1.arr A B f).1 x)) ((D1.arr A C (C0.comp A B C f g)).1 x)
+      (D1.arr-comp A B C f g x) ;
+    inr z -> PL.ap (D2.G C).car (G C).car (\ u -> inr u) ((D2.arr B C g).1 ((D2.arr A B f).1 z)) ((D2.arr A C (C0.comp A B C f g)).1 z)
+      (D2.arr-comp A B C f g z) } ;
+  -- images in a summand give images in the sum
+  wrapL (Y Z : C0.Obj) (f : C0.Mor Y Z) (x : (D1.G Z).car) (s : SF.Im (D1.G Y) (D1.G Z) (D1.arr Y Z f) x) :
+      SF.Im (G Y) (G Z) (arr Y Z f) (inl x) =
+    (inl s.1,PL.ap (D1.G Z).car (G Z).car (\ u -> inl u) ((D1.arr Y Z f).1 s.1) x s.2) ;
+  wrapR (Y Z : C0.Obj) (f : C0.Mor Y Z) (z : (D2.G Z).car) (s : SF.Im (D2.G Y) (D2.G Z) (D2.arr Y Z f) z) :
+      SF.Im (G Y) (G Z) (arr Y Z f) (inr z) =
+    (inr s.1,PL.ap (D2.G Z).car (G Z).car (\ u -> inr u) ((D2.arr Y Z f).1 s.1) z s.2) ;
+  -- and conversely
+  backL (Y Z : C0.Obj) (f : C0.Mor Y Z) (x : (D1.G Z).car) (r : SF.Im (G Y) (G Z) (arr Y Z f) (inl x)) :
+      SF.Im (D1.G Y) (D1.G Z) (D1.arr Y Z f) x =
+    S.imInl (D1.G Y) (D1.G Z) (D2.G Y) (D2.G Z) (D1.arr Y Z f) (D2.arr Y Z f) x r.1 r.2 ;
+  backR (Y Z : C0.Obj) (f : C0.Mor Y Z) (z : (D2.G Z).car) (r : SF.Im (G Y) (G Z) (arr Y Z f) (inr z)) :
+      SF.Im (D2.G Y) (D2.G Z) (D2.arr Y Z f) z =
+    S.imInr (D1.G Y) (D1.G Z) (D2.G Y) (D2.G Z) (D1.arr Y Z f) (D2.arr Y Z f) z r.1 r.2 ;
+  WitT (Y : C0.Obj) (y : (G Y).car) : U l =
+    (c : C0.Fin) * ((i : C0.Mor (C0.fin c) Y) * SF.Im (G (C0.fin c)) (G Y) (arr (C0.fin c) Y i) y) ;
+  cont (Y : C0.Obj) : (y : (G Y).car) -> Ex (WitT Y y) = split {
+    inl x -> TC.map ((c : C0.Fin) * ((i : C0.Mor (C0.fin c) Y) * SF.Im (D1.G (C0.fin c)) (D1.G Y) (D1.arr (C0.fin c) Y i) x)) (WitT Y (inl x))
+      (\ w -> (w.1,(w.2.1,wrapL (C0.fin w.1) Y w.2.1 x w.2.2))) (D1.cont Y x) ;
+    inr z -> TC.map ((c : C0.Fin) * ((i : C0.Mor (C0.fin c) Y) * SF.Im (D2.G (C0.fin c)) (D2.G Y) (D2.arr (C0.fin c) Y i) z)) (WitT Y (inr z))
+      (\ w -> (w.1,(w.2.1,wrapR (C0.fin w.1) Y w.2.1 z w.2.2))) (D2.cont Y z) } ;
+  stab (A B B' : C0.Obj) (f : C0.Mor B A) (f' : C0.Mor B' A) : (y : (G A).car) ->
+      SF.Im (G B) (G A) (arr B A f) y -> SF.Im (G B') (G A) (arr B' A f') y ->
+      SF.Im (G (C0.pb A B B' f f')) (G A) (arr (C0.pb A B B' f f') A (C0.comp (C0.pb A B B' f f') B A (C0.p1 A B B' f f') f)) y = split {
+    inl x -> \ r r' -> wrapL (C0.pb A B B' f f') A (C0.comp (C0.pb A B B' f f') B A (C0.p1 A B B' f f') f) x
+      (D1.stab A B B' f f' x (backL B A f x r) (backL B' A f' x r')) ;
+    inr z -> \ r r' -> wrapR (C0.pb A B B' f f') A (C0.comp (C0.pb A B B' f f') B A (C0.p1 A B B' f f') f) z
+      (D2.stab A B B' f f' z (backR B A f z r) (backR B' A f' z r')) } ;
+  obj : SF.SF[C0] = new SF.SF[C0, G := G, arr := arr, arr-id := arr-id, arr-comp := arr-comp, cont := cont, stab := stab] ;
+} ;
+
+Q : CE.CE = TS.Q ;
+atoms : SF.SF[Q] = new SF.SF[Q,G := \ A -> A.2, arr := \ A B f -> f.2,
+  arr-id := \ A x -> refl x, arr-comp := \ A B C f g x -> refl (g.2.1 (f.2.1 x)),
+  cont := \ A x -> inc ((c : Q.Fin) * ((i : Q.Mor (Q.fin c) A) * SF.Im (Q.fin c).2 A.2 i.2 x))
+    ((R.E1.code,suc zero),((R.E1.M[A.1].mor,LW.pick A.2 x),((zero,refl true),refl x))),
+  stab := \ A B C f g -> LW.idD.stab A.2 B.2 C.2 f.2 g.2] ;
+
+module Candidate (T : SF.SF[Q]) {
+  module Sec = TS.Section[T] ;
+  module Payload = TA.Eval[Sec.obj] ;
+  module Sum = SumSF[Q,atoms,Payload.obj] ;
+  obj : SF.SF[Q] = Sum.obj ;
+  check (P : TS.B.Obj) (X : DP.LO) :
+    Id DP.LO (obj.G (P,X)) (S.Sm X (P.G (Sec.obj.G (P,X),X))) = refl (obj.G (P,X)) ;
+} ;

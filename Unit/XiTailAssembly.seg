@@ -1,0 +1,48 @@
+-- Interface for the parser and the canonical filling. The rank
+-- fields are data at finite histories. No proof of dilatorhood, guard
+-- on least supports, or infinite descent is required of the parser.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module KT = KBTree[l] ;
+module H = XiTailReduction[l] ; module S = XiTailSearch[l] ;
+module T = XiTailStages[l] ; module C = XiRankClosed[l] ;
+module D = XiTailDescent[l] ; module R = XiTailRanks[l] ;
+module Assemble (F : W.N -> H.DL)
+  (ok : (A : S.D.Obj) -> S.Word A -> W.Bool)
+  (inv : (A B : S.D.Obj) (f : S.D.Mor A B) (w : S.Word A) -> Id W.Bool (ok B (S.move A B f w)) (ok A w))
+  (pc : (A : S.D.Obj) (w v : S.Word A) -> Id W.Bool (ok A (KT.appL (S.Alphabet A).car w v)) true -> Id W.Bool (ok A v) true) {
+  module B = S.Build[ok,inv,pc] ;
+  module M = D.Records[B.P] ;
+  -- At the empty external order give just the legal word and show
+  -- that each positive letter has the required first differing bit.
+  One (s : T.State) : U l = (p : T.Step[s].L.Val M.A) * B.Stage[s,C.Z].Cert[p].Omega.All p.1 ;
+  toRecord (s : T.State) (w : One s) : M.One s =
+    (w.1,B.Stage[s,C.Z].Cert[w.1].Omega.admit w.2) ;
+  Ext (s : T.State) (w : One s) (v : One T.Step[s].state) : U l =
+    B.Closed[s].Wd.Longer v.1 ((T.Step[s].M.m M.A).1 w.1) ;
+  -- Iterate the state first, matching the computation rule for M.Rec.
+  Word : W.N -> T.State -> U l = split {
+    zero -> One ; suc n | rec -> \ s -> rec T.Step[s].state } ;
+  Prefix : (n : W.N) (s : T.State) -> Word n s -> Word (suc n) s -> U l = split {
+    zero -> Ext ; suc n | rec -> \ s -> rec T.Step[s].state } ;
+  term : (n : W.N) (s : T.State) -> Word n s -> M.Rec n s = split {
+    zero -> toRecord ; suc n | rec -> \ s -> rec T.Step[s].state } ;
+  smaller : (n : W.N) (s : T.State) (w : Word n s) (v : Word (suc n) s) ->
+    Prefix n s w v -> M.Less n s (term n s w) (term (suc n) s v) = split {
+    zero -> \ s w v -> B.Closed[s].decreasing (toRecord s w) (toRecord T.Step[s].state v) ;
+    suc n | rec -> \ s -> rec T.Step[s].state } ;
+  Branch (E : H.DL) (Y : DP.LO) : U l = H.Tree[S.Alphabet (E,Y),B.M.P (E,Y)].Branch ;
+  record Data {
+    fill : (n : W.N) -> Word n T.Start.state ;
+    extend : (n : W.N) -> Prefix n T.Start.state (fill n) (fill (suc n)) ;
+    bits : (E : H.DL) (Y : DP.LO) -> Branch E Y -> H.Bits ;
+    negative : (E : H.DL) (Y : DP.LO) (b : Branch E Y) (i : W.N) -> Id W.Bool (bits E Y b i) false ->
+      (u : W.N -> ((F i).G Y).car) * ((k : W.N) -> Id W.O3 (((F i).G Y).cmp (u (suc k)) (u k)) lt) ;
+    positive : (E : H.DL) (Y : DP.LO) (b : Branch E Y) (i : W.N) -> Id W.Bool (bits E Y b i) true ->
+      R.History[F i].Ranks E ;
+  } ;
+  attempt (a : Data) : H.Attempt[F] = new H.Attempt[F,P := B.P,
+    fillings := \ n -> term n T.Start.state (a.fill n),
+    decreasing := \ n -> smaller n T.Start.state (a.fill n) (a.fill (suc n)) (a.extend n),
+    search := \ E d Y w -> B.At[E,d,Y,w].fromRanks F (a.bits E Y) (a.negative E Y) (a.positive E Y)] ;
+} ;

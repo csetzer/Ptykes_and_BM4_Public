@@ -1,0 +1,360 @@
+-- The collapse xi : P(Xi P)(omega) -> Xi P (PLAN-XI.md, after "UNION DONE").
+--
+-- Xi P = XiUnion.XiPf, the union of the X_k along inc k : X_k -> Xi P.
+-- P(inc k) acts on omega through the extension of its finite components
+-- (StabFun.Over.Ext): incW k : P(X_k)(omega) -> P(Xi P)(omega), strictly
+-- increasing, hence injective.
+--   * valTh t: the value in P(Xi P)(omega) of a collapse t = th K c z ys ts
+--     good at its own size m+1: P(Xi P)(iota_ys) ((P e_W) z) with
+--     e_W = e_K ; inc m : Decode K -> Xi P.
+--   * independence of the level (indK): for every k with t good at k+1,
+--     incW k (img_{k+1} t) = valTh t  (e_K ; inc k does not depend on k:
+--     generator images, StabFin.GI.det; PmComp; Ext.spec).
+--   * valTh is injective on collapses (incW injective + XiInj).
+--   * every x in P(Xi P)(omega) is merely valTh t (cont, PmNF at Xi P, the
+--     generators of the code lie in X_k for k the sum of their sizes, so the
+--     code map factors through inc k (XiNF.Fac); then XiNF.imgSurj at k).
+--   * xi x = the unique good collapse t with valTh t = x (unique choice);
+--     xi is injective, a section of valTh, and satisfies the PAR equation
+--       cmp (xi x) (xi x') = sel3 (Lb) (Gb) (cmp_{P(Xi P)(omega)} x x').
+-- Hypotheses on P: PmComp, PmStab, PmNF (as in XiNF).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module PF = PtyxFinite[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module LW = LOWF[l] ;
+module PL = Prelude[l] ;
+module T2 = ThetaLO2[l] ;
+module TT = ThetaTerm[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XF = XiFuel[l] ;
+module XNFm = XiNF[l] ;
+module XUm = XiUnion[l] ;
+module O = SF.Over[LC.ce] ;
+module TC = TruncationCombinators[l] ;
+
+BT (b : W.Bool) : U l = Id W.Bool b true ;
+
+----------------------------------------------------------------------
+-- finite sums bound their terms
+sumB : W.N -> (W.N -> W.N) -> W.N = split {
+  zero -> \ F -> zero ;
+  suc m | r -> \ F -> W.plus (F m) (r F) } ;
+leSumC (m : W.N) (F : W.N -> W.N) (j : W.N) (h : XF.LtN j (suc m)) (r : XF.LtN j m -> XF.LeN (F j) (sumB m F)) :
+    (b : W.Bool) -> Id W.Bool (W.ltN j m) b -> XF.LeN (F j) (sumB (suc m) F) = split {
+  true -> \ e -> XF.leTr (F j) (sumB m F) (W.plus (F m) (sumB m F)) (r e) (XF.leR (F m) (sumB m F)) ;
+  false -> \ e -> PL.subst W.N (\ u -> XF.LeN (F u) (sumB (suc m) F)) m j (PL.sym W.N j m (XF.eqFromLt j m h e))
+    (XF.leL (F m) (sumB m F)) } ;
+leSum : (m : W.N) (F : W.N -> W.N) (j : W.N) -> XF.LtN j m -> XF.LeN (F j) (sumB m F) = split {
+  zero -> \ F j h -> XF.ltZeroAbs (XF.LeN (F j) zero) j h ;
+  suc m | r -> \ F j h -> leSumC m F j h (r F j) (W.ltN j m) (refl (W.ltN j m)) } ;
+leSuc (a : W.N) : XF.LeN a (suc a) = W.ltN-sucR a (suc a) (W.ltN-suc a) ;
+
+module XiCol (PG : T3.DL3 -> T3.DL3) (Pm : (D D' : T3.DL3) -> O.Mor D D' -> O.Mor (PG D) (PG D')) {
+  module XU = XUm.XiU[PG,Pm] ;
+  module XN = XNFm.XiNF[PG,Pm] ;
+  module XJ = XU.XJ ;
+  module XG = XJ.XG ;
+  module XI = XJ.XI ;
+  module XS = XJ.XS ;
+  module X = XJ.X ;
+  Tm : U l = X.Tm ;
+  Fc (d : W.N) : DP.LO = T3.F3.C.fin d ;
+  sz (t : Tm) : W.N = X.size t ;
+
+  module Cl (pmC : XJ.PmComp) (pmStab : XJ.PmStab) (pmNF : XN.PmNF) {
+    module UN = XU.Un[pmC,pmStab] ;
+    lk : (k : W.N) -> XG.PO.Lk k = UN.lk ;
+    XW : T3.DL3 = UN.XiPf ;
+    PW : DP.LO = (PG XW).G LW.omega ;
+    Xk (k : W.N) : T3.DL3 = UN.Xk k ;
+    PX (k : W.N) : DP.LO = (PG (Xk k)).G LW.omega ;
+
+    ------------------------------------------------------------------
+    -- P(inc k) on omega
+    module E (k : W.N) { module M = O.Ext[PG (Xk k),PG XW,Pm (Xk k) XW (UN.inc k)] ; } ;
+    incW (k : W.N) (y : (PX k).car) : PW.car = E[k].M.f LW.omega y ;
+    incWcmp (k : W.N) (y1 y2 : (PX k).car) : Id W.O3 (PW.cmp (incW k y1) (incW k y2)) ((PX k).cmp y1 y2) =
+      E[k].M.incr LW.omega y1 y2 ;
+    incWinj (k : W.N) (y1 y2 : (PX k).car) (e : Id PW.car (incW k y1) (incW k y2)) : Id (PX k).car y1 y2 =
+      (PX k).ceq y1 y2 (PL.trans W.O3 ((PX k).cmp y1 y2) (PW.cmp (incW k y1) (incW k y2)) eq
+        (PL.sym W.O3 (PW.cmp (incW k y1) (incW k y2)) ((PX k).cmp y1 y2) (incWcmp k y1 y2))
+        (PL.subst PW.car (\ v -> Id W.O3 (PW.cmp (incW k y1) v) eq) (incW k y1) (incW k y2) e (PW.crefl (incW k y1)))) ;
+    incWarr (k c : W.N) (i : T3.F3.C.Mor (Fc c) LW.omega) (u : ((PG (Xk k)).G (Fc c)).car) :
+        Id PW.car (incW k (((PG (Xk k)).arr (Fc c) LW.omega i).1 u))
+          (((PG XW).arr (Fc c) LW.omega i).1 (((Pm (Xk k) XW (UN.inc k)).1 c).1 u)) =
+      E[k].M.spec LW.omega (((PG (Xk k)).arr (Fc c) LW.omega i).1 u) (c,(i,(u,refl (((PG (Xk k)).arr (Fc c) LW.omega i).1 u)))) ;
+
+    -- a point of Xi P whose trace has size <= k comes from X_k
+    imK (k n : W.N) (p : (XW.G (Fc n)).car) (le : XF.LeN (sz p.1.2.1) k) :
+        SF.Im ((Xk k).G (Fc n)) (XW.G (Fc n)) ((UN.inc k).1 n) p =
+      (((p.1.1,(p.1.2.1,(UN.raise k (sz p.1.2.1) p.1.2.1 le p.1.2.2.1,p.1.2.2.2))),p.2),
+        PL.ap (UN.GoodW p.1.2.1) (UN.XiP.Pt n) (\ g -> ((p.1.1,(p.1.2.1,(g,p.1.2.2.2))),p.2))
+          (UN.down k p.1.2.1 (UN.raise k (sz p.1.2.1) p.1.2.1 le p.1.2.2.1)) p.1.2.2.1
+          (UN.gwP p.1.2.1 (UN.down k p.1.2.1 (UN.raise k (sz p.1.2.1) p.1.2.1 le p.1.2.2.1)) p.1.2.2.1)) ;
+
+    ------------------------------------------------------------------
+    -- a good collapse read at level k, sent to P(Xi P)(omega)
+    module CK (k : W.N) (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (gk : XG.Good (suc k) (th K c z ys ts)) {
+      module C = XI.Lv[k,lk k].Col[K,c,z,ys,ts,gk] ;
+      eW : O.Mor (X.Dec K) XW = O.compS (X.Dec K) (Xk k) XW C.eK (UN.inc k) ;
+      y0 : ((PG (Xk k)).G (Fc c)).car = ((Pm (X.Dec K) (Xk k) C.eK).1 c).1 z ;
+      valK : PW.car = ((PG XW).arr (Fc c) LW.omega C.IO.iota).1 (((Pm (X.Dec K) XW eW).1 c).1 z) ;
+      pe : Id ((PG XW).G (Fc c)).car (((Pm (Xk k) XW (UN.inc k)).1 c).1 y0) (((Pm (X.Dec K) XW eW).1 c).1 z) =
+        PL.ap (O.Mor (PG (X.Dec K)) (PG XW)) ((PG XW).G (Fc c)).car (\ M -> (M.1 c).1 z)
+          (O.compS (PG (X.Dec K)) (PG (Xk k)) (PG XW) (Pm (X.Dec K) (Xk k) C.eK) (Pm (Xk k) XW (UN.inc k))) (Pm (X.Dec K) XW eW)
+          (PL.sym (O.Mor (PG (X.Dec K)) (PG XW)) (Pm (X.Dec K) XW eW)
+            (O.compS (PG (X.Dec K)) (PG (Xk k)) (PG XW) (Pm (X.Dec K) (Xk k) C.eK) (Pm (Xk k) XW (UN.inc k)))
+            (pmC (X.Dec K) (Xk k) XW C.eK (UN.inc k))) ;
+      res : Id PW.car (incW k C.val) valK =
+        PL.trans PW.car (incW k C.val) (((PG XW).arr (Fc c) LW.omega C.IO.iota).1 (((Pm (Xk k) XW (UN.inc k)).1 c).1 y0)) valK
+          (incWarr k c C.IO.iota y0)
+          (PL.ap ((PG XW).G (Fc c)).car PW.car ((PG XW).arr (Fc c) LW.omega C.IO.iota).1
+            (((Pm (Xk k) XW (UN.inc k)).1 c).1 y0) (((Pm (X.Dec K) XW eW).1 c).1 z) pe) ;
+    } ;
+    -- e_K ; inc k does not depend on k
+    module EW (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm)
+      (k : W.N) (gk : XG.Good (suc k) (th K c z ys ts)) (k' : W.N) (gk' : XG.Good (suc k') (th K c z ys ts)) {
+      GF (n : W.N) : U l = UN.GoodW (X.nthT ts n) * BT (XG.FS (K.2.1 n) (X.nthT ts n)) ;
+      gw (k0 : W.N) (g0 : XG.Good (suc k0) (th K c z ys ts)) (n : W.N) (hn : CF.Lt n K.1) : GF n =
+        (UN.down k0 (X.nthT ts n) (g0.2.2.1 n hn).1,(g0.2.2.1 n hn).2) ;
+      res : Id (O.Mor (X.Dec K) XW) CK[k,K,c,z,ys,ts,gk].eW CK[k',K,c,z,ys,ts,gk'].eW =
+        StabFin[l].GI[T3.F3,XT.R K,XW].det CK[k,K,c,z,ys,ts,gk].eW CK[k',K,c,z,ys,ts,gk'].eW (\ n hn ->
+          PL.ap (GF n) (XW.G (Fc (K.2.1 n))).car
+            (\ w -> ((K.2.1 n,(X.nthT ts n,w)),
+              T3.F3.C.comp (Fc (K.2.1 n)) (Fc (K.2.1 n)) (Fc (K.2.1 n)) (T3.F3.C.idm (Fc (K.2.1 n))) (T3.F3.C.idm (Fc (K.2.1 n)))))
+            (gw k gk n hn) (gw k' gk' n hn)
+            (T2.prodProp (UN.GoodW (X.nthT ts n)) (BT (XG.FS (K.2.1 n) (X.nthT ts n))) (UN.gwP (X.nthT ts n))
+              (W.HB.uip (XG.FS (K.2.1 n) (X.nthT ts n)) true) (gw k gk n hn) (gw k' gk' n hn))) ;
+    } ;
+    -- the value of a collapse good at its own size m+1
+    mOf (ys ts : Tm) : W.N = W.plus (sz ys) (sz ts) ;
+    valTh (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : UN.GoodW (th K c z ys ts)) : PW.car =
+      CK[mOf ys ts,K,c,z,ys,ts,g].valK ;
+    vF (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys : Tm) (h : BT (XG.incAt c ys)) (M : O.Mor (X.Dec K) XW) : PW.car =
+      ((PG XW).arr (Fc c) LW.omega XI.Iota[c,ys,h].iota).1 (((Pm (X.Dec K) XW M).1 c).1 z) ;
+    -- THEOREM (independence of the level)
+    indK (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : UN.GoodW (th K c z ys ts))
+        (k : W.N) (gk : XG.Good (suc k) (th K c z ys ts)) :
+        Id PW.car (incW k CK[k,K,c,z,ys,ts,gk].C.val) (valTh K c z ys ts g) =
+      PL.trans PW.car (incW k CK[k,K,c,z,ys,ts,gk].C.val) CK[k,K,c,z,ys,ts,gk].valK (valTh K c z ys ts g)
+        CK[k,K,c,z,ys,ts,gk].res
+        (W.ap2 (BT (XG.incAt c ys)) (O.Mor (X.Dec K) XW) PW.car (vF K c z ys)
+          gk.1 g.1 CK[k,K,c,z,ys,ts,gk].eW CK[mOf ys ts,K,c,z,ys,ts,g].eW
+          (W.HB.uip (XG.incAt c ys) true gk.1 g.1)
+          EW[K,c,z,ys,ts,k,gk,mOf ys ts,g].res) ;
+
+    ------------------------------------------------------------------
+    -- raising two good terms to a common level
+    kOf (s t : Tm) : W.N = W.plus (sz s) (sz t) ;
+    upA (s t : Tm) (g : UN.GoodW s) : XG.Good (suc (kOf s t)) s =
+      UN.raise (suc (kOf s t)) (sz s) s (XF.leTr (sz s) (kOf s t) (suc (kOf s t)) (XF.leL (sz s) (sz t)) (leSuc (kOf s t))) g ;
+    upB (s t : Tm) (g : UN.GoodW t) : XG.Good (suc (kOf s t)) t =
+      UN.raise (suc (kOf s t)) (sz t) t (XF.leTr (sz t) (kOf s t) (suc (kOf s t)) (XF.leR (sz s) (sz t)) (leSuc (kOf s t))) g ;
+
+    -- THEOREM: valTh is injective
+    module InjW (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : UN.GoodW (th K c z ys ts))
+      (K' : XT.CdS) (c' : W.N) (z' : (X.PGK K' c').car) (ys' ts' : Tm) (g' : UN.GoodW (th K' c' z' ys' ts'))
+      (e : Id PW.car (valTh K c z ys ts g) (valTh K' c' z' ys' ts' g')) {
+      s : Tm = th K c z ys ts ;
+      t : Tm = th K' c' z' ys' ts' ;
+      k : W.N = kOf s t ;
+      gs : XG.Good (suc k) s = upA s t g ;
+      gt : XG.Good (suc k) t = upB s t g' ;
+      v1 : (PX k).car = CK[k,K,c,z,ys,ts,gs].C.val ;
+      v2 : (PX k).car = CK[k,K',c',z',ys',ts',gt].C.val ;
+      ev : Id PW.car (incW k v1) (incW k v2) =
+        PL.trans PW.car (incW k v1) (valTh K c z ys ts g) (incW k v2)
+          (indK K c z ys ts g k gs)
+          (PL.trans PW.car (valTh K c z ys ts g) (valTh K' c' z' ys' ts' g') (incW k v2) e
+            (PL.sym PW.car (incW k v2) (valTh K' c' z' ys' ts' g') (indK K' c' z' ys' ts' g' k gt))) ;
+      res : Id Tm s t =
+        XJ.Inj[pmStab].Lv[k,lk k].inj s t gs gt
+          (PL.ap (PX k).car XI.Lv[k,lk k].DX.car (\ v -> inr v) v1 v2 (incWinj k v1 v2 ev)) ;
+    } ;
+
+    ------------------------------------------------------------------
+    -- the relation "t is the collapse with value x"
+    VW : (t : Tm) -> UN.GoodW t -> PW.car -> U l = split {
+      at n -> \ g x -> W.Empty ;
+      th K c z ys ts -> \ g x -> Id PW.car (valTh K c z ys ts g) x ;
+      nl -> \ g x -> W.Empty ;
+      cs a b -> \ g x -> W.Empty } ;
+    emP (u v : W.Empty) : Id W.Empty u v = CF.efq (Id W.Empty u v) u ;
+    vwP : (t : Tm) (g : UN.GoodW t) (x : PW.car) -> PL.isProp (VW t g x) = split {
+      at n -> \ g x -> emP ;
+      th K c z ys ts -> \ g x -> PF.lo-set PW (valTh K c z ys ts g) x ;
+      nl -> \ g x -> emP ;
+      cs a b -> \ g x -> emP } ;
+    InjVT (t : Tm) : U l = (t' : Tm) (g : UN.GoodW t) (g' : UN.GoodW t') (x : PW.car) -> VW t g x -> VW t' g' x -> Id Tm t t' ;
+    injVTh (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) : InjVT (th K c z ys ts) = split {
+      at n -> \ g g' x v v' -> CF.efq (Id Tm (th K c z ys ts) (at n)) v' ;
+      th K' c' z' ys' ts' -> \ g g' x v v' ->
+        InjW[K,c,z,ys,ts,g,K',c',z',ys',ts',g',PL.trans PW.car (valTh K c z ys ts g) x (valTh K' c' z' ys' ts' g') v
+          (PL.sym PW.car (valTh K' c' z' ys' ts' g') x v')].res ;
+      nl -> \ g g' x v v' -> CF.efq (Id Tm (th K c z ys ts) nl) v' ;
+      cs a b -> \ g g' x v v' -> CF.efq (Id Tm (th K c z ys ts) (cs a b)) v' } ;
+    injV : (t : Tm) -> InjVT t = split {
+      at n -> \ t' g g' x v v' -> CF.efq (Id Tm (at n) t') v ;
+      th K c z ys ts -> injVTh K c z ys ts ;
+      nl -> \ t' g g' x v v' -> CF.efq (Id Tm nl t') v ;
+      cs a b -> \ t' g g' x v v' -> CF.efq (Id Tm (cs a b) t') v } ;
+    RB (x : PW.car) (t : Tm) : U l = (g : UN.GoodW t) * VW t g x ;
+    ResW (x : PW.car) : U l = (t : Tm) * RB x t ;
+    resP (x : PW.car) : PL.isProp (ResW x) = \ u v ->
+      PL.Sigma-eq Tm (RB x) u.1 v.1 u.2 v.2 (injV u.1 v.1 u.2.1 v.2.1 x u.2.2 v.2.2)
+        (PL.isProp-Sigma (UN.GoodW v.1) (\ g -> VW v.1 g x) (UN.gwP v.1) (\ g -> vwP v.1 g x)) ;
+
+    ------------------------------------------------------------------
+    -- THEOREM: every element of P(Xi P)(omega) is merely the value of a
+    -- good collapse
+    NFW (c : W.N) (x0 : ((PG XW).G (Fc c)).car) : U l =
+      (K1 : XT.CdS) * ((f : O.Mor (X.Dec K1) XW) * ((z1 : (X.PGK K1 c).car) *
+        (Id ((PG XW).G (Fc c)).car (((Pm (X.Dec K1) XW f).1 c).1 z1) x0 * XJ.Dfull K1 c z1))) ;
+    module Sj (x : PW.car) (w : O.Wit (PG XW) LW.omega x) (nf : NFW w.1 w.2.2.1) {
+      c : W.N = w.1 ;
+      i0 : T3.F3.C.Mor (Fc c) LW.omega = w.2.1 ;
+      x0 : ((PG XW).G (Fc c)).car = w.2.2.1 ;
+      K1 : XT.CdS = nf.1 ;
+      f : O.Mor (X.Dec K1) XW = nf.2.1 ;
+      z1 : (X.PGK K1 c).car = nf.2.2.1 ;
+      -- a level containing the generator images of f
+      gp (j : W.N) (hj : CF.Lt j K1.1) : (XW.G (Fc (K1.2.1 j))).car = StabFin[l].GI[T3.F3,XT.R K1,XW].gimg f j hj ;
+      szD (j : W.N) : W.Or (CF.Lt j K1.1) (CF.Lt j K1.1 -> W.Empty) -> W.N = split {
+        inl h -> sz (gp j h).1.2.1 ;
+        inr h -> zero } ;
+      szJ (j : W.N) : W.N = szD j (W.decB (W.ltN j K1.1) true) ;
+      szEqD (j : W.N) (h : CF.Lt j K1.1) : (o : W.Or (CF.Lt j K1.1) (CF.Lt j K1.1 -> W.Empty)) -> Id W.N (szD j o) (sz (gp j h).1.2.1) = split {
+        inl h' -> PL.ap (CF.Lt j K1.1) W.N (\ hh -> sz (gp j hh).1.2.1) h' h (W.HB.uip (W.ltN j K1.1) true h' h) ;
+        inr n -> CF.efq (Id W.N zero (sz (gp j h).1.2.1)) (n h) } ;
+      k : W.N = sumB K1.1 szJ ;
+      leJ (j : W.N) (hj : CF.Lt j K1.1) : XF.LeN (sz (gp j hj).1.2.1) k =
+        PL.subst W.N (\ q -> XF.LeN q k) (szJ j) (sz (gp j hj).1.2.1) (szEqD j hj (W.decB (W.ltN j K1.1) true)) (leSum K1.1 szJ j hj) ;
+      pre (j : W.N) (hj : CF.Lt j K1.1) : SF.Im ((Xk k).G (Fc (K1.2.1 j))) (XW.G (Fc (K1.2.1 j))) ((UN.inc k).1 (K1.2.1 j))
+          ((f.1 (K1.2.1 j)).1 (j,(hj,T3.F3.C.idm (Fc (K1.2.1 j))))) =
+        imK k (K1.2.1 j) (gp j hj) (leJ j hj) ;
+      -- f factors through inc k
+      module FC = XN.Fac[Xk k,XW,UN.inc k,K1,f,pre] ;
+      u0 : ((PG (Xk k)).G (Fc c)).car = ((Pm (X.Dec K1) (Xk k) FC.h).1 c).1 z1 ;
+      y : (PX k).car = ((PG (Xk k)).arr (Fc c) LW.omega i0).1 u0 ;
+      hi : O.Mor (X.Dec K1) XW = O.compS (X.Dec K1) (Xk k) XW FC.h (UN.inc k) ;
+      pu : Id ((PG XW).G (Fc c)).car (((Pm (Xk k) XW (UN.inc k)).1 c).1 u0) x0 =
+        PL.trans ((PG XW).G (Fc c)).car (((Pm (Xk k) XW (UN.inc k)).1 c).1 u0) (((Pm (X.Dec K1) XW f).1 c).1 z1) x0
+          (PL.trans ((PG XW).G (Fc c)).car (((Pm (Xk k) XW (UN.inc k)).1 c).1 u0) (((Pm (X.Dec K1) XW hi).1 c).1 z1)
+            (((Pm (X.Dec K1) XW f).1 c).1 z1)
+            (PL.ap (O.Mor (PG (X.Dec K1)) (PG XW)) ((PG XW).G (Fc c)).car (\ M -> (M.1 c).1 z1)
+              (O.compS (PG (X.Dec K1)) (PG (Xk k)) (PG XW) (Pm (X.Dec K1) (Xk k) FC.h) (Pm (Xk k) XW (UN.inc k))) (Pm (X.Dec K1) XW hi)
+              (PL.sym (O.Mor (PG (X.Dec K1)) (PG XW)) (Pm (X.Dec K1) XW hi)
+                (O.compS (PG (X.Dec K1)) (PG (Xk k)) (PG XW) (Pm (X.Dec K1) (Xk k) FC.h) (Pm (Xk k) XW (UN.inc k)))
+                (pmC (X.Dec K1) (Xk k) XW FC.h (UN.inc k))))
+            (PL.ap (O.Mor (X.Dec K1) XW) ((PG XW).G (Fc c)).car (\ M -> ((Pm (X.Dec K1) XW M).1 c).1 z1) hi f FC.comm))
+          nf.2.2.2.1 ;
+      ey : Id PW.car (incW k y) x =
+        PL.trans PW.car (incW k y) (((PG XW).arr (Fc c) LW.omega i0).1 (((Pm (Xk k) XW (UN.inc k)).1 c).1 u0)) x
+          (incWarr k c i0 u0)
+          (PL.trans PW.car (((PG XW).arr (Fc c) LW.omega i0).1 (((Pm (Xk k) XW (UN.inc k)).1 c).1 u0))
+            (((PG XW).arr (Fc c) LW.omega i0).1 x0) x
+            (PL.ap ((PG XW).G (Fc c)).car PW.car ((PG XW).arr (Fc c) LW.omega i0).1 (((Pm (Xk k) XW (UN.inc k)).1 c).1 u0) x0 pu)
+            w.2.2.2) ;
+      -- the normal form at level k
+      module NL = XN.NF[pmC,pmStab,pmNF].Lv[k,lk k] ;
+      toW : (t : Tm) (gt : XG.Good (suc k) t) -> Id NL.DX.car (NL.LI.img t gt) (inr y) -> ResW x = split {
+        at n -> \ gt e -> NL.LI.SD.lr (ResW x) n y e ;
+        th K c2 z ys ts -> \ gt e -> (th K c2 z ys ts,(UN.down (suc k) (th K c2 z ys ts) gt,
+          PL.trans PW.car (valTh K c2 z ys ts (UN.down (suc k) (th K c2 z ys ts) gt)) (incW k CK[k,K,c2,z,ys,ts,gt].C.val) x
+            (PL.sym PW.car (incW k CK[k,K,c2,z,ys,ts,gt].C.val) (valTh K c2 z ys ts (UN.down (suc k) (th K c2 z ys ts) gt))
+              (indK K c2 z ys ts (UN.down (suc k) (th K c2 z ys ts) gt) k gt))
+            (PL.trans PW.car (incW k CK[k,K,c2,z,ys,ts,gt].C.val) (incW k y) x
+              (PL.ap (PX k).car PW.car (incW k) CK[k,K,c2,z,ys,ts,gt].C.val y (NL.LI.SD.inr-inj CK[k,K,c2,z,ys,ts,gt].C.val y e))
+              ey))) ;
+        nl -> \ gt e -> CF.efq (ResW x) gt ;
+        cs a b -> \ gt e -> CF.efq (ResW x) gt } ;
+      res : Ex (ResW x) = TC.map (NL.Res (inr y)) (ResW x) (\ r -> toW r.1 r.2.1 r.2.2) (NL.imgSurj (inr y)) ;
+    } ;
+    surj (x : PW.car) : Ex (ResW x) =
+      TC.bind (O.Wit (PG XW) LW.omega x) (ResW x)
+        (\ w -> TC.bind (NFW w.1 w.2.2.1) (ResW x) (\ nf -> Sj[x,w,nf].res) (pmNF XW w.1 w.2.2.1))
+        ((PG XW).cont LW.omega x) ;
+
+    ------------------------------------------------------------------
+    -- THE COLLAPSE (unique choice)
+    xiR (x : PW.car) : ResW x = TC.rec (ResW x) @l (ResW x) (resP x) (\ r -> r) (surj x) ;
+    xi (x : PW.car) : Tm = (xiR x).1 ;
+    xiGood (x : PW.car) : UN.GoodW (xi x) = (xiR x).2.1 ;
+    -- xi is a section of valTh
+    xiSec (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : UN.GoodW (th K c z ys ts)) :
+        Id Tm (xi (valTh K c z ys ts g)) (th K c z ys ts) =
+      PL.ap (ResW (valTh K c z ys ts g)) Tm (\ r -> r.1) (xiR (valTh K c z ys ts g))
+        (th K c z ys ts,(g,refl (valTh K c z ys ts g)))
+        (resP (valTh K c z ys ts g) (xiR (valTh K c z ys ts g)) (th K c z ys ts,(g,refl (valTh K c z ys ts g)))) ;
+    -- xi is injective
+    vEq : (t : Tm) (g g' : UN.GoodW t) (x x' : PW.car) -> VW t g x -> VW t g' x' -> Id PW.car x x' = split {
+      at n -> \ g g' x x' v v' -> CF.efq (Id PW.car x x') v ;
+      th K c z ys ts -> \ g g' x x' v v' ->
+        PL.trans PW.car x (valTh K c z ys ts g) x' (PL.sym PW.car (valTh K c z ys ts g) x v)
+          (PL.trans PW.car (valTh K c z ys ts g) (valTh K c z ys ts g') x'
+            (PL.ap (UN.GoodW (th K c z ys ts)) PW.car (valTh K c z ys ts) g g' (UN.gwP (th K c z ys ts) g g')) v') ;
+      nl -> \ g g' x x' v v' -> CF.efq (Id PW.car x x') v ;
+      cs a b -> \ g g' x x' v v' -> CF.efq (Id PW.car x x') v } ;
+    xiInj (x x' : PW.car) (e : Id Tm (xi x) (xi x')) : Id PW.car x x' =
+      vEq (xi x') (PL.subst Tm (RB x) (xi x) (xi x') e (xiR x).2).1 (xiGood x') x x'
+        (PL.subst Tm (RB x) (xi x) (xi x') e (xiR x).2).2 (xiR x').2.2 ;
+
+    ------------------------------------------------------------------
+    -- THEOREM: the PAR equation for valTh and for xi
+    module ParW (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : UN.GoodW (th K c z ys ts))
+      (K' : XT.CdS) (c' : W.N) (z' : (X.PGK K' c').car) (ys' ts' : Tm) (g' : UN.GoodW (th K' c' z' ys' ts')) {
+      s : Tm = th K c z ys ts ;
+      t : Tm = th K' c' z' ys' ts' ;
+      k : W.N = kOf s t ;
+      gs : XG.Good (suc k) s = upA s t g ;
+      gt : XG.Good (suc k) t = upB s t g' ;
+      v1 : (PX k).car = CK[k,K,c,z,ys,ts,gs].C.val ;
+      v2 : (PX k).car = CK[k,K',c',z',ys',ts',gt].C.val ;
+      ce : Id W.O3 (X.cmp s t) (TT.sel3 (XG.PO.Lb s t) (XG.PO.Gb s t) ((PX k).cmp v1 v2)) =
+        XS.Lv[k,lk k].CEall[pmC].cE s t gs gt ;
+      pv : Id W.O3 ((PX k).cmp v1 v2) (PW.cmp (valTh K c z ys ts g) (valTh K' c' z' ys' ts' g')) =
+        PL.trans W.O3 ((PX k).cmp v1 v2) (PW.cmp (incW k v1) (incW k v2)) (PW.cmp (valTh K c z ys ts g) (valTh K' c' z' ys' ts' g'))
+          (PL.sym W.O3 (PW.cmp (incW k v1) (incW k v2)) ((PX k).cmp v1 v2) (incWcmp k v1 v2))
+          (W.ap2 PW.car PW.car W.O3 PW.cmp (incW k v1) (valTh K c z ys ts g) (incW k v2) (valTh K' c' z' ys' ts' g')
+            (indK K c z ys ts g k gs) (indK K' c' z' ys' ts' g' k gt)) ;
+      res : Id W.O3 (X.cmp s t) (TT.sel3 (XG.PO.Lb s t) (XG.PO.Gb s t) (PW.cmp (valTh K c z ys ts g) (valTh K' c' z' ys' ts' g'))) =
+        PL.trans W.O3 (X.cmp s t) (TT.sel3 (XG.PO.Lb s t) (XG.PO.Gb s t) ((PX k).cmp v1 v2))
+          (TT.sel3 (XG.PO.Lb s t) (XG.PO.Gb s t) (PW.cmp (valTh K c z ys ts g) (valTh K' c' z' ys' ts' g')))
+          ce
+          (PL.ap W.O3 W.O3 (TT.sel3 (XG.PO.Lb s t) (XG.PO.Gb s t)) ((PX k).cmp v1 v2)
+            (PW.cmp (valTh K c z ys ts g) (valTh K' c' z' ys' ts' g')) pv) ;
+    } ;
+    ParG (t t' : Tm) (x x' : PW.car) : U l = Id W.O3 (X.cmp t t') (TT.sel3 (XG.PO.Lb t t') (XG.PO.Gb t t') (PW.cmp x x')) ;
+    ParVT (t : Tm) : U l = (g : UN.GoodW t) (x : PW.car) -> VW t g x ->
+      (t' : Tm) (g' : UN.GoodW t') (x' : PW.car) -> VW t' g' x' -> ParG t t' x x' ;
+    parVTh (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : UN.GoodW (th K c z ys ts)) (x : PW.car)
+        (v : Id PW.car (valTh K c z ys ts g) x) :
+        (t' : Tm) (g' : UN.GoodW t') (x' : PW.car) -> VW t' g' x' -> ParG (th K c z ys ts) t' x x' = split {
+      at n -> \ g' x' v' -> CF.efq (ParG (th K c z ys ts) (at n) x x') v' ;
+      th K' c' z' ys' ts' -> \ g' x' v' ->
+        PL.trans W.O3 (X.cmp (th K c z ys ts) (th K' c' z' ys' ts'))
+          (TT.sel3 (XG.PO.Lb (th K c z ys ts) (th K' c' z' ys' ts')) (XG.PO.Gb (th K c z ys ts) (th K' c' z' ys' ts'))
+            (PW.cmp (valTh K c z ys ts g) (valTh K' c' z' ys' ts' g')))
+          (TT.sel3 (XG.PO.Lb (th K c z ys ts) (th K' c' z' ys' ts')) (XG.PO.Gb (th K c z ys ts) (th K' c' z' ys' ts')) (PW.cmp x x'))
+          ParW[K,c,z,ys,ts,g,K',c',z',ys',ts',g'].res
+          (PL.ap W.O3 W.O3 (TT.sel3 (XG.PO.Lb (th K c z ys ts) (th K' c' z' ys' ts')) (XG.PO.Gb (th K c z ys ts) (th K' c' z' ys' ts')))
+            (PW.cmp (valTh K c z ys ts g) (valTh K' c' z' ys' ts' g')) (PW.cmp x x')
+            (W.ap2 PW.car PW.car W.O3 PW.cmp (valTh K c z ys ts g) x (valTh K' c' z' ys' ts' g') x' v v')) ;
+      nl -> \ g' x' v' -> CF.efq (ParG (th K c z ys ts) nl x x') v' ;
+      cs a b -> \ g' x' v' -> CF.efq (ParG (th K c z ys ts) (cs a b) x x') v' } ;
+    parV : (t : Tm) -> ParVT t = split {
+      at n -> \ g x v t' g' x' v' -> CF.efq (ParG (at n) t' x x') v ;
+      th K c z ys ts -> \ g x v -> parVTh K c z ys ts g x v ;
+      nl -> \ g x v t' g' x' v' -> CF.efq (ParG nl t' x x') v ;
+      cs a b -> \ g x v t' g' x' v' -> CF.efq (ParG (cs a b) t' x x') v } ;
+    -- THEOREM: the order of Xi P on collapses is the PAR order of P(Xi P)(omega)
+    xiPar (x x' : PW.car) : ParG (xi x) (xi x') x x' =
+      parV (xi x) (xiGood x) x (xiR x).2.2 (xi x') (xiGood x') x' (xiR x').2.2 ;
+  } ;
+} ;

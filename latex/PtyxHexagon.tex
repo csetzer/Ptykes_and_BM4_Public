@@ -1,0 +1,771 @@
+\long\def\SurveyReverse{%
+\section{What can be recovered at the empty order?}
+\label{local-reversal}
+
+We first give the argument in the ordinary
+language of countable orders and finite
+presentations. We use classical mathematics
+in this section and do not claim a
+formalisation over a particular base theory.
+Write \(H\) for the assertion that
+\(\XiP(P)(0)\) is well-ordered for every
+\(2\)-ptyx \(P\).
+
+\begin{theorem}[Recovering a set of indices]
+\label{indexset}
+For a sequence \((D_i)_{i\in\mathbb N}\) of
+coded ordinal generators there is a single
+\(2\)-preptyx \(P\) with the following
+properties.
+\begin{definitionparts}
+\item There is an explicit descent in
+\(\XiP(P)(0)\).
+\item If \(E\) is a dilator and \(X\) a
+well-order, every descent in \(P(E)(X)\)
+yields a set \(S\) satisfying
+\[
+        i\in S\quad\Longleftrightarrow\quad
+                    D_i\text{ is a dilator}.
+\]
+\end{definitionparts}
+Consequently \(H\) gives the existence of
+such an \(S\).
+\end{theorem}
+
+The argument has two steps. A search asks
+the questions in parallel, finitely many
+at each round. From an
+infinite branch one can read the correct
+answers. To force a branch we make the
+collapse produce a descending sequence for
+this particular search. This is possible
+because a finite attempt can postpone the
+evidence for a positive answer.
+
+\subsection{Bounding a change of position}
+Why retain \(X\) when a fresh tail is added?
+In the reversal a child corrects one answer
+in a finite search. It must leave the entire
+earlier search unchanged. We give Coquand's
+local-rank construction
+\cite[Sections 8--9]{Coquand:2026:ptykesSurvey}.
+
+\begin{definition}[Histories]
+\leavevmode
+\begin{definitionparts}
+\item For an ordinal generator \(D\), start a
+history with \(d\in D([n])\). A step from
+\((n,d)\) to \((m,d')\) specifies an embedding
+\(k:[n]\to[m]\) and requires \(d'<D(k)d\).
+Write \(|u|\) for the number of points of a
+history \(u\), including its first point.
+\item Extend \(k\) by the identity on the common
+tail, obtaining \(\widehat k:\omega\to\omega\)
+under the identifications
+\([n]+\omega\cong\omega\cong[m]+\omega\).
+A local rank in \(E\) assigns
+\(\rho(u)\in E(\omega)\) to each history,
+with \(\rho(v)<E(\widehat k)\rho(u)\)
+on every step from \(u\) to \(v\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Transport of local ranks]\label{ranks}
+If \(E\) is a dilator and these ranks exist,
+then \(D\) is a dilator.
+\end{lemma}
+\begin{proof}
+Present the last point in \(D(Y)\) by a map
+\(a:[n]\to Y\). Extend it to
+\(a^*:\omega\to Y+\omega\) by the identity
+on the tail. Given a smaller point, take
+the joint finite presentation of both points.
+Its map \(b:[m]\to Y\) satisfies \(bk=a\)
+for the inclusion of the old places. Hence
+\[
+ E(b^*)\rho(v)< E(b^*\widehat k)\rho(u)
+                      = E(a^*)\rho(u).
+\]
+Along a putative descent in \(D(Y)\) repeat
+this finite enlargement at every step. The
+maps \(a\) change, but the displayed measures
+all belong to the same well-order
+\(E(Y+\omega)\). This is impossible.
+\end{proof}
+
+\begin{example}
+Suppose that two positions of \(Y\) have
+already been named and a new position is
+inserted between them. The old indices \(0,1\)
+become \(0,2\). The first unused tail index
+moves from \(2\) to \(3\). Both indices still
+denote the first point after \(Y\) in
+\(Y+\omega\). This is the reason for using
+\(\widehat k\) in the rank inequality.
+\end{example}
+
+\subsection{The search and its finite answers}
+\begin{definition}[The search operation]\label{search}
+\leavevmode
+\begin{definitionparts}
+\item Fix a sequence of coded ordinal generators
+\(D_i\) with injective numerical history codes.
+Schedule a root \(u\) at
+\(q(i,u)=\max(\operatorname{code}(u),i+1)\).
+Schedule a child \(v\) of \(u\) at
+\[
+ q(i,v)=\max(\operatorname{code}(v),q(i,u)+1).
+\]
+Thus \(q(i,u)\geq i+|u|\).
+\item At round \(k\), starting at zero, write a
+bit \(b_k\). For each \(i\leq k\) with \(b_i=0\)
+write a point of \(D_i(X)\), strictly below
+the preceding point of that column if present.
+For each \(i\leq k\) with \(b_i=1\) write the
+ranks in \(E(\omega)\) due at that round,
+checking the edge inequalities. Use a fixed
+order for the finitely many fields.
+\item Let \(P(E)(X)\) be the Kleene--Brouwer
+order of finite legal words, allowing a last
+unfinished round. A proper extension is smaller.
+At the first difference use \(0<1\) for bits
+and the presentation order for data. In
+particular, a negative field is written using
+a numerical trace name followed by its finite
+tuple of labels in \(X\). The alphabet can be
+taken in \(\omega\times(1+X+E(\omega))\)
+with lexicographic order. The descent test
+itself uses the given order of \(D_i(X)\).
+\end{definitionparts}
+\end{definition}
+
+The parser fixes the lengths of tuple fields
+from the trace names. Embeddings act on the
+labels and rank entries. They preserve and
+reflect the tests, including the edge test
+by naturality at \(\widehat k\). A word lifts
+precisely when its finitely many fields lift.
+Taking the union of the finite supports of
+the fields gives the required support.
+Thus \(P\) is a \(2\)-preptyx. On an infinite
+branch each zero supplies a descent. Each one
+supplies all ranks for its column.
+
+\begin{lemma}[Filling the finite answers]\label{filling}
+There is a descending sequence in
+\(\XiP(P)(0)\) for this search operation.
+The construction requires no decision of
+dilatorhood.
+\end{lemma}
+\begin{proof}
+A skeleton consists of the bits and legal
+negative fields of \(h>0\) completed rounds.
+Fill its positive fields to obtain a term
+\(t_X(w)\) at stage \(h\). We simultaneously
+require naturality, agreement on earlier
+rounds after raising stages, and strict
+decrease under proper extension of nonempty
+skeletons.
+
+For a due history \(u\) of a positive column
+\(i\), build a skeleton \(w[u]\) over
+\(X+\omega\) of length \(i+|u|\).
+Keep all bits before \(i\), set bit \(i\) to
+zero and all later bits to one. Copy earlier
+negative columns through the left inclusion.
+In column \(i\) write the history in the fresh
+tail, transporting all its points to its last
+finite order by the successive embeddings.
+Use \(t_{X+\omega}(w[u])\), raised to stage
+\(h-1\), for the rank. This is possible since
+\(i+|u|\le q(i,u)<h\). For \(h=1\) no rank is due.
+
+If \(v\) extends \(u\) by \(k\), the prefix of
+\(w[v]\) of length \(i+|u|\) is the transport
+of \(w[u]\) along \(\mathrm{id}_X+\widehat k\).
+Naturality and strict prefix decrease at smaller
+lengths give the required rank inequality.
+The rule for each field depends only on the
+rounds already written. It therefore commutes
+with embeddings and preserves prefixes. A
+proper extension is strictly smaller by the
+word order.
+
+For the guard, the rank term and the transported
+parent agree through all rounds before \(i\),
+including the earlier rank fields by induction.
+The rank term then has zero against one.
+Passing to its least fresh support reflects
+this comparison because the embeddings fix
+\(X\). These fields supply every generator
+in the higher support. Finally take the
+all-positive skeletons of lengths \(1,2,\ldots\)
+over the empty order.
+\end{proof}
+
+\begin{example}[Why the old order must stay fixed]
+Suppose the first two answers are zero and
+one. To supply a rank for a history in the
+second column, the child replaces the one
+by zero. In the first column it must copy
+the very same first entry of \(D_0(X)\).
+Changing its parameters independently could
+decide the comparison before the changed bit
+is reached. The inclusion \(X\to X+\omega\)
+makes the two first entries identical.
+\end{example}
+
+\begin{proof}[Proof of Theorem~\ref{indexset}]
+Definition~\ref{search} gives \(P\) and
+Lemma~\ref{filling} proves (a).
+For (b), fix the given descent. Its alphabet is
+well-ordered. Discard the first word so that
+the remaining words are nonempty. Their first
+letters are nonincreasing and hence eventually
+constant. Restrict to that tail, delete the
+first letter and repeat. The successive letters
+form a branch. Each round is finite and the
+parser admits only legal prefixes. The branch
+therefore answers every question. In a negative
+column the entries descend in \(D_i(X)\).
+In a positive one every history eventually
+receives a local rank, so Lemma~\ref{ranks}
+applies. Take the set of positive columns.
+
+Finally, by (a) and \(H\), \(P\) cannot be a
+\(2\)-ptyx. In classical logic this supplies
+a dilator \(E\), a well-order \(X\) and a
+descent as in (b).
+\end{proof}
+
+\paragraph{From indices to formulas.}
+For a tree-form predicate
+\(\forall f\,\exists g\,\forall k\
+T_i(f{\upharpoonright}k,g{\upharpoonright}k)=1\),
+use the direct proof of Girard's completeness
+theorem, attributed by Girard to Normann
+\cite[Annex 8.E, Theorem 8.E.1]{girard:proofTheoryLogicalComplexityII}.
+We follow Coquand's presentation
+\cite[Section 5]{Coquand:2026:ptykesSurvey}.
+For a given \(f\) take the tree of attempts
+at \(g\) satisfying all tests so far.
+The generator orders finite attempts to choose
+\(f\) together with decreasing ranks into its
+input order for this tree. Schedule every
+node once the required part of \(f\) is
+available. A descent over a well-order gives
+a branch of attempts and hence an \(f\) for
+which no \(g\) works. Conversely, if no \(g\)
+works for some \(f\), the tree's own
+Kleene--Brouwer order is well-ordered.
+Its nodes rank themselves. The successive
+attempts then give a descent. Consequently
+Theorem~\ref{indexset} recovers the truth set
+for these predicates.
+
+This is the classical argument behind the
+reversal. Locating the argument in a weak
+base theory requires a further analysis of
+the coding and the existence of the sets
+used in it. The ordinal comparison in
+Theorem~\ref{main} is independent of this
+reversal.
+}
+
+\long\def\SurveyTables{%
+\section{Constructive versions and their assumptions}
+\label{constructive}
+
+We return to the same finite tables, guard
+and local ranks. The question here is which
+proofs go through without excluded middle and
+what must be added for the others. We follow
+Coquand's dependent type theory with a
+hierarchy of universes, function extensionality
+and propositional truncation. An assertion
+of mere existence is a truncation. It can be
+used to prove a proposition without selecting
+a witness as data. The Unit development takes
+univalence, replacement images and surjectivity
+onto images as module parameters. The small
+universe contains the orders under discussion.
+The next universe also accommodates the type
+of those orders.
+
+\subsection{Two readings of well-foundedness}
+\label{two-readings}
+
+A point is accessible
+if it belongs to the inductively generated
+predicate with the rule that accessibility
+of all predecessors implies accessibility
+of the point. Write \(\mathrm{WF}(X)\) for
+accessibility of every point. Write
+\(\mathrm{WO}_{\mathrm{seq}}(X)\) for absence
+of a strictly descending sequence indexed by
+\(\mathbb N\). Accessibility implies the
+sequential condition by induction. We do not
+assume the converse in the reversal.
+
+For either reading use the same condition
+throughout the definitions of dilator and
+ptyx. Let \(H\) denote preservation at the
+empty order alone, with the chosen reading.
+For example,
+\[
+ H_{\mathrm{seq}}\ \equiv\
+ \forall P\bigl(\mathrm{Ptyx}_{2,\mathrm{seq}}(P)
+   \longrightarrow
+   \mathrm{WO}_{\mathrm{seq}}(\XiP(P)(0))\bigr).
+\]
+This follows from the corresponding type-three
+preservation principle by evaluation at zero.
+
+\subsection{From stable functors to finite tables}
+\label{stable-tables}
+
+Why do the finite tables suffice even when the
+input is itself an operation on orders?
+The answer uses the way two finite presentations
+sit inside a common object. We give the connection
+with Girard's dilators \cite{GirardPi12LogicPart1}
+and Coquand's constructive account
+\cite[Sections 1--5]{Coquand:2026:ptykesSurvey}.
+
+\begin{definition}[Finite presentations and stability]
+\leavevmode
+\begin{definitionparts}
+\item In a category of embeddings take all arrows
+to be monic and assume pullbacks. Specify a small
+family of finite objects. Any two maps into \(A\)
+from finite objects must factor through a common
+finite object mapping to \(A\).
+\item A functor \(F\) into linear orders and
+embeddings is stable if each point of \(F(A)\)
+comes from a finite object over \(A\), and
+\(F\) preserves pullbacks. Morphisms between
+such functors are natural transformations
+whose naturality squares are pullbacks.
+Write \(\operatorname{Stab}(\mathcal C)\)
+for the resulting category.
+\item A self-amalgamation of \(s:B\to A\)
+consists of \(w,w':A\to D\) that agree on
+\(s\) and whose pullback factors through \(s\)
+on both sides.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Testing the use of a parameter]
+For such a self-amalgamation and \(x\in F(A)\),
+\[
+ x\in\operatorname{im} F(s)
+ \quad\Longleftrightarrow\quad F(w)x=F(w')x .
+\]
+\end{lemma}
+\begin{proof}
+The forward implication follows by composition.
+For the converse, lift the pair \((x,x)\) to the
+pullback using stability. Either projection
+then factors through \(F(s)\).
+\end{proof}
+
+\begin{example}
+Let \(A=[3]\) and omit the middle place.
+Take the embeddings of \(A\) in \([4]\)
+with images \((0,1,3)\) and \((0,2,3)\).
+Their common part consists of the two outer
+places. Thus comparing the two copies of a
+point decides whether the middle place can
+be omitted. The same test applies to a
+finite fragment of a generator whenever the
+two copies realize the required pullback.
+\end{example}
+
+\begin{definition}[Good finite objects]
+\leavevmode
+\begin{definitionparts}
+\item Between finite objects the arrows form
+a finitely enumerable set with decidable equality.
+Each finite object has only the identity
+endomorphism.
+\item For each finite object list its finite
+subobjects up to equivalence of images. Require
+a self-amalgamation for each listed inclusion.
+\item For each pair \(A,B\) of finite objects
+list finitely many cospans \(A\to C\leftarrow B\)
+with \(C\) finite. Every such pair of maps to a
+finite target factors through exactly one listed
+cospan by a unique map from its middle object.
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[Coquand's iteration of stable functors]
+If \(\mathcal C\) has good finite objects,
+then so does \(\operatorname{Stab}(\mathcal C)\),
+taking finite codes as the finite objects.
+\end{theorem}
+\begin{proof}[Construction and reference]
+We describe the construction of
+\cite[Theorems 2.6--2.7]{Coquand:2026:ptykesSurvey}.
+Search the finite list of subobjects by the
+preceding test. Pullbacks give the least
+support. A point at full support supplies a
+generator \(i\) with domain \(A_i\). A finite
+code lists finitely many such generators and
+orders their instances \((i,k:A_i\to B)\)
+naturally at every finite \(B\). The normal
+form theorem gives uniqueness at least support.
+For the joint types of two codes, record the
+identifications of generators and the cross
+comparisons at the listed cospans. Checking
+compatibility on joint types of triples gives
+the possible orders of the union. Coquand's
+covering and amalgamation theorem verifies
+the finite object conditions for these codes.
+\end{proof}
+
+For finite ordinals the listed cospans are exactly
+the joint matrices of Definition~\ref{def:diagram}.
+For two generator fragments they include the
+cross tables that can still be queried at
+future ordinal placements. This explains why
+checking still ends in a Boolean, although
+the input to the check has changed type.
+A finite code presents a functor which can
+have infinitely many instances.
+
+\paragraph{Preservation and examples.}
+Write \(\mathcal O\) for the category of
+decidable linear orders and embeddings and
+\(\mathcal A=\operatorname{Stab}(\mathcal O)\).
+The functor \(X\mapsto X^{\mathrm{op}}\)
+is stable but fails preservation at \(\omega\).
+Evaluation \(D\mapsto D(Z)\) at a well-order
+does preserve well-foundedness of dilators.
+In the curried form it gives the constant-in-\(X\)
+operation \(P(D)(X)=D(Z)\).
+For a finite code of the first type,
+preservation is equivalent to monotonicity on
+the placements of each generator. This means
+that increasing the coordinates pointwise
+cannot decrease the value
+\cite[Theorems 3.3--3.4]{Coquand:2026:ptykesSurvey}.
+Finiteness matters here. Infinitely many
+nullary symbols could already form a descending
+sequence.
+
+\paragraph{From a sentence to an operation.}
+The tree construction of Section~\ref{local-reversal}
+separates two steps. A proposed decreasing
+rank for some tree into a well-order produces
+a counterexample to dilatorhood constructively.
+The converse uses branch extraction. Girard's
+higher constructions replace placements of
+points by compatible embeddings of finite
+fragments, first into a dilator and then into
+a \(2\)-ptyx. This produces operations tailored
+to individual statements. Here a single
+operation \(\XiP\) is fixed. It is the search
+input of Definition~\ref{search} which changes
+with the tests.
+
+\paragraph{Three choices of collapse.}
+The original \(\Xi\) tests arguments
+using the displayed atoms. Its general
+preservation question remains open.
+The ranked \(\Psi\) compares arguments at
+independent placements
+\cite{Coquand:2026:rankedPsi}. Coquand proves
+preservation for it with small excluded middle
+and dependent choice. His separate argument
+that the countable principle for \(\Psi\)
+holds in every \(\beta_2\)-model of
+\(\mathsf{ACA}_0\) is a paper argument
+\cite[Section 6]{Coquand:2026:ptykesSurvey}.
+The operation used here retains a common
+initial order. To see the precise difference,
+write \(T^X(Y)=T(X+Y)\) and set
+\[
+ T_0(X)=X,\qquad C_j(X)=X+P(T_j^X)(X).
+\]
+Embed \(T_j\) in \(C_j\) by \(e_j\), starting
+with the atom inclusion and then using the
+preceding inclusion on bodies. Keep the atoms.
+For a right-hand point \(\theta p\), keep it
+in \(T_{j+1}(X)\) exactly when every generator
+\((a,u)\) in its least higher support satisfies
+\[
+ e_{j,X+[a]}(u)
+   < C_j(\ell_{X,[a]})(\theta p),
+ \qquad \ell_{X,Y}:X\hookrightarrow X+Y .
+\]
+Taking the union along the stage embeddings
+gives \(\XiP(P)\). At height \(j+1\) the
+higher support lists precisely the distinct
+bracketed bodies, with their traces at height
+at most \(j\). Their comparison on a joint
+cospan is the table in
+Definition~\ref{def:xi-open-components}.
+Thus the displayed inequality is the boxed
+test there, including transport of the entire
+parent. For \(P(E)(X)=1\) this gives \(X+1\).
+For \(P(E)(X)=E(0)\) each new stage adds one
+copy of \(X\) after the old ones, giving
+\(\sum_{j<\omega}X\).
+
+\ifdefined\ResearchGuide
+\paragraph{Constructive background.}
+With the size hypotheses above, finite codes
+can be listed up to
+isomorphism when the finite objects can.
+Rigidity removes ambiguity in choosing their
+representatives. The distinction between
+stable functors and dilators matters here too.
+For example the constant functor with value
+the integers admits translation by one as
+a nonidentity automorphism.
+
+The accessible-part argument for the
+Bachmann--Howard operation uses the input
+dilator on the accessible part of the output.
+For the \(\omega\)-iteration of the derivative
+a rank in a single well-order controls the
+initial points and an induction on stages
+handles unchanged ranks. See
+\cite[Sections 3--6]{Coquand:2026:ptykesSurvey}.
+In Section~\ref{forward} the corresponding
+difficulty is that the parameter order itself
+can grow. We must collect the relevant
+components over the union of those orders.
+\fi
+\paragraph{The classical type-theoretic proof.}
+The Unit proof uses excluded middle and
+dependent choice one universe above the orders
+\cite[Section 7]{Coquand:2026:ptykesSurvey}.
+In this proof a certificate for \(t\in T(X)\),
+where \(T=\XiP(P)\), provides at each initial
+extension \(Z\) a cartesian subfunctor
+\(E\hookrightarrow T^Z\) sufficient to present
+the transported root in \(Z+P(E)(Z)\).
+At well-ordered \(Y\) its image consists of
+accessible points of \(T(Z+Y)\). The guard and
+induction on stages reduce accessibility to
+the certified points. From a certified
+inaccessible point the classical argument
+chooses further such points below it in end
+extensions. Over the union of the orders
+the certificates yield one dilator and the
+roots descend in its well-ordered image.
+The choices here include the orders themselves.
+Theorem~\ref{collapse} implements the analogous
+choices for countable codes by a coded model.
+
+\subsection{The sequential reversal}
+\label{constructive-reversal}
+The search of Section~\ref{local-reversal}
+can be carried out constructively for the
+uniformly coded family of tree tests. We now
+locate the logical principles needed to
+extract answers from a descent.
+
+\begin{definition}[Tree comprehension]
+\leavevmode
+\begin{definitionparts}
+\item For decidable tests \(T_i\) on finite
+strings of pairs of natural numbers, put
+\[
+ B_i(f,g)\equiv\forall k\
+ T_i(f{\upharpoonright}k,g{\upharpoonright}k)=1,
+ \qquad A_T(i)\equiv\forall f\,\neg\neg\exists g\
+ B_i(f,g).
+\]
+Here \(f,g:\mathbb N\to\mathbb N\).
+Write \(\operatorname{SetOf}(A)\) for the
+existence of a Boolean function \(a\) such that
+\(a(i)=1\leftrightarrow A(i)\) for every \(i\).
+\item The limited principle of omniscience
+(LPO) decides whether a binary sequence is
+everywhere zero or merely has a one. Small
+dependent choice (DC) gives, from each starting
+point of a serial relation on a small type,
+the mere existence of a sequence following
+the relation. Mere existence means propositional
+truncation.
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[Coquand's sequential reversal]
+\label{sequential}
+In the type theory of
+\cite[Sections 1 and 9]{Coquand:2026:ptykesSurvey},
+assuming LPO and small DC,
+\[
+ \mathrm{Ptyx}_{3,\mathrm{seq}}(\XiP)
+ \ \Longrightarrow\ H_{\mathrm{seq}}
+ \ \Longrightarrow\ \forall T\
+   \neg\neg\operatorname{SetOf}(A_T).
+\]
+\end{theorem}
+\begin{proof}
+A nonincreasing sequence in a sequential
+well-order merely has a constant tail.
+For each index use LPO to decide whether there
+is a later strict drop. Applying LPO to the
+stationarity bits either finds a stationary
+index or makes later drops serial, in which
+case DC gives a contradiction. This also proves
+preservation for lexicographic products by
+first stabilizing the outer coordinate.
+
+In a descent of finite words, discard the first
+word. The remaining words are nonempty since
+the empty word is greatest. Their first letters
+are nonincreasing and hence eventually constant.
+Retain that letter and repeat on the resulting
+descent of suffixes. Small DC yields a branch.
+The same reasoning applies to a subtree above
+any chosen prefix.
+
+In Lemma~\ref{ranks}, use small DC to choose
+successive finite presentations along the
+alleged descent. For accessibility instead,
+induct on \(E(a^*)\rho(u)\). The conclusion
+that the represented point is accessible is
+a proposition, so the mere existence of the
+joint finite presentations suffices. The
+canonical filling of Lemma~\ref{filling} is
+finite recursion in either reading.
+
+Use the uniform Girard generators \(D_i\)
+for \(T_i\). For clarity, the equivalence needed
+here is
+\[
+ \mathrm{Dil}_{\mathrm{seq}}(D_i)
+       \quad\Longleftrightarrow\quad A_T(i)
+\]
+as in \cite[Lemma 9.4]{Coquand:2026:ptykesSurvey}.
+The two constructions at the end of
+Section~\ref{local-reversal} still apply.
+A descent yields a branch of attempts and
+refutes the existence of \(g\) for the
+resulting \(f\). Conversely, the assumption
+that no \(g\) works makes the tree order
+sequentially well-ordered by branch extraction.
+The identity rank then yields a descent.
+The second implication proves exactly the
+inner double negation.
+
+Assume \(\neg\operatorname{SetOf}(A_T)\).
+For a sequential dilator \(E\) and sequential
+well-order \(X\), a descent in the search
+order gives a branch. A zero refutes
+dilatorhood by the displayed descent in
+\(D_i(X)\). A one proves it by Lemma~\ref{ranks}.
+The bits thus supply the forbidden set.
+Consequently \(P\) is a sequential \(2\)-ptyx.
+Now \(H_{\mathrm{seq}}\) contradicts
+Lemma~\ref{filling}.
+\end{proof}
+
+The conclusion is the negative translation of
+tree-form \(\Pi^1_2\)-comprehension. The outer
+double negation remains. The proof does not
+give the sequential upper theorem under LPO
+and small DC. Nor does it establish a reversal
+over \(\mathsf{ACA}_0\) for countable codes.
+The BM4 argument above gives a different
+lower bound, on order types, using the
+forward theorem alone.
+
+\ifdefined\ResearchGuide
+\paragraph{The accessibility variant.}
+If one assumes the bar principle that a
+decidable prefix-closed tree over a well-founded
+alphabet with no branch has accessible
+Kleene--Brouwer order, the accessibility
+version of \(H\) suffices for the same
+double-negated conclusion. With small excluded
+middle and small DC one obtains an actual truth
+set. Small excluded middle already decides
+each of the relevant propositions. This last
+form alone gives no calibration of strength
+\cite[Theorem 8.5]{Coquand:2026:ptykesSurvey}.
+
+\paragraph{Two forms of positive evidence.}
+In the countable trace argument in our longer
+notes a positive column assigns trace symbols
+of the finite-descent generator to symbols
+of \(E\), preserving every joint comparison.
+In the present construction it assigns a rank
+in \(E(\omega)\) to each history. Histories
+with the same last point need not receive the
+same rank. Only extension edges have to be
+checked. The common tail in Lemma~\ref{ranks}
+turns these local inequalities into descent in
+one order. This distinction matters for the
+status of the two arguments. The trace argument
+is a separate paper proposal and the Unit
+verification concerns the local ranks.
+\fi
+}
+
+\long\def\SurveyChecks{%
+\subsection{What has been checked in Unit}
+\label{unit-checks}
+
+Coquand reports the following checks with the
+Unit type checker \texttt{seg} on 13 December
+2026 \cite[Section 11]{Coquand:2026:ptykesSurvey}.
+The hypotheses on universes and classical
+principles are parameters of the corresponding
+developments. The entries in this table have
+the suffix \texttt{.seg}.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{.43\linewidth}p{.51\linewidth}@{}}
+\hline
+Entry & Result and additional assumptions\\ \hline
+\texttt{XiTailCheck} &
+The stable operation \(\XiP\) and its guard.\\
+\texttt{XiTailUpperCheck} &
+Accessibility preservation with excluded middle
+and DC one universe up.\\
+\texttt{XiTailSequentialUpperCheck} &
+The sequential form under the same assumptions.\\
+\texttt{XiTailParserCheck} &
+The accessibility reversal with the bar
+principle.\\
+\texttt{XiTailBridgeCheck} &
+Truth sets under small excluded middle and DC.\\
+\texttt{XiTailLPOCheck} &
+Theorem~\ref{sequential} with LPO and small DC.\\
+\hline
+\end{tabular}
+\end{center}
+
+In particular the sequential reversal does not
+import the classical upper proof. The Unit
+checks do not cover the coded model argument
+in Theorem~\ref{collapse}, a conservativity
+theorem for LPO and DC, or an unprovability
+result for Unit. Our Lean checks in Section~\ref{guarded} concern
+the finite BM4 interpretation.
+
+\ifdefined\ResearchGuide
+The stable functor construction is in
+\texttt{StabSupp}, \texttt{StabCode},
+\texttt{StabCover} and \texttt{StabCEF}.
+For the reversal, \texttt{XiTailRanks} handles
+transport, \texttt{XiTailSearch} and
+\texttt{XiTailParser} give the search, and
+\texttt{XiTailLayer} assembles the canonical
+filling. The sequential branch argument is in
+\texttt{XiTailLPOKB}. The final declaration is
+\texttt{XiTailLPOReversal.theorem}.
+These names locate the results in the Unit
+development. The accompanying source archive
+contains the local Lean and Python checks.
+\fi
+}
+\input{PtyxCollapseBM4.tex}

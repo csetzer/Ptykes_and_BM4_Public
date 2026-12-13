@@ -1,0 +1,110 @@
+-- Read a forest over the common order of original exit trees.
+-- The two thresholds differ only at proper returns to the base.
+import Base ; import Prelude ; import Lib ; import XiPlacement ; import BM4View ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+V : U l = View Forest ;
+order : Cmp V = cmp Forest native ;
+module R = Rise[Forest,native] ;
+emit (x : Forest) (n i : Nat) (c r : V) : Bool -> V = split {
+  true -> showV n i c r ; false -> exitV x r } ;
+read (b h : Nat) : Forest -> V = split {
+  endF -> nilV ;
+  tree m i c r | ic ir -> emit (root m i c) (distance b m) i ic ir (leb h m) } ;
+ordinary (b : Nat) : Forest -> V = read b b ;
+opened (b i : Nat) (c : Forest) : V = showV zero i (ordinary b c) nilV ;
+strict (b i : Nat) (c : Forest) : V = showV zero i (read b (suc b) c) nilV ;
+
+-- All three outcomes agree, even on unsorted forests.
+module Joint (x y : Forest) (i j : Nat) (c r d s : V) (u v : Sign)
+  (hc : Id Sign (order c d) u) (hr : Id Sign (order r s) v) {
+  left (b m : Nat) : V = emit x (distance b m) i c r (leb b m) ;
+  right (b n : Nat) : V = emit y (distance b n) j d s (leb b n) ;
+  law (b m n : Nat) : U l =
+    Id Sign (native x y) (chain (tag m i n j) u eqW) ->
+    Id Sign (order (left b m) (right b n)) (chain (tag m i n j) u v) ;
+  hide (m n : Nat) (h : Id Sign (native x y) (chain (tag m i n j) u eqW)) :
+    Id Sign (order (exitV x r) (exitV y s)) (chain (tag m i n j) u v) =
+    trans Sign _ _ _ (ap Sign Sign (\ t -> thenCmp t (order r s)) _ _ h)
+      (R.pair (tag m i n j) u _ _ hr) ;
+  smallL (k : Nat) (h : Id Sign (native x y) ltW) : (t : Bool) ->
+    Id Sign (order (exitV x r) (emit y k j d s t)) ltW = split {
+    true -> refl ltW ; false -> ap Sign Sign (\ z -> thenCmp z (order r s)) _ _ h } ;
+  smallR (k : Nat) (h : Id Sign (native x y) gtW) : (t : Bool) ->
+    Id Sign (order (emit x k i c r t) (exitV y s)) gtW = split {
+    true -> refl gtW ; false -> ap Sign Sign (\ z -> thenCmp z (order r s)) _ _ h } ;
+  both : (b m n : Nat) -> law b m n = split {
+    zero -> \ m n h -> join3 (tag m i n j) _ _ _ _ hc hr ;
+    suc b | ih -> split {
+      zero -> split { zero -> hide zero zero ;
+        suc n -> \ h -> smallL (distance b n) h (leb b n) } ;
+      suc m -> split { zero -> \ h -> smallR (distance b m) h (leb b m) ;
+        suc n -> ih m n } } } ;
+} ;
+emptyL (x : Forest) (m i : Nat) (c r : V) : (t : Bool) ->
+   Id Sign (order nilV (emit x m i c r t)) ltW = split {
+    true -> refl ltW ; false -> refl ltW } ;
+emptyR (x : Forest) (m i : Nat) (c r : V) : (t : Bool) ->
+   Id Sign (order (emit x m i c r t) nilV) gtW = split {
+    true -> refl gtW ; false -> refl gtW } ;
+sameBase (b : Nat) : (x y : Forest) -> Id Sign (order (ordinary b x) (ordinary b y)) (native x y) = split {
+  endF -> split { endF -> refl eqW ;
+    tree n j d s -> emptyL (root n j d) (distance b n) j (ordinary b d) (ordinary b s) (leb b n) } ;
+  tree m i c r | ic ir -> split {
+    endF -> emptyR (root m i c) (distance b m) i (ordinary b c) (ordinary b r) (leb b m) ;
+    tree n j d s ->
+      Joint[root m i c,root n j d,i,j,ordinary b c,ordinary b r,ordinary b d,ordinary b s,
+        native c d,native r s,ic d,ir s].both b m n (refl (native (root m i c) (root n j d))) } } ;
+
+-- If the right argument becomes larger, a strict inequality survives.
+Better : Sign -> Sign -> U l = split {
+  ltW -> \ v -> Id Sign v ltW ;
+  eqW -> \ v -> IsT (isBelow v) ;
+  gtW -> \ v -> Top ; clashW -> \ v -> Top } ;
+same : (u : Sign) -> Better u u = split {
+  ltW -> refl ltW ; eqW -> tt ; gtW -> tt ; clashW -> tt } ;
+fixed : (s u v : Sign) -> Better u v -> Better (thenCmp s u) (thenCmp s v) = split {
+  ltW -> \ u v e -> refl ltW ; eqW -> \ u v e -> e ;
+  gtW -> \ u v e -> tt ; clashW -> \ u v e -> tt } ;
+least : (s : Sign) -> Better s ltW = split {
+  ltW -> refl ltW ; eqW -> tt ; gtW -> tt ; clashW -> tt } ;
+equ : (s u v : Sign) -> IsT (isBelow s) -> Better u v -> Better u (thenCmp s v) = split {
+  ltW -> \ u v h e -> least u ; eqW -> \ u v h e -> e ;
+  gtW -> \ u v h e -> efq h ; clashW -> \ u v h e -> efq h } ;
+lexBetter : (s t u v : Sign) -> Better s t -> Better u v ->
+  Better (thenCmp s u) (thenCmp t v) = split {
+  ltW -> \ t u v p q -> ap Sign Sign (\ x -> thenCmp x v) t ltW p ;
+  eqW -> equ ;
+  gtW -> \ t u v p q -> tt ; clashW -> \ t u v p q -> tt } ;
+keep (s t : Sign) (e : Better s t) (h : Id Sign s ltW) : Id Sign t ltW =
+  subst Sign (\ u -> Better u t) s ltW h e ;
+threshold : (b m : Nat) -> IsT (leb (suc b) m) -> IsT (leb b m) = split {
+  zero -> \ m h -> tt ;
+  suc b | ih -> split { zero -> \ h -> efq h ; suc m -> ih m } } ;
+Progress (x y : V) : U l = (z : V) -> Better (order z x) (order z y) ;
+expose (x : Forest) (m i : Nat) (c d r s : V) (hc : Progress c d) (hr : Progress r s) :
+  (a b : Bool) -> (IsT a -> IsT b) -> Progress (emit x m i c r a) (emit x m i d s b) = split {
+  true -> split {
+    true -> \ h -> split {
+      nilV -> refl ltW ; exitV y u -> refl ltW ;
+      showV n j v u -> fixed (tag n j m i) _ _ (lexBetter _ _ _ _ (hc v) (hr u)) } ;
+    false -> \ h -> efq (h tt) } ;
+  false -> split {
+    true -> \ h -> split {
+      nilV -> refl ltW ; exitV y u -> least (thenCmp (native y x) (order u r)) ;
+      showV n j v u -> tt } ;
+    false -> \ h -> split {
+      nilV -> refl ltW ; exitV y u -> fixed (native y x) _ _ (hr u) ;
+      showV n j v u -> tt } } } ;
+weaken (b : Nat) : (f : Forest) -> Progress (read b (suc b) f) (ordinary b f) = split {
+  endF -> \ z -> same (order z nilV) ;
+  tree m i c r | ic ir -> expose (root m i c) (distance b m) i
+    (read b (suc b) c) (ordinary b c) (read b (suc b) r) (ordinary b r) ic ir
+    (leb (suc b) m) (leb b m) (threshold b m) } ;
+LT (u v : V) : U l = Id Sign (order u v) ltW ;
+weakenHead (b i : Nat) (c : Forest) : Progress (strict b i c) (opened b i c) = split {
+  nilV -> refl ltW ; exitV x r -> refl ltW ;
+  showV m t a r -> fixed (tag m t zero i) _ _
+    (lexBetter _ _ _ _ (weaken b c a) (same (order r nilV))) } ;
+ordinaryGuard (b i : Nat) (c : Forest) (v : V) : LT v (strict b i c) -> LT v (opened b i c) =
+  keep _ _ (weakenHead b i c v) ;

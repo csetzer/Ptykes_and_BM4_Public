@@ -1,0 +1,92 @@
+-- The omega-iterate of D+(Y) = Y + D(Y) as a 2-ptyx with all three
+-- hypotheses (PLAN-XI.md result 3, the strength instance, with 2^- for
+-- omega^-):
+--   D+^0(Y) = Y,   D+^(k+1)(Y) = D+^k(Y) + D(D+^k(Y)),
+-- chained by inl, so the direct limit is an N-indexed sum (no quotient):
+--   D+^omega(Y) = Y + Sum_k D(D+^k(Y)),
+--   P(D)(Y) = 2^(D+^omega(Y)).
+--   * Ptx: a 2-ptyx bundled with PmComp, PmStab, PmNF;
+--   * bConst, bIdent (XiInst), bSum (XiSum), bPW (pointwise composition,
+--     XiPWStab), bSub (substitution, XiSubHyp), bNS (N-indexed sums,
+--     XiNSum): the closure operations on bundles;
+--   * Rk k = D+^k by recursion, DPlusOmega, TwoIter;
+--   * TwoIterXi: the collapse xi of Xi(TwoIter) with the PAR equation
+--     (XiCol) and the points (XiPt), by instantiation only.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module XIn = XiInj[l] ;
+module XNF = XiNF[l] ;
+module XI = XiInst[l] ;
+module XPS = XiPWStab[l] ;
+module XSH = XiSubHyp[l] ;
+module XS = XiSum[l] ;
+module XNS = XiNSum[l] ;
+module XC = XiCol[l] ;
+module XP = XiPt[l] ;
+module O = SF.Over[LC.ce] ;
+
+DL : U l+ = SF.SF[LC.ce] ;
+
+----------------------------------------------------------------------
+-- 2-ptykes with the three hypotheses
+Ptx : U l+ = (PG : DL -> DL) * ((Pm : (D D' : DL) -> O.Mor D D' -> O.Mor (PG D) (PG D')) *
+  (XIn.XiInj[PG,Pm].PmComp * (XIn.XiInj[PG,Pm].PmStab * XNF.XiNF[PG,Pm].PmNF))) ;
+
+bConst (Y : DL) : Ptx = (XI.Const[Y].PG,(XI.Const[Y].Pm,(XI.Const[Y].pmC,(XI.Const[Y].pmStab,XI.Const[Y].pmNF)))) ;
+bIdent : Ptx = (XI.Ident.PG,(XI.Ident.Pm,(XI.Ident.pmC,(XI.Ident.pmStab,XI.Ident.pmNF)))) ;
+
+-- P + Q
+bSum (P Q : Ptx) : Ptx =
+  (XS.Sum[P.1,P.2.1,Q.1,Q.2.1].PG,(XS.Sum[P.1,P.2.1,Q.1,Q.2.1].Pm,
+    (XS.Sum[P.1,P.2.1,Q.1,Q.2.1].pmC P.2.2.1 Q.2.2.1,
+     (XS.Sum[P.1,P.2.1,Q.1,Q.2.1].pmStab P.2.2.2.1 Q.2.2.2.1,
+      XS.Sum[P.1,P.2.1,Q.1,Q.2.1].pmNF P.2.2.2.2 Q.2.2.2.2)))) ;
+-- (P . Q)(D) = P(D) o Q(D)
+bPW (P Q : Ptx) : Ptx =
+  (XPS.PWSt[P.1,P.2.1,Q.1,Q.2.1].PG,(XPS.PWSt[P.1,P.2.1,Q.1,Q.2.1].Pm,
+    (XPS.PWSt[P.1,P.2.1,Q.1,Q.2.1].Hyp[P.2.2.1,P.2.2.2.1,P.2.2.2.2,Q.2.2.1,Q.2.2.2.1,Q.2.2.2.2].pmC,
+     (XPS.PWSt[P.1,P.2.1,Q.1,Q.2.1].Hyp[P.2.2.1,P.2.2.2.1,P.2.2.2.2,Q.2.2.1,Q.2.2.2.1,Q.2.2.2.2].pmStab,
+      XPS.PWSt[P.1,P.2.1,Q.1,Q.2.1].Hyp[P.2.2.1,P.2.2.2.1,P.2.2.2.2,Q.2.2.1,Q.2.2.2.1,Q.2.2.2.2].pmNF)))) ;
+-- (P o Q)(D) = P(Q(D))
+bSub (P Q : Ptx) : Ptx =
+  (XSH.SubH[P.1,P.2.1,Q.1,Q.2.1].PG,(XSH.SubH[P.1,P.2.1,Q.1,Q.2.1].Pm,
+    (XSH.SubH[P.1,P.2.1,Q.1,Q.2.1].Hyp[P.2.2.1,P.2.2.2.1,P.2.2.2.2,Q.2.2.1,Q.2.2.2.1,Q.2.2.2.2].pmC,
+     (XSH.SubH[P.1,P.2.1,Q.1,Q.2.1].Hyp[P.2.2.1,P.2.2.2.1,P.2.2.2.2,Q.2.2.1,Q.2.2.2.1,Q.2.2.2.2].pmStab,
+      XSH.SubH[P.1,P.2.1,Q.1,Q.2.1].Hyp[P.2.2.1,P.2.2.2.1,P.2.2.2.2,Q.2.2.1,Q.2.2.2.1,Q.2.2.2.2].pmNF)))) ;
+-- Sum_k F(k)
+bNS (F : W.N -> Ptx) : Ptx =
+  (XNS.NSumP[\ k -> (F k).1,\ k -> (F k).2.1].PG,(XNS.NSumP[\ k -> (F k).1,\ k -> (F k).2.1].Pm,
+    (XNS.NSumP[\ k -> (F k).1,\ k -> (F k).2.1].pmC (\ k -> (F k).2.2.1),
+     (XNS.NSumP[\ k -> (F k).1,\ k -> (F k).2.1].pmStab (\ k -> (F k).2.2.2.1),
+      XNS.NSumP[\ k -> (F k).1,\ k -> (F k).2.1].pmNF (\ k -> (F k).2.2.2.2))))) ;
+
+----------------------------------------------------------------------
+-- the iterate
+-- the 2-ptyx D |-> Y (the identity dilator, constant in D)
+bY : Ptx = bConst LOWF[l].idD ;
+-- D+^k
+Rk : W.N -> Ptx = split {
+  zero -> bY ;
+  suc k | r -> bSum r (bPW bIdent r) } ;
+-- D+^omega = Y + Sum_k D(D+^k)
+DPlusOmega : Ptx = bSum bY (bNS (\ k -> bPW bIdent (Rk k))) ;
+-- 2^(D+^omega)
+TwoIter : Ptx = bPW (bConst DilLO[l].twoD) DPlusOmega ;
+
+-- the collapse of Xi(TwoIter): xi with the PAR equation, and its points
+module TwoIterXi {
+  PG (D : DL) : DL = TwoIter.1 D ;
+  Pm (D D' : DL) (f : O.Mor D D') : O.Mor (PG D) (PG D') = TwoIter.2.1 D D' f ;
+  module Col = XC.XiCol[PG,Pm].Cl[TwoIter.2.2.1,TwoIter.2.2.2.1,TwoIter.2.2.2.2] ;
+  module Pts = XP.XiPt[PG,Pm].Pts[TwoIter.2.2.1,TwoIter.2.2.2.1,TwoIter.2.2.2.2] ;
+} ;
+
+-- smoke tests: the carriers unfold as expected (identity maps type-check)
+-- D+^1(A) = A + D(A)
+test1 (D : DL) (A : DP.LO) (x : W.Or A.car (D.G A).car) : (((Rk (suc zero)).1 D).G A).car = x ;
+-- D+^omega(A) = A + Sum_k D(D+^k(A))
+test2 (D : DL) (A : DP.LO) (x : W.Or A.car ((k : W.N) * (D.G (((Rk k).1 D).G A)).car)) : ((DPlusOmega.1 D).G A).car = x ;

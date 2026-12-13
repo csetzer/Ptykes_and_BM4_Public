@@ -1,0 +1,151 @@
+-- The distinguished-set argument for Xi at a single well-order.
+-- The subfunctor used for ready arguments lies inside the raw stage union.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ; module LW = LOWF[l] ;
+module PL = Prelude[l] ; module CF = CatEmbFin[l] ; module SF = StabFun[l] ; module TC = TruncationCombinators[l] ;
+module O = SF.Over[LC.ce] ; module I = XiRankIteration[l] ; module L = XiRankLimit[l] ;
+module R = XiRanked[l] ; module RC = XiRankCarrier[l] ; module Cert = XiRankCertificates[l] ;
+module XF = XiRankFrontier[l] ; module CL = XiRankClosed[l] ; module S = XiSum[l] ;
+module NS = NSumLO[l] ;
+Ord : W.N -> DP.LO = LC.ord ;
+Tests (Y : DP.LO) : U l+ = (X : XiRankGuard[l].DL) -> LW.WF (X.G Y) -> LW.IsDil X ;
+PreservesAt (P : I.C.Obj) (Y : DP.LO) : U l+ =
+  (E : XiRankGuard[l].DL) -> LW.WF (E.G Y) -> LW.WF ((XiRankStages[l].Raw[P].arg E).G Y) ;
+PreservesBelowRaw (P : I.C.Obj) (Y : DP.LO) : U l+ =
+  (E : XiRankGuard[l].DL) -> O.Mor E RC.At[P].R ->
+  LW.WF (E.G Y) -> LW.WF ((XiRankStages[l].Raw[P].arg E).G Y) ;
+module BelowRaw (lem : GirardClassical[l].LEM) (Y : DP.LO) (wY : LW.WF Y)
+  (P : I.C.Obj) (local : PreservesBelowRaw P Y) {
+  module C = RC.At[P] ; module Sh = RC.Shape[P] ; module Head = Sh.AtOrder[Y] ;
+  module T = XF.Paths[Sh.D] ;
+  record Occ {
+    code : I.C.Fin ; arrow : I.C.Mor (I.C.fin code) P ;
+    n : W.N ; b : W.N ; rank : W.N ; z : ((R.Terms[I.C.fin code].D n).G (Ord b)).car ;
+    w : Cert.Along[I.C.fin code,P,arrow].Node[n,b,rank,z].N.Wit ;
+    good : R.Terms[I.C.fin code].Next[n,R.Terms[I.C.fin code].evidence n].Transport.T.Good
+      (Cert.Along[I.C.fin code,P,arrow].Node[n,b,rank,z].N.describe w) ;
+    loc : DP.Map (Ord b) Y ;
+  } ;
+  module Info (s : Occ) {
+    module A = Cert.Along[I.C.fin s.code,P,s.arrow] ;
+    module B = A.Node[s.n,s.b,s.rank,s.z].Proof[s.w,s.good] ;
+  } ;
+  tree (s : Occ) : T.Tree = Info[s].B.tree ;
+  module Forest = XF.Occurrences[lem,Sh.D,Y,Occ,tree,\ s -> s.loc,\ s -> Info[s].B.bounded] ;
+  module Layers = Forest.L ;
+  Vals : DP.LO = Sh.D.G Y ; Z : DP.LO = Head.Z ;
+  blockMap : DP.Map Layers.blocks (NS.NSum[\ _ -> Vals].lo) = NS.nsMapLO (\ n -> Layers.Block[n].lo) (\ _ -> Vals)
+    (\ n -> (\ x -> x.1,\ x y -> refl (Vals.cmp x.1 y.1))) ;
+  B : DP.LO = S.Sm Y Layers.blocks ;
+  sub : DP.Map B Z = S.smap Y Layers.blocks Y (NS.NSum[\ _ -> Vals].lo) (LC.idMap Y) blockMap ;
+  wB : LW.WF B = ThetaParam[l].wfSm Y Layers.blocks wY Layers.blocksWF ;
+  module Pull = LC.PB[Z,C.R.G Y,B,Head.map,sub] ;
+  wPull : LW.WF Pull.P = W.Pull[Pull.Car,W.ltO Pull.Car Pull.P.cmp,B.car,W.ltO B.car B.cmp,Pull.p2.1,
+    \ x y h -> PL.trans _ _ _ _ (PL.ap W.O3 W.Bool W.isLt _ _ (Pull.p2.2 x y)) h].pullWF wB ;
+  module V = XiRankSupport[l].Selected[C.R,Y,Pull.P,Pull.p1] ;
+  module M = V.HigherAt[P,local V.V V.inclusion (V.wf wPull)] ;
+  In (x : (C.R.G Y).car) : U l = SF.Im Pull.P (C.R.G Y) Pull.p1 x ;
+  found (x : (C.R.G Y).car) (p : B.car) (eq : Id Z.car (Head.map.1 x) (sub.1 p)) : In x = ((x,(p,eq)),refl x) ;
+
+  module Seed (c : I.C.Fin) (m : I.C.Mor (I.C.fin c) P) {
+    Q : I.C.Obj = I.C.fin c ; module A = Cert.Along[Q,P,m] ; module TQ = A.T ;
+    raw (n b : W.N) (x : TQ.Car n b) (i : DP.Map (Ord b) Y) : (C.R.G Y).car =
+      (C.R.arr (Ord b) Y i).1 (((A.to n).1 b).1 x) ;
+    module Local (n b r : W.N) (z : ((TQ.D n).G (Ord b)).car)
+      (w : A.Node[n,b,r,z].N.Wit) (g : A.Node[n,b,r,z].M.Up.T.Good (A.Node[n,b,r,z].N.describe w)) (i : DP.Map (Ord b) Y) {
+      s : Occ = new Occ[code := c,arrow := m,n := n,b := b,rank := r,z := z,w := w,good := g,loc := i] ;
+      module Root = A.Node[n,b,r,z].Proof[w,g] ;
+      eq : Id Z.car (Head.map.1 (raw (suc n) b (inr (r,z)) i)) (inr (r,Forest.arg s)) =
+        Head.atFinite b (suc n) i (((A.Ch.a (suc n)).1 b).1 (inr (r,z))) ;
+    } ;
+    module Available (parent : Occ) (ready : Layers.Ready parent) {
+      Pred (n b : W.N) (x : TQ.Car n b) (w : (TQ.evidence n b x).1) : U l =
+        (t : T.Tree) -> T.At t (A.Move[n].M.on ((TQ.evidence n b x).2 w)) -> T.front (tree parent) t ;
+      get : (n b : W.N) (x : TQ.Car n b) (w : (TQ.evidence n b x).1)
+        (g : A.Move[n].M.S.Good ((TQ.evidence n b x).2 w)) (i : DP.Map (Ord b) Y) -> Pred n b x w -> In (raw n b x i) = split {
+        zero -> \ b x w g i prev -> found (raw zero b x i) (inl (i.1 x)) (Head.atFinite b zero i x) ;
+        suc n -> \ b -> split {
+          inl y -> \ w g i prev -> found (raw (suc n) b (inl y) i) (inl (i.1 y)) (Head.atFinite b (suc n) i (inl y)) ;
+          inr a -> \ w g i prev -> found (raw (suc n) b (inr a) i)
+            (inr (Layers.position Local[n,b,a.1,a.2,w,g,i].s
+              (ready Local[n,b,a.1,a.2,w,g,i].s (prev Local[n,b,a.1,a.2,w,g,i].Root.tree Local[n,b,a.1,a.2,w,g,i].Root.atRoot))))
+            Local[n,b,a.1,a.2,w,g,i].eq } } ;
+    } ;
+  } ;
+
+  module Support (s : Occ) (ready : Layers.Ready s) {
+    module J = Info[s] ; module A = J.A ; module TQ = A.T ; module Root = J.B ;
+    n : W.N = s.n ; b : W.N = s.b ; F : LW.C2.Fin = s.w.1 ; E : XiRankGuard[l].DL = LW.C2.fin F ;
+    j0 : O.Mor E (TQ.X n) = s.w.2.1 ;
+    mid : O.Mor E (C.H.X n) = O.compS E (TQ.X n) (C.H.X n) j0 (A.Ch.a n) ;
+    j : O.Mor E C.R = O.compS E (C.H.X n) C.R mid C.Stage[n].mor ;
+    ok (k : W.N) (h : CF.Lt k F.m) : V.Test (F.gen k) (V.Code[F,j].gen k h) = \ i ->
+      Seed[s.code,s.arrow].Available[s,ready].get n (F.gen k) (Root.C0.child k h) (s.w.2.2.2 k h) (Root.childGood k h) i
+        (\ t -> Root.childAt t k h) ;
+    before : ((TQ.K.PG E).G (Ord b)).car = s.w.2.2.1.1 ;
+    u : ((C.K.PG E).G (Ord b)).car = ((A.Ch.M.fam E).1 b).1 before ;
+    module Arg = M.Argument[F,j,ok,b,s.loc,u] ;
+    fromSource : Id ((C.K.PG (TQ.X n)).G (Ord b)).car (((C.K.Pm E (TQ.X n) j0).1 b).1 u) (((A.Ch.M.fam (TQ.X n)).1 b).1 s.z) =
+      PL.trans _ _ _ _ (A.Ch.M.mor.2.1 E (TQ.X n) j0 b before)
+        (PL.ap _ _ ((A.Ch.M.fam (TQ.X n)).1 b).1 _ _ s.w.2.2.1.2) ;
+    module Merge {
+      f : ((C.K.PG (TQ.X n)).G (Ord b)).car -> ((C.K.PG (C.H.X n)).G (Ord b)).car = ((C.K.Pm (TQ.X n) (C.H.X n) (A.Ch.a n)).1 b).1 ;
+      g : ((C.K.PG (C.H.X n)).G (Ord b)).car -> (Sh.D.G (Ord b)).car = (C.Stage[n].labelMap.1 b).1 ;
+      eq : Id (Sh.D.G (Ord b)).car Arg.t Root.p.2 =
+        PL.trans _ _ _ _ (PL.sym _ _ _ (C.K.arr-comp E (C.H.X n) C.R mid C.Stage[n].mor b u))
+          (PL.ap _ _ g _ _ (PL.trans _ _ _ _ (PL.sym _ _ _ (C.K.arr-comp E (TQ.X n) (C.H.X n) j0 (A.Ch.a n) b u))
+            (PL.ap _ _ f _ _ fromSource))) ;
+    } ;
+    hit : SF.Im M.M Vals M.map (Forest.arg s) = (Arg.hit.1,PL.trans _ _ _ _ Arg.hit.2
+      (PL.ap _ _ (Sh.D.arr (Ord b) Y s.loc).1 _ _ Merge.eq)) ;
+  } ;
+  module All = Forest.Sound[M.M,M.wellFounded,M.map,\ s ready -> Support[s,ready].hit] ;
+  module Output (c : I.C.Fin) (m : I.C.Mor (I.C.fin c) P) {
+    module S0 = Seed[c,m] ; module A = S0.A ; module TQ = A.T ;
+    get : (n b : W.N) (x : TQ.Car n b) -> TQ.admitted n b x -> (i : DP.Map (Ord b) Y) -> In (S0.raw n b x i) = split {
+      zero -> \ b x w i -> found (S0.raw zero b x i) (inl (i.1 x)) (Head.atFinite b zero i x) ;
+      suc n -> \ b -> split {
+        inl y -> \ w i -> found (S0.raw (suc n) b (inl y) i) (inl (i.1 y)) (Head.atFinite b (suc n) i (inl y)) ;
+        inr a -> \ w i -> found (S0.raw (suc n) b (inr a) i) (inr (All.position S0.Local[n,b,a.1,a.2,w.1,w.2,i].s))
+          S0.Local[n,b,a.1,a.2,w.1,w.2,i].eq } } ;
+    module Point (n b : W.N) (x : TQ.Car n b) (i : DP.Map (Ord b) Y) {
+      J : L.C.Obj = (I.C.fin c,Ord b) ; PY : L.C.Obj = (P,Y) ;
+      image : (C.R.G Y).car = (L.arr J PY (m,i)).1 (L.incAt J n x) ;
+      eq : Id (C.R.G Y).car image (S0.raw n b x i) = PL.trans _ _ _ _ (L.Move[J,PY,(m,i)].M.fm-cl (n,x))
+        (PL.trans _ _ _ _ (PL.ap _ _ (\ t -> L.incAt PY n (((C.H.X n).arr (Ord b) Y i).1 t)) _ _
+          (O.Ext[TQ.X n,C.H.X n,A.Ch.a n].fin-eq b x))
+          (PL.sym _ _ _ (C.Stage[n].natural (Ord b) Y i (((A.Ch.a n).1 b).1 x)))) ;
+    } ;
+  } ;
+  PY : L.C.Obj = (P,Y) ; XiY : DP.LO = (R.xi.G P).G Y ;
+  module Present (x : (C.R.G Y).car) (p : R.Seeds.Present PY x) {
+    src : I.C.Fin = p.1.1 ; b : W.N = p.1.2 ; J : L.C.Obj = L.C.fin p.1 ;
+    f : L.C.Mor J PY = p.2.2.2.2.1 ; module O0 = Output[src,f.1] ; s : R.Select p.1 p.2.1 = p.2.2.2.1 ;
+    module Pt = O0.Point[s.1,b,s.2.1,f.2] ;
+    eq : Id (C.R.G Y).car (O0.S0.raw s.1 b s.2.1 f.2) x = PL.trans _ _ _ _ (PL.sym _ _ _ Pt.eq)
+      (PL.trans _ _ _ _ (PL.ap _ _ (L.arr J PY f).1 _ _ s.2.2.1) p.2.2.2.2.2) ;
+    inB : In x = PL.subst (C.R.G Y).car In _ x eq (O0.get s.1 b s.2.1 s.2.2.2 f.2) ;
+  } ;
+  witness (x : XiY.car) : In x.1 = TC.rec (R.Seeds.Present PY x.1) @l (In x.1)
+    (SF.im-prop Pull.P (C.R.G Y) Pull.p1 x.1) (\ p -> Present[x.1,p].inB) x.2 ;
+  embed : DP.Map XiY Pull.P = (\ x -> (witness x).1,\ x y ->
+    W.ap2 (C.R.G Y).car (C.R.G Y).car W.O3 (C.R.G Y).cmp _ _ _ _ (witness x).2 (witness y).2) ;
+  wf : LW.WF XiY = W.Pull[XiY.car,W.ltO XiY.car XiY.cmp,Pull.Car,W.ltO Pull.Car Pull.P.cmp,embed.1,
+    \ x y h -> PL.trans _ _ _ _ (PL.ap W.O3 W.Bool W.isLt _ _ (embed.2 x y)) h].pullWF wPull ;
+} ;
+module LocalAt (lem : GirardClassical[l].LEM) (Y : DP.LO) (wY : LW.WF Y)
+  (P : I.C.Obj) (local : PreservesAt P Y) {
+  module Proof = BelowRaw[lem,Y,wY,P,\ E _ w -> local E w] ;
+  wf : LW.WF ((R.xi.G P).G Y) = Proof.wf ;
+} ;
+module At (lem : GirardClassical[l].LEM) (Y : DP.LO) (wY : LW.WF Y) (test : Tests Y)
+  (P : I.C.Obj) (ptyx : CL.Ptyx P) {
+  module Proof = LocalAt[lem,Y,wY,P,\ E w -> ptyx E (test E w) Y wY] ;
+  wf : LW.WF ((R.xi.G P).G Y) = Proof.wf ;
+} ;
+localDil (lem : GirardClassical[l].LEM) (P : I.C.Obj)
+  (preserves : (Y : DP.LO) -> LW.WF Y -> PreservesAt P Y) : LW.IsDil (R.xi.G P) =
+  \ Y wY -> LocalAt[lem,Y,wY,P,preserves Y wY].wf ;
+ptyx (lem : GirardClassical[l].LEM) (Y : DP.LO) (wf : LW.WF Y) (test : Tests Y) : CL.XiPtyx =
+  \ P p -> test (R.xi.G P) At[lem,Y,wf,test,P,p].wf ;

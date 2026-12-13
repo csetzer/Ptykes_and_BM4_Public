@@ -1,0 +1,54 @@
+-- Xi+ on sequential well-orders yields the negative translation of
+-- tree comprehension. No bar principle and no general excluded middle.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module CF = CatEmbFin[l] ;
+module R = XiTailReduction[l] ; module S = XiTailSearch[l] ; module LW = LOWF[l] ;
+module N = XiTailNormal[l] ; module En = XiTailEnum[l] ;
+module U0 = XiTailLPO[l] ; module KB = XiTailLPOKB[l] ; module K = XiTailLPORanks[l] ;
+module D = XiTailDescent[l] ;
+module Proof (lpo : U0.LPO) (dc : U0.DC) {
+  module Gir = XiTailBar[l].Relative[U0.WO,U0.omega,U0.opt dc,U0.lab lpo dc,
+    \ A w -> w,\ L w t pc -> KB.Proof[lpo,dc,L,w,t,pc].well] ;
+  module Family (T : W.N -> N.Test) {
+    module A = N.Family[T] ;
+    module J = XiTailLayer[l].Family[A.trees,En.dec,En.enum] ;
+    module G = J.G ; module M = G.Assembly ;
+    data0 : M.Data = J.data0 ;
+    module Descent = D.Records[G.P].Descent[J.attempt.fillings,J.attempt.decreasing] ;
+    -- Girard completeness for absence of descending sequences.
+    module Index (i : W.N) {
+      module B = Gir.G2[A.trees i,En.dec,A.closed i] ;
+      sound (d : U0.Dil (G.F i)) : A.Neg i =
+        \ f no -> B.dil-ill d f (\ b -> no (N.Form[T i,f].unpack b)) ;
+      pack (h : A.Neg i) : B.Truth = \ f no -> h f (\ x -> no (N.Form[T i,f].pack x)) ;
+      complete (h : A.Neg i) : U0.Dil (G.F i) = B.Conv[En.enum,pack h].ill-dil ;
+    } ;
+    module Read (E : R.DL) (d : U0.Dil E) (Y : DP.LO) (w : U0.WO Y) {
+      pt : S.D.Obj = (E,Y) ;
+      alpha : U0.WO (S.Alphabet pt) = U0.lab lpo dc (S.S.G pt)
+        U0.Sum[dc,Y,E.G LW.omega,w,d LW.omega U0.omega].well ;
+      module Tree = KB.Proof[lpo,dc,S.Alphabet pt,alpha,M.B.M.P pt,M.B.M.pcP pt] ;
+      module Branch (b : M.Branch E Y) {
+        bits : R.Bits = data0.bits E Y b ;
+        yes (i : W.N) (p : U0.Yes (bits i)) : A.Neg i =
+          Index[i].sound (K.dil dc (G.F i) E (data0.positive E Y b i p) d) ;
+        no (i : W.N) (p : U0.No (bits i)) (h : A.Neg i) : W.Empty =
+          Index[i].complete h Y w (data0.negative E Y b i p).1 (data0.negative E Y b i p).2 ;
+        back (i : W.N) (h : A.Neg i) : (c : W.Bool) -> Id W.Bool (bits i) c -> U0.Yes (bits i) = split {
+          true -> \ e -> e ; false -> \ e -> CF.efq _ (no i e h) } ;
+        result : R.SetOf A.Neg = (bits,\ i -> (yes i,\ h -> back i h (bits i) (refl (bits i)))) ;
+      } ;
+      well (none : R.SetOf A.Neg -> W.Empty) : U0.WO (G.P.G pt) =
+        Tree.well (\ b -> none Branch[b].result) ;
+    } ;
+    ptyx (none : R.SetOf A.Neg -> W.Empty) : U0.Ptyx G.P = \ E d Y w -> Read[E,d,Y,w].well none ;
+    fromClosed (h : U0.Closed) (none : R.SetOf A.Neg -> W.Empty) : W.Empty =
+      h G.P (ptyx none) Descent.y (\ n -> Descent.At[n].down) ;
+    fromPtyx (h : U0.Ptyx3) : (R.SetOf A.Neg -> W.Empty) -> W.Empty = fromClosed (U0.closed h) ;
+  } ;
+} ;
+
+-- Quantifier order: double negation is inside the quantifier over tests.
+theorem (lpo : U0.LPO) (dc : U0.DC) (h : U0.Ptyx3) (T : W.N -> N.Test) :
+  (R.SetOf N.Family[T].Neg -> W.Empty) -> W.Empty = Proof[lpo,dc].Family[T].fromPtyx h ;

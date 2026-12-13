@@ -1,0 +1,127 @@
+-- Local well-order preservation for post-composition, and its failure for
+-- the ptyx of self-composition, at the single well-order 0.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module LW = LOWF[l] ; module PL = Prelude[l] ; module TC = TruncationCombinators[l] ;
+module O = StabFun[l].Over[LC.ce] ; module R = XiRanked[l] ;
+module Upper = XiRankUpper[l] ; module RS = XiRankStages[l] ; module C = XiRankClosed[l] ;
+module P2 = Ptyx2Cat[l] ; module To = Ptyx2ToSF[l] ; module XT = XiTerm[l] ;
+module TP = ThetaParam[l] ;
+
+-- Forget the fullness part of an input's finite normal form.
+module Cover (P : P2.Pt2) (E : RS.DL) (n : W.N) (x : ((P.PG E).G (LC.ord n)).car) {
+  module N = XiNF[l].XiNF[P.PG,P.Pm] ;
+  module X = N.X ;
+  Full : U l = (K : XT.CdS) * ((f : O.Mor (X.Dec K) E) * ((z : (X.PGK K n).car) *
+    (Id ((P.PG E).G (LC.ord n)).car (((P.Pm (X.Dec K) E f).1 n).1 z) x * N.XJ.Dfull K n z))) ;
+  Witness : U l = (K : To.T3.Cd3) * ((f : O.Mor (To.DecR K) E) * ((z : ((P.PG (To.DecR K)).G (LC.ord n)).car) *
+    Id ((P.PG E).G (LC.ord n)).car (((P.Pm (To.DecR K) E f).1 n).1 z) x)) ;
+  forget (w : Full) : Witness = (XT.R w.1,(w.2.1,(w.2.2.1,w.2.2.2.1))) ;
+  result : Ex Full -> Ex Witness = TC.map Full Witness forget ;
+} ;
+coverage (P : P2.Pt2) (nf : XiNF[l].XiNF[P.PG,P.Pm].PmNF) : To.CtD P =
+  \ E n x -> Cover[P,E,n,x].result (nf E n x) ;
+
+module Post (D : RS.DL) {
+  module PI = XiInstPost[l].PostInst[D] ;
+  module Input = To.ToSF[P2.postP D,coverage (P2.postP D) PI.pmNF,PI.pmStab] ;
+  P : RS.Input = Input.obj ;
+  preserves (d : LW.IsDil D) (Y : DP.LO) : Upper.PreservesAt P Y =
+    \ E w -> d (E.G Y) w ;
+  collapse (lem : GirardClassical[l].LEM) (d : LW.IsDil D) : LW.IsDil (R.xi.G P) =
+    Upper.localDil lem P (\ Y _ -> preserves d Y) ;
+} ;
+
+-- On any input that preserves emptiness at 0, all finite raw stages,
+-- and consequently the guarded restriction, have empty closed part.
+EmptyAtZero (E : RS.DL) : U l = (E.G C.Z).car -> W.Empty ;
+module EmptyClosed (P : RS.Input)
+  (step : (E : RS.DL) -> EmptyAtZero E -> EmptyAtZero (RS.Raw[P].arg E)) {
+  module H = XiRankHeight[l].Heights[P] ;
+  module F = XiRankLimit[l].Fiber[(P,C.Z)] ;
+  stage : (n : W.N) -> EmptyAtZero (H.X n) = split {
+    zero -> \ x -> W.ltN-zero-abs _ x.1 x.2 ;
+    suc n | ih -> split {
+      inl x -> W.ltN-zero-abs _ x.1 x.2 ;
+      inr q -> step (H.X n) ih q.2 } } ;
+  empty (t : ((R.xi.G P).G C.Z).car) : W.Empty =
+    TC.rec (F.U0.Rep t.1.1) @l W.Empty CatEmbFin[l].empty-prop
+      (\ w -> stage w.1.1 w.1.2) t.1.2 ;
+} ;
+
+module Twice {
+  module S = XiPWStab[l].DoD ;
+  identity (E : RS.DL) (n : W.N) (x : ((S.PG E).G (LC.ord n)).car) :
+    Id ((S.PG E).G (LC.ord n)).car (((S.Pm E E (O.idS E)).1 n).1 x) x =
+    PL.trans _ _ _ _ (XiCurry[l].extIdF E (O.idS E) (\ c z -> refl z)
+      (E.G (LC.ord n)) ((E.arr (E.G (LC.ord n)) (E.G (LC.ord n)) (LC.idMap (E.G (LC.ord n)))).1 x))
+      (E.arr-id (E.G (LC.ord n)) x) ;
+  operator : P2.Pt2 = new P2.Pt2[PG := S.PG, Pm := S.Pm, pmId := identity, pmC := S.pmC] ;
+  module Input = To.ToSF[operator,coverage operator S.pmNF,S.pmStab] ;
+  P : RS.Input = Input.obj ;
+  ptyx : C.Ptyx P = \ E d Y w -> d (E.G Y) (d Y w) ;
+
+  emptyStep (F : RS.DL) (e : EmptyAtZero F) : EmptyAtZero (RS.Raw[P].arg F) =
+    \ x -> e ((F.arr (F.G C.Z) C.Z
+      ((\ a -> CatEmbFin[l].efq C.Z.car (e a)),\ a b -> CatEmbFin[l].efq _ (e a))).1 x) ;
+  empty : EmptyAtZero (R.xi.G P) = EmptyClosed[P,emptyStep].empty ;
+
+  -- E(X) = omega + X^op. Its value at 0 is well-ordered, but the
+  -- right summand of E(E(0)) contains a copy of omega^op.
+  E : RS.DL = TP.PX[LW.omega,LW.opD].obj ;
+  zeroWF : LW.WF (E.G C.Z) = TP.wfSm LW.omega (LW.op C.Z) LW.wf-omega
+    (\ x -> W.ltN-zero-abs _ x.1 x.2) ;
+  value : DP.LO = (RS.Raw[P].arg E).G C.Z ;
+  descendingCopy : DP.Map (LW.op LW.omega) value =
+    (\ n -> inr (inl n),\ n m -> refl (W.cmpN m n)) ;
+  noLocal (h : Upper.PreservesAt P C.Z) : W.Empty = LW.OpOmega.noAcc zero
+    (W.Pull[W.N,W.ltO W.N (LW.op LW.omega).cmp,value.car,W.ltO value.car value.cmp,
+      descendingCopy.1,\ n m a -> a].pullWF (h E zeroWF) zero) ;
+} ;
+
+-- D supplies closed terms while the two evaluations of E can use
+-- different orders. Substitution supplies joint stability.
+module Nested (D : RS.DL) {
+  module CP = XiCurryComp[l] ;
+  curried : XiCurry[l].SFS[LW.C2] = CP.subst2 RS.Raw[Post[D].P].K.sfs RS.Raw[Twice.P].K.sfs ;
+  module Uncurried = XiCurry[l].Unc[LW.C2,curried] ;
+  P : RS.Input = Uncurried.sf ;
+  ptyx (d : LW.IsDil D) : C.Ptyx P = \ E e Y w -> d (E.G (E.G Y)) (e (E.G Y) (e Y w)) ;
+  closedWF (h : C.XiPtyx) (d : LW.IsDil D) : LW.WF ((R.xi.G P).G C.Z) =
+    h P (ptyx d) C.Z C.wfZ ;
+} ;
+
+-- A label at the initial pair gives a copy of every rank at any order.
+module Nullary (P : RS.Input) (z : (P.G (C.C.fin XiCurryComp[l].f0P)).car) {
+  module K = XiRankChecks[l] ; module H = Ptyx2Prod[l] ;
+  module Ar = StabFun[l].Over[C.C] ;
+  J : C.C.Obj = C.C.fin XiCurryComp[l].f0P ;
+  unique (A : C.C.Obj) (f g : C.C.Mor J A) : Id (C.C.Mor J A) f g = H.pm J A f g
+    (O.mor-eq J.1 A.1 f.1 g.1 (\ n p -> W.ltN-zero-abs _ p.1 p.2.1))
+    (C.Constants[zero].emptyEq A.2 f.2 g.2) ;
+  point (A : C.C.Obj) : (P.G A).car = (P.arr J A (K.null A)).1 z ;
+  fam (c : C.C.Fin) : DP.Map LabTree[l].one (P.G (C.C.fin c)) =
+    (\ _ -> point (C.C.fin c),\ x y -> (P.G (C.C.fin c)).crefl (point (C.C.fin c))) ;
+  nat : Ar.Nat K.singleInput P fam = \ c d k y ->
+    H.FromSF[P].sq3 J (C.C.fin c) (C.C.fin d) (K.null (C.C.fin c)) k (K.null (C.C.fin d))
+      (unique (C.C.fin d) _ _) z ;
+  label : Ar.Mor K.singleInput P = (fam,(nat,\ c d k y _ -> (y,refl y))) ;
+  omega (Y : DP.LO) : DP.Map LW.omega ((R.xi.G P).G Y) = LC.compMap LW.omega
+    ((R.xi.G K.singleInput).G Y) ((R.xi.G P).G Y) K.Singleton[Y].omega
+    (O.Ext[R.xi.G K.singleInput,R.xi.G P,R.xi.arr K.singleInput P label].map Y) ;
+} ;
+
+module Seeded {
+  module OnePlus = TP.PX[LabTree[l].one,LW.idD] ;
+  module T = Nested[OnePlus.obj] ;
+  d : LW.IsDil OnePlus.obj = OnePlus.dil (\ Y w -> w) LabTree[l].wfUnit ;
+  ptyx : C.Ptyx T.P = T.ptyx d ;
+  omega : DP.Map LW.omega ((R.xi.G T.P).G C.Z) = Nullary[T.P,inl tt].omega C.Z ;
+  value : DP.LO = (RS.Raw[T.P].arg Twice.E).G C.Z ;
+  descendingCopy : DP.Map (LW.op LW.omega) value =
+    (\ n -> inr (Twice.descendingCopy.1 n),\ n m -> Twice.descendingCopy.2 n m) ;
+  noLocal (h : Upper.PreservesAt T.P C.Z) : W.Empty = LW.OpOmega.noAcc zero
+    (W.Pull[W.N,W.ltO W.N (LW.op LW.omega).cmp,value.car,W.ltO value.car value.cmp,
+      descendingCopy.1,\ n m a -> a].pullWF (h Twice.E Twice.zeroWF) zero) ;
+} ;

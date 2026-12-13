@@ -1,0 +1,59 @@
+-- Iterate the actual guarded constructor. The invariant is that
+-- e embeds T in C(T) and every point in its image passes the test.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module CE = CatEmb[l] ;
+module TC = TruncationCombinators[l] ; module TS = XiTailSection[l] ;
+module H = XiTailArrow[l] ; module C = XiTailCandidate[l] ;
+module G = XiTailGuard[l] ;
+Q : CE.CE = TS.Q ; D : CE.CE = H.D ;
+record State {
+  T : H.Stage ;
+  e : H.Arrow[T,C.Candidate[T].obj] ;
+  valid : (A : Q.Obj) (x : (T.G A).car) -> G.Test[T,e].Good A ((e.m A).1 x) ;
+} ;
+module Start {
+  module R = C.Candidate[C.atoms] ;
+  e : H.Arrow[C.atoms,R.obj] = new H.Arrow[C.atoms,R.obj,
+    m := \ A -> (\ x -> inl x,\ x y -> refl (A.2.cmp x y)),
+    nat := \ A B f x -> refl (inl (f.2.1 x)),cart := R.Sum.backL] ;
+  state : State = new State[T := C.atoms,e := e,valid := \ A x -> tt] ;
+} ;
+module Step (s : State) {
+  module L = G.Test[s.T,s.e] ;
+  link : H.Arrow[s.T,L.next] = new H.Arrow[s.T,L.next,
+    m := \ A -> (\ x -> ((s.e.m A).1 x,s.valid A x),(s.e.m A).2),
+    nat := \ A B f x -> L.Sub.eqPt B _ _ (s.e.nat A B f x),
+    cart := \ A B f x r -> s.e.cart A B f x (L.Sub.forget A B f ((s.e.m B).1 x,s.valid B x) r)] ;
+  module M = H.Lift[s.T,L.next,link] ;
+  e : H.Arrow[L.next,M.J.obj] = new H.Arrow[L.next,M.J.obj,
+    m := \ A -> (\ y -> (M.map A).1 y.1,\ y z -> (M.map A).2 y.1 z.1),
+    nat := \ A B f y -> M.nat A B f y.1,
+    cart := \ A B f y r -> L.Sub.lift A B f y (M.cart A B f y.1 r)] ;
+  module N = G.Test[L.next,e] ;
+  module Node (A : Q.Obj) (p : L.Val A) {
+    q : N.Val A = (M.m A).1 p ;
+    X : D.Obj = L.F.F A ; Y : D.Obj = N.F.F A ;
+    same (n : W.N) (x : (s.T.G (H.tail A n)).car) :
+      Id W.O3 (N.sign A q n ((link.m (H.tail A n)).1 x)) (L.sign A p n x) =
+      PL.trans _ _ _ _ (PL.ap (M.J.obj.G (H.tail A n)).car W.O3
+        ((M.J.obj.G (H.tail A n)).cmp ((e.m (H.tail A n)).1 ((link.m (H.tail A n)).1 x))) _ _
+        (M.nat A (H.tail A n) (H.incl A n) (inr p)))
+        ((M.map (H.tail A n)).2 ((s.e.m (H.tail A n)).1 x) (L.parent A p n)) ;
+    module Transport (w : L.Witness A p) {
+      Z : D.Obj = D.fin w.1.1 ; i : D.Mor Z X = w.1.2.1 ;
+      j : D.Mor Z Y = D.comp Z X Y i (M.k A) ;
+      hit : SF.Im (A.1.G Z) (A.1.G Y) (A.1.arr Z Y j) q =
+        (w.1.2.2.1,PL.trans _ _ _ _ (PL.sym _ _ _ (A.1.arr-comp Z X Y i (M.k A) w.1.2.2.1))
+          (PL.ap _ _ (M.m A).1 _ _ w.1.2.2.2)) ;
+      result : N.Witness A q = ((w.1.1,(j,hit)),\ n x -> PL.trans _ _ _ _ (same n ((i.1.1 n).1 x)) (w.2 n x)) ;
+    } ;
+  } ;
+  valid (A : Q.Obj) : (x : (L.R.obj.G A).car) -> L.Good A x -> N.Good A ((M.map A).1 x) = split {
+    inl x -> \ r -> tt ;
+    inr p -> TC.map (L.Witness A p) (N.Witness A (Node[A,p].q)) (\ w -> Node[A,p].Transport[w].result) } ;
+  state : State = new State[T := L.next,e := e,valid := \ A y -> valid A y.1 y.2] ;
+} ;
+run : W.N -> State -> State = split { zero -> \ s -> s ; suc n | r -> \ s -> r Step[s].state } ;
+stage (n : W.N) : H.Stage = (run n Start.state).T ;

@@ -1,0 +1,146 @@
+-- Setzer's simultaneous induction on the fibres (the end of Section 4).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module SI = SetzerIndexSystem[l] ; module SC = SetzerClassical[l] ;
+module CF = CatEmbFin[l] ; module LW = LOWF[l] ;
+
+-- Eliminate a comparison with i, transporting the equality case only once.
+module Around (I : DP.LO) (i : I.car) (Q : I.car -> U l)
+  (below : (j : I.car) -> SI.strict I j i -> Q j) (atI : Q i)
+  (above : (j : I.car) -> SI.strict I i j -> Q j) {
+  cases (j : I.car) : (o : W.O3) -> Id W.O3 (I.cmp j i) o -> Q j = split {
+    lt -> below j ;
+    eq -> \ e -> PL.subst I.car Q i j (PL.sym _ _ _ (I.ceq j i e)) atI ;
+    gt -> \ e -> above j (PL.trans W.O3 _ _ lt (I.cflip j i) (PL.ap W.O3 W.O3 W.flip _ gt e)) } ;
+  run (j : I.car) : Q j = cases j (I.cmp j i) (refl (I.cmp j i)) ;
+} ;
+weakStrict (A : DP.LO) (x y z : A.car) (le : SI.weak A x y) (lt : SI.strict A y z) : SI.strict A x z =
+  CF.or-elim (SI.strict A x y) (Id A.car x y) (SI.strict A x z) (\ h -> A.ctrans x y z h lt)
+    (\ e -> PL.subst A.car (\ u -> SI.strict A u z) y x (PL.sym _ _ _ e) lt) le ;
+strictWeak (A : DP.LO) (x y z : A.car) (lt : SI.strict A x y) (le : SI.weak A y z) : SI.strict A x z =
+  CF.or-elim (SI.strict A y z) (Id A.car y z) (SI.strict A x z) (A.ctrans x y z lt) (\ e -> PL.subst A.car (SI.strict A x) y z e lt) le ;
+
+module Theorem (I : DP.LO) (E : I.car -> DP.LO) (d : SI.System[I,E].Data) (r : SI.System[I,E].Laws[d].Rules)
+    (lem : SC.LEM) (P : SI.System[I,E].T -> U l) (pp : (t : SI.System[I,E].T) -> PL.isProp (P t)) {
+  module Pr = SC.Proof[I,E] ; module S = SI.System[I,E] ; module D = S.Laws[d] ;
+  module A = Pr.Argument[d,r] ; module B = A.Subset[P,pp] ;
+  module Complete (adm : B.Admission) (wf : SI.restrictedWF S.T S.Sum.cmp P) {
+    module Ad = B.Admitted[adm,wf] ; module Ind = B.Induction[wf] ;
+    QName (s : S.Sort) (x : (S.main s).car) : U l = P (S.put s x) ;
+    module Lex = Ind.Lex[QName] ;
+    module Fibre (i : I.car) (a : (E i).car) (kids : B.Kids (S.put (Pr.fib i) a))
+      (lowIH : Lex.Below (Ind.lev (Pr.fib i) a)) (sideIH : Lex.Side (Pr.fib i) a) {
+      -- Four possible positions of a sort relative to the fibre under consideration.
+      data Kind : U l = before (j : I.car) (h : SI.strict I j i) | here |
+                  after (j : I.car) (h : SI.strict I i j) | indices ;
+      sort : Kind -> S.Sort = split {
+        before j h -> Pr.fib j ; here -> Pr.fib i ; after j h -> Pr.fib j ; indices -> Pr.ix } ;
+      Pt (c : Kind) : U l = (S.main (sort c)).car ;
+      tm (c : Kind) (x : Pt c) : S.T = S.put (sort c) x ;
+      lv (c : Kind) (x : Pt c) : d.levels.car = d.levelOf (tm c x) ;
+      levelA : d.levels.car = lv here a ;
+      BelowA (x : Pt here) : U l = SI.strict (E i) x a ;
+      Bound : (c : Kind) -> Pt c -> U l = split {
+        before j h -> \ x -> P (tm (before j h) x) ;
+        here -> \ x -> B.Eligible (tm here x) * BelowA x ;
+        after j h -> \ x -> SI.strict d.levels (lv (after j h) x) levelA ;
+        indices -> \ x -> W.Unit } ;
+      Lower (c : Kind) (x : Pt c) : U l = (b : Kind) (y : Pt b) -> S.earlier (sort b) (sort c) ->
+        D.Child (tm c x) (tm b y) -> Bound b y ;
+      Extra : (c : Kind) -> Pt c -> U l = split {
+        before j h -> \ x -> W.Unit ; here -> \ x -> W.Unit ;
+        after j h -> Lower (after j h) ; indices -> Lower indices } ;
+      Cone (c : Kind) (x : Pt c) : U l = Bound c x * Extra c x ;
+      -- If the parent is in the central fibre, all four bounds are immediate.
+      fromHere (x : Pt here) (bd : Bound here x) :
+        (b : Kind) (y : Pt b) -> D.Child (tm here x) (tm b y) -> Bound b y = split {
+        before j h -> \ y k -> bd.1 (tm (before j h) y) k (S.Sum.ltMk1 j i (inl y) (inl x) h) ;
+        here -> \ y k -> (adm.sound (tm here y) (bd.1 (tm here y) k
+          (PL.trans W.O3 _ _ lt (S.Sum.cmpSame i (inl y) (inl x)) (r.childBelow (Pr.fib i) x y k))),
+          (E i).ctrans y x a (r.childBelow (Pr.fib i) x y k) bd.2) ;
+        after j h -> \ y k -> strictWeak d.levels _ _ _ (r.higherFibre i j h x y k)
+          (r.monotoneLevel (Pr.fib i) x a bd.2) ;
+        indices -> \ y k -> tt } ;
+      module Upper (j : I.car) (hj : SI.strict I i j) (x : (E j).car) (cx : Cone (after j hj) x) {
+        Goal (t : I.car) : U l = (ht : SI.strict I i t) (y : (E t).car) ->
+          D.Child (tm (after j hj) x) (tm (after t ht) y) -> Bound (after t ht) y ;
+        high : (t : I.car) -> Goal t = Around[I,j,Goal,
+          \ t h ht y k -> cx.2 (after t ht) y h k,
+          \ ht y k -> weakStrict d.levels _ _ _ (r.monotoneLevel (Pr.fib j) y x (r.childBelow (Pr.fib j) x y k)) cx.1,
+          \ t h ht y k -> d.levels.ctrans _ _ _ (r.higherFibre j t h x y k) cx.1].run ;
+        childBound : (b : Kind) (y : Pt b) -> D.Child (tm (after j hj) x) (tm b y) -> Bound b y = split {
+          before t ht -> \ y k -> cx.2 (before t ht) y (I.ctrans t i j ht hj) k ;
+          here -> \ y k -> cx.2 here y hj k ;
+          after t ht -> high t ht ; indices -> \ y k -> tt } ;
+      } ;
+      fromIndex (x : I.car) (cx : Cone indices x) :
+        (b : Kind) (y : Pt b) -> D.Child (tm indices x) (tm b y) -> Bound b y = split {
+        before t ht -> \ y k -> cx.2 (before t ht) y tt k ; here -> \ y k -> cx.2 here y tt k ;
+        after t ht -> \ y k -> cx.2 (after t ht) y tt k ; indices -> \ y k -> tt } ;
+      Children (c : Kind) (x : Pt c) : U l = (b : Kind) (y : Pt b) ->
+        D.Child (tm c x) (tm b y) -> Bound b y ;
+      -- Every lower-sort child of a child is also a child of the parent (rule 4).
+      inherited (c : Kind) (x : Pt c) (all : Children c x) (b : Kind) (y : Pt b)
+        (k : D.Child (tm c x) (tm b y)) : Lower b y = \ e z h v ->
+        all e z (r.propagate (sort e) (sort b) h (tm c x) y z k v) ;
+      extra (c : Kind) (x : Pt c) (all : Children c x) :
+        (b : Kind) (y : Pt b) -> D.Child (tm c x) (tm b y) -> Extra b y = split {
+        before t ht -> \ y k -> tt ; here -> \ y k -> tt ;
+        after t ht -> inherited c x all (after t ht) ; indices -> inherited c x all indices } ;
+      descend (c : Kind) (x : Pt c) (all : Children c x) (b : Kind) (y : Pt b)
+        (k : D.Child (tm c x) (tm b y)) : Cone b y = (all b y k,extra c x all b y k) ;
+
+      -- View an arbitrary term in its position relative to i.
+      Repr (t : S.T) : U l = (b : Kind) * ((y : Pt b) * Id S.T (tm b y) t) ;
+      representF (j : I.car) : (y : (E j).car) -> Repr (S.put (Pr.fib j) y) =
+        Around[I,i,\ t -> (y : (E t).car) -> Repr (S.put (Pr.fib t) y),
+          \ t ht y -> (before t ht,y,refl (S.put (Pr.fib t) y)),\ y -> (here,y,refl (tm here y)),
+          \ t ht y -> (after t ht,y,refl (S.put (Pr.fib t) y))].run j ;
+      representSort : (s : S.Sort) (y : (S.main s).car) -> Repr (S.put s y) = split {
+        inl u -> \ y -> (indices,y,refl (S.mark y)) ; inr j -> representF j } ;
+      repr (t : S.T) : Repr t = PL.subst S.T Repr _ t (Pr.view t).2.2 (representSort (Pr.view t).1 (Pr.view t).2.1) ;
+      Result : (c : Kind) -> Pt c -> U l = split {
+        before j h -> \ x -> P (tm (before j h) x) * W.Unit ;
+        here -> \ x -> P (tm here x) * B.Small (lv here x) ;
+        after j h -> \ x -> P (tm (after j h) x) * B.Small (lv (after j h) x) ;
+        indices -> \ x -> P (tm indices x) * B.Small (lv indices x) } ;
+      entered : (c : Kind) (x : Pt c) -> Result c x -> P (tm c x) = split {
+        before j h -> \ x u -> u.1 ; here -> \ x u -> u.1 ; after j h -> \ x u -> u.1 ; indices -> \ x u -> u.1 } ;
+      IH (c : Kind) (x : Pt c) : U l = (b : Kind) (y : Pt b) -> D.Child (tm c x) (tm b y) -> Cone b y -> Result b y ;
+      supported (c : Kind) (x : Pt c) (ih : IH c x) (all : Children c x) : B.Kids (tm c x) = \ z ->
+        PL.subst S.T (\ u -> D.Child (tm c x) u -> P u) _ z (repr z).2.2
+          (\ k -> entered (repr z).1 (repr z).2.1 (ih (repr z).1 (repr z).2.1 k (descend c x all (repr z).1 (repr z).2.1 k))) ;
+      module Node (c : Kind) (x : Pt c) (ih : IH c x) (all : Children c x)
+        (smaller : (y : Pt c) -> Result c y -> B.Small (lv c y)) {
+        k : B.Kids (tm c x) = supported c x ih all ;
+        sm : B.Small (lv c x) = B.levelStep (sort c) x k
+          (\ y ky -> smaller y (ih c y ky (descend c x all c y ky))) ;
+      } ;
+      step : (c : Kind) (x : Pt c) -> IH c x -> Cone c x -> Result c x = split {
+        before j h -> \ x ih cx -> (cx.1,tt) ;
+        here -> \ x ih cx -> (Ad.compare (Pr.fib i) a x kids cx.1.2 cx.1.1
+          (lowIH (Pr.fib i) x (Node[here,x,ih,fromHere x cx.1,\ y u -> u.2].k)
+            (Node[here,x,ih,fromHere x cx.1,\ y u -> u.2].sm))
+          (sideIH x (Node[here,x,ih,fromHere x cx.1,\ y u -> u.2].k)),
+          Node[here,x,ih,fromHere x cx.1,\ y u -> u.2].sm) ;
+        after j h -> \ x ih cx -> (lowIH (Pr.fib j) x (Node[after j h,x,ih,Upper[j,h,x,cx].childBound,\ y u -> u.2].k)
+          (Node[after j h,x,ih,Upper[j,h,x,cx].childBound,\ y u -> u.2].sm) cx.1,
+          Node[after j h,x,ih,Upper[j,h,x,cx].childBound,\ y u -> u.2].sm) ;
+        indices -> \ x ih cx -> (Ad.index x (Node[indices,x,ih,fromIndex x cx,\ y u -> u.2].k),
+          Node[indices,x,ih,fromIndex x cx,\ y u -> u.2].sm) } ;
+      cone (c : Kind) (x : Pt c) : Cone c x -> Result c x =
+        A.AN.ind (\ n -> (b : Kind) (y : Pt b) -> Id W.N (d.height (tm b y)) n -> Cone b y -> Result b y)
+          (\ n ih b y e -> step b y (\ v z k -> ih (d.height (tm v z))
+            (PL.subst W.N (\ m -> A.AN.Lt (d.height (tm v z)) m) (d.height (tm b y)) n e
+              (PL.trans W.Bool _ _ true (W.ltN-cmp (d.height (tm v z)) (d.height (tm b y))) (r.shorter (tm b y) (tm v z) k)))
+            v z (refl (d.height (tm v z))))) (d.height (tm c x)) (W.wfN (d.height (tm c x))) c x (refl (d.height (tm c x))) ;
+      enter : P (tm here a) = adm.fibreStep i a
+        (Ad.index i (B.Classical[lem].Marker[adm.sound,i].marker a (\ z k h -> kids z k)))
+        (\ z k h -> kids z k) (\ b h m -> (cone here b ((m,h),tt)).1) ;
+    } ;
+    step : Lex.Step = split { inl u -> \ i k sm low side -> Ad.index i k ;
+      inr i -> \ a k sm low side -> Fibre[i,a,k,low,side].enter } ;
+    wellOrdered : LW.WF S.Sum.lo = B.Closure[Lex.Run[step].run].wellOrdered wf ;
+  } ;
+} ;

@@ -1,0 +1,39 @@
+-- Tree comprehension for the concrete Xi+, using the completed constructive assembly.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module LW = LOWF[l] ; module CF = CatEmbFin[l] ; module KT = KBTree[l] ;
+module GR = Girard[l] ; module GC = GirardClassical[l] ;
+module D = XiTailDescent[l] ; module R = XiTailReduction[l] ;
+module Classical (lem : GC.LEM) (dc : GC.DC) {
+  module Family (T : W.N -> W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+    (enum : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true))
+    (pc : (n : W.N) (f : W.N -> W.N) (xs ys : GR.NL) -> Id W.Bool (GR.Girard[T n,dec].Uf f (KT.appL W.N xs ys)) true ->
+      Id W.Bool (GR.Girard[T n,dec].Uf f xs) true) {
+    module J = XiTailBranch[l].Family[T,dec,enum] ;
+    module K = XiTailClassical[l].Classical[lem,dc].Family[T,dec,enum,pc] ;
+    module Local = K.Local[J.G.ok,J.G.inv,J.G.closed] ;
+    module Proof = XiTailLayer[l].Family[T,dec,enum] ;
+    fromClosed (h : D.Closed) : Ex (R.SetOf K.Truth) =
+      Local.fromClosed Proof.data0 h ;
+    fromPtyx (h : D.Ptyx3) : Ex (R.SetOf K.Truth) =
+      Local.fromPtyx Proof.data0 h ;
+  } ;
+
+  -- Public theorem for arbitrary Boolean tests on finite pairs.
+  module N = XiTailNormal[l] ; module E = XiTailEnum[l] ;
+  module FE = Axioms[l].FunExtLemmas[fe @l] ;
+  module TC = TruncationCombinators[l] ;
+  module Comprehension (T : W.N -> N.Test) {
+    module A = N.Family[T] ;
+    module B = Family[A.trees,E.dec,E.enum,A.closed] ;
+    module U0 = N.Unique[A.Truth,\ n -> FE.isProp-Pi N.Seq
+      (\ f -> Ex N.Form[T n,f].Witness) (\ f -> prop N.Form[T n,f].Witness)] ;
+    read (s : R.SetOf B.K.Truth) : R.SetOf A.Truth = (s.1,\ n ->
+      (\ h f -> TC.map N.Form[T n,f].Branch N.Form[T n,f].Witness N.Form[T n,f].unpack ((s.2 n).1 h f),
+       \ h -> (s.2 n).2 (\ f -> TC.map N.Form[T n,f].Witness N.Form[T n,f].Branch N.Form[T n,f].pack (h f)))) ;
+    fromClosed (h : D.Closed) : R.SetOf A.Truth =
+      TC.rec (R.SetOf B.K.Truth) @l (R.SetOf A.Truth) U0.unique read (B.fromClosed h) ;
+    fromPtyx (h : D.Ptyx3) : R.SetOf A.Truth = fromClosed (D.closed h) ;
+  } ;
+} ;

@@ -1,0 +1,101 @@
+-- Well-foundedness of the omega iteration with the flat seed.
+--
+-- Write L for the colimit and F for the Bachmann-Howard derivative.
+-- The shift L -> F(L) identifies the image of a base point v with the
+-- flat collapse of that same point in F(L). It suffices to prove that
+-- all base points are accessible in L on every well-order (FromBase).
+--
+-- Starting with the input X, take Y(i+1) to be the accessible part of
+-- F(L)(Y(i)). External atoms embed Y(i) into Y(i+1). The compatible
+-- embeddings into the well-ordered sum Z are constructed in Levels.
+-- Give v in D(Y(i)) the rank D(leg i)(v) in D(Z). Moving v along the
+-- atom embedding leaves this rank fixed.
+--
+-- Induct on this rank, simultaneously at all levels i. To show that a
+-- predecessor represented at finite stage n is accessible, induct on n.
+-- At zero the two base points compare already in D(Z). At a successor
+-- the flat comparison in Below changes the level to i+1, the predecessor
+-- stage to n, and preserves the rank of the point under consideration.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module B = ThetaOmegaWF[l] ; module K = ThetaOmegaBound[l] ; module P = ThetaOmegaSeed[l] ;
+module LG = ThetaOmegaLevels[l] ; module W = Dilator[l] ; module PL = Prelude[l] ;
+module LW = LOWF[l] ; module DP = DilPtyx[l] ;
+module O = B.O ; module TC = TruncationCombinators[l] ;
+module TW = ThetaWF[l] ; module Om = ThetaOmega[l] ;
+
+accProp (X : DP.LO) (x : X.car) : PL.isProp (B.Acc X x) =
+  TW.AccProp[X.car,W.ltO X.car X.cmp].accProp x ;
+mapLt (X Y : DP.LO) (f : DP.Map X Y) (x y : X.car) (h : K.Lt X x y) : K.Lt Y (f.1 x) (f.1 y) =
+  PL.trans _ _ _ _ (PL.ap _ _ W.isLt _ _ (f.2 x y)) h ;
+reflectLt (X Y : DP.LO) (f : DP.Map X Y) (x y : X.car) (h : K.Lt Y (f.1 x) (f.1 y)) : K.Lt X x y =
+  PL.trans _ _ _ _ (PL.ap _ _ W.isLt _ _ (PL.sym _ _ _ (f.2 x y))) h ;
+
+module Proof (D : B.DL) (dilD : LW.IsDil D) (X : DP.LO) (wx : LW.WF X) {
+  module S = P.AtZero[D] ; module C = S.C ; module T = C.T ;
+  L : B.DL = C.L ; module H = LG.Levels[L,X,wx] ;
+  Y : W.N -> DP.LO = H.Y ;
+  wf (i : W.N) : LW.WF (Y i) = (H.spaces i).2 ;
+  R : DP.LO = D.G H.Z ;
+  module AR = W.Acc[R.car,W.ltO R.car R.cmp] ;
+  rank (i : W.N) : DP.Map (D.G (Y i)) R = D.arr (Y i) H.Z (H.leg i) ;
+  advance (i : W.N) : DP.Map (D.G (Y i)) (D.G (Y (suc i))) = D.arr (Y i) (Y (suc i)) (H.step i) ;
+  unchanged (i : W.N) (v : (D.G (Y i)).car) : Id R.car ((rank (suc i)).1 ((advance i).1 v)) ((rank i).1 v) =
+    PL.trans _ _ _ _ (D.arr-comp (Y i) (Y (suc i)) H.Z (H.step i) (H.leg (suc i)) v)
+      (PL.ap _ _ (\ m -> (D.arr (Y i) H.Z m).1 v) _ _ (H.coherent i)) ;
+  point (n i : W.N) : DP.Map ((T.S n).G (Y i)) (L.G (Y i)) = O.Ext[T.S n,L,C.C.leg n].map (Y i) ;
+  Goal (r : R.car) : U l = (i : W.N) (v : (D.G (Y i)).car) -> Id R.car ((rank i).1 v) r -> B.Acc (L.G (Y i)) ((point zero i).1 v) ;
+
+  module Induction (r : R.car) (ih : (q : R.car) -> AR.Lt q r -> Goal q) {
+    -- At equal base rank, passing through a collapse consumes one
+    -- derivative of the predecessor. At stage zero strict rank descent applies.
+    Below (n : W.N) : U l = (i : W.N) (v : (D.G (Y i)).car) -> Id R.car ((rank i).1 v) r ->
+      (t : ((T.S n).G (Y i)).car) -> K.Lt (L.G (Y i)) ((point n i).1 t) ((point zero i).1 v) ->
+      B.Acc (L.G (Y i)) ((point n i).1 t) ;
+    base : Below zero = \ i v e t h -> ih ((rank i).1 t)
+      (PL.subst _ (AR.Lt ((rank i).1 t)) _ _ e
+        (mapLt _ _ (rank i) t v (reflectLt _ _ (point zero i) t v h))) i t (refl ((rank i).1 t)) ;
+    module Successor (n : W.N) (prev : Below n) (i : W.N) (v : (D.G (Y i)).car) (e : Id R.car ((rank i).1 v) r)
+      (t : ((T.S (suc n)).G (Y i)).car) (h : K.Lt (L.G (Y i)) ((point (suc n) i).1 t) ((point zero i).1 v)) {
+      A : DP.LO = Y i ; A' : DP.LO = Y (suc i) ;
+      d : (L.G A).car = (point zero i).1 v ;
+      s : (L.G A).car = (point (suc n) i).1 t ;
+      module Rep = P.Present[L,A,d] ;
+      module Term (p : Rep.Form) {
+        module Lower = K.Below[T.S n,L,C.C.leg n,A,wf i,p.n,p.i,p.z,p.nz] ;
+        module M = Lower.M ;
+        v' : (D.G A').car = (advance i).1 v ;
+        shiftRank : Id (L.G A').car M.rank ((point zero (suc i)).1 v') =
+          PL.trans _ _ _ _ (PL.ap _ _ (L.arr A A' (H.step i)).1 _ _ p.value)
+            (S.BaseLeg.nat-all A A' (H.step i) v) ;
+        e' : Id R.car ((rank (suc i)).1 v') r = PL.trans _ _ _ _ (unchanged i v) e ;
+        smaller (y : ((T.S n).G A').car) (u : K.Lt (L.G A') ((point n (suc i)).1 y) M.rank) : B.Acc (L.G A') ((point n (suc i)).1 y) =
+          prev (suc i) v' e' y (PL.subst _ (K.Lt (L.G A') ((point n (suc i)).1 y)) _ _ shiftRank u) ;
+        F : DP.LO = C.target.G A ;
+        lower : K.Lt F (Lower.H.Ext.f A t) M.N.val = PL.subst F.car (\ y -> K.Lt F (Lower.H.Ext.f A t) y) _ _
+          (PL.trans _ _ _ _ (S.factor A v) p.image)
+          (PL.subst F.car (\ x -> K.Lt F x (C.Ev.f A d)) _ _ (C.factor (suc n) A t) (mapLt _ _ (C.Ev.map A) s d h)) ;
+        acc : B.Acc (L.G A) s = C.pull A s (PL.subst _ (B.Acc F) _ _ (PL.sym _ _ _ (C.factor (suc n) A t))
+          (Lower.At[smaller].result t lower)) ;
+      } ;
+      result : B.Acc (L.G A) s = TC.rec Rep.Form @l (B.Acc (L.G A) s) (accProp (L.G A) s) (\ p -> Term[p].acc) Rep.some ;
+    } ;
+    below : (n : W.N) -> Below n = split {
+      zero -> base ; suc n | prev -> \ i v e t h -> Successor[n,prev,i,v,e,t,h].result } ;
+
+    module Point (i : W.N) (v : (D.G (Y i)).car) (e : Id R.car ((rank i).1 v) r) {
+      A : DP.LO = Y i ; J : DP.LO = L.G A ; d : J.car = (point zero i).1 v ;
+      module AJ = W.Acc[J.car,W.ltO J.car J.cmp] ; module U0 = T.Fiber[A].U0 ;
+      Pred (x : J.car) : U l = AJ.Lt x d -> AJ.AccP x ;
+      rep (g : U0.G) : Pred (U0.cl g) = PL.subst _ Pred _ _ (PL.sym _ _ _ (C.legEval g.1 A g.2)) (below g.1 i v e g.2) ;
+      result : AJ.AccP d = AJ.acc d (U0.ind Pred (\ x -> Axioms[l].FunExtLemmas[fe @l].isProp-Pi (AJ.Lt x d)
+        (\ _ -> AJ.AccP x) (\ _ -> accProp J x)) rep) ;
+    } ;
+    step : Goal r = \ i v e -> Point[i,v,e].result ;
+  } ;
+  all (r : R.car) : Goal r = AR.ind Goal (\ q ih -> Induction[q,ih].step) r (dilD H.Z H.wf r) ;
+  base (v : (D.G X).car) : B.Acc (L.G X) (S.BaseLeg.f X v) = all ((rank zero).1 v) zero v (refl ((rank zero).1 v)) ;
+} ;
+
+preservesDilators : Om.PreservesDilators = \ D d -> P.AtZero[D].C.FromBase[\ X w -> Proof[D,d,X,w].base].dil ;
+binaryOmegaDil : LW.IsDil (Om.derivativeOmega DilLO[l].twoD) = preservesDilators DilLO[l].twoD DilLO[l].twoD-dil ;

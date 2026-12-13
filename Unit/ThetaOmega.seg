@@ -1,0 +1,143 @@
+-- Iterate the Bachmann-Howard derivative on the *arrows* as well as on
+-- the objects. The datum j is used once, as the first link of the chain.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module SF = StabFun[l] ;
+module PL = Prelude[l] ; module TC = TruncationCombinators[l] ; module PG = PtyxGerm[l] ;
+module LC = LOCat[l] ; module L = LOColim[l] ; module X = XiStabP[l] ;
+module TP = ThetaParam[l] ; module LW = LOWF[l] ;
+module O = SF.Over[LC.ce] ;
+C : CatEmb[l].CE = LC.ce ;
+DL : U l+ = SF.SF[C] ;
+
+module Tower (D : DL) (j : O.Mor D (TP.thPar D)) {
+  S : W.N -> DL = split { zero -> D ; suc n | d -> TP.thPar d } ;
+  link : (n : W.N) -> O.Mor (S n) (S (suc n)) = split {
+    zero -> j ; suc n | prev -> TP.thParM (S n) (S (suc n)) prev } ;
+  finiteDil (d : LW.IsDil D) : (n : W.N) -> LW.IsDil (S n) = split {
+    zero -> d ; suc n | prev -> TP.thPar-dil (S n) prev } ;
+
+  -- Paths in the diagram. fromBase (n+1) = F(fromBase n) after j.
+  fromBase : (n : W.N) -> O.Mor D (S n) = split {
+    zero -> O.idS D ;
+    suc n | prev -> O.compS D (S (suc zero)) (S (suc n)) j (TP.thParM D (S n) prev) } ;
+  up : (i k : W.N) -> PG.LeN i k -> O.Mor (S i) (S k) = split {
+    zero -> \ k _ -> fromBase k ; suc i | rec -> split {
+      zero -> \ h -> W.ltN-zero-abs _ i h ;
+      suc k -> \ h -> TP.thParM (S i) (S k) (rec k h) } } ;
+  Fcomp (A B E : DL) (f : O.Mor A B) (g : O.Mor B E) (t : O.Mor A E)
+    (e : Id (O.Mor A E) (O.compS A B E f g) t) :
+    Id (O.Mor (TP.thPar A) (TP.thPar E)) (O.compS (TP.thPar A) (TP.thPar B) (TP.thPar E)
+       (TP.thParM A B f) (TP.thParM B E g)) (TP.thParM A E t) =
+    PL.trans _ _ _ _ (O.mor-eq _ _ _ _ (TP.ThParLawsC[A,B,E,f,g].thParM-comp))
+      (PL.ap _ _ (TP.thParM A E) _ _ e) ;
+  Fid (A : DL) : Id (O.Mor (TP.thPar A) (TP.thPar A)) (TP.thParM A A (O.idS A)) (O.idS (TP.thPar A)) =
+    O.mor-eq _ _ _ _ TP.ThParLaws[A].thParM-id ;
+  uid : (i : W.N) (h : PG.LeN i i) -> Id (O.Mor (S i) (S i)) (up i i h) (O.idS (S i)) = split {
+    zero -> \ _ -> refl (O.idS D) ;
+    suc i | rec -> \ h -> PL.trans _ _ _ _ (PL.ap _ _ (TP.thParM (S i) (S i)) _ _ (rec h)) (Fid (S i)) } ;
+  baseComp : (i k : W.N) (h : PG.LeN i k) -> Id (O.Mor D (S k))
+    (O.compS D (S i) (S k) (fromBase i) (up i k h)) (fromBase k) = split {
+    zero -> \ k _ -> O.id-l D (S k) (fromBase k) ;
+    suc i | rec -> split {
+      zero -> \ h -> W.ltN-zero-abs _ i h ;
+      suc k -> \ h -> PL.trans _ _ _ _ (O.assoc D (S (suc zero)) (S (suc i)) (S (suc k)) j
+        (TP.thParM D (S i) (fromBase i)) (up (suc i) (suc k) h))
+        (PL.ap _ _ (O.compS D (S (suc zero)) (S (suc k)) j) _ _
+          (Fcomp D (S i) (S k) (fromBase i) (up i k h) (fromBase k) (rec k h))) } } ;
+  ucomp : (i k m : W.N) (h : PG.LeN i k) (q : PG.LeN k m) -> Id (O.Mor (S i) (S m))
+    (O.compS (S i) (S k) (S m) (up i k h) (up k m q)) (up i m (PG.le-trans i k m h q)) = split {
+    zero -> \ k m _ q -> baseComp k m q ; suc i | rec -> split {
+      zero -> \ m h q -> W.ltN-zero-abs _ i h ; suc k -> split {
+        zero -> \ h q -> W.ltN-zero-abs _ k q ;
+        suc m -> \ h q -> Fcomp (S i) (S k) (S m) (up i k h) (up k m q)
+          (up i m (PG.le-trans (suc i) (suc k) (suc m) h q))
+          (PL.trans _ _ _ _ (rec k m h q) (PL.ap _ _ (up i m) _ _ (PG.le-irr i m _ _))) } } } ;
+  adjacent : (i : W.N) (h : PG.LeN i (suc i)) -> Id (O.Mor (S i) (S (suc i))) (up i (suc i) h) (link i) = split {
+    zero -> \ _ -> PL.trans _ _ _ _ (PL.ap _ _ (O.compS D (S (suc zero)) (S (suc zero)) j) _ _ (Fid D)) (O.id-r D (S (suc zero)) j) ;
+    suc i | rec -> \ h -> PL.ap _ _ (TP.thParM (S i) (S (suc i))) _ _ (rec h) } ;
+
+  module Fiber (A : C.Obj) {
+    F (n : W.N) : DP.LO = (S n).G A ;
+    push (i k : W.N) (h : PG.LeN i k) : DP.Map (F i) (F k) = O.Ext[S i,S k,up i k h].map A ;
+    ident (i : W.N) (h : PG.LeN i i) (x : (F i).car) : Id (F i).car ((push i i h).1 x) x =
+      PL.trans _ _ _ _ (X.extPath (S i) (S i) _ _ (uid i h) A x) (X.extId (S i) A x) ;
+    comp (i k m : W.N) (h : PG.LeN i k) (q : PG.LeN k m) (x : (F i).car) :
+      Id (F m).car ((push k m q).1 ((push i k h).1 x)) ((push i m (PG.le-trans i k m h q)).1 x) =
+      PL.trans _ _ _ _ (PL.sym _ _ _ (X.ExtComp[S i,S k,S m,up i k h,up k m q].eq A x))
+        (X.extPath (S i) (S m) _ _ (ucomp i k m h q) A x) ;
+    module U0 = L.Colim[F,push,ident,comp] ;
+  } ;
+  module Move (A B : C.Obj) (m : C.Mor A B) {
+    module L0 = Fiber[A] ; module L1 = Fiber[B] ;
+    module Sq (i k : W.N) (h : PG.LeN i k) {
+      eq (x : (L0.F i).car) : Id (L1.F k).car ((L1.push i k h).1 (((S i).arr A B m).1 x))
+        (((S k).arr A B m).1 ((L0.push i k h).1 x)) = PL.sym _ _ _ (O.Ext[S i,S k,up i k h].nat-all A B m x) ;
+    } ;
+    module M = L.Ind[L0.F,L0.push,L0.ident,L0.comp,L1.F,L1.push,L1.ident,L1.comp,\ n -> (S n).arr A B m,\ i k h -> Sq[i,k,h].eq] ;
+  } ;
+  G (A : C.Obj) : DP.LO = Fiber[A].U0.lo ;
+  arr (A B : C.Obj) (m : C.Mor A B) : DP.Map (G A) (G B) = Move[A,B,m].M.map ;
+  incAt (A : C.Obj) (n : W.N) : ((S n).G A).car -> (G A).car = (Fiber[A].U0.iota n).1 ;
+  module Law (A : C.Obj) {
+    module U0 = Fiber[A].U0 ;
+    id : (z : (G A).car) -> Id (G A).car ((arr A A (C.idm A)).1 z) z =
+      U0.ind (\ z -> Id (G A).car ((arr A A (C.idm A)).1 z) z) (\ z -> U0.car-set _ _) (\ r ->
+        PL.trans _ _ _ _ (Move[A,A,C.idm A].M.fm-cl r) (PL.ap _ _ (incAt A r.1) _ _ ((S r.1).arr-id A r.2))) ;
+    Wit (z : (G A).car) : U l = (c : C.Fin) * ((i : C.Mor (C.fin c) A) * SF.Im (G (C.fin c)) (G A) (arr (C.fin c) A i) z) ;
+    lift (B : C.Obj) (f : C.Mor B A) (n : W.N) (x : ((S n).G A).car) (p : SF.Im ((S n).G B) ((S n).G A) ((S n).arr B A f) x) :
+      SF.Im (G B) (G A) (arr B A f) (incAt A n x) =
+      (incAt B n p.1,PL.trans _ _ _ _ (Move[B,A,f].M.fm-cl (n,p.1)) (PL.ap _ _ (incAt A n) _ _ p.2)) ;
+    cont : (z : (G A).car) -> Ex (Wit z) = U0.ind (\ z -> Ex (Wit z)) (\ z -> prop (Wit z)) (\ r ->
+      TC.map (SF.Over[C].Wit (S r.1) A r.2) (Wit (U0.cl r)) (\ t -> (t.1,(t.2.1,lift (C.fin t.1) t.2.1 r.1 r.2 t.2.2))) ((S r.1).cont A r.2)) ;
+  } ;
+  module Composition (A B E : C.Obj) (f : C.Mor A B) (g : C.Mor B E) {
+    k : C.Mor A E = C.comp A B E f g ;
+    Holds (z : (G A).car) : U l = Id (G E).car ((arr B E g).1 ((arr A B f).1 z)) ((arr A E k).1 z) ;
+    eq : (z : (G A).car) -> Holds z = Fiber[A].U0.ind Holds (\ z -> Fiber[E].U0.car-set _ _) (\ r ->
+      PL.trans _ _ _ _ (PL.ap _ _ (arr B E g).1 _ _ (Move[A,B,f].M.fm-cl r))
+        (PL.trans _ _ _ _ (Move[B,E,g].M.fm-cl (Move[A,B,f].M.gmap r))
+          (PL.trans _ _ _ _ (PL.ap _ _ (incAt E r.1) _ _ ((S r.1).arr-comp A B E f g r.2)) (PL.sym _ _ _ (Move[A,E,k].M.fm-cl r))))) ;
+  } ;
+  -- Move both representatives to a common stage and use its pullback.
+  module Pull (A B E : C.Obj) (f : C.Mor B A) (g : C.Mor E A) (z : (G A).car)
+    (r : SF.Im (G B) (G A) (arr B A f) z) (s : SF.Im (G E) (G A) (arr E A g) z) {
+    P : C.Obj = C.pb A B E f g ; k : C.Mor P A = C.comp P B A (C.p1 A B E f g) f ;
+    Hit : U l = SF.Im (G P) (G A) (arr P A k) z ;
+    module Both (t : Fiber[B].U0.Rep r.1.1) (u : Fiber[E].U0.Rep s.1.1) {
+      i : W.N = t.1.1 ; k0 : W.N = u.1.1 ; n : W.N = W.plus i k0 ;
+      a : PG.LeN i n = PG.leL i k0 ; b : PG.LeN k0 n = PG.leR i k0 ;
+      x : Fiber[A].U0.G = Move[B,A,f].M.gmap t.1 ; y : Fiber[A].U0.G = Move[E,A,g].M.gmap u.1 ;
+      e1 : Id (G A).car (Fiber[A].U0.cl x) z = PL.trans _ _ _ _ (PL.sym _ _ _ (Move[B,A,f].M.fm-cl t.1))
+        (PL.trans _ _ _ _ (PL.ap _ _ (arr B A f).1 _ _ (Fiber[B].U0.cl-rep r.1 t)) r.2) ;
+      e2 : Id (G A).car (Fiber[A].U0.cl y) z = PL.trans _ _ _ _ (PL.sym _ _ _ (Move[E,A,g].M.fm-cl u.1))
+        (PL.trans _ _ _ _ (PL.ap _ _ (arr E A g).1 _ _ (Fiber[E].U0.cl-rep s.1 u)) s.2) ;
+      val : ((S n).G A).car = Fiber[A].U0.push x n a ;
+      eq : Id ((S n).G A).car (Fiber[A].U0.push y n b) val =
+        Fiber[A].U0.eq-at y x n b a (PL.trans _ _ _ _ e2 (PL.sym _ _ _ e1)) ;
+      p : SF.Im ((S n).G P) ((S n).G A) ((S n).arr P A k) val =
+        (S n).stab A B E f g val (Fiber[B].U0.push t.1 n a,PL.sym _ _ _ (Move[B,A,f].Sq[i,n,a].eq t.1.2))
+          (Fiber[E].U0.push u.1 n b,PL.trans _ _ _ _ (PL.sym _ _ _ (Move[E,A,g].Sq[k0,n,b].eq u.1.2)) eq) ;
+      result : Hit = PL.subst (G A).car (SF.Im (G P) (G A) (arr P A k)) (incAt A n val) z
+        (PL.trans _ _ _ _ (PL.sym _ _ _ (Fiber[A].U0.cl-push x n a)) e1) (Law[A].lift P k n val p) ;
+    } ;
+    unique : PL.isProp Hit = SF.im-prop (G P) (G A) (arr P A k) z ;
+    result : Hit = TC.rec (Fiber[B].U0.Rep r.1.1) @l Hit unique (\ t -> TC.rec (Fiber[E].U0.Rep s.1.1) @l Hit unique
+      (\ u -> Both[t,u].result) s.1.2) r.1.2 ;
+  } ;
+  omega : DL = new SF.SF[C,G := G, arr := arr, arr-id := \ A -> Law[A].id,
+    arr-comp := \ A B E f g -> Composition[A,B,E,f,g].eq, cont := \ A -> Law[A].cont,
+    stab := \ A B E f g z r s -> Pull[A,B,E,f,g,z,r,s].result] ;
+  leg (n : W.N) (A : DP.LO) : DP.Map ((S n).G A) (G A) = Fiber[A].U0.iota n ;
+  legLink (n : W.N) (A : DP.LO) (x : ((S n).G A).car) :
+    Id (G A).car ((leg (suc n) A).1 (O.Ext[S n,S (suc n),link n].f A x)) ((leg n A).1 x) =
+    PL.trans _ _ _ _ (PL.ap _ _ (leg (suc n) A).1 _ _ (PL.sym _ _ _
+      (X.extPath (S n) (S (suc n)) _ _ (adjacent n (W.ltN-sucR n (suc n) (PG.le-refl n))) A x)))
+      (PL.sym _ _ _ (Fiber[A].U0.cl-push (n,x) (suc n) (W.ltN-sucR n (suc n) (PG.le-refl n)))) ;
+} ;
+
+-- The specified one-step collapse fixes the choice of the whole diagram.
+derivativeOmega (D : DL) : DL = Tower[D,ThetaFlat[l].Seed[D].mor].omega ;
+
+-- ThetaOmegaDil.preservesDilators proves this accessibility statement.
+PreservesDilators : U l+ = (D : DL) -> LW.IsDil D -> LW.IsDil (derivativeOmega D) ;

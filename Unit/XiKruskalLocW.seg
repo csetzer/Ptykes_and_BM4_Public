@@ -1,0 +1,124 @@
+-- The local Kruskal analogue with a type-1 hypothesis (XiKruskalLoc): if
+-- the lifting Wl0 of a local 2-container preserves almost-fullness in the
+-- sense of VarUniform (waf0, over positions Q s = components + arguments),
+-- then LocWAF holds, hence XiAF (localXiAF0).
+--
+-- LocWAF at an almost-full set of atoms (Z, prec): the lifting WlA on
+-- W Z' = (atoms + nodes) is the sum of
+--   atoms  prec pulled back along phi (VarHigman.Map), almost full;
+--   nodes  Wl0 over the entries, almost full by waf0;
+-- so it is almost full by VarSum.SumAF, transported along the map
+-- W Z' -> Z0 + W_Q Z' (VarHigman.Map).
+level l ;
+module W = Dilator[l] ;
+module TB = TransBar[l] ;
+module VR = VarRamsey[l] ;
+module VH = VarHigman[l] ;
+module VU = VarUniform[l] ;
+module VA = VarUniformA[l] ;
+module VS = VarSum[l] ;
+module XK = XiKruskal[l] ;
+module XL = XiKruskalLoc[l] ;
+
+oe (A B C : U l) (f : A -> C) (g : B -> C) (e : W.Or A B) : C = TB.orElim A B C f g e ;
+
+module LocW (S : U l) (Pd : S -> U l) (ar : (s : S) -> Pd s -> W.N) (ca : S -> W.N)
+  (pl : (s : S) (p : Pd s) -> W.N -> W.N) (plC : (s : S) (p : Pd s) -> XK.Coef (ar s p) (ca s) (pl s p))
+  (Wl0 : (Z0 Z1 : U l) -> (Z0 -> Z1 -> U l) -> (s : S) -> (XL.QT S Pd ca s -> Z0) -> (s' : S) -> (XL.QT S Pd ca s' -> Z1) -> U l)
+  (wl0-mono : (Z0 Z1 : U l) (R R' : Z0 -> Z1 -> U l) -> ((x : Z0) (y : Z1) -> R x y -> R' x y) ->
+     (s : S) (g : XL.QT S Pd ca s -> Z0) (s' : S) (g' : XL.QT S Pd ca s' -> Z1) -> Wl0 Z0 Z1 R s g s' g' -> Wl0 Z0 Z1 R' s g s' g')
+  (wl0-pull : (Z0 Z1 Z0' Z1' : U l) (h0 : Z0' -> Z0) (h1 : Z1' -> Z1) (R : Z0 -> Z1 -> U l)
+     (s : S) (g : XL.QT S Pd ca s -> Z0') (s' : S) (g' : XL.QT S Pd ca s' -> Z1') ->
+     Wl0 Z0 Z1 R s (\ p -> h0 (g p)) s' (\ p -> h1 (g' p)) -> Wl0 Z0' Z1' (\ x y -> R (h0 x) (h1 y)) s g s' g')
+  (wl0-or : (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (K : U l) (s : S) (g : XL.QT S Pd ca s -> Z0) (s' : S) (g' : XL.QT S Pd ca s' -> Z1) ->
+     Wl0 Z0 Z1 (\ x y -> W.Or (R x y) K) s g s' g' -> W.Or K (Wl0 Z0 Z1 R s g s' g'))
+  (waf0 : (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+     (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+     (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+     (R : C -> Z0 -> Z0 -> U l) (R-mono : (p q : C) -> le p q -> (x y : Z0) -> R p x y -> R q x y) ->
+     VR.On[C,le,le-refl,le-trans,Z0,Z].AFR R ->
+     VR.On[C,le,le-refl,le-trans,VU.WZ S (XL.QT S Pd ca) Z0,VU.VW S (XL.QT S Pd ca) C Z0 Z].AFR
+       (\ c w w' -> Wl0 Z0 Z0 (R c) w.1 w.2 w'.1 w'.2)) {
+  module L = XL.Loc[S,Pd,ar,ca,pl,plC,Wl0,wl0-mono,wl0-pull,wl0-or] ;
+
+  module WI (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+    (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+    (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+    (prec : C -> Z0 -> Z0 -> U l) (prec-mono : (p q : C) -> le p q -> (x y : Z0) -> prec p x y -> prec q x y)
+    (afp : VR.On[C,le,le-refl,le-trans,Z0,Z].AFR prec)
+    (C' : U l) (le' : C' -> C' -> U l) (le-refl' : (p : C') -> le' p p)
+    (le-trans' : (p q r : C') -> le' p q -> le' q r -> le' p r)
+    (phi : C' -> C) (phi-mono : (p q : C') -> le' p q -> le (phi p) (phi q))
+    (Zl : U l) (Zv : C' -> Zl -> U l) (Zv-mono : (p q : C') -> le' p q -> (x : Zl) -> Zv p x -> Zv q x)
+    (R : C' -> Zl -> Zl -> U l) (R-mono : (p q : C') -> le' p q -> (x y : Zl) -> R p x y -> R q x y)
+    (afR : VR.On[C',le',le-refl',le-trans',Zl,Zv].AFR R) {
+    module A = L.At[C,le,le-refl,le-trans,Z0,Z,Z-mono,prec,prec-mono] ;
+    Q (s : S) : U l = XL.QT S Pd ca s ;
+
+    -- atoms: prec pulled back along phi
+    X1 (a : C') (z : Z0) : U l = Z (phi a) z ;
+    x1Mono (p q : C') (h : le' p q) (z : Z0) (m : X1 p z) : X1 q z = Z-mono (phi p) (phi q) (phi-mono p q h) z m ;
+    r1 (a : C') (z z' : Z0) : U l = prec (phi a) z z' ;
+    r1Mono (p q : C') (h : le' p q) (z z' : Z0) (e : r1 p z z') : r1 q z z' = prec-mono (phi p) (phi q) (phi-mono p q h) z z' e ;
+    idZ (z : Z0) : Z0 = z ;
+    module MA = VH.Map[C,le,le-refl,le-trans,Z0,Z,C',le',le-refl',le-trans',Z0,X1,x1Mono,phi,phi-mono,idZ,\ a z m -> m] ;
+    module VZ = VR.On[C,le,le-refl,le-trans,Z0,Z] ;
+    module V1 = VR.On[C',le',le-refl',le-trans',Z0,X1] ;
+    ra1 (a : C') (x : Z0) : (s : W.List Z0) -> VZ.rel1 prec x (phi a) (MA.mapL s) -> V1.rel1 r1 x a s = split {
+      nilL -> \ e -> e ; consL y s -> \ e -> e } ;
+    ra (a : C') : (s : W.List Z0) -> VZ.rel2 prec (phi a) (MA.mapL s) -> V1.rel2 r1 a s = split {
+      nilL -> \ e -> e ; consL x s -> ra1 a x s } ;
+    af1 : V1.AFR r1 = \ a -> MA.barMap (afp (phi a)).1 (VZ.rel2 prec) (V1.rel2 r1) a (afp (phi a)).2
+      (\ a' l s inv e -> ra a' s e) ;
+
+    -- nodes: waf0
+    X02 : U l = VU.WZ S Q Zl ;
+    X2 (a : C') (w : X02) : U l = VU.VW S Q C' Zl Zv a w ;
+    x2Mono (p q : C') (h : le' p q) (w : X02) (m : X2 p w) : X2 q w = \ pp -> Zv-mono p q h (w.2 pp) (m pp) ;
+    r2 (a : C') (w w' : X02) : U l = Wl0 Zl Zl (R a) w.1 w.2 w'.1 w'.2 ;
+    r2Mono (p q : C') (h : le' p q) (w w' : X02) (e : r2 p w w') : r2 q w w' =
+      wl0-mono Zl Zl (R p) (R q) (R-mono p q h) w.1 w.2 w'.1 w'.2 e ;
+    af2 : VR.On[C',le',le-refl',le-trans',X02,X2].AFR r2 = waf0 C' le' le-refl' le-trans' Zl Zv Zv-mono R R-mono afR ;
+
+    -- the sum
+    module SA = VS.SumAF[C',le',le-refl',le-trans',Z0,X1,x1Mono,X02,X2,x2Mono,r1,r1Mono,r2,r2Mono,af1,af2] ;
+
+    -- transport to W Z' over the shapes Z0 + S
+    T0 : U l = VU.WZ A.S' A.P' Zl ;
+    VT (a : C') (w : T0) : U l = VA.VWA A.S' A.P' C A.Sv C' phi Zl Zv a w ;
+    svMono (p q : C') (h : le' p q) : (u : A.S') -> A.Sv (phi p) u -> A.Sv (phi q) u = split {
+      inl z -> x1Mono p q h z ; inr s -> \ t -> t } ;
+    vtMono (p q : C') (h : le' p q) (w : T0) (m : VT p w) : VT q w =
+      (svMono p q h w.1 m.1,\ pp -> Zv-mono p q h (w.2 pp) (m.2 pp)) ;
+    gT : (u : A.S') -> (A.P' u -> Zl) -> SA.O = split { inl z -> \ h -> inl z ; inr s -> \ h -> inr (s,h) } ;
+    g (w : T0) : SA.O = gT w.1 w.2 ;
+    gXT (a : C') : (u : A.S') (h : A.P' u -> Zl) -> VT a (u,h) -> SA.Xs a (gT u h) = split {
+      inl z -> \ h m -> m.1 ; inr s -> \ h m -> m.2 } ;
+    gX (a : C') (w : T0) (m : VT a w) : SA.Xs a (g w) = gXT a w.1 w.2 m ;
+    idC (a : C') : C' = a ;
+    idCm (p q : C') (h : le' p q) : le' p q = h ;
+    module MW = VH.Map[C',le',le-refl',le-trans',SA.O,SA.Xs,C',le',le-refl',le-trans',T0,VT,vtMono,idC,idCm,g,gX] ;
+    module VW = VR.On[C',le',le-refl',le-trans',T0,VT] ;
+    WR (a : C') (w w' : T0) : U l = A.WlA (phi a) Zl Zl (R a) w.1 w.2 w'.1 w'.2 ;
+    inclA (a : C') (z : Z0) : (u' : A.S') (h' : A.P' u' -> Zl) -> SA.sL a z (gT u' h') -> A.atomR (phi a) z u' = split {
+      inl z' -> \ h' e -> e ; inr s' -> \ h' e -> e } ;
+    inclN (a : C') (s : S) (h : Q s -> Zl) : (u' : A.S') (h' : A.P' u' -> Zl) ->
+      SA.sR a (s,h) (gT u' h') -> A.nodeR Zl Zl (R a) s h u' h' = split {
+      inl z' -> \ h' e -> e ; inr s' -> \ h' e -> e } ;
+    inclT (a : C') : (u : A.S') (h : A.P' u -> Zl) (u' : A.S') (h' : A.P' u' -> Zl) ->
+      SA.rsum a (gT u h) (gT u' h') -> A.WlA (phi a) Zl Zl (R a) u h u' h' = split {
+      inl z -> \ h -> inclA a z ; inr s -> \ h -> inclN a s h } ;
+    rw1 (a : C') (x : T0) : (s : W.List T0) -> SA.VO.rel1 SA.rsum (g x) a (MW.mapL s) -> VW.rel1 WR x a s = split {
+      nilL -> \ e -> e ; consL y s -> \ e -> inclT a x.1 x.2 y.1 y.2 e } ;
+    rw (a : C') : (s : W.List T0) -> SA.VO.rel2 SA.rsum a (MW.mapL s) -> VW.rel2 WR a s = split {
+      nilL -> \ e -> e ; consL x s -> rw1 a x s } ;
+    res : VW.AFR WR = \ a -> MW.barMap (SA.afSum a).1 (SA.VO.rel2 SA.rsum) (VW.rel2 WR) a (SA.afSum a).2
+      (\ a' l s inv e -> rw a' s e) ;
+  } ;
+
+  -- the instance of LocWAF, and XiAF from the type-1 hypothesis
+  instLoc : L.LocWAF = \ C le le-refl le-trans Z0 Z Z-mono prec prec-mono afp
+    C' le' le-refl' le-trans' phi phi-mono Zl Zv Zv-mono R R-mono afR ->
+    WI[C,le,le-refl,le-trans,Z0,Z,Z-mono,prec,prec-mono,afp,C',le',le-refl',le-trans',phi,phi-mono,Zl,Zv,Zv-mono,R,R-mono,afR].res ;
+  localXiAF0 : L.K2.XiAF = L.localXiAF instLoc ;
+} ;

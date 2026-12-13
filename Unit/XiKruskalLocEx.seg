@@ -1,0 +1,190 @@
+-- A concrete instance of the local Kruskal analogue one type up
+-- (XiKruskalLocW.localXiAF0), with the Higman container of VarUniformEx.
+--
+-- ReIdx: a VarUniform container (S0, P0, Wl00) with its four hypotheses is
+-- transferred to positions Q s along a shape map sgm : S -> S0 and an
+-- enumeration en s : P0 (sgm s) -> Q s (any map: the lifting looks at the
+-- enumerated entries); waf0 by VarHigman.Map.
+-- Prod: the product of two liftings on the same container keeps the four
+-- hypotheses (waf0 by VarRamsey.afInter).
+--
+-- Ex: shapes (y, m, c) (a label, m components, c arguments); every component
+-- has arity c and is placed identically into the arguments (pl = id).  The
+-- lifting is the product of two Higman liftings (VarUniformEx.KruskalW):
+-- labels by prec and the m components by Higman, and labels by prec and the
+-- c arguments by Higman.  A component is never compared with an argument,
+-- so the Unit clause of XiKruskalLoc.WlX is never used, and emb is the
+-- Kruskal order of the trees obtained by instantiating the components at
+-- the arguments (internal nodes labelled y with m subtrees, atom leaves).
+-- xiAFEx: for prec almost full, the Xi terms of this 2-container satisfy
+-- XiAF (uniformly almost full under emb).
+level l ;
+module W = Dilator[l] ;
+module TB = TransBar[l] ;
+module VR = VarRamsey[l] ;
+module VH = VarHigman[l] ;
+module VU = VarUniform[l] ;
+module VUE = VarUniformEx[l] ;
+module XK = XiKruskal[l] ;
+module XL = XiKruskalLoc[l] ;
+module XW = XiKruskalLocW[l] ;
+
+oe (A B C : U l) (f : A -> C) (g : B -> C) (e : W.Or A B) : C = TB.orElim A B C f g e ;
+
+module ReIdx (S : U l) (Q : S -> U l) (S0 : U l) (P0 : S0 -> U l)
+  (Wl00 : (Z0 Z1 : U l) -> (Z0 -> Z1 -> U l) -> (s : S0) -> (P0 s -> Z0) -> (s' : S0) -> (P0 s' -> Z1) -> U l)
+  (wl-mono : (Z0 Z1 : U l) (R R' : Z0 -> Z1 -> U l) -> ((x : Z0) (y : Z1) -> R x y -> R' x y) ->
+     (s : S0) (g : P0 s -> Z0) (s' : S0) (g' : P0 s' -> Z1) -> Wl00 Z0 Z1 R s g s' g' -> Wl00 Z0 Z1 R' s g s' g')
+  (wl-pull : (Z0 Z1 Z0' Z1' : U l) (h0 : Z0' -> Z0) (h1 : Z1' -> Z1) (R : Z0 -> Z1 -> U l)
+     (s : S0) (g : P0 s -> Z0') (s' : S0) (g' : P0 s' -> Z1') ->
+     Wl00 Z0 Z1 R s (\ p -> h0 (g p)) s' (\ p -> h1 (g' p)) -> Wl00 Z0' Z1' (\ x y -> R (h0 x) (h1 y)) s g s' g')
+  (wl-or : (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (K : U l) (s : S0) (g : P0 s -> Z0) (s' : S0) (g' : P0 s' -> Z1) ->
+     Wl00 Z0 Z1 (\ x y -> W.Or (R x y) K) s g s' g' -> W.Or K (Wl00 Z0 Z1 R s g s' g'))
+  (waf : (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+     (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+     (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+     (R : C -> Z0 -> Z0 -> U l) (R-mono : (p q : C) -> le p q -> (x y : Z0) -> R p x y -> R q x y) ->
+     VR.On[C,le,le-refl,le-trans,Z0,Z].AFR R ->
+     VR.On[C,le,le-refl,le-trans,VU.WZ S0 P0 Z0,VU.VW S0 P0 C Z0 Z].AFR (\ c w w' -> Wl00 Z0 Z0 (R c) w.1 w.2 w'.1 w'.2))
+  (sgm : S -> S0) (en : (s : S) -> P0 (sgm s) -> Q s) {
+  Wl0 (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (s : S) (h : Q s -> Z0) (s' : S) (h' : Q s' -> Z1) : U l =
+    Wl00 Z0 Z1 R (sgm s) (\ p -> h (en s p)) (sgm s') (\ p -> h' (en s' p)) ;
+  wl0-mono (Z0 Z1 : U l) (R R' : Z0 -> Z1 -> U l) (m : (x : Z0) (y : Z1) -> R x y -> R' x y)
+    (s : S) (h : Q s -> Z0) (s' : S) (h' : Q s' -> Z1) (w : Wl0 Z0 Z1 R s h s' h') : Wl0 Z0 Z1 R' s h s' h' =
+    wl-mono Z0 Z1 R R' m (sgm s) (\ p -> h (en s p)) (sgm s') (\ p -> h' (en s' p)) w ;
+  wl0-pull (Z0 Z1 Z0' Z1' : U l) (h0 : Z0' -> Z0) (h1 : Z1' -> Z1) (R : Z0 -> Z1 -> U l)
+    (s : S) (h : Q s -> Z0') (s' : S) (h' : Q s' -> Z1')
+    (w : Wl0 Z0 Z1 R s (\ p -> h0 (h p)) s' (\ p -> h1 (h' p))) : Wl0 Z0' Z1' (\ x y -> R (h0 x) (h1 y)) s h s' h' =
+    wl-pull Z0 Z1 Z0' Z1' h0 h1 R (sgm s) (\ p -> h (en s p)) (sgm s') (\ p -> h' (en s' p)) w ;
+  wl0-or (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (K : U l) (s : S) (h : Q s -> Z0) (s' : S) (h' : Q s' -> Z1)
+    (w : Wl0 Z0 Z1 (\ x y -> W.Or (R x y) K) s h s' h') : W.Or K (Wl0 Z0 Z1 R s h s' h') =
+    wl-or Z0 Z1 R K (sgm s) (\ p -> h (en s p)) (sgm s') (\ p -> h' (en s' p)) w ;
+  module WF (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+    (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+    (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+    (R : C -> Z0 -> Z0 -> U l) (R-mono : (p q : C) -> le p q -> (x y : Z0) -> R p x y -> R q x y)
+    (af : VR.On[C,le,le-refl,le-trans,Z0,Z].AFR R) {
+    T0 : U l = VU.WZ S0 P0 Z0 ;
+    T1 : U l = VU.WZ S Q Z0 ;
+    V0 (c : C) (w : T0) : U l = VU.VW S0 P0 C Z0 Z c w ;
+    V1 (c : C) (w : T1) : U l = VU.VW S Q C Z0 Z c w ;
+    v1Mono (p q : C) (h : le p q) (w : T1) (v : V1 p w) : V1 q w = \ x -> Z-mono p q h (w.2 x) (v x) ;
+    g (w : T1) : T0 = (sgm w.1,\ p -> w.2 (en w.1 p)) ;
+    gX (c : C) (w : T1) (v : V1 c w) : V0 c (g w) = \ p -> v (en w.1 p) ;
+    idC (c : C) : C = c ;
+    idCm (p q : C) (h : le p q) : le p q = h ;
+    module M = VH.Map[C,le,le-refl,le-trans,T0,V0,C,le,le-refl,le-trans,T1,V1,v1Mono,idC,idCm,g,gX] ;
+    module VA0 = VR.On[C,le,le-refl,le-trans,T0,V0] ;
+    module VA1 = VR.On[C,le,le-refl,le-trans,T1,V1] ;
+    r0 (c : C) (w w' : T0) : U l = Wl00 Z0 Z0 (R c) w.1 w.2 w'.1 w'.2 ;
+    r1 (c : C) (w w' : T1) : U l = Wl0 Z0 Z0 (R c) w.1 w.2 w'.1 w'.2 ;
+    rl1 (c : C) (x : T1) : (s : W.List T1) -> VA0.rel1 r0 (g x) c (M.mapL s) -> VA1.rel1 r1 x c s = split {
+      nilL -> \ e -> e ; consL y s -> \ e -> e } ;
+    rl (c : C) : (s : W.List T1) -> VA0.rel2 r0 c (M.mapL s) -> VA1.rel2 r1 c s = split {
+      nilL -> \ e -> e ; consL x s -> rl1 c x s } ;
+    res : VA1.AFR r1 = \ c -> M.barMap (waf C le le-refl le-trans Z0 Z Z-mono R R-mono af c).1 (VA0.rel2 r0) (VA1.rel2 r1) c
+      (waf C le le-refl le-trans Z0 Z Z-mono R R-mono af c).2 (\ a' l s inv e -> rl a' s e) ;
+  } ;
+  waf0 (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+    (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+    (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+    (R : C -> Z0 -> Z0 -> U l) (R-mono : (p q : C) -> le p q -> (x y : Z0) -> R p x y -> R q x y)
+    (af : VR.On[C,le,le-refl,le-trans,Z0,Z].AFR R) :
+    VR.On[C,le,le-refl,le-trans,VU.WZ S Q Z0,VU.VW S Q C Z0 Z].AFR (\ c w w' -> Wl0 Z0 Z0 (R c) w.1 w.2 w'.1 w'.2) =
+    WF[C,le,le-refl,le-trans,Z0,Z,Z-mono,R,R-mono,af].res ;
+} ;
+
+-- the product of two liftings on the same container
+module Prod (S : U l) (Q : S -> U l)
+  (WlA : (Z0 Z1 : U l) -> (Z0 -> Z1 -> U l) -> (s : S) -> (Q s -> Z0) -> (s' : S) -> (Q s' -> Z1) -> U l)
+  (a-mono : (Z0 Z1 : U l) (R R' : Z0 -> Z1 -> U l) -> ((x : Z0) (y : Z1) -> R x y -> R' x y) ->
+     (s : S) (g : Q s -> Z0) (s' : S) (g' : Q s' -> Z1) -> WlA Z0 Z1 R s g s' g' -> WlA Z0 Z1 R' s g s' g')
+  (a-pull : (Z0 Z1 Z0' Z1' : U l) (h0 : Z0' -> Z0) (h1 : Z1' -> Z1) (R : Z0 -> Z1 -> U l)
+     (s : S) (g : Q s -> Z0') (s' : S) (g' : Q s' -> Z1') ->
+     WlA Z0 Z1 R s (\ p -> h0 (g p)) s' (\ p -> h1 (g' p)) -> WlA Z0' Z1' (\ x y -> R (h0 x) (h1 y)) s g s' g')
+  (a-or : (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (K : U l) (s : S) (g : Q s -> Z0) (s' : S) (g' : Q s' -> Z1) ->
+     WlA Z0 Z1 (\ x y -> W.Or (R x y) K) s g s' g' -> W.Or K (WlA Z0 Z1 R s g s' g'))
+  (a-waf : (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+     (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+     (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+     (R : C -> Z0 -> Z0 -> U l) (R-mono : (p q : C) -> le p q -> (x y : Z0) -> R p x y -> R q x y) ->
+     VR.On[C,le,le-refl,le-trans,Z0,Z].AFR R ->
+     VR.On[C,le,le-refl,le-trans,VU.WZ S Q Z0,VU.VW S Q C Z0 Z].AFR (\ c w w' -> WlA Z0 Z0 (R c) w.1 w.2 w'.1 w'.2))
+  (WlB : (Z0 Z1 : U l) -> (Z0 -> Z1 -> U l) -> (s : S) -> (Q s -> Z0) -> (s' : S) -> (Q s' -> Z1) -> U l)
+  (b-mono : (Z0 Z1 : U l) (R R' : Z0 -> Z1 -> U l) -> ((x : Z0) (y : Z1) -> R x y -> R' x y) ->
+     (s : S) (g : Q s -> Z0) (s' : S) (g' : Q s' -> Z1) -> WlB Z0 Z1 R s g s' g' -> WlB Z0 Z1 R' s g s' g')
+  (b-pull : (Z0 Z1 Z0' Z1' : U l) (h0 : Z0' -> Z0) (h1 : Z1' -> Z1) (R : Z0 -> Z1 -> U l)
+     (s : S) (g : Q s -> Z0') (s' : S) (g' : Q s' -> Z1') ->
+     WlB Z0 Z1 R s (\ p -> h0 (g p)) s' (\ p -> h1 (g' p)) -> WlB Z0' Z1' (\ x y -> R (h0 x) (h1 y)) s g s' g')
+  (b-or : (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (K : U l) (s : S) (g : Q s -> Z0) (s' : S) (g' : Q s' -> Z1) ->
+     WlB Z0 Z1 (\ x y -> W.Or (R x y) K) s g s' g' -> W.Or K (WlB Z0 Z1 R s g s' g'))
+  (b-waf : (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+     (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+     (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+     (R : C -> Z0 -> Z0 -> U l) (R-mono : (p q : C) -> le p q -> (x y : Z0) -> R p x y -> R q x y) ->
+     VR.On[C,le,le-refl,le-trans,Z0,Z].AFR R ->
+     VR.On[C,le,le-refl,le-trans,VU.WZ S Q Z0,VU.VW S Q C Z0 Z].AFR (\ c w w' -> WlB Z0 Z0 (R c) w.1 w.2 w'.1 w'.2)) {
+  Wl0 (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (s : S) (h : Q s -> Z0) (s' : S) (h' : Q s' -> Z1) : U l =
+    WlA Z0 Z1 R s h s' h' * WlB Z0 Z1 R s h s' h' ;
+  wl0-mono (Z0 Z1 : U l) (R R' : Z0 -> Z1 -> U l) (m : (x : Z0) (y : Z1) -> R x y -> R' x y)
+    (s : S) (h : Q s -> Z0) (s' : S) (h' : Q s' -> Z1) (w : Wl0 Z0 Z1 R s h s' h') : Wl0 Z0 Z1 R' s h s' h' =
+    (a-mono Z0 Z1 R R' m s h s' h' w.1,b-mono Z0 Z1 R R' m s h s' h' w.2) ;
+  wl0-pull (Z0 Z1 Z0' Z1' : U l) (h0 : Z0' -> Z0) (h1 : Z1' -> Z1) (R : Z0 -> Z1 -> U l)
+    (s : S) (h : Q s -> Z0') (s' : S) (h' : Q s' -> Z1')
+    (w : Wl0 Z0 Z1 R s (\ p -> h0 (h p)) s' (\ p -> h1 (h' p))) : Wl0 Z0' Z1' (\ x y -> R (h0 x) (h1 y)) s h s' h' =
+    (a-pull Z0 Z1 Z0' Z1' h0 h1 R s h s' h' w.1,b-pull Z0 Z1 Z0' Z1' h0 h1 R s h s' h' w.2) ;
+  wl0-or (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (K : U l) (s : S) (h : Q s -> Z0) (s' : S) (h' : Q s' -> Z1)
+    (w : Wl0 Z0 Z1 (\ x y -> W.Or (R x y) K) s h s' h') : W.Or K (Wl0 Z0 Z1 R s h s' h') =
+    oe K (WlA Z0 Z1 R s h s' h') (W.Or K (Wl0 Z0 Z1 R s h s' h'))
+      (\ k -> inl k)
+      (\ wa -> oe K (WlB Z0 Z1 R s h s' h') (W.Or K (Wl0 Z0 Z1 R s h s' h'))
+        (\ k -> inl k) (\ wb -> inr (wa,wb)) (b-or Z0 Z1 R K s h s' h' w.2))
+      (a-or Z0 Z1 R K s h s' h' w.1) ;
+  waf0 (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+    (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+    (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+    (R : C -> Z0 -> Z0 -> U l) (R-mono : (p q : C) -> le p q -> (x y : Z0) -> R p x y -> R q x y)
+    (af : VR.On[C,le,le-refl,le-trans,Z0,Z].AFR R) :
+    VR.On[C,le,le-refl,le-trans,VU.WZ S Q Z0,VU.VW S Q C Z0 Z].AFR (\ c w w' -> Wl0 Z0 Z0 (R c) w.1 w.2 w'.1 w'.2) =
+    VR.On[C,le,le-refl,le-trans,VU.WZ S Q Z0,VU.VW S Q C Z0 Z].afInter
+      (\ c w w' -> WlA Z0 Z0 (R c) w.1 w.2 w'.1 w'.2) (\ c w w' -> WlB Z0 Z0 (R c) w.1 w.2 w'.1 w'.2)
+      (\ p q h w w' e -> a-mono Z0 Z0 (R p) (R q) (R-mono p q h) w.1 w.2 w'.1 w'.2 e)
+      (\ p q h w w' e -> b-mono Z0 Z0 (R p) (R q) (R-mono p q h) w.1 w.2 w'.1 w'.2 e)
+      (a-waf C le le-refl le-trans Z0 Z Z-mono R R-mono af)
+      (b-waf C le le-refl le-trans Z0 Z Z-mono R R-mono af) ;
+} ;
+
+-- arguments [c], enumerated
+Arg (c : W.N) : U l = (k : W.N) * VH.LtN k c ;
+enA0 (c : W.N) (r : VUE.Fin c -> Arg c) : W.Or W.Unit (VUE.Fin c) -> Arg (suc c) = split {
+  inl t -> (zero,tt) ; inr p -> (suc (r p).1,(r p).2) } ;
+enA : (c : W.N) -> VUE.Fin c -> Arg c = split {
+  zero -> \ p -> W.absurdE (Arg zero) p ;
+  suc c | r -> enA0 c r } ;
+
+module Ex (Y0 : U l) (prec : Y0 -> Y0 -> U l)
+  (af0 : VR.On[W.Unit,\ p q -> W.Unit,\ p -> tt,\ p q r a b -> tt,Y0,\ c y -> W.Unit].AFR (\ c -> prec)) {
+  module KW = VUE.KruskalW[Y0,prec,af0] ;
+  S : U l = Y0 * (W.N * W.N) ;
+  Pd (s : S) : U l = VUE.Fin s.2.1 ;
+  ar (s : S) (p : Pd s) : W.N = s.2.2 ;
+  ca (s : S) : W.N = s.2.2 ;
+  pl (s : S) (p : Pd s) (i : W.N) : W.N = i ;
+  plC (s : S) (p : Pd s) : XK.Coef (ar s p) (ca s) (pl s p) = (\ j l -> l,\ i j l l2 -> l) ;
+  Q (s : S) : U l = XL.QT S Pd ca s ;
+  -- the components, and the arguments, each as a Higman container
+  sgm1 (s : S) : KW.S = (s.1,s.2.1) ;
+  en1 (s : S) (p : KW.P (sgm1 s)) : Q s = inl p ;
+  sgm2 (s : S) : KW.S = (s.1,s.2.2) ;
+  en2 (s : S) (p : KW.P (sgm2 s)) : Q s = inr (enA s.2.2 p) ;
+  module R1 = ReIdx[S,Q,KW.S,KW.P,KW.Wl,KW.wlMono,KW.wlPull,KW.wlOr,KW.wafK,sgm1,en1] ;
+  module R2 = ReIdx[S,Q,KW.S,KW.P,KW.Wl,KW.wlMono,KW.wlPull,KW.wlOr,KW.wafK,sgm2,en2] ;
+  module PR = Prod[S,Q,R1.Wl0,R1.wl0-mono,R1.wl0-pull,R1.wl0-or,R1.waf0,R2.Wl0,R2.wl0-mono,R2.wl0-pull,R2.wl0-or,R2.waf0] ;
+  module LW = XW.LocW[S,Pd,ar,ca,pl,plC,PR.Wl0,PR.wl0-mono,PR.wl0-pull,PR.wl0-or,PR.waf0] ;
+  -- the Xi terms of this local 2-container are uniformly almost full
+  xiAFEx : LW.L.K2.XiAF = LW.localXiAF0 ;
+  -- sanity: a node with one component never lifts to a node with no
+  -- component and one argument (components and arguments are kept apart)
+  noMix (Z0 Z1 : U l) (R : Z0 -> Z1 -> U l) (y y' : Y0) (h : Q (y,(W.one,zero)) -> Z0)
+    (h' : Q (y',(zero,W.one)) -> Z1) (w : PR.Wl0 Z0 Z1 R (y,(W.one,zero)) h (y',(zero,W.one)) h') : W.Empty = w.1.2 ;
+} ;

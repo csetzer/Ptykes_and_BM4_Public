@@ -1,0 +1,92 @@
+-- Finite forests in preorder. Depth is implicit in the nesting.
+-- A full tree in a list is separated from its siblings by its children field.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+
+data Forest = endF | tree (m t : Nat) (cs rs : Forest) ;
+root (m t : Nat) (cs : Forest) : Forest = tree m t cs endF ;
+chain (i x y : Sign) : Sign = thenCmp i (thenCmp x y) ;
+tag (m i n j : Nat) : Sign = thenCmp (indexCmp m n) (indexCmp i j) ;
+native : Forest -> Forest -> Sign = split {
+  endF -> split { endF -> eqW ; tree n j d s -> ltW } ;
+  tree m i c r | ic ir -> split {
+    endF -> gtW ;
+    tree n j d s -> chain (tag m i n j) (ic d) (ir s) } } ;
+
+-- A is the joint alphabet of exits. At an exit comparison consults
+-- the name, without examining the subtree it replaces.
+data View (A : U l) : U l =
+    nilV | exitV (x : A) (rest : View A)
+  | showV (m t : Nat) (cs rs : View A) ;
+Cmp (A : U l) : U l = A -> A -> Sign ;
+cmp (A : U l) (a : Cmp A) : Cmp (View A) = split {
+  nilV -> split { nilV -> eqW ; exitV y s -> ltW ; showV n j d s -> ltW } ;
+  exitV x r | ir -> split {
+    nilV -> gtW ; exitV y s -> thenCmp (a x y) (ir s) ; showV n j d s -> ltW } ;
+  showV m i c r | ic ir -> split {
+    nilV -> gtW ; exitV y s -> gtW ;
+    showV n j d s -> chain (tag m i n j) (ic d) (ir s) } } ;
+
+join (s t u v : Sign) (p : Id Sign s t) (q : Id Sign u v) :
+  Id Sign (thenCmp s u) (thenCmp t v) =
+  trans Sign _ _ _ (ap Sign Sign (\ x -> thenCmp x u) s t p)
+    (ap Sign Sign (thenCmp t) u v q) ;
+join3 (s x y u v : Sign) (p : Id Sign x y) (q : Id Sign u v) :
+  Id Sign (chain s x u) (chain s y v) =
+  ap Sign Sign (thenCmp s) _ _ (join x y u v p q) ;
+suffix : (s : Sign) -> Id Sign (thenCmp s eqW) s = split {
+  ltW -> refl ltW ; eqW -> refl eqW ; gtW -> refl gtW ; clashW -> refl clashW } ;
+
+-- At a rise a return is an argument of the section, in the new
+-- summand. Its name is the entire single tree at the former base.
+module Rise (A : U l) (a : Cmp A) {
+  V : U l = View A ;
+  R : U l = Plus A V ;
+  old : Cmp V = cmp A a ;
+  key : Cmp R = split {
+    inl x -> split { inl y -> a x y ; inr v -> ltW } ;
+    inr u -> split { inl y -> gtW ; inr v -> old u v } } ;
+  next : Cmp (View R) = cmp R key ;
+  single (t : Nat) (c : V) : V = showV zero t c nilV ;
+  step (t : Nat) (c : V) (dc dr : View R) : Nat -> View R = split {
+    zero -> exitV (inr (single t c)) dr ;
+    suc n -> showV n t dc dr } ;
+  cut : V -> View R = split {
+    nilV -> nilV ;
+    exitV x r | ir -> exitV (inl x) ir ;
+    showV m t c r | ic ir -> step t c ic ir m } ;
+  Law (x y : V) : U l = Id Sign (next (cut x) (cut y)) (old x y) ;
+  pair : (a b x y : Sign) -> Id Sign x y ->
+    Id Sign (thenCmp (thenCmp a (thenCmp b eqW)) x) (chain a b y) = split {
+    ltW -> \ b x y h -> refl ltW ;
+    gtW -> \ b x y h -> refl gtW ;
+    eqW -> \ b x y h -> join _ _ _ _ (suffix b) h ;
+    clashW -> \ b x y h -> refl clashW } ;
+  both (i j : Nat) (c r d s : V) (hc : Law c d) (hr : Law r s) :
+    (m n : Nat) -> Law (showV m i c r) (showV n j d s) = split {
+    zero -> split {
+      zero -> pair (indexCmp i j) (old c d) _ _ hr ;
+      suc n -> refl ltW } ;
+    suc m -> split {
+      zero -> refl gtW ;
+      suc n -> join3 (tag m i n j) _ _ _ _ hc hr } } ;
+  leftNil (j : Nat) (d s : V) : (n : Nat) -> Law nilV (showV n j d s) = split {
+    zero -> refl ltW ; suc n -> refl ltW } ;
+  leftExit (x : A) (r : V) (j : Nat) (d s : V) : (n : Nat) -> Law (exitV x r) (showV n j d s) = split {
+    zero -> refl ltW ; suc n -> refl ltW } ;
+  rightNil (i : Nat) (c r : V) : (m : Nat) -> Law (showV m i c r) nilV = split {
+    zero -> refl gtW ; suc m -> refl gtW } ;
+  rightExit (y : A) (s : V) (i : Nat) (c r : V) : (m : Nat) -> Law (showV m i c r) (exitV y s) = split {
+    zero -> refl gtW ; suc m -> refl gtW } ;
+  compareCut : (x y : V) -> Law x y = split {
+    nilV -> split { nilV -> refl eqW ; exitV y s -> refl ltW ; showV n j d s -> leftNil j d s n } ;
+    exitV x r | ir -> split {
+      nilV -> refl gtW ;
+      exitV y s -> ap Sign Sign (thenCmp (a x y)) _ _ (ir s) ;
+      showV n j d s -> leftExit x r j d s n } ;
+    showV m i c r | ic ir -> split {
+      nilV -> rightNil i c r m ;
+      exitV y s -> rightExit y s i c r m ;
+      showV n j d s -> both i j c r d s (ic d) (ir s) m n } } ;
+} ;

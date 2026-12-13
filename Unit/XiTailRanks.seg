@@ -1,0 +1,115 @@
+-- Local ranks for growing finite contexts. Neither comparability of
+-- siblings nor coherence of ranks under arbitrary changes of arity is used.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module LC = LOCat[l] ; module LW = LOWF[l] ; module SF = StabFun[l] ;
+module O = SF.Over[LC.ce] ; module TC = TruncationCombinators[l] ;
+module H = XiTailOmega[l] ; module R = XiTailReduction[l] ;
+DL : U l+ = R.DL ;
+Fin : W.N -> DP.LO = LC.ord ;
+Lt (A : DP.LO) (x y : A.car) : U l = R.Lt A x y ;
+module Order (A B : DP.LO) (f : DP.Map A B) {
+  send (x y : A.car) (x' y' : B.car) (e : Id B.car (f.1 x) x') (d : Id B.car (f.1 y) y')
+    (h : Lt A x y) : Lt B x' y' =
+    PL.trans _ _ _ _ (PL.ap _ _ W.isLt _ _ (PL.trans _ _ _ _
+      (PL.sym _ _ _ (W.ap2 B.car B.car W.O3 B.cmp _ _ _ _ e d)) (f.2 x y))) h ;
+  back (x y : A.car) (x' y' : B.car) (e : Id B.car (f.1 x) x') (d : Id B.car (f.1 y) y')
+    (h : Lt B x' y') : Lt A x y =
+    PL.trans _ _ _ _ (PL.ap _ _ W.isLt _ _ (PL.trans _ _ _ _
+      (PL.sym _ _ _ (f.2 x y)) (W.ap2 B.car B.car W.O3 B.cmp _ _ _ _ e d))) h ;
+} ;
+module History (D : DL) {
+  Entry : U l = (n : W.N) * (D.G (Fin n)).car ;
+  Edge (x : Entry) : U l = (y : Entry) * ((k : DP.Map (Fin x.1) (Fin y.1)) *
+    Lt (D.G (Fin y.1)) y.2 ((D.arr (Fin x.1) (Fin y.1) k).1 x.2)) ;
+  record Layer { pts : U l ; last : pts -> Entry ; } ;
+  more (a : Layer) : Layer = new Layer[pts := (x : a.pts) * Edge (a.last x),last := \ q -> q.2.1] ;
+  levels : W.N -> Layer = split { zero -> new Layer[pts := Entry,last := \ x -> x] ; suc i | rec -> more rec } ;
+  -- Index i counts edges. There are i+1 entries.
+  Pt (i : W.N) : U l = (levels i).pts ;
+  end (i : W.N) : Pt i -> Entry = (levels i).last ;
+  Field (E : DL) : U l = (i : W.N) -> Pt i -> (E.G H.O).car ;
+  act (E : DL) (x : Entry) (v : Edge x) : DP.Map (E.G H.O) (E.G H.O) =
+    E.arr H.O H.O (H.hat x.1 v.1.1 v.2.1) ;
+  Test (E : DL) (r : Field E) (i : W.N) (u : Pt i) (v : Edge (end i u)) : U l =
+    Lt (E.G H.O) (r (suc i) (u,v)) ((act E (end i u) v).1 (r i u)) ;
+  Ranks (E : DL) : U l = (r : Field E) * ((i : W.N) (u : Pt i) (v : Edge (end i u)) -> Test E r i u v) ;
+
+  -- One finite merge, independently of the notion of well-order.
+  module Placement (E : DL) (rho : Ranks E) (Y : DP.LO) {
+    A : DP.LO = D.G Y ; Z : DP.LO = H.tail Y ; B : DP.LO = E.G Z ;
+    Place (x : Entry) : U l = DP.Map (Fin x.1) Y ;
+    point (x : Entry) (a : Place x) : A.car = (D.arr (Fin x.1) Y a).1 x.2 ;
+    mu (i : W.N) (u : Pt i) (a : Place (end i u)) : B.car =
+      (E.arr H.O Z (H.place (end i u).1 Y a)).1 (rho.1 i u) ;
+    module Extend (z : B.car)
+      (i : W.N) (u : Pt i) (a : Place (end i u)) (eqz : Id B.car (mu i u a) z)
+      (y : A.car) (lt : Lt A y (point (end i u) a)) (p : O.Wit D Y y) {
+      x : Entry = end i u ;
+      module M = LC.DirL[Y,x.1,p.1,a,p.2.1] ;
+      m : W.N = M.d ; b : DP.Map (Fin m) Y = M.j ;
+      k : DP.Map (Fin x.1) (Fin m) = M.K0.k ;
+      j : DP.Map (Fin p.1) (Fin m) = M.K1.k ;
+      y0 : Entry = (m,(D.arr (Fin p.1) (Fin m) j).1 p.2.2.1) ;
+      f : DP.Map (D.G (Fin m)) A = D.arr (Fin m) Y b ;
+      left : Id A.car (f.1 ((D.arr (Fin x.1) (Fin m) k).1 x.2)) (point x a) =
+        PL.trans _ _ _ _ (D.arr-comp (Fin x.1) (Fin m) Y k b x.2)
+          (PL.ap (DP.Map (Fin x.1) Y) _ (\ g -> (D.arr (Fin x.1) Y g).1 x.2) _ _ M.K0.ek) ;
+      right : Id A.car (point y0 b) y =
+        PL.trans _ _ _ _ (D.arr-comp (Fin p.1) (Fin m) Y j b p.2.2.1)
+          (PL.trans _ _ _ _ (PL.ap (DP.Map (Fin p.1) Y) _ (\ g -> (D.arr (Fin p.1) Y g).1 p.2.2.1) _ _ M.K1.ek) p.2.2.2) ;
+      v : Edge x = (y0,(k,Order[D.G (Fin m),A,f].back y0.2 ((D.arr (Fin x.1) (Fin m) k).1 x.2)
+        y (point x a) right left lt)) ;
+      g : DP.Map (E.G H.O) B = E.arr H.O Z (H.place m Y b) ;
+      square : Id B.car (g.1 ((act E x v).1 (rho.1 i u))) z =
+        PL.trans _ _ _ _ (E.arr-comp H.O H.O Z (H.hat x.1 m k) (H.place m Y b) (rho.1 i u))
+          (PL.trans _ _ _ _ (PL.ap (DP.Map H.O Z) _ (\ h -> (E.arr H.O Z h).1 (rho.1 i u)) _ _
+            H.Square[x.1,m,k,Y,a,b,M.K0.ek].commute) eqz) ;
+      z' : B.car = mu (suc i) (u,v) b ;
+      smaller : Lt B z' z = Order[E.G H.O,B,g].send (rho.1 (suc i) (u,v)) ((act E x v).1 (rho.1 i u))
+        z' z (refl z') square (rho.2 i u v) ;
+    } ;
+  } ;
+
+  module Sound (E : DL) (rho : Ranks E) (d : LW.IsDil E) (Y : DP.LO) (w : LW.WF Y) {
+    open Placement[E,rho,Y] ;
+    wfB : LW.WF B = d Z (ThetaParam[l].wfSm Y H.O w LW.wf-omega) ;
+    module C = W.Acc[A.car,W.ltO A.car A.cmp] ;
+    module F = W.Acc[B.car,W.ltO B.car B.cmp] ;
+    unique : (x : A.car) -> PL.isProp (C.AccP x) = ThetaWF[l].AccProp[A.car,W.ltO A.car A.cmp].accProp ;
+    Goal (z : B.car) : U l = (i : W.N) (u : Pt i) (a : Place (end i u)) ->
+      Id B.car (mu i u a) z -> C.AccP (point (end i u) a) ;
+    module Step (z : B.car) (ih : (z' : B.car) -> Lt B z' z -> Goal z')
+      (i : W.N) (u : Pt i) (a : Place (end i u)) (eqz : Id B.car (mu i u a) z)
+      (y : A.car) (lt : Lt A y (point (end i u) a)) {
+      module Merge (p : O.Wit D Y y) {
+        open Extend[z,i,u,a,eqz,y,lt,p] ;
+        result : C.AccP y = PL.subst A.car C.AccP (point y0 b) y right
+          (ih z' smaller (suc i) (u,v) b (refl z')) ;
+      } ;
+      result : C.AccP y = TC.rec (O.Wit D Y y) @l (C.AccP y) (unique y)
+        (\ p -> Merge[p].result) (D.cont Y y) ;
+    } ;
+    induction (z : B.car) : Goal z = F.ind Goal
+      (\ t ih i u a eqz -> C.acc (point (end i u) a) (\ y lt -> Step[t,ih,i,u,a,eqz,y,lt].result)) z (wfB z) ;
+    start (x : Entry) (a : Place x) : C.AccP (point x a) =
+      induction (mu zero x a) zero x a (refl (mu zero x a)) ;
+    wf : LW.WF A = \ y -> TC.rec (O.Wit D Y y) @l (C.AccP y) (unique y)
+      (\ p -> PL.subst A.car C.AccP _ y p.2.2.2 (start (p.1,p.2.2.1) p.2.1)) (D.cont Y y) ;
+  } ;
+  dil (E : DL) (rho : Ranks E) (d : LW.IsDil E) : LW.IsDil D = \ Y w -> Sound[E,rho,d,Y,w].wf ;
+} ;
+
+-- The local rank check commutes with every cartesian embedding of E.
+-- Equality of booleans supplies both preservation and reflection.
+check (E : DL) (n m : W.N) (k : DP.Map (Fin n) (Fin m)) (x y : (E.G H.O).car) : W.Bool =
+  W.isLt ((E.G H.O).cmp y ((E.arr H.O H.O (H.hat n m k)).1 x)) ;
+module Invariance (E F : DL) (f : O.Mor E F) {
+  module M = O.Ext[E,F,f] ;
+  eqn (n m : W.N) (k : DP.Map (Fin n) (Fin m)) (x y : (E.G H.O).car) :
+    Id W.Bool (check F n m k (M.f H.O x) (M.f H.O y)) (check E n m k x y) =
+    PL.ap _ _ W.isLt _ _ (PL.trans _ _ _ _
+      (PL.ap _ _ ((F.G H.O).cmp (M.f H.O y)) _ _ (M.nat-all H.O H.O (H.hat n m k) x))
+      ((M.map H.O).2 y ((E.arr H.O H.O (H.hat n m k)).1 x))) ;
+} ;

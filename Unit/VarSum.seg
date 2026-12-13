@@ -1,0 +1,158 @@
+-- Almost-full relations over a set over a poset are closed under disjoint
+-- sums: for X1, X2 sets over (C, le) and almost-full r1, r2, the relation
+-- rsum on X1 + X2 (r1 on inl/inl, r2 on inr/inr, nothing on mixed pairs)
+-- is almost full.
+--
+-- rsum contains the intersection of three almost-full relations
+-- (VarRamsey.afInter):
+--   Es   same side (a bar of depth 3: two of three letters are on the
+--        same side);
+--   R1h  r1 on inl/inl, everything else true: by recursion on a bar of r1
+--        (Hat.hatBar); after a letter inr y, one more letter gives a pair
+--        (inr y, b), which is related;
+--   R2h  the same with the sides exchanged, transported along the swap
+--        (VarHigman.Map).
+level l ;
+module W = Dilator[l] ;
+module TB = TransBar[l] ;
+module VR = VarRamsey[l] ;
+module VH = VarHigman[l] ;
+
+oe (A B C : U l) (f : A -> C) (g : B -> C) (e : W.Or A B) : C = TB.orElim A B C f g e ;
+
+-- validity on a sum
+XsT (C : U l) (Y01 : U l) (Y1 : C -> Y01 -> U l) (Y02 : U l) (Y2 : C -> Y02 -> U l) (c : C) : W.Or Y01 Y02 -> U l = split {
+  inl a -> Y1 c a ; inr b -> Y2 c b } ;
+
+-- R1h: r on inl/inl, true as soon as an inr occurs
+module Hat (C : U l) (le : C -> C -> U l)
+  (le-refl : (p : C) -> le p p) (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+  (Y01 : U l) (Y1 : C -> Y01 -> U l) (Y02 : U l) (Y2 : C -> Y02 -> U l)
+  (r : C -> Y01 -> Y01 -> U l) (r-mono : (p q : C) -> le p q -> (x y : Y01) -> r p x y -> r q x y)
+  (af : VR.On[C,le,le-refl,le-trans,Y01,Y1].AFR r) {
+  O : U l = W.Or Y01 Y02 ;
+  Xs (c : C) (x : O) : U l = XsT C Y01 Y1 Y02 Y2 c x ;
+  module V1 = VR.On[C,le,le-refl,le-trans,Y01,Y1] ;
+  module VO = VR.On[C,le,le-refl,le-trans,O,Xs] ;
+  hL (q : C) (a : Y01) : O -> U l = split { inl a' -> r q a a' ; inr b -> W.Unit } ;
+  Rh (q : C) : O -> O -> U l = split { inl a -> hL q a ; inr b -> \ y -> W.Unit } ;
+  hLMono (p q : C) (h : le p q) (a : Y01) : (y : O) -> hL p a y -> hL q a y = split {
+    inl a' -> r-mono p q h a a' ; inr b -> \ t -> t } ;
+  rhMono (p q : C) (h : le p q) : (x y : O) -> Rh p x y -> Rh q x y = split {
+    inl a -> hLMono p q h a ; inr b -> \ y t -> t } ;
+
+  mapI : W.List Y01 -> W.List O = split { nilL -> nilL ; consL x s | rr -> consL (inl x) rr } ;
+  RelH (B : V1.Pred) (P : VO.Pred) (a : C) : U l = (a' : C) -> le a a' -> (s : W.List Y01) -> B a' s -> P a' (mapI s) ;
+  BaseP (P : VO.Pred) (a : C) : U l = (a' : C) -> le a a' -> (s : W.List O) -> VO.rel2 Rh a' s -> P a' s ;
+  relUp (B : V1.Pred) (P : VO.Pred) (a : C) (rel : RelH B P a) (a1 : C) (l : le a a1) (x : Y01) :
+    RelH (V1.up B x) (VO.up P (inl x)) a1 = \ a' l' s e ->
+    oe (B a' s) (B a' (consL x s)) (VO.up P (inl x) a' (mapI s))
+      (\ e1 -> inl (rel a' (le-trans a a1 a' l l') s e1))
+      (\ e1 -> inr (rel a' (le-trans a a1 a' l l') (consL x s) e1)) e ;
+  baseUp (P : VO.Pred) (a : C) (bp : BaseP P a) (a1 : C) (l : le a a1) (x : O) : BaseP (VO.up P x) a1 =
+    \ a' l' s e -> inl (bp a' (le-trans a a1 a' l l') s e) ;
+  -- after inr y: one more letter b, and (inr y, b) is related
+  inrBar (P : VO.Pred) (a1 : C) (y : Y02) (bp : BaseP P a1) : VO.Bar (VO.up P (inr y)) a1 =
+    VO.node (VO.up P (inr y)) a1 (\ a2 b l2 m2 -> VO.leaf (VO.up (VO.up P (inr y)) b) a2
+      (inr (inr (bp a2 l2 (consL (inr y) (consL b nilL)) tt)))) ;
+  HatS (t : V1.WT) : U l+ = (B : V1.Pred) (P : VO.Pred) (a : C) -> V1.Sec t B a -> RelH B P a -> BaseP P a -> VO.Bar P a ;
+  nodeCase (st0 : C) (k : (c : C) (x : Y01) -> le st0 c -> Y1 c x -> V1.WT)
+    (rk : (c : C) (x : Y01) (l0 : le st0 c) (m : Y1 c x) -> HatS (k c x l0 m))
+    (B : V1.Pred) (P : VO.Pred) (a : C) (s1 : le st0 a)
+    (s2 : (c : C) (x : Y01) (l0 : le st0 c) (l : le a c) (m : Y1 c x) -> V1.Sec (k c x l0 m) (V1.up B x) c)
+    (rel : RelH B P a) (bp : BaseP P a)
+    (a1 : C) (l : le a a1) : (x : O) -> Xs a1 x -> VO.Bar (VO.up P x) a1 = split {
+    inl x1 -> \ m -> rk a1 x1 (le-trans st0 a a1 s1 l) m (V1.up B x1) (VO.up P (inl x1)) a1
+      (s2 a1 x1 (le-trans st0 a a1 s1 l) l m) (relUp B P a rel a1 l x1) (baseUp P a bp a1 l (inl x1)) ;
+    inr y -> \ m -> inrBar P a1 y (\ a' l' s1 e -> bp a' (le-trans a a1 a' l l') s1 e) } ;
+  hatBar : (t : V1.WT) -> HatS t = split {
+    z -> \ B P a s rel bp -> VO.leaf P a (rel a (le-refl a) nilL s) ;
+    sp st0 k | rk -> \ B P a s rel bp -> VO.node P a (\ a1 x l m -> nodeCase st0 k rk B P a s.1 s.2 rel bp a1 l x m) } ;
+  ri1 (a' : C) (x : Y01) : (s : W.List Y01) -> V1.rel1 r x a' s -> VO.rel1 Rh (inl x) a' (mapI s) = split {
+    nilL -> \ e -> e ; consL y s -> \ e -> e } ;
+  ri (a' : C) : (s : W.List Y01) -> V1.rel2 r a' s -> VO.rel2 Rh a' (mapI s) = split {
+    nilL -> \ e -> e ; consL x s -> ri1 a' x s } ;
+  afHat : VO.AFR Rh = \ st ->
+    hatBar (af st).1 (V1.rel2 r) (VO.rel2 Rh) st (af st).2 (\ a' l s e -> ri a' s e) (\ a' l s e -> e) ;
+} ;
+
+module SumAF (C : U l) (le : C -> C -> U l)
+  (le-refl : (p : C) -> le p p) (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+  (X01 : U l) (X1 : C -> X01 -> U l) (X1-mono : (p q : C) -> le p q -> (x : X01) -> X1 p x -> X1 q x)
+  (X02 : U l) (X2 : C -> X02 -> U l) (X2-mono : (p q : C) -> le p q -> (x : X02) -> X2 p x -> X2 q x)
+  (r1 : C -> X01 -> X01 -> U l) (r1-mono : (p q : C) -> le p q -> (x y : X01) -> r1 p x y -> r1 q x y)
+  (r2 : C -> X02 -> X02 -> U l) (r2-mono : (p q : C) -> le p q -> (x y : X02) -> r2 p x y -> r2 q x y)
+  (af1 : VR.On[C,le,le-refl,le-trans,X01,X1].AFR r1)
+  (af2 : VR.On[C,le,le-refl,le-trans,X02,X2].AFR r2) {
+  O : U l = W.Or X01 X02 ;
+  Xs (c : C) (x : O) : U l = XsT C X01 X1 X02 X2 c x ;
+  xsMono (p q : C) (h : le p q) : (x : O) -> Xs p x -> Xs q x = split {
+    inl a -> X1-mono p q h a ; inr b -> X2-mono p q h b } ;
+  module VO = VR.On[C,le,le-refl,le-trans,O,Xs] ;
+
+  -- the sum relation
+  sL (q : C) (a : X01) : O -> U l = split { inl a' -> r1 q a a' ; inr b' -> W.Empty } ;
+  sR (q : C) (b : X02) : O -> U l = split { inl a' -> W.Empty ; inr b' -> r2 q b b' } ;
+  rsum (q : C) : O -> O -> U l = split { inl a -> sL q a ; inr b -> sR q b } ;
+
+  -- same side
+  eL : O -> U l = split { inl a' -> W.Unit ; inr b' -> W.Empty } ;
+  eR : O -> U l = split { inl a' -> W.Empty ; inr b' -> W.Unit } ;
+  Es0 : O -> O -> U l = split { inl a -> eL ; inr b -> eR } ;
+  Es (q : C) (x y : O) : U l = Es0 x y ;
+  Three (x1 x2 x3 : O) : U l = W.Or (Es0 x1 x2) (W.Or (Es0 x1 x3) (Es0 x2 x3)) ;
+  threeLR (a : X01) (b2 : X02) : (x3 : O) -> Three (inl a) (inr b2) x3 = split {
+    inl a3 -> inr (inl tt) ; inr b3 -> inr (inr tt) } ;
+  threeRL (b : X02) (a2 : X01) : (x3 : O) -> Three (inr b) (inl a2) x3 = split {
+    inr b3 -> inr (inl tt) ; inl a3 -> inr (inr tt) } ;
+  threeL (a : X01) : (x2 x3 : O) -> Three (inl a) x2 x3 = split {
+    inl a2 -> \ x3 -> inl tt ; inr b2 -> threeLR a b2 } ;
+  threeR (b : X02) : (x2 x3 : O) -> Three (inr b) x2 x3 = split {
+    inr b2 -> \ x3 -> inl tt ; inl a2 -> threeRL b a2 } ;
+  three : (x1 x2 x3 : O) -> Three x1 x2 x3 = split { inl a -> threeL a ; inr b -> threeR b } ;
+  P0 : VO.Pred = VO.rel2 Es ;
+  leaf3 (a3 : C) (x1 x2 x3 : O) : VO.up (VO.up (VO.up P0 x1) x2) x3 a3 nilL =
+    oe (Es0 x1 x2) (W.Or (Es0 x1 x3) (Es0 x2 x3)) (VO.up (VO.up (VO.up P0 x1) x2) x3 a3 nilL)
+      (\ e -> inl (inr (inr e)))
+      (\ e1 -> oe (Es0 x1 x3) (Es0 x2 x3) (VO.up (VO.up (VO.up P0 x1) x2) x3 a3 nilL)
+        (\ e -> inr (inl (inr e)))
+        (\ e -> inr (inr (inl e))) e1)
+      (three x1 x2 x3) ;
+  afE : VO.AFR Es = \ st -> VO.node P0 st (\ a1 x1 l1 m1 -> VO.node (VO.up P0 x1) a1 (\ a2 x2 l2 m2 ->
+    VO.node (VO.up (VO.up P0 x1) x2) a2 (\ a3 x3 l3 m3 -> VO.leaf (VO.up (VO.up (VO.up P0 x1) x2) x3) a3 (leaf3 a3 x1 x2 x3)))) ;
+  esMono (p q : C) (h : le p q) (x y : O) (e : Es p x y) : Es q x y = e ;
+
+  -- R1h, and R2h by the swap
+  module H1 = Hat[C,le,le-refl,le-trans,X01,X1,X02,X2,r1,r1-mono,af1] ;
+  module H2 = Hat[C,le,le-refl,le-trans,X02,X2,X01,X1,r2,r2-mono,af2] ;
+  swap : O -> H2.O = split { inl a -> inr a ; inr b -> inl b } ;
+  swapX (c : C) : (x : O) -> Xs c x -> H2.Xs c (swap x) = split { inl a -> \ m -> m ; inr b -> \ m -> m } ;
+  idC (c : C) : C = c ;
+  idCm (p q : C) (h : le p q) : le p q = h ;
+  R2h (q : C) (x y : O) : U l = H2.Rh q (swap x) (swap y) ;
+  module MS = VH.Map[C,le,le-refl,le-trans,H2.O,H2.Xs,C,le,le-refl,le-trans,O,Xs,xsMono,idC,idCm,swap,swapX] ;
+  rs1 (q : C) (x : O) : (s : W.List O) -> H2.VO.rel1 H2.Rh (swap x) q (MS.mapL s) -> VO.rel1 R2h x q s = split {
+    nilL -> \ e -> e ; consL y s -> \ e -> e } ;
+  rs (q : C) : (s : W.List O) -> H2.VO.rel2 H2.Rh q (MS.mapL s) -> VO.rel2 R2h q s = split {
+    nilL -> \ e -> e ; consL x s -> rs1 q x s } ;
+  af2h : VO.AFR R2h = \ st -> MS.barMap (H2.afHat st).1 (H2.VO.rel2 H2.Rh) (VO.rel2 R2h) st (H2.afHat st).2
+    (\ a' l s inv e -> rs a' s e) ;
+  r2hMono (p q : C) (h : le p q) (x y : O) (e : R2h p x y) : R2h q x y = H2.rhMono p q h (swap x) (swap y) e ;
+
+  -- the intersection is contained in rsum
+  R3 : C -> O -> O -> U l = VO.inter Es (VO.inter H1.Rh R2h) ;
+  af3 : VO.AFR R3 = VO.afInter Es (VO.inter H1.Rh R2h) esMono
+    (\ p q h x y e -> (H1.rhMono p q h x y e.1,r2hMono p q h x y e.2))
+    afE (VO.afInter H1.Rh R2h H1.rhMono r2hMono H1.afHat af2h) ;
+  inL (q : C) (a : X01) : (y : O) -> R3 q (inl a) y -> rsum q (inl a) y = split {
+    inl a' -> \ e -> e.2.1 ; inr b' -> \ e -> e.1 } ;
+  inR (q : C) (b : X02) : (y : O) -> R3 q (inr b) y -> rsum q (inr b) y = split {
+    inl a' -> \ e -> e.1 ; inr b' -> \ e -> e.2.2 } ;
+  incl (q : C) : (x y : O) -> R3 q x y -> rsum q x y = split { inl a -> inL q a ; inr b -> inR q b } ;
+  sub1 (q : C) (x : O) : (s : W.List O) -> VO.rel1 R3 x q s -> VO.rel1 rsum x q s = split {
+    nilL -> \ e -> e ; consL y s -> incl q x y } ;
+  sub2 (q : C) : (s : W.List O) -> VO.rel2 R3 q s -> VO.rel2 rsum q s = split {
+    nilL -> \ e -> e ; consL x s -> sub1 q x s } ;
+  -- the sum of two almost-full relations is almost full
+  afSum : VO.AFR rsum = \ st -> VO.barMono (VO.rel2 R3) (VO.rel2 rsum) st (\ q l s e -> sub2 q s e) (af3 st) ;
+} ;

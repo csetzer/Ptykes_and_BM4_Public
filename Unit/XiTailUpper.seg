@@ -1,0 +1,42 @@
+-- Classical upper bound. The two parameters have the same types as
+-- BetaPred.LEM2 and BetaPred.DC2. Points include a small well-order
+-- as a field, so the state space for dependent choice lives in U l+.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module W1 = Dilator[l+] ;
+module CF = CatEmbFin[l] ; module PL = Prelude[l] ; module P1 = Prelude[l+] ;
+module SO1 = ScottOrder[l+] ; module TC1 = TruncationCombinators[l+] ;
+module X = XiTail[l] ; module LW = LOWF[l] ;
+LEM2 : U l++ = (P : U l+) -> P1.isProp P -> W1.Or P (P -> W.Empty) ;
+DC2 : U l++ = (A : U l+) (R : A -> A -> U l+) (a0 : A) -> ((x : A) -> SO1.Ex ((y : A) * R x y)) ->
+  SO1.Ex ((s : W.N -> A) * (Id A (s zero) a0 * ((n : W.N) -> R (s n) (s (suc n))))) ;
+
+module Classical (lem : LEM2) (dc : DC2) {
+  -- Double negation elimination for mere existence at either size.
+  absurd (A : U l+) : W.Empty -> A = split { } ;
+  cases (A : U l+) (nn : (A -> W.Empty) -> W.Empty) : W1.Or A (A -> W.Empty) -> A =
+    split { inl a -> a ; inr h -> absurd A (nn h) } ;
+  dn (A : U l+) (p : P1.isProp A) (nn : (A -> W.Empty) -> W.Empty) : A =
+    cases A nn (lem A p) ;
+  small (A : U l) (p : PL.isProp A) (nn : (A -> W.Empty) -> W.Empty) : A =
+    TC1.rec B @l A p (\ b -> b.2)
+      (dn (SO1.Ex B) (SO1.prop B) (\ h -> nn (\ a -> h (SO1.inc B (tt,a)))))
+    where { B : U l+ = W1.Unit * A ; } ;
+  module For (P : X.B.Obj) (p : XiRankClosed[l].Ptyx P) {
+    module I = XiTailInduction[l].Proof[P] ;
+    decide (x : I.Point) : ((I.Good x -> W.Empty) -> W.Empty) -> I.Good x =
+      small (I.Good x) (XiTailChain[l].accProp (I.M.F x.Y) x.t) ;
+    Bad : U l+ = (x : I.Point) * (I.Good x -> W.Empty) ;
+    R (x y : Bad) : U l+ = W1.Unit * I.Rel x.1 y.1 ;
+    Next (x : Bad) : U l+ = (y : Bad) * R x y ;
+    total (x : Bad) : SO1.Ex (Next x) =
+      dn (SO1.Ex (Next x)) (SO1.prop (Next x)) (\ none -> x.2
+        I.Step[x.1,\ y d -> decide y (\ h -> none (SO1.inc (Next x) ((y,h),(tt,d))))].result) ;
+    Seq (x : Bad) : U l+ = (s : W.N -> Bad) * (Id Bad (s zero) x * ((n : W.N) -> R (s n) (s (suc n)))) ;
+    impossible (x : Bad) : W.Empty = TC1.rec (Seq x) @l W.Empty CF.empty-prop
+      (\ s -> I.Chain[\ n -> (s.1 n).1,\ n -> (s.2.2 n).2].exclude p) (dc Bad R x total) ;
+    all (x : I.Point) : I.Good x = decide x (\ h -> impossible (x,h)) ;
+    dil : LW.IsDil (X.xiPlus.G P) = I.All[all].dil ;
+  } ;
+  ptyx : XiTailDescent[l].Ptyx3 = \ P p -> For[P,p].dil ;
+} ;

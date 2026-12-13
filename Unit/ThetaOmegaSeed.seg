@@ -1,0 +1,48 @@
+-- Finite flat presentations of the seed on arbitrary linear orders.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module B = ThetaOmegaWF[l] ; module PL = Prelude[l] ; module W = Dilator[l] ;
+module DP = DilPtyx[l] ; module TP = ThetaParam[l] ; module LC = LOCat[l] ;
+module Flat = ThetaFlat[l] ; module O = B.O ; module XS = XiStabP[l] ;
+module TC = TruncationCombinators[l] ; module SF = StabFun[l] ;
+
+module Present (E : B.DL) (X : DP.LO) (e : (E.G X).car) {
+  module F = Flat.Flat[E,X] ;
+  module Seed = O.Ext[E,TP.thPar E,Flat.Seed[E].mor] ;
+  record Form {
+    n : W.N ; i : DP.Map (LC.ord n) X ; z : (E.G (LC.ord n)).car ; nz : F.L.NZ n (inr z) ;
+    value : Id (E.G X).car ((E.arr (LC.ord n) X i).1 z) e ;
+    image : Id F.V.Car (Seed.f X e) F.Node[n,i,z,nz].val ;
+  } ;
+  module Witness (c : W.N) (k : DP.Map (LC.ord c) X) (v : (E.G (LC.ord c)).car)
+    (ev : Id (E.G X).car ((E.arr (LC.ord c) X k).1 v) e) {
+    module S = Flat.Seed[E].At[c,v] ; module K = S.K ;
+    i : DP.Map (LC.ord K.n) X = LC.compMap (LC.ord K.n) (LC.ord c) X K.f k ;
+    module N = F.Node[K.n,i,K.z,K.At[X].nz] ;
+    eqv : Id (E.G X).car ((E.arr (LC.ord K.n) X i).1 K.z) e =
+      PL.trans _ _ _ _ (PL.sym _ _ _ (E.arr-comp _ _ _ K.f k K.z))
+        (PL.trans _ _ _ _ (PL.ap _ _ (E.arr (LC.ord c) X k).1 _ _ K.K.ex0) ev) ;
+    ren : Id F.V.Car (((TP.thPar E).arr (LC.ord c) X k).1 S.N.val) N.val =
+      PL.Sigma-eq F.T.Tm (\ t -> F.L.NF t * Id W.Bool (F.L.isTh t) true) _ _ _ _
+        (PL.ap _ _ (\ a -> th K.n (inr K.z) a) _ _ (Flat.Rename[E,LC.ord c,X,k].args K.n K.f)) (F.V.nfP N.val.1) ;
+    eqs : Id F.V.Car (Seed.f X e) N.val = PL.trans _ _ _ _ (PL.ap _ _ (Seed.f X) _ _ (PL.sym _ _ _ ev))
+      (PL.trans _ _ _ _ (PL.sym _ _ _ (Seed.nat-all (LC.ord c) X k v))
+        (PL.trans _ _ _ _ (PL.ap _ _ ((TP.thPar E).arr (LC.ord c) X k).1 _ _ (Seed.fin-eq c v)) ren)) ;
+    form : Form = new Form[n := K.n,i := i,z := K.z,nz := K.At[X].nz,value := eqv,image := eqs] ;
+  } ;
+  some : Ex Form = TC.map (O.Wit E X e) Form (\ w -> Witness[w.1,w.2.1,w.2.2.1,w.2.2.2].form) (E.cont X e) ;
+} ;
+
+module AtZero (D : B.DL) {
+  j : O.Mor D (TP.thPar D) = Flat.Seed[D].mor ;
+  module C = B.Limit[D,j] ; L : B.DL = C.L ;
+  leg : O.Mor D L = C.C.leg zero ;
+  module BaseLeg = O.Ext[D,L,leg] ;
+  seed : O.Mor L (TP.thPar L) = Flat.Seed[L].mor ;
+  same : Id (O.Mor D (TP.thPar L)) (C.cone zero) (O.compS D L (TP.thPar L) leg seed) =
+    O.mor-eq D (TP.thPar L) _ _ (\ c x -> Flat.Change[D,L,leg,c,x].result) ;
+  factor (X : DP.LO) (d : (D.G X).car) : Id ((TP.thPar L).G X).car
+      (C.Ev.f X (BaseLeg.f X d)) (O.Ext[L,TP.thPar L,seed].f X (BaseLeg.f X d)) =
+    PL.trans _ _ _ _ (C.factor zero X d)
+      (PL.trans _ _ _ _ (XS.extPath D (TP.thPar L) _ _ same X d) (XS.ExtComp[D,L,TP.thPar L,leg,seed].eq X d)) ;
+} ;

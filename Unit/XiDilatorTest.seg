@@ -1,0 +1,86 @@
+-- Detect failure to preserve well-orders on one order. Dependent choice
+-- chooses both a descending sequence and finite supports for its entries.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ; module LW = LOWF[l] ;
+module PL = Prelude[l] ; module CF = CatEmbFin[l] ; module SF = StabFun[l] ; module TC = TruncationCombinators[l] ;
+module Cl = GirardClassical[l] ; module CT = XiCountableOrdinal[l] ; module DM = DilMono[l] ;
+module O = SF.Over[LC.ce] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module Range (lem : Cl.LEM) (X : DP.LO) (wf : LW.WF X) (size : W.N -> W.N) (f : CT.Slot size -> X.car) {
+  module C = CT.Classical[lem] ; module AC = W.Acc[X.car,W.ltO X.car X.cmp] ;
+  Hit (x : X.car) : U l = (i : CT.Slot size) * Id X.car (f i) x ;
+  Car : U l = (x : X.car) * Ex (Hit x) ;
+  lo : DP.LO = new DP.LO[car := Car, cmp := \ x y -> X.cmp x.1 y.1,
+    ceq := \ x y h -> PL.Sigma-eq X.car (\ t -> Ex (Hit t)) x.1 y.1 x.2 y.2 (X.ceq x.1 y.1 h) (prop (Hit y.1)),
+    crefl := \ x -> X.crefl x.1, cflip := \ x y -> X.cflip x.1 y.1, ctrans := \ x y z -> X.ctrans x.1 y.1 z.1] ;
+  inclusion : DP.Map lo X = (\ x -> x.1,\ x y -> refl (X.cmp x.1 y.1)) ;
+  sh (x : X.car) : CT.Shape = (size,\ i -> W.isLt (X.cmp (f i) x)) ;
+  step (x : X.car) (ih : (y : X.car) -> AC.Lt y x -> CT.Tree) : CT.Tree = sup (sh x) (\ p -> ih (f p.1) p.2) ;
+  build (x : X.car) (a : AC.AccP x) : CT.Tree = AC.ind (\ _ -> CT.Tree) step x a ;
+  tree (x : X.car) : CT.Tree = build x (wf x) ;
+  law (x : X.car) : Id CT.Tree (tree x) (sup (sh x) (\ p -> tree (f p.1))) = PL.ap (AC.AccP x) CT.Tree (build x)
+    (wf x) (AC.acc x (\ y _ -> wf y)) (ThetaWF[l].AccProp[X.car,W.ltO X.car X.cmp].accProp x (wf x) (AC.acc x (\ y _ -> wf y))) ;
+  value (x : Car) : C.Ord = C.ord (tree x.1) ;
+  below (x y : Car) (h : Id W.O3 (X.cmp x.1 y.1) lt) (a : Hit x.1) : CT.Lt (tree x.1) (tree y.1) =
+    PL.subst CT.Tree (CT.Lt (tree x.1)) _ _ (PL.sym _ _ _ (law y.1))
+      (CT.ltI (tree x.1) (sup (sh y.1) (\ p -> tree (f p.1))) (a.1,
+        PL.subst X.car (\ z -> AC.Lt z y.1) x.1 (f a.1) (PL.sym _ _ _ a.2) (PL.ap W.O3 W.Bool W.isLt _ lt h))
+        (PL.subst X.car (\ z -> CT.Le (tree x.1) (tree z)) x.1 (f a.1) (PL.sym _ _ _ a.2) (CT.rr (tree x.1)))) ;
+  embed : DP.Map lo C.omega1 = DM.incMap lo C.omega1 value (\ x y h ->
+    TC.rec (Hit x.1) @l (Id W.O3 (C.cmp (value x) (value y)) lt) (PtyxFinite[l].o3-set _ lt)
+      (\ a -> C.sound (tree x.1) (tree y.1) (below x y h a)) x.2) ;
+} ;
+
+module Detect (lem : Cl.LEM) (dc : Cl.DC) (D : XiRankGuard[l].DL)
+  (atOmega : LW.WF (D.G CT.Classical[lem].omega1)) (X : DP.LO) (wf : LW.WF X) {
+  module C = CT.Classical[lem] ; omega : DP.LO = C.omega1 ; A : DP.LO = D.G X ;
+  Rep : U l = (n : W.N) * (DP.Map (Ord n) X * (D.G (Ord n)).car) ;
+  val (r : Rep) : A.car = (D.arr (Ord r.1) X r.2.1).1 r.2.2 ;
+  module AC = W.Acc[A.car,W.ltO A.car A.cmp] ;
+  module BadChain (s : W.N -> Rep) (d : (i : W.N) -> AC.Lt (val (s (suc i))) (val (s i))) {
+    size (i : W.N) : W.N = (s i).1 ; at (p : CT.Slot size) : X.car = (s p.1).2.1.1 p.2 ;
+    module B = Range[lem,X,wf,size,at] ;
+    point (p : CT.Slot size) : B.Car = (at p,inc (B.Hit (at p)) (p,refl (at p))) ;
+    support (i : W.N) : DP.Map (Ord (size i)) B.lo = (\ a -> point (i,a),(s i).2.1.2) ;
+    u (i : W.N) : (D.G B.lo).car = (D.arr (Ord (size i)) B.lo (support i)).1 (s i).2.2 ;
+    placed (i : W.N) : DP.Map (Ord (size i)) X = LC.compMap (Ord (size i)) B.lo X (support i) B.inclusion ;
+    e (i : W.N) : Id A.car ((D.arr B.lo X B.inclusion).1 (u i)) (val (s i)) = PL.trans _ _ _ _
+      (D.arr-comp (Ord (size i)) B.lo X (support i) B.inclusion (s i).2.2)
+      (PL.ap (DP.Map (Ord (size i)) X) A.car (\ k -> (D.arr (Ord (size i)) X k).1 (s i).2.2) (placed i) (s i).2.1
+        (LC.map-eq (Ord (size i)) X (placed i) (s i).2.1 (\ a -> refl (at (i,a))))) ;
+    down (i : W.N) : Id W.O3 ((D.G B.lo).cmp (u (suc i)) (u i)) lt = PL.trans _ _ _ _
+      (PL.sym _ _ _ ((D.arr B.lo X B.inclusion).2 (u (suc i)) (u i)))
+      (PL.trans _ _ _ _ (W.ap2 A.car A.car W.O3 A.cmp _ _ _ _ (e (suc i)) (e i)) (W.isLt-sound _ (d i))) ;
+    absurd : W.Empty = DM.noDesc (D.G omega) atOmega (\ i -> (D.arr B.lo omega B.embed).1 (u i))
+      (\ i -> PL.trans _ _ _ _ ((D.arr B.lo omega B.embed).2 (u (suc i)) (u i)) (down i)) ;
+  } ;
+  Bad (x : A.car) : U l = AC.AccP x -> W.Empty ;
+  State : U l = (r : Rep) * Bad (val r) ;
+  rel (p q : State) : U l = AC.Lt (val q.1) (val p.1) ;
+  AP (x : A.car) : PL.isProp (AC.AccP x) = ThetaWF[l].AccProp[A.car,W.ltO A.car A.cmp].accProp x ;
+  module Lift (x : A.car) (bad : Bad x) (w : O.Wit D X x) {
+    r : Rep = (w.1,(w.2.1,w.2.2.1)) ;
+    state : State = (r,PL.subst A.car Bad x (val r) (PL.sym _ _ _ w.2.2.2) bad) ;
+  } ;
+  Next (p : State) : U l = (q : State) * rel p q ;
+  succ (p : State) : Ex (Next p) = C.dn (Ex (Next p)) (prop (Next p)) (\ no -> p.2
+    (AC.acc (val p.1) (\ x lt -> C.dn (AC.AccP x) (AP x) (\ bad -> no
+      (TC.map (O.Wit D X x) (Next p) (\ w -> (Lift[x,bad,w].state,
+        PL.subst A.car (\ y -> AC.Lt y (val p.1)) x (val Lift[x,bad,w].r) (PL.sym _ _ _ w.2.2.2) lt)) (D.cont X x)))))) ;
+  Chain (p : State) : U l = (s : W.N -> State) * (Id State (s zero) p * ((i : W.N) -> rel (s i) (s (suc i)))) ;
+  exclude (p : State) : W.Empty = TC.rec (Chain p) @l W.Empty CF.empty-prop (\ w -> BadChain[\ i -> (w.1 i).1,w.2.2].absurd) (dc State rel p succ) ;
+  result (x : A.car) : AC.AccP x = C.dn (AC.AccP x) (AP x) (\ bad -> TC.rec (O.Wit D X x) @l W.Empty CF.empty-prop
+    (\ w -> exclude Lift[x,bad,w].state) (D.cont X x)) ;
+} ;
+test (lem : Cl.LEM) (dc : Cl.DC) : XiRankUpper[l].Tests CT.Classical[lem].omega1 =
+  \ D atOmega X wf -> Detect[lem,dc,D,atOmega,X,wf].result ;
+xiPtyx (lem : Cl.LEM) (dc : Cl.DC) : XiRankClosed[l].XiPtyx =
+  XiRankUpper[l].ptyx lem CT.Classical[lem].omega1 CT.Classical[lem].wf (test lem dc) ;
+onePtyx (lem : Cl.LEM) (dc : Cl.DC) : XiOneCollapse[l].Ptyx =
+  XiOneCollapse[l].fromRanked (xiPtyx lem dc) ;
+
+psiOmegaWF (lem : Cl.LEM) (dc : Cl.DC) (D : XiRankGuard[l].DL) (d : LW.IsDil D) : LW.WF XiPsiGuard[l].Terms[D].psi =
+  XiPsiEmbedding[l].wellOrdering (xiPtyx lem dc) D d ;
+noDescent (lem : Cl.LEM) (dc : Cl.DC) : XiRankClassical[l].NoDescent =
+  (XiRankClassical[l].criterion lem dc).1 (xiPtyx lem dc) ;

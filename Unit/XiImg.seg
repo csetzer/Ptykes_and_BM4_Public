@@ -1,0 +1,242 @@
+-- The image of a good Xi term of height <= k+1 (PLAN-XI.md, semantic
+-- lemma, step 2 (a)-(c)), and the PAR equation in the cases with an atom.
+--
+--   DX = omega followed by P(X_k)(omega)            (PtyxSum.SumLO)
+--   img (at n)              = inl n
+--   img (th K c z ys ts)    = inr (P(X_k)(iota_ys) ((P e_K)_c z))
+-- where e_K : Decode K -> X_k sends the generator j of K to the point
+-- (ts_j, id) of X_k (StabJt.MkX: generator points of X_k are minimal,
+-- StabCodeG.genMin; the table of K is realised by Good's Real), and
+-- iota_ys : [c] -> omega lists the increasing atoms ys.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module SC = StabCode[l] ;
+module SJ = StabJt[l] ;
+module LC = LOCat[l] ;
+module LW = LOWF[l] ;
+module PL = Prelude[l] ;
+module PS = PtyxSum[l] ;
+module TT = ThetaTerm[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XF = XiFuel[l] ;
+module XN = XiNat[l] ;
+module XGd = XiGood[l] ;
+module XXm = XiX[l] ;
+module XM = XiMerge[l] ;
+module O = SF.Over[LC.ce] ;
+module MOm = XM.MO[LW.omega] ;
+
+-- increasing lists of naturals are sorted lists of omega
+allGtN (x : W.N) : (xs : XN.LN) -> Id W.Bool (XGd.allN (W.ltN x) xs) (MOm.LX.allGt x xs) = split {
+  nilL -> refl true ;
+  consL y ys | r -> W.ap2 W.Bool W.Bool W.Bool W.andB (W.ltN x y) (W.isLt (W.cmpN x y)) (XGd.allN (W.ltN x) ys) (MOm.LX.allGt x ys)
+    (W.sym W.Bool (W.isLt (W.cmpN x y)) (W.ltN x y) (W.ltN-cmp x y)) r } ;
+incSorted : (xs : XN.LN) -> Id W.Bool (XGd.incN xs) (MOm.LX.sortedB xs) = split {
+  nilL -> refl true ;
+  consL y ys | r -> W.ap2 W.Bool W.Bool W.Bool W.andB (XGd.allN (W.ltN y) ys) (MOm.LX.allGt y ys) (XGd.incN ys) (MOm.LX.sortedB ys)
+    (allGtN y ys) r } ;
+lenLN : (xs : XN.LN) -> Id W.N (XN.lenN xs) (MOm.LX.lenL xs) = split {
+  nilL -> refl zero ;
+  consL y ys | r -> W.ap W.N W.N (\ m -> suc m) (XN.lenN ys) (MOm.LX.lenL ys) r } ;
+
+sel3Lt : (b : W.Bool) -> Id W.O3 (TT.sel3 b false lt) lt = split { true -> refl lt ; false -> refl lt } ;
+sel3Gt : (b : W.Bool) -> Id W.O3 (TT.sel3 false b gt) gt = split { true -> refl gt ; false -> refl gt } ;
+
+module XiImg (PG : T3.DL3 -> T3.DL3) (Pm : (D D' : T3.DL3) -> O.Mor D D' -> O.Mor (PG D) (PG D'))
+  (NFP : (K : XT.CdS) (c : W.N) -> ((PG (SC.Decode[T3.F3,XT.R K].obj)).G (LC.ord c)).car -> U l)
+  (nfpP : (K : XT.CdS) (c : W.N) (z : ((PG (SC.Decode[T3.F3,XT.R K].obj)).G (LC.ord c)).car) -> PL.isProp (NFP K c z)) {
+  module XX = XXm.XiX[PG,Pm,NFP,nfpP] ;
+  module XG = XX.XG ;
+  module X = XX.X ;
+  module XNm = XX.XNm ;
+  module XFm = XF.XiFuel[PG,Pm] ;
+  Tm : U l = X.Tm ;
+  -- the length of the atom list
+  lenAtoms : (ys : Tm) -> Id W.N (XN.lenN (X.atomsL ys)) (XG.lenT ys) = split {
+    at n -> refl zero ; th K c z ys ts -> refl zero ; nl -> refl zero ;
+    cs t r | rt rr -> W.ap W.N W.N (\ m -> suc m) (XN.lenN (X.atomsL r)) (XG.lenT r) rr } ;
+  -- the increasing map listing the atoms
+  module Iota (c : W.N) (ys : Tm) (h : XGd.BT (XG.incAt c ys)) {
+    as : XN.LN = X.atomsL ys ;
+    hl : Id W.N (XG.lenT ys) c =
+      W.eqN-sound (XG.lenT ys) c (W.andB-l (W.eqN (XG.lenT ys) c) (XGd.incN (X.atomsL ys))
+        (W.andB-r (XNm.atL ys) (W.andB (W.eqN (XG.lenT ys) c) (XGd.incN (X.atomsL ys))) h)) ;
+    la : Id W.N (XN.lenN as) c = W.trans W.N (XN.lenN as) (XG.lenT ys) c (lenAtoms ys) hl ;
+    laL : Id W.N (MOm.LX.lenL as) c = W.trans W.N (MOm.LX.lenL as) (XN.lenN as) c (W.sym W.N (XN.lenN as) (MOm.LX.lenL as) (lenLN as)) la ;
+    srt : Id W.Bool (MOm.LX.sortedB as) true =
+      W.trans W.Bool (MOm.LX.sortedB as) (XGd.incN as) true (W.sym W.Bool (XGd.incN as) (MOm.LX.sortedB as) (incSorted as)) (XG.incOf c ys h) ;
+    iota : DP.Map (LC.ord c) LW.omega = MOm.mapOf as c laL srt ;
+  } ;
+
+  -- the merge words of two atom lists are those of the merge in omega
+  LT : U l = W.List Tm ;
+  allAtT : LT -> W.Bool = split { nilL -> true ; consL t ts | r -> W.andB (XNm.isAt t) r } ;
+  atL-elems : (ys : Tm) -> XGd.BT (XNm.atL ys) -> XGd.BT (allAtT (X.elemsT ys)) = split {
+    at n -> \ h -> W.absurdB (XGd.BT (allAtT (X.elemsT (at n)))) h ;
+    th K c z ys ts -> \ h -> W.absurdB (XGd.BT (allAtT (X.elemsT (th K c z ys ts)))) h ;
+    nl -> \ h -> refl true ;
+    cs t r | rt rr -> \ h -> W.andB-intro (XNm.isAt t) (allAtT (X.elemsT r)) (W.andB-l (XNm.isAt t) (XNm.atL r) h)
+      (rr (W.andB-r (XNm.isAt t) (XNm.atL r) h)) } ;
+  lenTA : (as : LT) -> Id W.N (TT.lenF0 Tm as) (MOm.LX.lenL (W.map Tm W.N X.atomN as)) = split {
+    nilL -> refl zero ;
+    consL a as | r -> W.ap W.N W.N (\ m -> suc m) (TT.lenF0 Tm as) (MOm.LX.lenL (W.map Tm W.N X.atomN as)) r } ;
+  cmpAt2 : (a b : Tm) -> XGd.BT (XNm.isAt a) -> XGd.BT (XNm.isAt b) -> Id W.O3 (X.cmp a b) (W.cmpN (X.atomN a) (X.atomN b)) = split {
+    at m -> split {
+      at n -> \ ha hb -> XFm.unfold (at m) (at n) ;
+      th K c z ys ts -> \ ha hb -> W.absurdB (Id W.O3 (X.cmp (at m) (th K c z ys ts)) (W.cmpN m zero)) hb ;
+      nl -> \ ha hb -> W.absurdB (Id W.O3 (X.cmp (at m) nl) (W.cmpN m zero)) hb ;
+      cs t r -> \ ha hb -> W.absurdB (Id W.O3 (X.cmp (at m) (cs t r)) (W.cmpN m zero)) hb } ;
+    th K c z ys ts -> \ b ha hb -> W.absurdB (Id W.O3 (X.cmp (th K c z ys ts) b) (W.cmpN zero (X.atomN b))) ha ;
+    nl -> \ b ha hb -> W.absurdB (Id W.O3 (X.cmp nl b) (W.cmpN zero (X.atomN b))) ha ;
+    cs t r -> \ b ha hb -> W.absurdB (Id W.O3 (X.cmp (cs t r) b) (W.cmpN zero (X.atomN b))) ha } ;
+  stpW (x y : W.N) : (c : W.O3) (p q r : TT.P20) (m1 m2 m3 : MOm.LX.Cv) ->
+      Id TT.P20 p (MOm.Wds m1) -> Id TT.P20 q (MOm.Wds m2) -> Id TT.P20 r (MOm.Wds m3) ->
+      Id TT.P20 (TT.stp0 c p q r) (MOm.Wds (MOm.LX.stepM x y m1 m2 m3 c)) = split {
+    lt -> \ p q r m1 m2 m3 hp hq hr -> W.ap TT.P20 TT.P20 (\ v -> (i v.1,o v.2)) p (MOm.Wds m1) hp ;
+    eq -> \ p q r m1 m2 m3 hp hq hr -> W.ap TT.P20 TT.P20 (\ v -> (i v.1,i v.2)) q (MOm.Wds m2) hq ;
+    gt -> \ p q r m1 m2 m3 hp hq hr -> W.ap TT.P20 TT.P20 (\ v -> (o v.1,i v.2)) r (MOm.Wds m3) hr } ;
+  MWT (as : LT) : U l = XGd.BT (allAtT as) -> (bs : LT) -> XGd.BT (allAtT bs) ->
+    Id TT.P20 (X.mL X.cmp as bs) (MOm.Wds (MOm.LX.merge (W.map Tm W.N X.atomN as) (W.map Tm W.N X.atomN bs))) ;
+  module MWc (a : Tm) (as : LT) (ih : MWT as) (ha : XGd.BT (allAtT (consL a as))) {
+    hA : XGd.BT (XNm.isAt a) = W.andB-l (XNm.isAt a) (allAtT as) ha ;
+    has : XGd.BT (allAtT as) = W.andB-r (XNm.isAt a) (allAtT as) ha ;
+    A : XN.LN = W.map Tm W.N X.atomN as ;
+    inner : (bs : LT) -> XGd.BT (allAtT bs) ->
+        Id TT.P20 (X.mLc X.cmp a as (X.mL X.cmp as) bs) (MOm.Wds (MOm.LX.merge (consL (X.atomN a) A) (W.map Tm W.N X.atomN bs))) = split {
+      nilL -> \ hb -> W.ap W.N TT.P20 (\ q -> (W.idW (suc q),W.zeros (suc q))) (TT.lenF0 Tm as) (MOm.LX.lenL A) (lenTA as) ;
+      consL b bs | rr -> \ hb ->
+        W.trans TT.P20 (X.mLc X.cmp a as (X.mL X.cmp as) (consL b bs))
+          (TT.stp0 (W.cmpN (X.atomN a) (X.atomN b)) (X.mL X.cmp as (consL b bs)) (X.mL X.cmp as bs) (X.mLc X.cmp a as (X.mL X.cmp as) bs))
+          (MOm.Wds (MOm.LX.merge (consL (X.atomN a) A) (W.map Tm W.N X.atomN (consL b bs))))
+          (W.ap W.O3 TT.P20 (\ cc -> TT.stp0 cc (X.mL X.cmp as (consL b bs)) (X.mL X.cmp as bs) (X.mLc X.cmp a as (X.mL X.cmp as) bs))
+            (X.cmp a b) (W.cmpN (X.atomN a) (X.atomN b)) (cmpAt2 a b hA (W.andB-l (XNm.isAt b) (allAtT bs) hb)))
+          (stpW (X.atomN a) (X.atomN b) (W.cmpN (X.atomN a) (X.atomN b))
+            (X.mL X.cmp as (consL b bs)) (X.mL X.cmp as bs) (X.mLc X.cmp a as (X.mL X.cmp as) bs)
+            (MOm.LX.merge A (W.map Tm W.N X.atomN (consL b bs))) (MOm.LX.merge A (W.map Tm W.N X.atomN bs))
+            (MOm.LX.merge (consL (X.atomN a) A) (W.map Tm W.N X.atomN bs))
+            (ih has (consL b bs) hb) (ih has bs (W.andB-r (XNm.isAt b) (allAtT bs) hb)) (rr (W.andB-r (XNm.isAt b) (allAtT bs) hb))) } ;
+  } ;
+  mWL : (as : LT) -> MWT as = split {
+    nilL -> \ ha bs hb -> W.ap W.N TT.P20 (\ q -> (W.zeros q,W.idW q)) (TT.lenF0 Tm bs) (MOm.LX.lenL (W.map Tm W.N X.atomN bs)) (lenTA bs) ;
+    consL a as | r -> \ ha -> MWc[a,as,r,ha].inner } ;
+
+  module Lv (k : W.N) (lk : XG.PO.Lk k) {
+    module LV = XX.Lev[k,lk] ;
+    Xk : T3.DL3 = LV.Xk ;
+    PX : DP.LO = (PG Xk).G LW.omega ;
+    module SD = PS.SumLO[LW.omega,PX] ;
+    DX : DP.LO = SD.lo ;
+    -- a good collapse
+    module Col (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : XG.Good (suc k) (th K c z ys ts)) {
+      ptI (j : W.N) (hj : CF.Lt j (XT.R K).m) : LV.I = ((XT.R K).gen j,(X.nthT ts j,g.2.2.1 j hj)) ;
+      pts (j : W.N) (hj : CF.Lt j (XT.R K).m) : (Xk.G (T3.F3.C.fin ((XT.R K).gen j))).car = (ptI j hj,T3.F3.C.idm (T3.F3.C.fin ((XT.R K).gen j))) ;
+      mn (j : W.N) (hj : CF.Lt j (XT.R K).m) : SJ.SDi.Minimal T3.F3 Xk (T3.F3.C.fin ((XT.R K).gen j)) (pts j hj) = LV.DX.genMin (ptI j hj) ;
+      im (d : W.N) (p : SC.Pts[T3.F3,(XT.R K).m,(XT.R K).gen].Pt (T3.F3.C.fin d)) : (Xk.G (T3.F3.C.fin d)).car =
+        (Xk.arr (T3.F3.C.fin ((XT.R K).gen p.1)) (T3.F3.C.fin d) p.2.2).1 (pts p.1 p.2.1) ;
+      rf (d : W.N) (p q : SC.Pts[T3.F3,(XT.R K).m,(XT.R K).gen].Pt (T3.F3.C.fin d)) : LV.DX.Ref (T3.F3.C.fin d) (im d p) (im d q) =
+        (d,(T3.F3.C.idm (T3.F3.C.fin d),((im d p).2,((im d q).2,
+          (T3.F3.C.id-r (T3.F3.C.fin ((XT.R K).gen p.1)) (T3.F3.C.fin d) (im d p).2,T3.F3.C.id-r (T3.F3.C.fin ((XT.R K).gen q.1)) (T3.F3.C.fin d) (im d q).2))))) ;
+      ordc (d : W.N) (p q : SC.Pts[T3.F3,(XT.R K).m,(XT.R K).gen].Pt (T3.F3.C.fin d)) :
+          Id W.O3 ((XT.R K).ord d p q) ((Xk.G (T3.F3.C.fin d)).cmp (im d p) (im d q)) =
+        W.trans W.O3 ((XT.R K).ord d p q) (LV.DX.rv (T3.F3.C.fin d) (im d p) (im d q) (rf d p q)) ((Xk.G (T3.F3.C.fin d)).cmp (im d p) (im d q))
+          (g.2.2.2.1 d p q)
+          (W.sym W.O3 (LV.DX.cmp (T3.F3.C.fin d) (im d p) (im d q)) (LV.DX.rv (T3.F3.C.fin d) (im d p) (im d q) (rf d p q))
+            (LV.DX.spec (T3.F3.C.fin d) (im d p) (im d q) (rf d p q))) ;
+      eK : O.Mor (X.Dec K) Xk = SJ.MkX[T3.F3,XT.R K,Xk,pts,mn,ordc].mor ;
+      module IO = Iota[c,ys,g.1] ;
+      val : PX.car = ((PG Xk).arr (LC.ord c) LW.omega IO.iota).1 (((Pm (X.Dec K) Xk eK).1 c).1 z) ;
+    } ;
+    img : (t : Tm) -> XG.Good (suc k) t -> DX.car = split {
+      at n -> \ g -> inl n ;
+      th K c z ys ts -> \ g -> inr Col[K,c,z,ys,ts,g].val ;
+      nl -> \ g -> CF.efq DX.car g ;
+      cs t r -> \ g -> CF.efq DX.car g } ;
+
+    ------------------------------------------------------------------
+    -- collapse/collapse: an entry through which both e_K factor computes
+    -- the comparison of the images
+    PmComp : U l+ = (D1 D2 D3 : T3.DL3) (f : O.Mor D1 D2) (h : O.Mor D2 D3) ->
+      Id (O.Mor (PG D1) (PG D3)) (Pm D1 D3 (O.compS D1 D2 D3 f h)) (O.compS (PG D1) (PG D2) (PG D3) (Pm D1 D2 f) (Pm D2 D3 h)) ;
+    module ThTh (pmC : PmComp) (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm)
+      (K' : XT.CdS) (c' : W.N) (z' : (X.PGK K' c').car) (ys' ts' : Tm)
+      (gs : XG.Good (suc k) (th K c z ys ts)) (gt : XG.Good (suc k) (th K' c' z' ys' ts')) {
+      module C1 = Col[K,c,z,ys,ts,gs] ;
+      module C2 = Col[K',c',z',ys',ts',gt] ;
+      module Sl = X.Sel[X.cmp,K,ts,K',ts'] ;
+      module L = Sl.L ;
+      Wd0 : TT.P20 = X.mL X.cmp (X.elemsT ys) (X.elemsT ys') ;
+      atY : XGd.BT (XNm.atL ys) = W.andB-l (XNm.atL ys) (W.andB (W.eqN (XG.lenT ys) c) (XGd.incN (X.atomsL ys))) gs.1 ;
+      atY' : XGd.BT (XNm.atL ys') = W.andB-l (XNm.atL ys') (W.andB (W.eqN (XG.lenT ys') c') (XGd.incN (X.atomsL ys'))) gt.1 ;
+      wE : Id TT.P20 Wd0 (MOm.Wds (MOm.LX.merge (X.atomsL ys) (X.atomsL ys'))) =
+        mWL (X.elemsT ys) (atL-elems ys atY) (X.elemsT ys') (atL-elems ys' atY') ;
+      module MS = MOm.MSem[PG Xk,X.atomsL ys,X.atomsL ys',C1.IO.srt,C2.IO.srt,c,c',C1.IO.laL,C2.IO.laL,
+        ((Pm (X.Dec K) Xk C1.eK).1 c).1 z,((Pm (X.Dec K') Xk C2.eK).1 c').1 z'] ;
+      module Tail (e : L.E1) (ecd : O.Mor (X.DecR (L.cd e.1 e.2.1)) Xk)
+        (eu : Id (O.Mor (X.Dec K) Xk) (O.compS (X.Dec K) (X.DecR (L.cd e.1 e.2.1)) Xk e.2.2.1 ecd) C1.eK)
+        (ev : Id (O.Mor (X.Dec K') Xk) (O.compS (X.Dec K') (X.DecR (L.cd e.1 e.2.1)) Xk e.2.2.2 ecd) C2.eK) {
+        Dc : T3.DL3 = X.DecR (L.cd e.1 e.2.1) ;
+        module TX = TT.Th[PG Xk] ;
+        a1 : ((PG Dc).G (LC.ord c)).car = ((Pm (X.Dec K) Dc e.2.2.1).1 c).1 z ;
+        a2 : ((PG Dc).G (LC.ord c')).car = ((Pm (X.Dec K') Dc e.2.2.2).1 c').1 z' ;
+        s1 : Id W.O3 (Sl.via c z ys c' z' ys' e) (TX.cmpAt c c' (((Pm Dc Xk ecd).1 c).1 a1) (((Pm Dc Xk ecd).1 c').1 a2) Wd0) =
+          XM.CAM[PG Dc,PG Xk,Pm Dc Xk ecd,c,c',a1,a2].result Wd0 ;
+        pe1 : Id (O.Mor (PG (X.Dec K)) (PG Xk)) (O.compS (PG (X.Dec K)) (PG Dc) (PG Xk) (Pm (X.Dec K) Dc e.2.2.1) (Pm Dc Xk ecd)) (Pm (X.Dec K) Xk C1.eK) =
+          W.trans (O.Mor (PG (X.Dec K)) (PG Xk)) (O.compS (PG (X.Dec K)) (PG Dc) (PG Xk) (Pm (X.Dec K) Dc e.2.2.1) (Pm Dc Xk ecd))
+            (Pm (X.Dec K) Xk (O.compS (X.Dec K) Dc Xk e.2.2.1 ecd)) (Pm (X.Dec K) Xk C1.eK)
+            (W.sym (O.Mor (PG (X.Dec K)) (PG Xk)) (Pm (X.Dec K) Xk (O.compS (X.Dec K) Dc Xk e.2.2.1 ecd))
+              (O.compS (PG (X.Dec K)) (PG Dc) (PG Xk) (Pm (X.Dec K) Dc e.2.2.1) (Pm Dc Xk ecd)) (pmC (X.Dec K) Dc Xk e.2.2.1 ecd))
+            (W.ap (O.Mor (X.Dec K) Xk) (O.Mor (PG (X.Dec K)) (PG Xk)) (Pm (X.Dec K) Xk) (O.compS (X.Dec K) Dc Xk e.2.2.1 ecd) C1.eK eu) ;
+        pe2 : Id (O.Mor (PG (X.Dec K')) (PG Xk)) (O.compS (PG (X.Dec K')) (PG Dc) (PG Xk) (Pm (X.Dec K') Dc e.2.2.2) (Pm Dc Xk ecd)) (Pm (X.Dec K') Xk C2.eK) =
+          W.trans (O.Mor (PG (X.Dec K')) (PG Xk)) (O.compS (PG (X.Dec K')) (PG Dc) (PG Xk) (Pm (X.Dec K') Dc e.2.2.2) (Pm Dc Xk ecd))
+            (Pm (X.Dec K') Xk (O.compS (X.Dec K') Dc Xk e.2.2.2 ecd)) (Pm (X.Dec K') Xk C2.eK)
+            (W.sym (O.Mor (PG (X.Dec K')) (PG Xk)) (Pm (X.Dec K') Xk (O.compS (X.Dec K') Dc Xk e.2.2.2 ecd))
+              (O.compS (PG (X.Dec K')) (PG Dc) (PG Xk) (Pm (X.Dec K') Dc e.2.2.2) (Pm Dc Xk ecd)) (pmC (X.Dec K') Dc Xk e.2.2.2 ecd))
+            (W.ap (O.Mor (X.Dec K') Xk) (O.Mor (PG (X.Dec K')) (PG Xk)) (Pm (X.Dec K') Xk) (O.compS (X.Dec K') Dc Xk e.2.2.2 ecd) C2.eK ev) ;
+        b1 : Id ((PG Xk).G (LC.ord c)).car (((Pm Dc Xk ecd).1 c).1 a1) (((Pm (X.Dec K) Xk C1.eK).1 c).1 z) =
+          W.ap (O.Mor (PG (X.Dec K)) (PG Xk)) ((PG Xk).G (LC.ord c)).car (\ M -> ((M.1 c).1 z))
+            (O.compS (PG (X.Dec K)) (PG Dc) (PG Xk) (Pm (X.Dec K) Dc e.2.2.1) (Pm Dc Xk ecd)) (Pm (X.Dec K) Xk C1.eK) pe1 ;
+        b2 : Id ((PG Xk).G (LC.ord c')).car (((Pm Dc Xk ecd).1 c').1 a2) (((Pm (X.Dec K') Xk C2.eK).1 c').1 z') =
+          W.ap (O.Mor (PG (X.Dec K')) (PG Xk)) ((PG Xk).G (LC.ord c')).car (\ M -> ((M.1 c').1 z'))
+            (O.compS (PG (X.Dec K')) (PG Dc) (PG Xk) (Pm (X.Dec K') Dc e.2.2.2) (Pm Dc Xk ecd)) (Pm (X.Dec K') Xk C2.eK) pe2 ;
+        s2 : Id W.O3 (TX.cmpAt c c' (((Pm Dc Xk ecd).1 c).1 a1) (((Pm Dc Xk ecd).1 c').1 a2) Wd0)
+            (TX.cmpAt c c' (((Pm (X.Dec K) Xk C1.eK).1 c).1 z) (((Pm (X.Dec K') Xk C2.eK).1 c').1 z') (MOm.Wds (MOm.LX.merge (X.atomsL ys) (X.atomsL ys')))) =
+          W.trans W.O3 (TX.cmpAt c c' (((Pm Dc Xk ecd).1 c).1 a1) (((Pm Dc Xk ecd).1 c').1 a2) Wd0)
+            (TX.cmpAt c c' (((Pm (X.Dec K) Xk C1.eK).1 c).1 z) (((Pm (X.Dec K') Xk C2.eK).1 c').1 z') Wd0)
+            (TX.cmpAt c c' (((Pm (X.Dec K) Xk C1.eK).1 c).1 z) (((Pm (X.Dec K') Xk C2.eK).1 c').1 z') (MOm.Wds (MOm.LX.merge (X.atomsL ys) (X.atomsL ys'))))
+            (W.ap2 ((PG Xk).G (LC.ord c)).car ((PG Xk).G (LC.ord c')).car W.O3 (\ p q -> TX.cmpAt c c' p q Wd0)
+              (((Pm Dc Xk ecd).1 c).1 a1) (((Pm (X.Dec K) Xk C1.eK).1 c).1 z) (((Pm Dc Xk ecd).1 c').1 a2) (((Pm (X.Dec K') Xk C2.eK).1 c').1 z') b1 b2)
+            (W.ap TT.P20 W.O3 (TX.cmpAt c c' (((Pm (X.Dec K) Xk C1.eK).1 c).1 z) (((Pm (X.Dec K') Xk C2.eK).1 c').1 z'))
+              Wd0 (MOm.Wds (MOm.LX.merge (X.atomsL ys) (X.atomsL ys'))) wE) ;
+        result : Id W.O3 (Sl.via c z ys c' z' ys' e) (PX.cmp C1.val C2.val) =
+          W.trans W.O3 (Sl.via c z ys c' z' ys' e) (TX.cmpAt c c' (((Pm Dc Xk ecd).1 c).1 a1) (((Pm Dc Xk ecd).1 c').1 a2) Wd0) (PX.cmp C1.val C2.val)
+            s1
+            (W.trans W.O3 (TX.cmpAt c c' (((Pm Dc Xk ecd).1 c).1 a1) (((Pm Dc Xk ecd).1 c').1 a2) Wd0)
+              (TX.cmpAt c c' (((Pm (X.Dec K) Xk C1.eK).1 c).1 z) (((Pm (X.Dec K') Xk C2.eK).1 c').1 z') (MOm.Wds (MOm.LX.merge (X.atomsL ys) (X.atomsL ys'))))
+              (PX.cmp C1.val C2.val) s2 MS.result) ;
+      } ;
+    } ;
+
+    ------------------------------------------------------------------
+    -- the PAR equation when an atom is involved
+    CE (s t : Tm) (gs : XG.Good (suc k) s) (gt : XG.Good (suc k) t) : U l =
+      Id W.O3 (X.cmp s t) (TT.sel3 (XG.PO.Lb s t) (XG.PO.Gb s t) (DX.cmp (img s gs) (img t gt))) ;
+    ceAt (m : W.N) : (t : Tm) (gs : XG.Good (suc k) (at m)) (gt : XG.Good (suc k) t) -> CE (at m) t gs gt = split {
+      at n -> \ gs gt -> XFm.unfold (at m) (at n) ;
+      th K c z ys ts -> \ gs gt -> W.trans W.O3 (X.cmp (at m) (th K c z ys ts)) lt
+          (TT.sel3 (XG.PO.Lb (at m) (th K c z ys ts)) false lt)
+        (XFm.unfold (at m) (th K c z ys ts))
+        (W.sym W.O3 (TT.sel3 (XG.PO.Lb (at m) (th K c z ys ts)) false lt) lt (sel3Lt (XG.PO.Lb (at m) (th K c z ys ts)))) ;
+      nl -> \ gs gt -> CF.efq (CE (at m) nl gs gt) gt ;
+      cs t r -> \ gs gt -> CF.efq (CE (at m) (cs t r) gs gt) gt } ;
+    ceThAt (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (n : W.N)
+        (g1 : XG.Good (suc k) (th K c z ys ts)) (g2 : XG.Good (suc k) (at n)) : CE (th K c z ys ts) (at n) g1 g2 =
+      W.trans W.O3 (X.cmp (th K c z ys ts) (at n)) gt (TT.sel3 false (XG.PO.Gb (th K c z ys ts) (at n)) gt)
+        (XFm.unfold (th K c z ys ts) (at n))
+        (W.sym W.O3 (TT.sel3 false (XG.PO.Gb (th K c z ys ts) (at n)) gt) gt (sel3Gt (XG.PO.Gb (th K c z ys ts) (at n)))) ;
+  } ;
+} ;

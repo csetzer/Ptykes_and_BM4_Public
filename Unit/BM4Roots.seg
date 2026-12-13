@@ -1,0 +1,76 @@
+-- Root lists at colour bound zero. Any ordered family of body records
+-- admitted at one stage gives all nonincreasing lists at the next.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module PL = Prelude[l] ; module W = Dilator[l] ; module DP = DilPtyx[l] ;
+module LC = LOCat[l] ; module C = XiRankClosed[l] ; module X = XiTail[l] ;
+module T = XiTailStages[l] ; module TA = XiTailArrow[l] ; module I = BM4Input[l] ;
+module TS = XiTailSupport[l] ; module TC = TruncationCombinators[l] ;
+module O = StabFun[l].Over[LC.ce] ;
+D : XiRankStages[l].DL = I.Words.power ;
+
+module Wrap (s : T.State) (Z : DP.LO) {
+  A : X.C.Obj = (I.P,Z) ; B : X.C.Obj = TA.tail A zero ;
+  module L = T.Step[s] ; module N = T.Step[L.state] ;
+  src : DP.LO = I.Body.obj.G (L.L.F.F B) ;
+  admitted (x : src.car) : U l = L.L.Good B (inr (inl x)) ;
+  Y : C.C.Obj = N.L.F.F A ;
+  f : X.C.Mor A B = TA.incl A zero ;
+  move : DP.Map (I.P.G Y) (I.P.G (N.L.F.F B)) = I.P.arr Y (N.L.F.F B) (N.L.F.a A B f) ;
+
+  module Family (V : DP.LO) (a : DP.Map V src) (ok : (v : V.car) -> admitted (a.1 v)) {
+    e : DP.Map V (Y.1.G C.Z) =
+      (\ v -> (inr (inl (a.1 v)),ok v),\ v w -> a.2 v w) ;
+    d : DP.Map (D.G V) (D.G (Y.1.G C.Z)) = D.arr V (Y.1.G C.Z) e ;
+    p (u : (D.G V).car) : N.L.Val A = inr (d.1 u) ;
+    module At (u : (D.G V).car) {
+      module E = TS.Exact[L.state.T,L.state.e,A,p u] ;
+      -- Normalize the identity change of higher input. The left
+      -- summand of P precedes the root wrapper after every placement.
+      test (v : V.car) : Id W.O3 (N.L.sign A (p u) zero (e.1 v)) lt =
+        PL.ap (I.P.G Y).car W.O3
+          (\ z -> (N.L.R.obj.G B).cmp ((L.e.m B).1 (e.1 v)) (inr (move.1 z))) _ _
+          (XiRankApply[l].Fixed[Y].id I.P (p u)) ;
+      module Cover (w : O.Wit D V u) {
+        module K = C.Constants[w.1] ;
+        c : C.C.Fin = (K.code,zero) ; J : C.C.Obj = C.C.fin c ;
+        b : DP.Map K.M (Y.1.G C.Z) = LC.compMap K.M V (Y.1.G C.Z) w.2.1 e ;
+        module Tuple = K.Tuple[Y.1,b] ;
+        i : C.C.Mor J Y = (Tuple.mor,LabTree[l].emptyMap Z) ;
+        t : (D.G (J.1.G C.Z)).car = (D.arr K.M (J.1.G C.Z) K.enumerate).1 w.2.2.1 ;
+        hit : Id (D.G (Y.1.G C.Z)).car ((I.Roots.arr J Y i).1 t) (d.1 u) =
+          PL.trans _ _ _ _ (D.arr-comp K.M (J.1.G C.Z) (Y.1.G C.Z) K.enumerate (Tuple.mor.1 zero) w.2.2.1)
+            (PL.trans _ _ _ _ (LOComp[l].EA[D].eqArr _ _ _ b (\ j -> Tuple.atZero (K.point C.Z j)) w.2.2.1)
+              (PL.trans _ _ _ _ (PL.sym _ _ _ (D.arr-comp K.M V (Y.1.G C.Z) w.2.1 e w.2.2.1))
+                (PL.ap _ _ d.1 _ _ w.2.2.2))) ;
+        wit : E.Wit = (c,(i,(inr t,PL.ap (D.G (Y.1.G C.Z)).car (I.P.G Y).car (\ z -> inr z) _ _ hit))) ;
+        module H = E.Fin[wit] ;
+        check : H.Checks = \ g h ->
+          PL.trans W.O3 _ _ _ (PL.ap (Y.1.G C.Z).car W.O3 (N.L.sign A (p u) zero) _ _
+            (Tuple.atZero (H.gen g h))) (test (w.2.1.1 (g,h))) ;
+        result : N.L.Witness A (p u) = H.all check ;
+      } ;
+      good : N.L.Good A (inr (p u)) =
+        TC.map (O.Wit D V u) (N.L.Witness A (p u)) (\ w -> Cover[w].result) (D.cont V u) ;
+    } ;
+    embedding : DP.Map (D.G V) (N.state.T.G A) =
+      (\ u -> (inr (p u),At[u].good),\ u v -> d.2 u v) ;
+  } ;
+} ;
+
+-- Run is recursive on the first step. Expose its last two steps.
+later (A : X.C.Obj) : (n : W.N) (s : T.State) ->
+  DP.Map (T.Step[T.Step[T.run n s].state].state.T.G A)
+         ((T.run (suc (suc n)) s).T.G A) = split {
+  zero -> \ s -> LC.idMap (T.Step[T.Step[s].state].state.T.G A) ;
+  suc n | ih -> \ s -> ih T.Step[s].state } ;
+module Into (n : W.N) (Z : DP.LO) {
+  module M = Wrap[T.run n T.Start.state,Z] ;
+  final : DP.LO = I.U0.G Z ;
+  j : DP.Map (M.N.state.T.G M.A) final =
+    LC.compMap (M.N.state.T.G M.A) ((X.S (suc (suc n))).G M.A) final
+      (later M.A n T.Start.state) (X.Fiber[M.A].U0.iota (suc (suc n))) ;
+  lists (V : DP.LO) (a : DP.Map V M.src) (ok : (v : V.car) -> M.admitted (a.1 v)) :
+    DP.Map (D.G V) final =
+    LC.compMap (D.G V) (M.N.state.T.G M.A) final M.Family[V,a,ok].embedding j ;
+} ;

@@ -1,0 +1,85 @@
+-- Evaluate a variable P at a varying section and a varying order.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module LW = LOWF[l] ; module PL = Prelude[l] ; module SF = StabFun[l] ;
+module CE = CatEmb[l] ; module CP = XiCurryComp[l] ; module CS = CatEmbProd[l] ;
+module TC = TruncationCombinators[l] ; module PP = Ptyx2Prod[l] ;
+module CC = XiCurryC[l] ; module XC = XiCurry[l] ;
+module TS = XiTailSection[l] ; module R = XiRankChecks[l] ;
+module H = XiRankApply[l] ; module O = SF.Over[LC.ce] ;
+B : CE.CE = TS.B ; Q : CE.CE = TS.Q ;
+module Prod = CS.ProdCE[LW.C2,LC.ce] ;
+D : CE.CE = PP.PC ; K : CE.CE = LW.C2 ;
+module OP = SF.Over[D] ;
+c0 : Q.Fin = (R.E1.code,zero) ;
+empty (A : Q.Obj) : Q.Mor (Q.fin c0) A = (R.E1.M[A.1].mor,TS.emp A.2) ;
+fin0 (A : Q.Obj) : Ex ((c : Q.Fin) * Q.Mor (Q.fin c) A) =
+  inc ((c : Q.Fin) * Q.Mor (Q.fin c) A) (c0,empty A) ;
+
+module Eval (G : XC.SFS[Q]) {
+  F (X : Q.Obj) : D.Obj = (G.G X,X.2) ;
+  a (X Y : Q.Obj) (f : Q.Mor X Y) : D.Mor (F X) (F Y) = (G.arr X Y f,f.2) ;
+  module L = XiTailSubst[l].Change[Q,D,F,a] ;
+  unit (X : Q.Obj) : Id (D.Mor (F X) (F X)) (a X X (Q.idm X)) (D.idm (F X)) =
+    Prod.peq (F X) (F X) _ _ (O.mor-eq (G.G X) (G.G X) _ _ (G.arr-id X)) (refl (LC.idMap X.2)) ;
+  comp (X Y Z : Q.Obj) (f : Q.Mor X Y) (g : Q.Mor Y Z) :
+    Id (D.Mor (F X) (F Z)) (D.comp (F X) (F Y) (F Z) (a X Y f) (a Y Z g)) (a X Z (Q.comp X Y Z f g)) =
+    Prod.peq (F X) (F Z) _ _ (O.mor-eq (G.G X) (G.G Z) _ _ (G.arr-comp X Y Z f g))
+      (refl (LC.compMap X.2 Y.2 Z.2 f.2 g.2)) ;
+  -- Comp contains the factorization lemmas for the first coordinate.
+  -- With the constant singleton as outer functor its auxiliary point
+  -- and membership proofs are canonical, for every placement i.
+  module M = CP.Comp[Q,fin0,G,CC.Cur[K,R.singleInput].sfs] ;
+  module Cover (X : Q.Obj) (c : D.Fin) (i : D.Mor (D.fin c) (F X)) {
+    module C = M.Ct[X,zero,tt,(c.1,(i.1,(tt,refl tt)))] ;
+    module Merge (s : C.Coll C.m) {
+      module V = C.Fin[s] ;
+      module J = LC.DirL[X.2,s.1.2,c.2,s.2.1.2,i.2] ;
+      u : J.T = J.result ;
+      d : Q.Fin = (s.1.1,u.1) ;
+      Y : Q.Obj = Q.fin s.1 ; Z : Q.Obj = Q.fin d ;
+      j : Q.Mor Z X = (s.2.1.1,u.2.1) ;
+      k : Q.Mor Y Z = (B.idm Y.1,u.2.2.1) ;
+      eqn : Id (Q.Mor Y X) (Q.comp Y Z X k j) s.2.1 =
+        TS.BX.peq Y X _ _ (B.id-l Y.1 X.1 j.1) u.2.2.2.2.1 ;
+      b : K.Mor (G.G Y) (G.G X) = K.comp (G.G Y) (G.G Z) (G.G X) (G.arr Y Z k) (G.arr Z X j) ;
+      e : Id (K.Mor (G.G Y) (G.G X)) b (G.arr Y X s.2.1) =
+        PL.trans _ _ _ _ (O.mor-eq (G.G Y) (G.G X) _ _ (G.arr-comp Y Z X k j))
+          (PL.ap _ _ (G.arr Y X) _ _ eqn) ;
+      A : K.Obj = K.fin c.1 ;
+      v : K.Mor A (G.G Z) = K.comp A (G.G Y) (G.G Z) V.L.mor (G.arr Y Z k) ;
+      p : Id (K.Mor A (G.G X)) (K.comp A (G.G Z) (G.G X) v (G.arr Z X j)) i.1 =
+        PL.trans _ _ _ _ (K.assoc A (G.G Y) (G.G Z) (G.G X) V.L.mor (G.arr Y Z k) (G.arr Z X j))
+          (PL.trans _ _ _ _ (PL.ap _ _ (K.comp A (G.G Y) (G.G X) V.L.mor) _ _ e) V.L.eq) ;
+      result : L.Cover X c i = (d,(j,((v,u.2.2.2.1),Prod.peq (D.fin c) (F X) _ _ p u.2.2.2.2.2))) ;
+    } ;
+    result : Ex (L.Cover X c i) = TC.map (C.Coll C.m) (L.Cover X c i) (\ s -> Merge[s].result) (C.coll C.m) ;
+  } ;
+  module Pull (X Y Z : Q.Obj) (f : Q.Mor Y X) (g : Q.Mor Z X) {
+    module V = M.St[X,Y,Z,f,g,zero,tt,(tt,refl tt),(tt,refl tt)] ;
+    N : D.Obj = D.pb (F X) (F Y) (F Z) (a Y X f) (a Z X g) ;
+    h : D.Mor N (F X) = D.comp N (F Y) (F X) (D.p1 (F X) (F Y) (F Z) (a Y X f) (a Z X g)) (a Y X f) ;
+    result : L.Pull X Y Z f g = ((V.L.mor,LC.idMap N.2),
+      Prod.peq N (F X) _ h V.L.eq (LC.ce.id-l N.2 X.2 h.2)) ;
+  } ;
+  row (A : Q.Obj) : SF.SF[Q] = L.Pre[unit,comp,\ X c i -> Cover[X,c,i].result,
+    \ X Y Z f g -> Pull[X,Y,Z,f,g].result,A.1].obj ;
+  h (A J : Q.Obj) (f : Q.Mor A J) (X : Q.Obj) : DP.Map ((row A).G X) ((row J).G X) =
+    H.Fixed[F X].h A.1 J.1 f.1 ;
+  module HC (A X : Q.Obj) (z : (A.1.G (F X)).car) {
+    Wit : U l = (c : B.Fin) * ((i : B.Mor (B.fin c) A.1) *
+      SF.Im ((B.fin c).G (F X)) (A.1.G (F X)) (H.Fixed[F X].h (B.fin c) A.1 i) z) ;
+    T : U l = (c : Q.Fin) * ((i : Q.Mor (Q.fin c) A) *
+      SF.Im ((row (Q.fin c)).G X) ((row A).G X) (h (Q.fin c) A i X) z) ;
+    result : Ex T = TC.map Wit T (\ w -> ((w.1,zero),((w.2.1,TS.emp A.2),w.2.2))) (H.Fixed[F X].cont A.1 z) ;
+  } ;
+  module Diag = XiRankDiagonal[l].Diagonal[Q,row,h,
+    \ A X -> H.Fixed[F X].id A.1,
+    \ A J E f g X -> H.Fixed[F X].comp A.1 J.1 E.1 f.1 g.1,
+    \ A X z -> HC[A,X,z].result,
+    \ A J E f g X z r s -> H.Fixed[F X].Pull[A.1,J.1,E.1,f.1,g.1,z,r,s].res,
+    \ A J f X Y g -> OP.Ext[A.1,J.1,f.1].nat-all (F X) (F Y) (a X Y g),
+    \ A J f X Y g -> OP.Ext[A.1,J.1,f.1].cart-all (F Y) (F X) (a X Y g)] ;
+  obj : SF.SF[Q] = Diag.obj ;
+} ;

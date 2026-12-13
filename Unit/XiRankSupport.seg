@@ -1,0 +1,75 @@
+-- Select the full trace symbols of R all of whose placements in Y lie in B.
+-- A cartesian map from a finite code factors through that selection as soon
+-- as its individual generators pass the placement test.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module TC = TruncationCombinators[l] ;
+module CF = CatEmbFin[l] ; module LW = LOWF[l] ; module O = SF.Over[LC.ce] ;
+module RS = XiRankStages[l] ; module G = XiRankGuard[l] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module Selected (R : G.DL) (Y B : DP.LO) (b : DP.Map B (R.G Y)) {
+  Val (A : DP.LO) : U l = (R.G A).car ;
+  Test (n : W.N) (x : Val (Ord n)) : U l =
+    (i : DP.Map (Ord n) Y) -> SF.Im B (R.G Y) b ((R.arr (Ord n) Y i).1 x) ;
+  module S = XiRankSeeds[l].Build[LC.ce,R,Test] ;
+  V : G.DL = S.obj ;
+  inclusion : O.Mor V R = (\ n -> (\ x -> x.1,\ x y -> refl ((R.G (Ord n)).cmp x.1 y.1)),
+    (\ n m k x -> refl ((R.arr (Ord n) (Ord m) k).1 x.1),\ n m k x -> S.Sub.lift (Ord n) (Ord m) k x)) ;
+  hits (x : Val Y) (w : S.Present Y x) : SF.Im B (R.G Y) b x =
+    PL.subst (Val Y) (SF.Im B (R.G Y) b) _ x w.2.2.2.2.2 (w.2.2.2.1 w.2.2.2.2.1) ;
+  witness (x : (V.G Y).car) : SF.Im B (R.G Y) b x.1 =
+    TC.rec (S.Present Y x.1) @l (SF.Im B (R.G Y) b x.1) (SF.im-prop B (R.G Y) b x.1) (hits x.1) x.2 ;
+  embed : DP.Map (V.G Y) B = (\ x -> (witness x).1,\ x y -> PL.trans _ _ _ _
+    (PL.sym _ _ _ (b.2 (witness x).1 (witness y).1))
+    (W.ap2 (Val Y) (Val Y) W.O3 (R.G Y).cmp _ _ _ _ (witness x).2 (witness y).2)) ;
+  wf (wB : LW.WF B) : LW.WF (V.G Y) = W.Pull[(V.G Y).car,W.ltO (V.G Y).car (V.G Y).cmp,B.car,W.ltO B.car B.cmp,embed.1,
+    \ x y h -> PL.trans _ _ _ _ (PL.ap W.O3 W.Bool W.isLt _ _ (embed.2 x y)) h].pullWF wB ;
+
+  module Code (F : LW.C2.Fin) (j : O.Mor (LW.C2.fin F) R) {
+    module C = StabCode[l].Decode[LOCEF[l].cef,F] ;
+    point (i : W.N) (h : CF.Lt i F.m) : C.Pt (Ord (F.gen i)) = (i,(h,LC.idMap (Ord (F.gen i)))) ;
+    gen (i : W.N) (h : CF.Lt i F.m) : Val (Ord (F.gen i)) = ((j.1 (F.gen i)).1 (point i h)) ;
+    module Factor (ok : (i : W.N) (h : CF.Lt i F.m) -> Test (F.gen i) (gen i h)) {
+      full (i : W.N) (h : CF.Lt i F.m) : S.Full (F.gen i) (gen i h) =
+        \ d k z e -> StabDir[l].MinGen[LOCEF[l].cef,R,F,j,i,h].MinM[Ord d,k,(z,e)].result ;
+      module At (n : W.N) (p : C.Pt (Ord n)) {
+        a : W.N = F.gen p.1 ; x : Val (Ord a) = gen p.1 p.2.1 ;
+        eq : Id (Val (Ord n)) ((R.arr (Ord a) (Ord n) p.2.2).1 x) ((j.1 n).1 p) =
+          PL.trans _ _ _ _ (j.2.1 a n p.2.2 (point p.1 p.2.1)) (PL.ap _ _ (j.1 n).1 _ _
+            (C.PP.pt3 (Ord n) p _ (LC.ce.id-l (Ord a) (Ord n) p.2.2))) ;
+        pres : S.Present (Ord n) ((j.1 n).1 p) = (a,(x,(full p.1 p.2.1,(ok p.1 p.2.1,(p.2.2,eq))))) ;
+      } ;
+      module Lift = StabDir[l].Lift[LC.ce,C.obj,V,R,j,inclusion,
+        \ n p -> ((((j.1 n).1 p),inc (S.Present (Ord n) ((j.1 n).1 p)) At[n,p].pres),refl ((j.1 n).1 p))] ;
+      mor : O.Mor C.obj V = Lift.mor ;
+      triangle : Id (O.Mor C.obj R) (O.compS C.obj V R mor inclusion) j = Lift.eq ;
+    } ;
+  } ;
+
+  -- The rank induction only needs well-foundedness of P(V)(Y).
+  module HigherAt (P : RS.Input) (wellFoundedAt : LW.WF ((RS.Raw[P].arg V).G Y)) {
+    module K = RS.Raw[P].K ;
+    M : DP.LO = (K.PG V).G Y ;
+    wellFounded : LW.WF M = wellFoundedAt ;
+    module Incl = O.Ext[K.PG V,K.PG R,K.Pm V R inclusion] ;
+    map : DP.Map M ((K.PG R).G Y) = Incl.map Y ;
+    module Argument (F : LW.C2.Fin) (j : O.Mor (LW.C2.fin F) R)
+      (ok : (i : W.N) (h : CF.Lt i F.m) -> Test (F.gen i) (Code[F,j].gen i h))
+      (n : W.N) (u : DP.Map (Ord n) Y) (z : ((K.PG (LW.C2.fin F)).G (Ord n)).car) {
+      module C = Code[F,j].Factor[ok] ;
+      a : ((K.PG V).G (Ord n)).car = ((K.Pm (LW.C2.fin F) V C.mor).1 n).1 z ;
+      t : ((K.PG R).G (Ord n)).car = ((K.Pm (LW.C2.fin F) R j).1 n).1 z ;
+      eq : Id ((K.PG R).G (Ord n)).car (Incl.f (Ord n) a) t = PL.trans _ _ _ _ (Incl.fin-eq n a)
+        (PL.trans _ _ _ _ (K.arr-comp (LW.C2.fin F) V R C.mor inclusion n z)
+          (PL.ap (O.Mor (LW.C2.fin F) R) ((K.PG R).G (Ord n)).car (\ k -> ((K.Pm (LW.C2.fin F) R k).1 n).1 z) _ j C.triangle)) ;
+      image : ((K.PG R).G Y).car = ((K.PG R).arr (Ord n) Y u).1 t ;
+      hit : SF.Im M ((K.PG R).G Y) map image = (((K.PG V).arr (Ord n) Y u).1 a,
+        PL.trans _ _ _ _ (PL.sym _ _ _ (Incl.nat-all (Ord n) Y u a)) (PL.ap _ _ ((K.PG R).arr (Ord n) Y u).1 _ _ eq)) ;
+    } ;
+  } ;
+  module Higher (P : RS.Input) (ptyx : XiRankClosed[l].Ptyx P)
+    (testOrder : (X : G.DL) -> LW.WF (X.G Y) -> LW.IsDil X) (wY : LW.WF Y) (wB : LW.WF B) {
+    open HigherAt[P,ptyx V (testOrder V (wf wB)) Y wY] ;
+  } ;
+} ;

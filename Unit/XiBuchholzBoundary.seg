@@ -1,0 +1,75 @@
+-- The marked omega instance over the empty base. A Word here is the
+-- argument of a closed D_0 principal. topW prefixes the single D_omega 0.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+import XiPlacementGuard ; import XiPlacementTheorem ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open XiPlacementGuard[l] ;
+module T = XiPlacementTheorem[l] ;
+
+Finite : Word -> U l = split {
+  emptyW -> Top ; topW r -> Empty ; finiteW v a r | ia ir -> ia * ir } ;
+-- Every argument under a finite head is finite. Markers in the spine
+-- are allowed, as needed for both the prefixed word and the last point.
+FiniteBodies : Word -> U l = split {
+  emptyW -> Top ; topW r | ir -> ir ; finiteW v a r | ia ir -> Finite a * ir } ;
+toBodies : (a : Word) -> Finite a -> FiniteBodies a = split {
+  emptyW -> \ h -> tt ; topW r -> \ h -> efq h ;
+  finiteW v a r | ia ir -> \ h -> (h.1,ir h.2) } ;
+finiteChild (k : Nat) : (a : Word) (v : Nat) (b : Word) ->
+  Guard k a v b -> FiniteBodies a -> Finite b = split {
+  guardHere v a r h -> \ f -> f.1 ;
+  guardIn u a r h v b g | ih -> \ f -> ih (toBodies a f.1) ;
+  guardTail u a r v b g | ih -> \ f -> ih f.2 ;
+  guardTop r v b g | ih -> ih } ;
+belowTop : (b : Word) -> Finite b -> (a : Word) -> Lt b (topW a) = split {
+  emptyW -> \ h a -> refl ltW ; topW r -> \ h a -> efq h ;
+  finiteW v a r -> \ h t -> refl ltW } ;
+markerGuard (a : Word) (h : FiniteBodies a) : Guarded zero (topW a) =
+  \ v b g -> belowTop b (finiteChild zero (topW a) v b g h) a ;
+
+-- A Buchholz word in the initial segment below D_0[D_omega 0] has
+-- finite indices throughout and only D_0 outer heads.
+outerZero : Word -> U l = split {
+  emptyW -> Top ; topW r -> Empty ;
+  finiteW v a r | ia ir -> Id Nat v zero * ir } ;
+firstLe (x : Word) : Word -> U l = split {
+  emptyW -> Top ;
+  topW r -> IsT (isBelow (sourceCmp (topW emptyW) x)) ;
+  finiteW v a r -> IsT (isBelow (sourceCmp (finiteW v a emptyW) x)) } ;
+Sorted : Word -> U l = split {
+  emptyW -> Top ;
+  topW r | ir -> firstLe (topW emptyW) r * ir ;
+  finiteW v a r | ia ir -> firstLe (finiteW v a emptyW) r * (ia * ir) } ;
+Cut (a : Word) : U l = Finite a * (Hereditary a * (outerZero a * Sorted a)) ;
+cap : Word = topW (topW emptyW) ;
+firstUnderMarker : (a : Word) -> firstLe (topW emptyW) a = split {
+  emptyW -> tt ; topW r -> tt ; finiteW v a r -> tt } ;
+
+data WithLast = entry (a : Word) | lastPoint ;
+Allowed : WithLast -> U l = split { entry a -> Cut a ; lastPoint -> Top } ;
+image : WithLast -> Word = split { entry a -> topW a ; lastPoint -> cap } ;
+imageNormal : (x : WithLast) -> Allowed x ->
+  Guarded zero (image x) * (Hereditary (image x) * Sorted (image x)) = split {
+  entry a -> \ h -> (markerGuard a (toBodies a h.1),(h.2.1,(firstUnderMarker a,h.2.2.2))) ;
+  lastPoint -> \ h -> (markerGuard (topW emptyW) tt,(tt,(tt,(tt,tt)))) } ;
+withLastCmp : WithLast -> WithLast -> Sign = split {
+  entry a -> split { entry b -> sourceCmp a b ; lastPoint -> ltW } ;
+  lastPoint -> split { entry b -> gtW ; lastPoint -> eqW } } ;
+
+capAbove (a : Word) (h : Cut a) : Id Sign (placementCmp zero (topW a) cap) ltW =
+  T.preservesLess zero (topW a) cap h.2.1 (markerGuard a (toBodies a h.1))
+    (belowTop a h.1 emptyW) ;
+capReverse (a : Word) (h : Cut a) : Id Sign (placementCmp zero cap (topW a)) gtW =
+  T.preservesGreater zero (topW a) cap h.2.1 (markerGuard a (toBodies a h.1))
+    (belowTop a h.1 emptyW) ;
+
+boundaryComparison : (x y : WithLast) -> Allowed x -> Allowed y ->
+  Id Sign (placementCmp zero (image x) (image y)) (withLastCmp x y) = split {
+  entry a -> split {
+    entry b -> \ h j -> T.comparison zero (topW a) (topW b)
+      h.2.1 (markerGuard a (toBodies a h.1)) j.2.1 (markerGuard b (toBodies b j.1)) ;
+    lastPoint -> \ h j -> capAbove a h } ;
+  lastPoint -> split {
+    entry b -> \ h j -> capReverse b j ;
+    lastPoint -> \ h j -> refl eqW } } ;

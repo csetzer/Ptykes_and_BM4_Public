@@ -1,0 +1,42 @@
+-- Interpret all labels of a local Xi certificate in a common order H.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module CF = CatEmbFin[l] ; module RG = XiRankGuard[l] ; module R = XiRanked[l] ;
+module O = StabFun[l].Over[LOCat[l].ce] ;
+module Read (E : RG.DL) (H : DP.LO) (val : RG.Profile[E].Label -> H.car) {
+  module G = RG.Profile[E] ; module F = R.Forests[E] ;
+  Bound (r : W.N) (p : H.car) : G.Forest -> U l = split {
+    empty -> W.Unit ;
+    node s q ch tail | ic it -> ((Id W.Bool (W.ltN s r) false -> Id W.O3 (H.cmp (val q) p) lt * ic) * it) } ;
+  Good : G.Forest -> U l = split {
+    empty -> W.Unit ; node s q ch tail | ic it -> Bound s (val q) ch * (ic * it) } ;
+  boundCat (r : W.N) (p : H.car) : (f g : G.Forest) -> Bound r p f -> Bound r p g -> Bound r p (F.cat f g) = split {
+    empty -> \ g a b -> b ; node s q ch tail | ic it -> \ g a b -> (a.1,it g a.2 b) } ;
+  goodCat : (f g : G.Forest) -> Good f -> Good g -> Good (F.cat f g) = split {
+    empty -> \ g a b -> b ; node s q ch tail | ic it -> \ g a b -> (a.1,(a.2.1,it g a.2.2 b)) } ;
+  boundList (r : W.N) (p : H.car) : (m : W.N) (f : (i : W.N) -> CF.Lt i m -> G.Forest) ->
+    ((i : W.N) (h : CF.Lt i m) -> Bound r p (f i h)) -> Bound r p (F.list m f) = split {
+    zero -> \ f b -> tt ; suc m | rec -> \ f b -> boundCat r p (f zero (refl true)) (F.list m (\ j h -> f (suc j) h))
+      (b zero (refl true)) (rec (\ j h -> f (suc j) h) (\ j h -> b (suc j) h)) } ;
+  goodList : (m : W.N) (f : (i : W.N) -> CF.Lt i m -> G.Forest) ->
+    ((i : W.N) (h : CF.Lt i m) -> Good (f i h)) -> Good (F.list m f) = split {
+    zero -> \ f b -> tt ; suc m | rec -> \ f b -> goodCat (f zero (refl true)) (F.list m (\ j h -> f (suc j) h))
+      (b zero (refl true)) (rec (\ j h -> f (suc j) h) (\ j h -> b (suc j) h)) } ;
+  module Reflect (strict : (p q : G.Label) -> Id W.O3 (H.cmp (val p) (val q)) lt -> G.Below p q) {
+    bound (r : W.N) (p : G.Label) : (f : G.Forest) -> Bound r (val p) f -> G.Bound r p f = split {
+      empty -> \ a -> tt ; node s q ch tail | ic it -> \ a -> (\ e -> (strict q p (a.1 e).1,ic (a.1 e).2),it a.2) } ;
+    good : (f : G.Forest) -> Good f -> G.Good f = split {
+      empty -> \ a -> tt ; node s q ch tail | ic it -> \ a -> (bound s q ch a.1,(ic a.2.1,it a.2.2)) } ;
+  } ;
+} ;
+module Move (E J : RG.DL) (u : O.Mor E J) (H : DP.LO)
+  (a : RG.Profile[E].Label -> H.car) (b : RG.Profile[J].Label -> H.car)
+  (eq : (p : RG.Profile[E].Label) -> Id H.car (b (RG.Transport[E,J,u].label p)) (a p)) {
+  module M = RG.Transport[E,J,u] ; module S = Read[E,H,a] ; module T = Read[J,H,b] ;
+  bound (r : W.N) (p : H.car) : (f : M.S.Forest) -> S.Bound r p f -> T.Bound r p (M.on f) = split {
+    empty -> \ z -> tt ; node s q ch tail | ic it -> \ z -> (\ e -> (PL.trans _ _ _ _ (PL.ap _ _ (\ t -> H.cmp t p) _ _ (eq q)) (z.1 e).1,ic (z.1 e).2),it z.2) } ;
+  good : (f : M.S.Forest) -> S.Good f -> T.Good (M.on f) = split {
+    empty -> \ z -> tt ; node s q ch tail | ic it -> \ z ->
+      (PL.subst H.car (\ p -> T.Bound s p (M.on ch)) _ _ (PL.sym _ _ _ (eq q)) (bound s (a q) ch z.1),(ic z.2.1,it z.2.2)) } ;
+} ;

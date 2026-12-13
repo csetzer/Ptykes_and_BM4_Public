@@ -1,0 +1,189 @@
+-- Classical well-ordering argument for Setzer's I-ordinal systems.
+-- The sorts, term order and ten rules are the ones in SetzerIndexSystem.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module SI = SetzerIndexSystem[l] ;
+module CF = CatEmbFin[l] ; module LW = LOWF[l] ; module LC = LOCat[l] ;
+module TC = TruncationCombinators[l] ;
+
+-- The same small-proposition excluded middle used by GirardClassical.
+LEM : U l+ = (A : U l) -> PL.isProp A -> W.Or A (A -> W.Empty) ;
+
+module Proof (I : DP.LO) (E : I.car -> DP.LO) {
+  module S = SI.System[I,E] ;
+  ix : S.Sort = inl tt ;
+  fib (i : I.car) : S.Sort = inr i ;
+  -- Every point of the lexicographic sum has a presentation in a sort.
+  viewBlock (i : I.car) : (b : (S.block i).car) ->
+    (s : S.Sort) * ((x : (S.main s).car) * Id S.T (S.put s x) (i,b)) = split {
+    inl x -> (fib i,x,refl (S.put (fib i) x)) ;
+    inr p -> (ix,i,PL.ap S.single.car S.T (\ q -> (i,inr q)) (ThetaFlat[l].first zero) p
+      (LC.ptEq W.one (ThetaFlat[l].first zero) p (PL.sym W.N p.1 zero (W.lt-one p.1 p.2)))) } ;
+  view (t : S.T) : (s : S.Sort) * ((x : (S.main s).car) * Id S.T (S.put s x) t) = viewBlock t.1 t.2 ;
+
+  module Argument (d : S.Data) (r : S.Laws[d].Rules) {
+    module D = S.Laws[d] ;
+    module AN = W.Acc[W.N,W.ltO W.N W.cmpN] ;
+    -- Recursion over the dependency relation is justified by rule 1.
+    childInd (Q : S.T -> U l)
+      (step : (t : S.T) -> ((z : S.T) -> D.Child t z -> Q z) -> Q t) (t : S.T) : Q t =
+      AN.ind (\ n -> (a : S.T) -> Id W.N (d.height a) n -> Q a)
+        (\ n ih a e -> step a (\ z h -> ih (d.height z)
+          (PL.subst W.N (\ m -> AN.Lt (d.height z) m) (d.height a) n e
+            (PL.trans W.Bool _ _ true (W.ltN-cmp (d.height z) (d.height a)) (r.shorter a z h)))
+          z (refl (d.height z)))) (d.height t) (W.wfN (d.height t)) t (refl (d.height t)) ;
+
+    module Subset (P : S.T -> U l) (pp : (t : S.T) -> PL.isProp (P t)) {
+      Kids (a : S.T) : U l = D.Supported P (d.deps a) ;
+      Small (v : d.levels.car) : U l = D.Supported P (d.levelDeps v) ;
+      Eligible (a : S.T) : U l = (z : S.T) -> D.Child a z -> SI.strict S.Sum.lo z a -> P z ;
+      -- Rule 5 accounts for dependencies inherited through the level of a child.
+      levelStep (s : S.Sort) (a : (S.main s).car) (kids : Kids (S.put s a))
+        (ih : (x : (S.main s).car) -> D.InSort s (S.put s a) x -> Small (d.levelOf (S.put s x))) :
+        Small (d.levelOf (S.put s a)) = \ z h ->
+        TC.rec (W.Or (D.Child (S.put s a) z) (D.ViaLevel s a z)) @l (P z) (pp z)
+          (CF.or-elim _ _ (P z) (kids z) (\ u -> ih u.1 u.2.1 z u.2.2)) (r.levelSupport s a z h) ;
+
+      module Closure (enter : (s : S.Sort) (a : (S.main s).car) -> Kids (S.put s a) ->
+          Small (d.levelOf (S.put s a)) -> P (S.put s a)) {
+        Both (t : S.T) : U l = P t * Small (d.levelOf t) ;
+        sorted (s : S.Sort) (a : (S.main s).car)
+          (ih : (z : S.T) -> D.Child (S.put s a) z -> Both z) : Both (S.put s a) =
+          (enter s a kids sm,sm) where {
+            kids : Kids (S.put s a) = \ z h -> (ih z h).1 ;
+            sm : Small (d.levelOf (S.put s a)) = levelStep s a kids (\ x h -> (ih (S.put s x) h).2) ; } ;
+        Step (t : S.T) : U l = ((z : S.T) -> D.Child t z -> Both z) -> Both t ;
+        all (t : S.T) : Both t = childInd Both (\ u -> PL.subst S.T Step _ u (view u).2.2
+          (sorted (view u).1 (view u).2.1)) t ;
+        wellOrdered (w : SI.restrictedWF S.T S.Sum.cmp P) : LW.WF S.Sum.lo =
+          W.Pull[S.T,W.ltO S.T S.Sum.cmp,(t : S.T) * P t,\ a b -> W.isLt (S.Sum.cmp a.1 b.1),
+            \ t -> (t,(all t).1),\ a b h -> h].pullWF w ;
+      } ;
+
+      -- For an index, every child is in a strictly earlier block (rules 2 and 9).
+      indexEarlierView (i : I.car) : (s : S.Sort) (x : (S.main s).car) ->
+        D.Child (S.mark i) (S.put s x) -> SI.strict I (S.put s x).1 i = split {
+        inl u -> \ x h -> r.childBelow ix i x h ;
+        inr j -> \ x h -> D.IndexDependency[r,i,j,x,h].below } ;
+      indexEarlier (i : I.car) (z : S.T) (h : D.Child (S.mark i) z) : SI.strict I z.1 i =
+        PL.subst S.T (\ t -> D.Child (S.mark i) t -> SI.strict I t.1 i) _ z (view z).2.2
+          (indexEarlierView i (view z).1 (view z).2.1) h ;
+      indexKids (i : I.car) (m : Eligible (S.mark i)) : Kids (S.mark i) = \ z h ->
+        m z h (S.Sum.ltMk1 z.1 i z.2 (S.mark i).2 (indexEarlier i z h)) ;
+
+      module Induction (wf : SI.restrictedWF S.T S.Sum.cmp P) {
+        lev (s : S.Sort) (a : (S.main s).car) : d.levels.car = d.levelOf (S.put s a) ;
+        supp (s : S.Sort) (a : (S.main s).car) : U l = Kids (S.put s a) ;
+        L : U l = (v : d.levels.car) * Small v ;
+        U0 (s : S.Sort) : U l = (a : (S.main s).car) * supp s a ;
+        module AL = W.Acc[L,\ x y -> W.isLt (d.levels.cmp x.1 y.1)] ;
+        module Column (s : S.Sort) { module A = W.Acc[U0 s,\ x y -> W.isLt ((d.auxiliary s).cmp x.1 y.1)] ; } ;
+        wL : AL.WF = (r.supportedOrders P pp wf).2 ;
+        wU (s : S.Sort) : Column[s].A.WF = (r.supportedOrders P pp wf).1 s ;
+        module Lex (Q : (s : S.Sort) -> (S.main s).car -> U l) {
+          Below (v : d.levels.car) : U l = (t : S.Sort) (b : (S.main t).car) ->
+            supp t b -> Small (lev t b) -> SI.strict d.levels (lev t b) v -> Q t b ;
+          Side (s : S.Sort) (a : (S.main s).car) : U l = (b : (S.main s).car) ->
+            supp s b -> Id W.O3 ((d.auxiliary s).cmp b a) lt -> Id d.levels.car (lev s b) (lev s a) -> Q s b ;
+          StepAt (s : S.Sort) : U l = (a : (S.main s).car) -> supp s a -> Small (lev s a) ->
+            Below (lev s a) -> Side s a -> Q s a ;
+          Step : U l = (s : S.Sort) -> StepAt s ;
+          module Run (step : Step) {
+            Row (v : L) : U l = (s : S.Sort) (a : U0 s) -> Id d.levels.car (lev s a.1) v.1 -> Q s a.1 ;
+            lower (v : L) (ih : (u : L) -> AL.Lt u v -> Row u) : Below v.1 = \ t b k sm h ->
+              ih (lev t b,sm) (PL.ap W.O3 W.Bool W.isLt _ lt h) t (b,k) (refl (lev t b)) ;
+            column (v : L) (low : Below v.1) (s : S.Sort) (a : U0 s) :
+                Id d.levels.car (lev s a.1) v.1 -> Q s a.1 =
+              Column[s].A.ind (\ u -> Id d.levels.car (lev s u.1) v.1 -> Q s u.1)
+                (\ u ih e -> step s u.1 u.2
+                  (PL.subst d.levels.car Small v.1 _ (PL.sym _ _ _ e) v.2)
+                  (PL.subst d.levels.car Below v.1 _ (PL.sym _ _ _ e) low)
+                  (\ b k h eqv -> ih (b,k) (PL.ap W.O3 W.Bool W.isLt _ lt h) (PL.trans _ _ _ _ eqv e)))
+                a (wU s a) ;
+            run (s : S.Sort) (a : (S.main s).car) (k : supp s a) (sm : Small (lev s a)) : Q s a =
+              AL.ind Row (\ v ih -> column v (lower v ih)) (lev s a,sm) (wL (lev s a,sm)) s (a,k) (refl (lev s a)) ;
+          } ;
+        } ;
+      } ;
+
+      -- The three closure conditions proved for the selected set in Section 4.
+      -- They are local: the predecessor tests range over eligible terms.
+      Initial (s : S.Sort) (a : (S.main s).car) : U l = (b : (S.main s).car) ->
+        SI.strict (S.main s) b a -> Eligible (S.put s b) -> P (S.put s b) ;
+      record Admission {
+        sound : (a : S.T) -> P a -> Eligible a ;
+        initial : (s : S.Sort) (a : (S.main s).car) -> P (S.put s a) -> Initial s a ;
+        indexStep : (i : I.car) -> Kids (S.mark i) -> Initial ix i -> P (S.mark i) ;
+        fibreStep : (i : I.car) (a : (E i).car) -> P (S.mark i) -> Eligible (S.put (fib i) a) ->
+          Initial (fib i) a -> P (S.put (fib i) a) ;
+      } ;
+      module Admitted (adm : Admission) (wf : SI.restrictedWF S.T S.Sum.cmp P) {
+        module Ind = Induction[wf] ;
+        -- Rule 3 gives three ways to compare eligible predecessors. A same-sort
+        -- child is already admitted. Rule 7 separates equal from lower levels.
+        compare (s : S.Sort) (a b : (S.main s).car) (k : Kids (S.put s a))
+          (h : SI.strict (S.main s) b a) (m : Eligible (S.put s b))
+          (lower : SI.strict d.levels (Ind.lev s b) (Ind.lev s a) -> P (S.put s b))
+          (side : Id W.O3 ((d.auxiliary s).cmp b a) lt -> Id d.levels.car (Ind.lev s b) (Ind.lev s a) -> P (S.put s b)) :
+          P (S.put s b) =
+          TC.rec (W.Or (D.ViaChild s b a) (W.Or (Id W.O3 ((d.auxiliary s).cmp b a) lt)
+            (SI.strict d.levels (Ind.lev s b) (Ind.lev s a)))) @l (P (S.put s b)) (pp (S.put s b))
+            (CF.or-elim (D.ViaChild s b a) (W.Or (Id W.O3 ((d.auxiliary s).cmp b a) lt) (SI.strict d.levels (Ind.lev s b) (Ind.lev s a))) (P (S.put s b)) (\ u -> CF.or-elim (SI.strict (S.main s) b u.1) (Id (S.main s).car b u.1) (P (S.put s b))
+              (\ lt -> adm.initial s u.1 (k (S.put s u.1) u.2.1) b lt m)
+              (\ e -> PL.subst (S.main s).car (\ x -> P (S.put s x)) u.1 b (PL.sym _ _ _ e) (k (S.put s u.1) u.2.1)) u.2.2)
+            (CF.or-elim (Id W.O3 ((d.auxiliary s).cmp b a) lt) (SI.strict d.levels (Ind.lev s b) (Ind.lev s a)) (P (S.put s b)) (\ aux -> CF.or-elim (SI.strict d.levels (Ind.lev s b) (Ind.lev s a)) (Id d.levels.car (Ind.lev s b) (Ind.lev s a)) (P (S.put s b)) lower (side aux) (r.monotoneLevel s b a h)) lower))
+            (r.predecessor s b a h) ;
+        -- For a supported index, rule 5 only asks for levels of smaller index children.
+        IndexSmall (i : I.car) : U l = Kids (S.mark i) -> Small (d.levelOf (S.mark i)) ;
+        smallIndex (i : I.car) : IndexSmall i =
+          AN.ind (\ n -> (j : I.car) -> Id W.N (d.height (S.mark j)) n -> IndexSmall j)
+            (\ n ih j e k -> levelStep ix j k (\ x h -> ih (d.height (S.mark x))
+              (PL.subst W.N (\ m -> AN.Lt (d.height (S.mark x)) m) (d.height (S.mark j)) n e
+                (PL.trans W.Bool _ _ true (W.ltN-cmp (d.height (S.mark x)) (d.height (S.mark j)))
+                  (r.shorter (S.mark j) (S.mark x) h)))
+              x (refl (d.height (S.mark x))) (indexKids x (adm.sound (S.mark x) (k (S.mark x) h)))))
+            (d.height (S.mark i)) (W.wfN (d.height (S.mark i))) i (refl (d.height (S.mark i))) ;
+        IndexQ : (s : S.Sort) -> (S.main s).car -> U l = split {
+          inl u -> \ i -> P (S.mark i) ; inr i -> \ _ -> W.Unit } ;
+        module IX = Ind.Lex[IndexQ] ;
+        topStep : (u : W.Unit) -> IX.StepAt (inl u) = split {
+          tt -> \ i k sm low side -> adm.indexStep i k (\ j h m -> compare ix i j k h m
+            (low ix j (indexKids j m) (smallIndex j (indexKids j m)))
+            (side j (indexKids j m))) } ;
+        indexProof : IX.Step = split { inl u -> topStep u ;
+          inr i -> \ a k sm low side -> tt } ;
+        -- Lemma 4.9: all supported indices enter the selected set.
+        index (i : I.car) (k : Kids (S.mark i)) : P (S.mark i) =
+          IX.Run[indexProof].run ix i k (smallIndex i k) ;
+      } ;
+
+      module Classical (lem : LEM) {
+        -- Setzer, Remark 4.3. An eligible fibre term makes its index eligible.
+        -- The case split asks only for the propositional existence of a same-sort child.
+        module Marker (sound : (t : S.T) -> P t -> Eligible t) (i : I.car) {
+          Pt : U l = (E i).car ;
+          tm (a : Pt) : S.T = S.put (fib i) a ;
+          Local (a : Pt) : U l = (x : Pt) * D.Child (tm a) (tm x) ;
+          below (x a : Pt) (h : SI.strict (E i) x a) : SI.strict S.Sum.lo (tm x) (tm a) =
+            PL.trans W.O3 _ _ lt (S.Sum.cmpSame i (tm x).2 (tm a).2) h ;
+          Goal (a : Pt) : U l = Eligible (tm a) -> Kids (S.mark i) ;
+          step (a : Pt) (ih : (x : Pt) -> D.Child (tm a) (tm x) -> Goal x)
+            (m : Eligible (tm a)) (z : S.T) (k : D.Child (S.mark i) z) : P z =
+            CF.or-elim (Ex (Local a)) (Ex (Local a) -> W.Empty) (P z)
+              (TC.rec (Local a) @l (P z) (pp z) (\ c -> ih c.1 c.2 (sound (tm c.1)
+                (m (tm c.1) c.2 (below c.1 a (r.childBelow (fib i) a c.1 c.2)))) z k))
+              (\ none -> m z (r.indexSupport i a (\ x h -> none (inc (Local a) (x,h))) z k)
+                (S.Sum.ltMk1 z.1 i z.2 (tm a).2 (indexEarlier i z k)))
+              (lem (Ex (Local a)) (prop (Local a))) ;
+          marker (a : Pt) : Goal a =
+            AN.ind (\ n -> (b : Pt) -> Id W.N (d.height (tm b)) n -> Goal b)
+              (\ n ih b e -> step b (\ x h -> ih (d.height (tm x))
+                (PL.subst W.N (\ m -> AN.Lt (d.height (tm x)) m) (d.height (tm b)) n e
+                  (PL.trans W.Bool _ _ true (W.ltN-cmp (d.height (tm x)) (d.height (tm b))) (r.shorter (tm b) (tm x) h)))
+                x (refl (d.height (tm x))))) (d.height (tm a)) (W.wfN (d.height (tm a))) a (refl (d.height (tm a))) ;
+        } ;
+      } ;
+    } ;
+  } ;
+} ;

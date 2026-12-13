@@ -1,0 +1,435 @@
+-- The relativised Bachmann-Howard collapse theta_D(X) (Freund,
+-- "Bachmann-Howard derivatives", Def. 2.3 and Prop. 2.11): atoms x for x
+-- in X below all collapse terms, and collapses theta<a,sigma> whose
+-- support a may contain atoms.  This is theta (ThetaFun2.thetaP) at the
+-- dilator X + D, Y |-> X + D(Y): the terms theta(inl x) have empty support
+-- and lie below every theta(inr sigma).  So
+--   thPar D : SF.SF[LC.ce],   X |-> theta(X + D),   f |-> theta(f + D),
+-- a functor of type (O -> O) -> O -> O.  Results:
+--  * PX X D: the dilator X + D, with morphisms plusL (in X) and plusR (in
+--    D), both cartesian;
+--  * GS: a term y of theta(D) lies in the image of theta(S), for ANY
+--    morphism S : B -> D, as soon as all its trace points lie in the image
+--    of S (the converse is ThetaTrace.ImPts);
+--  * thPar D is a pre-dilator: functor laws, continuity (the atoms of a
+--    term, sorted, give a finite support in X), stability (pull back the
+--    atoms pointwise);
+--  * thPar-dil: theta_D is a dilator when D is (WO-dilator; Freund's
+--    Cor. 4.3, here directly from thetaP-ptyx since X + D is a dilator);
+--  * thParM: a morphism S : D -> D' gives a morphism theta_D -> theta_D'
+--    (natural in X and cartesian), with identity and composition laws.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+module LC = LOCat[l] ;
+module LW = LOWF[l] ;
+module LT = LabTree[l] ;
+module L2 = LabTree2[l] ;
+module PS = PtyxSum[l] ;
+module TT = ThetaTerm[l] ;
+module TL = ThetaLO[l] ;
+module T3 = ThetaLO3[l] ;
+module TF = ThetaFun[l] ;
+module TF2 = ThetaFun2[l] ;
+module TR = ThetaTrace[l] ;
+module O = SF.Over[LC.ce] ;
+
+TDL : U l+ = SF.SF[LC.ce] ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+
+----------------------------------------------------------------------
+-- Part 0: ordered sums of linear orders
+
+Sm (A B : DP.LO) : DP.LO = PS.SumLO[A,B].lo ;
+smap (A B A' B' : DP.LO) (f : DP.Map A A') (g : DP.Map B B') : DP.Map (Sm A B) (Sm A' B') = PS.SumMap[A,B,A',B',f,g].map ;
+monoS (A B : DP.LO) : (x y : (Sm A B).car) -> Id W.Bool (W.ltO (Sm A B).car (Sm A B).cmp x y) true ->
+    Id W.Bool (W.SumOrd[A.car,W.ltO A.car A.cmp,B.car,W.ltO B.car B.cmp].ltS x y) true = split {
+  inl x -> split { inl y -> \ h -> h ; inr y -> \ h -> h } ;
+  inr x -> split { inl y -> \ h -> h ; inr y -> \ h -> h } } ;
+wfSm (A B : DP.LO) (wa : LW.WF A) (wb : LW.WF B) : LW.WF (Sm A B) =
+  W.Pull[(Sm A B).car,W.ltO (Sm A B).car (Sm A B).cmp,(Sm A B).car,W.SumOrd[A.car,W.ltO A.car A.cmp,B.car,W.ltO B.car B.cmp].ltS,
+    \ x -> x,monoS A B].pullWF
+    (W.SumOrd[A.car,W.ltO A.car A.cmp,B.car,W.ltO B.car B.cmp].wfS wa wb) ;
+
+-- preimages along a sum of maps
+imInr (X X' Y Z : DP.LO) (g : DP.Map X X') (h : DP.Map Y Z) (z : Z.car) :
+    (w : (Sm X Y).car) -> Id (Sm X' Z).car ((smap X Y X' Z g h).1 w) (inr z) -> SF.Im Y Z h z = split {
+  inl x -> \ e -> PS.SumLO[X',Z].lr (SF.Im Y Z h z) (g.1 x) z e ;
+  inr w -> \ e -> (w,PS.SumLO[X',Z].inr-inj (h.1 w) z e) } ;
+imInl (X X' Y Z : DP.LO) (g : DP.Map X X') (h : DP.Map Y Z) (x : X'.car) :
+    (w : (Sm X Y).car) -> Id (Sm X' Z).car ((smap X Y X' Z g h).1 w) (inl x) -> SF.Im X X' g x = split {
+  inl u -> \ e -> (u,PS.SumLO[X',Z].inl-inj (g.1 u) x e) ;
+  inr w -> \ e -> PS.SumLO[X',Z].rl (SF.Im X X' g x) (h.1 w) x e } ;
+
+----------------------------------------------------------------------
+-- Part 1: the dilator X + D, and its morphisms
+
+module PX (X : DP.LO) (D : TDL) {
+  G (Y : DP.LO) : DP.LO = Sm X (D.G Y) ;
+  arr (Y Z : DP.LO) (f : DP.Map Y Z) : DP.Map (G Y) (G Z) = smap X (D.G Y) X (D.G Z) (LC.idMap X) (D.arr Y Z f) ;
+  arr-id (Y : DP.LO) : (y : (G Y).car) -> Id (G Y).car ((arr Y Y (LC.idMap Y)).1 y) y = split {
+    inl x -> refl (inl x) ;
+    inr z -> PL.ap (D.G Y).car (G Y).car (\ u -> inr u) ((D.arr Y Y (LC.idMap Y)).1 z) z (D.arr-id Y z) } ;
+  arr-comp (A B C : DP.LO) (f : DP.Map A B) (g : DP.Map B C) : (y : (G A).car) ->
+      Id (G C).car ((arr B C g).1 ((arr A B f).1 y)) ((arr A C (LC.compMap A B C f g)).1 y) = split {
+    inl x -> refl (inl x) ;
+    inr z -> PL.ap (D.G C).car (G C).car (\ u -> inr u) ((D.arr B C g).1 ((D.arr A B f).1 z)) ((D.arr A C (LC.compMap A B C f g)).1 z)
+      (D.arr-comp A B C f g z) } ;
+  -- an image in D gives an image in X + D
+  wrapR (Y Z : DP.LO) (f : DP.Map Y Z) (z : (D.G Z).car) (s : SF.Im (D.G Y) (D.G Z) (D.arr Y Z f) z) :
+      SF.Im (G Y) (G Z) (arr Y Z f) (inr z) =
+    (inr s.1,PL.ap (D.G Z).car (G Z).car (\ u -> inr u) ((D.arr Y Z f).1 s.1) z s.2) ;
+  -- the empty map out of [0]
+  empF (Y : DP.LO) (p : (Ord zero).car) : Y.car = W.ltN-zero-abs Y.car p.1 p.2 ;
+  emp (Y : DP.LO) : DP.Map (Ord zero) Y =
+    (empF Y,\ p q -> W.ltN-zero-abs (Id W.O3 (Y.cmp (empF Y p) (empF Y q)) ((Ord zero).cmp p q)) p.1 p.2) ;
+  WitT (Y : DP.LO) (y : (G Y).car) : U l =
+    (c : W.N) * ((i : DP.Map (Ord c) Y) * SF.Im (G (Ord c)) (G Y) (arr (Ord c) Y i) y) ;
+  cont (Y : DP.LO) : (y : (G Y).car) -> Ex (WitT Y y) = split {
+    inl x -> inc (WitT Y (inl x)) (zero,(emp Y,(inl x,refl (inl x)))) ;
+    inr z -> TC.map ((c : W.N) * ((i : DP.Map (Ord c) Y) * SF.Im (D.G (Ord c)) (D.G Y) (D.arr (Ord c) Y i) z)) (WitT Y (inr z))
+      (\ w -> (w.1,(w.2.1,(inr w.2.2.1,PL.ap (D.G Y).car (G Y).car (\ u -> inr u) ((D.arr (Ord w.1) Y w.2.1).1 w.2.2.1) z w.2.2.2))))
+      (D.cont Y z) } ;
+  stab (A B B' : DP.LO) (f : DP.Map B A) (f' : DP.Map B' A) : (y : (G A).car) ->
+      SF.Im (G B) (G A) (arr B A f) y -> SF.Im (G B') (G A) (arr B' A f') y ->
+      SF.Im (G (LC.PB[A,B,B',f,f'].P)) (G A) (arr (LC.PB[A,B,B',f,f'].P) A (LC.compMap (LC.PB[A,B,B',f,f'].P) B A (LC.PB[A,B,B',f,f'].p1) f)) y = split {
+    inl x -> \ r r' -> (inl x,refl (inl x)) ;
+    inr z -> \ r r' -> wrapR (LC.PB[A,B,B',f,f'].P) A (LC.compMap (LC.PB[A,B,B',f,f'].P) B A (LC.PB[A,B,B',f,f'].p1) f) z
+      (D.stab A B B' f f' z (imInr X X (D.G B) (D.G A) (LC.idMap X) (D.arr B A f) z r.1 r.2)
+                            (imInr X X (D.G B') (D.G A) (LC.idMap X) (D.arr B' A f') z r'.1 r'.2)) } ;
+  obj : TDL = new SF.SF[LC.ce, G := G, arr := arr, arr-id := arr-id, arr-comp := arr-comp, cont := cont, stab := stab] ;
+  dil (d : LW.IsDil D) (wx : LW.WF X) : LW.IsDil obj = \ Y wy -> wfSm X (D.G Y) wx (d Y wy) ;
+} ;
+PXo (X : DP.LO) (D : TDL) : TDL = PX[X,D].obj ;
+
+-- the morphism X + S : X + D -> X + D'
+module PR (X : DP.LO) (D D' : TDL) (S : O.Mor D D') {
+  a (c : W.N) : DP.Map (Sm X (D.G (Ord c))) (Sm X (D'.G (Ord c))) = smap X (D.G (Ord c)) X (D'.G (Ord c)) (LC.idMap X) (S.1 c) ;
+  nat (c d : W.N) (k : DP.Map (Ord c) (Ord d)) : (y : (Sm X (D.G (Ord c))).car) ->
+      Id (Sm X (D'.G (Ord d))).car ((PX[X,D'].arr (Ord c) (Ord d) k).1 ((a c).1 y)) ((a d).1 ((PX[X,D].arr (Ord c) (Ord d) k).1 y)) = split {
+    inl x -> refl (inl x) ;
+    inr z -> PL.ap (D'.G (Ord d)).car (Sm X (D'.G (Ord d))).car (\ u -> inr u)
+      ((D'.arr (Ord c) (Ord d) k).1 ((S.1 c).1 z)) ((S.1 d).1 ((D.arr (Ord c) (Ord d) k).1 z)) (S.2.1 c d k z) } ;
+  cart (c d : W.N) (k : DP.Map (Ord c) (Ord d)) : (y : (Sm X (D.G (Ord d))).car) ->
+      SF.Im (Sm X (D'.G (Ord c))) (Sm X (D'.G (Ord d))) (PX[X,D'].arr (Ord c) (Ord d) k) ((a d).1 y) ->
+      SF.Im (Sm X (D.G (Ord c))) (Sm X (D.G (Ord d))) (PX[X,D].arr (Ord c) (Ord d) k) y = split {
+    inl x -> \ r -> (inl x,refl (inl x)) ;
+    inr z -> \ r -> PX[X,D].wrapR (Ord c) (Ord d) k z
+      (S.2.2 c d k z (imInr X X (D'.G (Ord c)) (D'.G (Ord d)) (LC.idMap X) (D'.arr (Ord c) (Ord d) k) ((S.1 d).1 z) r.1 r.2)) } ;
+  mor : O.Mor (PXo X D) (PXo X D') = (a,(nat,cart)) ;
+} ;
+plusR (X : DP.LO) (D D' : TDL) (S : O.Mor D D') : O.Mor (PXo X D) (PXo X D') = PR[X,D,D',S].mor ;
+
+-- the morphism g + D : X + D -> X' + D
+module PLm (X X' : DP.LO) (g : DP.Map X X') (D : TDL) {
+  a (c : W.N) : DP.Map (Sm X (D.G (Ord c))) (Sm X' (D.G (Ord c))) = smap X (D.G (Ord c)) X' (D.G (Ord c)) g (LC.idMap (D.G (Ord c))) ;
+  nat (c d : W.N) (k : DP.Map (Ord c) (Ord d)) : (y : (Sm X (D.G (Ord c))).car) ->
+      Id (Sm X' (D.G (Ord d))).car ((PX[X',D].arr (Ord c) (Ord d) k).1 ((a c).1 y)) ((a d).1 ((PX[X,D].arr (Ord c) (Ord d) k).1 y)) = split {
+    inl x -> refl (inl (g.1 x)) ;
+    inr z -> refl (inr ((D.arr (Ord c) (Ord d) k).1 z)) } ;
+  cart (c d : W.N) (k : DP.Map (Ord c) (Ord d)) : (y : (Sm X (D.G (Ord d))).car) ->
+      SF.Im (Sm X' (D.G (Ord c))) (Sm X' (D.G (Ord d))) (PX[X',D].arr (Ord c) (Ord d) k) ((a d).1 y) ->
+      SF.Im (Sm X (D.G (Ord c))) (Sm X (D.G (Ord d))) (PX[X,D].arr (Ord c) (Ord d) k) y = split {
+    inl x -> \ r -> (inl x,refl (inl x)) ;
+    inr z -> \ r -> PX[X,D].wrapR (Ord c) (Ord d) k z
+      (imInr X' X' (D.G (Ord c)) (D.G (Ord d)) (LC.idMap X') (D.arr (Ord c) (Ord d) k) z r.1 r.2) } ;
+  mor : O.Mor (PXo X D) (PXo X' D) = (a,(nat,cart)) ;
+} ;
+plusL (X X' : DP.LO) (g : DP.Map X X') (D : TDL) : O.Mor (PXo X D) (PXo X' D) = PLm[X,X',g,D].mor ;
+
+----------------------------------------------------------------------
+-- Part 2: supports for an arbitrary morphism (ThetaFun2.ThCont.Rl, with
+-- the finite source replaced by any B)
+
+module GS (B D : TDL) (S : O.Mor B D) {
+  module C = TF2.ThCont[D] ;
+  module T = TT.Th[D] ;
+  module L = TL.ThL[D] ;
+  module TO = T3.ThetaOrd[D] ;
+  module TB = TT.Th[B] ;
+  module TOB = T3.ThetaOrd[B] ;
+  module R = TF.TF[B,D,S] ;
+  PtC : U l = C.PtC ;
+  FK (k : W.N) : U l = (B.G (Ord k)).car ;
+  FD (k : W.N) : U l = (D.G (Ord k)).car ;
+  IM (x : PtC) : U l = SF.Im (L2.Pt2 B) (L2.Pt2 D) (L2.pm2 B D S) x ;
+  pre (n : W.N) (z : FD n) (im : IM (n,z)) : FK n =
+    PL.subst W.N FK im.1.1 n (PL.ap PtC W.N (\ q -> q.1) ((L2.pm2 B D S).1 im.1) (n,z) im.2) im.1.2 ;
+  substNat (c : W.N) (y : FK c) (n : W.N) (e : Id W.N c n) : Id (FD n) ((S.1 n).1 (PL.subst W.N FK c n e y)) (PL.subst W.N FD c n e ((S.1 c).1 y)) =
+    idJ W.N c (\ k e1 -> Id (FD k) ((S.1 k).1 (PL.subst W.N FK c k e1 y)) (PL.subst W.N FD c k e1 ((S.1 c).1 y))) (refl ((S.1 c).1 y)) n e ;
+  preEq (n : W.N) (z : FD n) (im : IM (n,z)) : Id (FD n) ((S.1 n).1 (pre n z im)) z =
+    PL.trans (FD n) ((S.1 n).1 (pre n z im))
+        (PL.subst W.N FD im.1.1 n (PL.ap PtC W.N (\ q -> q.1) ((L2.pm2 B D S).1 im.1) (n,z) im.2) ((S.1 im.1.1).1 im.1.2)) z
+      (substNat im.1.1 im.1.2 n (PL.ap PtC W.N (\ q -> q.1) ((L2.pm2 B D S).1 im.1) (n,z) im.2))
+      (PL.Sigma-snd W.N FD im.1.1 n ((S.1 im.1.1).1 im.1.2) z im.2) ;
+  PI (t : T.Tm) : U l = (x : PtC) -> LT.memG PtC x (C.pts t) -> IM x ;
+  rl : (t : T.Tm) -> PI t -> TB.Tm = split {
+    th n z a | ra -> \ pi -> th n (pre n z (pi (n,z) (inl (refl (n,z))))) (ra (\ x m -> pi x (inr m))) ;
+    nl -> \ pi -> nl ;
+    cs x r | rx rr -> \ pi -> cs (rx (\ p m -> pi p (TF2.memAL PtC p (C.pts x) (C.pts r) m))) (rr (\ p m -> pi p (TF2.memAR PtC p (C.pts x) (C.pts r) m))) } ;
+  rlRn : (t : T.Tm) (pi : PI t) -> Id T.Tm (R.rn (rl t pi)) t = split {
+    th n z a | ra -> \ pi -> W.ap2 (FD n) T.Tm T.Tm (\ u v -> th n u v)
+      ((S.1 n).1 (pre n z (pi (n,z) (inl (refl (n,z)))))) z (R.rn (rl a (\ x m -> pi x (inr m)))) a
+      (preEq n z (pi (n,z) (inl (refl (n,z))))) (ra (\ x m -> pi x (inr m))) ;
+    nl -> \ pi -> refl nl ;
+    cs x r | rx rr -> \ pi -> W.ap2 T.Tm T.Tm T.Tm (\ u v -> cs u v)
+      (R.rn (rl x (\ p m -> pi p (TF2.memAL PtC p (C.pts x) (C.pts r) m)))) x
+      (R.rn (rl r (\ p m -> pi p (TF2.memAR PtC p (C.pts x) (C.pts r) m)))) r
+      (rx (\ p m -> pi p (TF2.memAL PtC p (C.pts x) (C.pts r) m))) (rr (\ p m -> pi p (TF2.memAR PtC p (C.pts x) (C.pts r) m))) } ;
+  module Wit (y : TO.Car) (pi : PI y.1) {
+    t' : TB.Tm = rl y.1 pi ;
+    e' : Id T.Tm (R.rn t') y.1 = rlRn y.1 pi ;
+    nf' : TL.ThL[B].NF t' =
+      TF2.ThBack[B,D,S].nfB t' (PL.subst T.Tm L.NF y.1 (R.rn t') (PL.sym T.Tm (R.rn t') y.1 e') y.2.1) ;
+    th' : Id W.Bool (TL.ThL[B].isTh t') true =
+      PL.trans W.Bool (TL.ThL[B].isTh t') (L.isTh (R.rn t')) true
+        (PL.sym W.Bool (L.isTh (R.rn t')) (TL.ThL[B].isTh t') (R.isThRn t'))
+        (PL.subst T.Tm (\ u -> Id W.Bool (L.isTh u) true) y.1 (R.rn t') (PL.sym T.Tm (R.rn t') y.1 e') y.2.2) ;
+    res : SF.Im TOB.lo TO.lo R.arr y =
+      ((t',(nf',th')),PL.Sigma-eq T.Tm (\ u -> L.NF u * Id W.Bool (L.isTh u) true) (R.rn t') y.1 (R.arrF (t',(nf',th'))).2 y.2 e' (TO.nfP y.1)) ;
+  } ;
+} ;
+
+-- membership in a mapped list (the easy direction)
+memMapF (X Y : U l) (f : X -> Y) (b : X) : (xs : W.List X) -> LT.memG X b xs -> LT.memG Y (f b) (W.map X Y f xs) = split {
+  nilL -> \ m -> m ;
+  consL x xs | r -> \ m -> CF.or-elim (Id X x b) (LT.memG X b xs) (LT.memG Y (f b) (W.map X Y f (consL x xs)))
+    (\ e -> inl (PL.ap X Y f x b e)) (\ m' -> inr (r m')) m } ;
+
+----------------------------------------------------------------------
+-- Part 3: theta_D as a functor in X
+
+-- the X-component of a trace point of X + D, if any
+module Lft (X : DP.LO) (D : TDL) {
+  P : U l = L2.Pts[PXo X D].Car ;
+  lft (n : W.N) : (Sm X (D.G (Ord n))).car -> W.Or X.car W.Unit = split { inl x -> inl x ; inr z -> inr tt } ;
+  lftP (p : P) : W.Or X.car W.Unit = lft p.1 p.2 ;
+  getX (d : X.car) : W.Or X.car W.Unit -> X.car = split { inl x -> x ; inr u -> d } ;
+  isLf : W.Or X.car W.Unit -> W.Bool = split { inl x -> true ; inr u -> false } ;
+} ;
+-- a trace point (n, inl a) of X' + D in the image of g + D comes from X
+module LeftPre (X X' : DP.LO) (g : DP.Map X X') (D : TDL) (a : X'.car) {
+  module LX = Lft[X,D] ;
+  module LX' = Lft[X',D] ;
+  M : DP.Map (L2.Pt2 (PXo X D)) (L2.Pt2 (PXo X' D)) = L2.pm2 (PXo X D) (PXo X' D) (plusL X X' g D) ;
+  aux (m : W.N) : (w : (Sm X (D.G (Ord m))).car) -> Id (W.Or X'.car W.Unit) (LX'.lftP (M.1 (m,w))) (inl a) -> SF.Im X X' g a = split {
+    inl b -> \ e -> (b,PL.ap (W.Or X'.car W.Unit) X'.car (LX'.getX a) (inl (g.1 b)) (inl a) e) ;
+    inr z -> \ e -> W.absurdB (SF.Im X X' g a) (PL.ap (W.Or X'.car W.Unit) W.Bool LX'.isLf (inr tt) (inl a) e) } ;
+  result (n : W.N) (r : SF.Im (L2.Pt2 (PXo X D)) (L2.Pt2 (PXo X' D)) M (n,inl a)) : SF.Im X X' g a =
+    aux r.1.1 r.1.2 (PL.ap LX'.P (W.Or X'.car W.Unit) LX'.lftP (M.1 r.1) (n,inl a) r.2) ;
+} ;
+
+-- the atoms of a list of trace points, sorted
+module Atoms (X : DP.LO) (D : TDL) {
+  module S = LC.SL[X] ;
+  P : U l = L2.Pts[PXo X D].Car ;
+  addA (n : W.N) : (Sm X (D.G (Ord n))).car -> S.L -> S.L = split { inl x -> \ r -> consL x r ; inr z -> \ r -> r } ;
+  atoms : W.List P -> S.L = split { nilL -> nilL ; consL p ps | r -> addA p.1 p.2 r } ;
+  addMem (a : X.car) (n : W.N) : (z : (Sm X (D.G (Ord n))).car) (r : S.L) -> S.Mem a r -> S.Mem a (addA n z r) = split {
+    inl x -> \ r m -> inr m ;
+    inr z -> \ r m -> m } ;
+  memAt (a : X.car) (n : W.N) : (ps : W.List P) -> LT.memG P (n,inl a) ps -> S.Mem a (atoms ps) = split {
+    nilL -> \ m -> m ;
+    consL p ps | r -> \ m -> CF.or-elim (Id P p (n,inl a)) (LT.memG P (n,inl a) ps) (S.Mem a (atoms (consL p ps)))
+      (\ e -> PL.subst P (\ q -> S.Mem a (addA q.1 q.2 (atoms ps))) (n,inl a) p (PL.sym P p (n,inl a) e) (inl (refl a)))
+      (\ m' -> addMem a p.1 p.2 (atoms ps) (r m')) m } ;
+  sortL : S.L -> S.L = split { nilL -> nilL ; consL x xs | r -> S.merge (consL x nilL) r } ;
+  srtL : (xs : S.L) -> S.Srt (sortL xs) = split {
+    nilL -> tt ;
+    consL x xs | r -> S.S (consL x nilL) (sortL xs) ((\ b m -> CF.efq (S.LtA x b) m),tt) r } ;
+  sortMem (a : X.car) : (xs : S.L) -> S.Mem a xs -> S.Mem a (sortL xs) = split {
+    nilL -> \ m -> m ;
+    consL x xs | r -> \ m -> S.M12 (consL x nilL) (sortL xs) a
+      (CF.or-elim (Id X.car x a) (S.Mem a xs) (W.Or (S.Mem a (consL x nilL)) (S.Mem a (sortL xs)))
+        (\ e -> inl (inl e)) (\ m' -> inr (r m')) m) } ;
+} ;
+
+module ThPar (D : TDL) {
+  G (X : DP.LO) : DP.LO = TF2.thG (PXo X D) ;
+  arr (X Y : DP.LO) (f : DP.Map X Y) : DP.Map (G X) (G Y) = TF2.thArr (PXo X D) (PXo Y D) (plusL X Y f D) ;
+  -- plusL preserves identities and composites
+  idEq (X : DP.LO) (c : W.N) : (y : (Sm X (D.G (Ord c))).car) ->
+      Id (Sm X (D.G (Ord c))).car (((plusL X X (LC.idMap X) D).1 c).1 y) (((O.idS (PXo X D)).1 c).1 y) = split {
+    inl x -> refl (inl x) ; inr z -> refl (inr z) } ;
+  plusL-id (X : DP.LO) : Id (O.Mor (PXo X D) (PXo X D)) (plusL X X (LC.idMap X) D) (O.idS (PXo X D)) =
+    O.mor-eq (PXo X D) (PXo X D) (plusL X X (LC.idMap X) D) (O.idS (PXo X D)) (\ c -> idEq X c) ;
+  compEq (X Y Z : DP.LO) (f : DP.Map X Y) (g : DP.Map Y Z) (c : W.N) : (y : (Sm X (D.G (Ord c))).car) ->
+      Id (Sm Z (D.G (Ord c))).car (((O.compS (PXo X D) (PXo Y D) (PXo Z D) (plusL X Y f D) (plusL Y Z g D)).1 c).1 y)
+        (((plusL X Z (LC.compMap X Y Z f g) D).1 c).1 y) = split {
+    inl x -> refl (inl (g.1 (f.1 x))) ; inr z -> refl (inr z) } ;
+  plusL-comp (X Y Z : DP.LO) (f : DP.Map X Y) (g : DP.Map Y Z) :
+      Id (O.Mor (PXo X D) (PXo Z D)) (O.compS (PXo X D) (PXo Y D) (PXo Z D) (plusL X Y f D) (plusL Y Z g D)) (plusL X Z (LC.compMap X Y Z f g) D) =
+    O.mor-eq (PXo X D) (PXo Z D) (O.compS (PXo X D) (PXo Y D) (PXo Z D) (plusL X Y f D) (plusL Y Z g D)) (plusL X Z (LC.compMap X Y Z f g) D)
+      (compEq X Y Z f g) ;
+  arr-id (X : DP.LO) (y : (G X).car) : Id (G X).car ((arr X X (LC.idMap X)).1 y) y =
+    PL.trans (G X).car ((arr X X (LC.idMap X)).1 y) ((TF2.thArr (PXo X D) (PXo X D) (O.idS (PXo X D))).1 y) y
+      (PL.ap (O.Mor (PXo X D) (PXo X D)) (G X).car (\ M -> (TF2.thArr (PXo X D) (PXo X D) M).1 y)
+        (plusL X X (LC.idMap X) D) (O.idS (PXo X D)) (plusL-id X))
+      (TF2.thetaP.arr-id (PXo X D) y) ;
+  arr-comp (X Y Z : DP.LO) (f : DP.Map X Y) (g : DP.Map Y Z) (y : (G X).car) :
+      Id (G Z).car ((arr Y Z g).1 ((arr X Y f).1 y)) ((arr X Z (LC.compMap X Y Z f g)).1 y) =
+    PL.trans (G Z).car ((arr Y Z g).1 ((arr X Y f).1 y))
+        ((TF2.thArr (PXo X D) (PXo Z D) (O.compS (PXo X D) (PXo Y D) (PXo Z D) (plusL X Y f D) (plusL Y Z g D))).1 y)
+        ((arr X Z (LC.compMap X Y Z f g)).1 y)
+      (TF2.thetaP.arr-comp (PXo X D) (PXo Y D) (PXo Z D) (plusL X Y f D) (plusL Y Z g D) y)
+      (PL.ap (O.Mor (PXo X D) (PXo Z D)) (G Z).car (\ M -> (TF2.thArr (PXo X D) (PXo Z D) M).1 y)
+        (O.compS (PXo X D) (PXo Y D) (PXo Z D) (plusL X Y f D) (plusL Y Z g D)) (plusL X Z (LC.compMap X Y Z f g) D)
+        (plusL-comp X Y Z f g)) ;
+
+  -- continuity: the sorted atoms of y give a finite support in X
+  module Ct (X : DP.LO) (y : (G X).car) {
+    module A = Atoms[X,D] ;
+    module S = A.S ;
+    module C = TF2.ThCont[PXo X D] ;
+    l0 : S.L = A.sortL (A.atoms (C.pts y.1)) ;
+    srt : S.Srt l0 = A.srtL (A.atoms (C.pts y.1)) ;
+    c : W.N = S.len l0 ;
+    i : DP.Map (Ord c) X = (\ p -> S.ev l0 p.1 p.2,\ p q -> S.ev-mono l0 srt p.1 q.1 p.2 q.2) ;
+    module GW = GS[PXo (Ord c) D,PXo X D,plusL (Ord c) X i D] ;
+    ptL (n : W.N) (a : X.car) (rk : S.Rank l0 a) : GW.IM (n,inl a) =
+      ((n,inl (S.rk a l0,rk.1)),PL.ap X.car C.PtC (\ u -> (n,inl u)) (S.ev l0 (S.rk a l0) rk.1) a rk.2) ;
+    pt (n : W.N) : (z : (Sm X (D.G (Ord n))).car) -> LT.memG C.PtC (n,z) (C.pts y.1) -> GW.IM (n,z) = split {
+      inl a -> \ m -> ptL n a (S.rankL l0 srt a (A.sortMem a (A.atoms (C.pts y.1)) (A.memAt a n (C.pts y.1) m))) ;
+      inr w -> \ m -> ((n,inr w),refl (n,inr w)) } ;
+    res : SF.Im (G (Ord c)) (G X) (arr (Ord c) X i) y = GW.Wit[y,\ x m -> pt x.1 x.2 m].res ;
+  } ;
+  cont (X : DP.LO) (y : (G X).car) :
+      Ex ((c : W.N) * ((i : DP.Map (Ord c) X) * SF.Im (G (Ord c)) (G X) (arr (Ord c) X i) y)) =
+    inc ((c : W.N) * ((i : DP.Map (Ord c) X) * SF.Im (G (Ord c)) (G X) (arr (Ord c) X i) y)) (Ct[X,y].c,(Ct[X,y].i,Ct[X,y].res)) ;
+
+  -- stability: pull back the atoms pointwise
+  module St (A B B' : DP.LO) (f : DP.Map B A) (f' : DP.Map B' A) (y : (G A).car)
+      (r : SF.Im (G B) (G A) (arr B A f) y) (r' : SF.Im (G B') (G A) (arr B' A f') y) {
+    module PB = LC.PB[A,B,B',f,f'] ;
+    h : DP.Map PB.P A = LC.compMap PB.P B A PB.p1 f ;
+    module C = TF2.ThCont[PXo A D] ;
+    module GW = GS[PXo PB.P D,PXo A D,plusL PB.P A h D] ;
+    module I1 = TR.ImPts[PXo B D,PXo A D,plusL B A f D,y,r] ;
+    module I2 = TR.ImPts[PXo B' D,PXo A D,plusL B' A f' D,y,r'] ;
+    ptL (n : W.N) (a : A.car) (b : SF.Im B A f a) (b' : SF.Im B' A f' a) : GW.IM (n,inl a) =
+      ((n,inl (b.1,(b'.1,PL.trans A.car (f.1 b.1) a (f'.1 b'.1) b.2 (PL.sym A.car (f'.1 b'.1) a b'.2)))),
+       PL.ap A.car C.PtC (\ u -> (n,inl u)) (f.1 b.1) a b.2) ;
+    pt (n : W.N) : (z : (Sm A (D.G (Ord n))).car) -> LT.memG C.PtC (n,z) (C.pts y.1) -> GW.IM (n,z) = split {
+      inl a -> \ m -> ptL n a (LeftPre[B,A,f,D,a].result n (I1.result (n,inl a) m)) (LeftPre[B',A,f',D,a].result n (I2.result (n,inl a) m)) ;
+      inr w -> \ m -> ((n,inr w),refl (n,inr w)) } ;
+    res : SF.Im (G PB.P) (G A) (arr PB.P A h) y = GW.Wit[y,\ x m -> pt x.1 x.2 m].res ;
+  } ;
+
+  dil : TDL = new SF.SF[LC.ce, G := G, arr := arr, arr-id := arr-id, arr-comp := arr-comp, cont := cont,
+    stab := \ A B B' f f' y r r' -> St[A,B,B',f,f',y,r,r'].res] ;
+} ;
+thPar (D : TDL) : TDL = ThPar[D].dil ;
+
+----------------------------------------------------------------------
+-- Part 4: theta_D is a dilator (preserves well-orders) when D is
+
+thPar-dil (D : TDL) (d : LW.IsDil D) : LW.IsDil (thPar D) =
+  \ X wx -> TF2.thetaP-ptyx (PXo X D) (PX[X,D].dil d wx) ;
+
+----------------------------------------------------------------------
+-- Part 5: functoriality in D
+
+module ThParM (D D' : TDL) (S : O.Mor D D') {
+  atOrder (A : DP.LO) : DP.Map ((thPar D).G A) ((thPar D').G A) = TF2.thArr (PXo A D) (PXo A D') (plusR A D D' S) ;
+  -- the square plusR ; plusL = plusL ; plusR commutes on the nose
+  sqEq (A B : DP.LO) (k : DP.Map A B) (n : W.N) : (y : (Sm A (D.G (Ord n))).car) ->
+      Id (Sm B (D'.G (Ord n))).car
+        (((O.compS (PXo A D) (PXo A D') (PXo B D') (plusR A D D' S) (plusL A B k D')).1 n).1 y)
+        (((O.compS (PXo A D) (PXo B D) (PXo B D') (plusL A B k D) (plusR B D D' S)).1 n).1 y) = split {
+    inl x -> refl (inl (k.1 x)) ; inr z -> refl (inr ((S.1 n).1 z)) } ;
+  L1 (A B : DP.LO) (k : DP.Map A B) : O.Mor (PXo A D) (PXo B D') =
+    O.compS (PXo A D) (PXo A D') (PXo B D') (plusR A D D' S) (plusL A B k D') ;
+  L2m (A B : DP.LO) (k : DP.Map A B) : O.Mor (PXo A D) (PXo B D') =
+    O.compS (PXo A D) (PXo B D) (PXo B D') (plusL A B k D) (plusR B D D' S) ;
+  sq (A B : DP.LO) (k : DP.Map A B) :
+      Id (O.Mor (PXo A D) (PXo B D'))
+        (O.compS (PXo A D) (PXo A D') (PXo B D') (plusR A D D' S) (plusL A B k D'))
+        (O.compS (PXo A D) (PXo B D) (PXo B D') (plusL A B k D) (plusR B D D' S)) =
+    O.mor-eq (PXo A D) (PXo B D') (L1 A B k) (L2m A B k) (sqEq A B k) ;
+  natural (A B : DP.LO) (k : DP.Map A B) (y : ((thPar D).G A).car) :
+      Id ((thPar D').G B).car (((thPar D').arr A B k).1 ((atOrder A).1 y)) ((atOrder B).1 (((thPar D).arr A B k).1 y)) =
+    PL.trans ((thPar D').G B).car (((thPar D').arr A B k).1 ((atOrder A).1 y))
+        ((TF2.thArr (PXo A D) (PXo B D')
+          (O.compS (PXo A D) (PXo A D') (PXo B D') (plusR A D D' S) (plusL A B k D'))).1 y)
+        ((atOrder B).1 (((thPar D).arr A B k).1 y))
+      (TF2.thetaP.arr-comp (PXo A D) (PXo A D') (PXo B D') (plusR A D D' S) (plusL A B k D') y)
+      (PL.trans ((thPar D').G B).car
+          ((TF2.thArr (PXo A D) (PXo B D')
+            (O.compS (PXo A D) (PXo A D') (PXo B D') (plusR A D D' S) (plusL A B k D'))).1 y)
+          ((TF2.thArr (PXo A D) (PXo B D')
+            (O.compS (PXo A D) (PXo B D) (PXo B D') (plusL A B k D) (plusR B D D' S))).1 y)
+          ((atOrder B).1 (((thPar D).arr A B k).1 y))
+        (PL.ap (O.Mor (PXo A D) (PXo B D')) ((thPar D').G B).car (\ M -> (TF2.thArr (PXo A D) (PXo B D') M).1 y)
+          (L1 A B k) (L2m A B k) (sq A B k))
+        (PL.sym ((thPar D').G B).car ((atOrder B).1 (((thPar D).arr A B k).1 y))
+          ((TF2.thArr (PXo A D) (PXo B D')
+            (O.compS (PXo A D) (PXo B D) (PXo B D') (plusL A B k D) (plusR B D D' S))).1 y)
+          (TF2.thetaP.arr-comp (PXo A D) (PXo B D) (PXo B D') (plusL A B k D) (plusR B D D' S) y))) ;
+
+  a (c : W.N) : DP.Map ((thPar D).G (Ord c)) ((thPar D').G (Ord c)) = atOrder (Ord c) ;
+  nat (c d : W.N) (k : DP.Map (Ord c) (Ord d)) (y : ((thPar D).G (Ord c)).car) :
+    Id ((thPar D').G (Ord d)).car (((thPar D').arr (Ord c) (Ord d) k).1 ((a c).1 y)) ((a d).1 (((thPar D).arr (Ord c) (Ord d) k).1 y)) = natural (Ord c) (Ord d) k y ;
+  -- cartesian: if theta(X + S) y comes from theta(k + D'), y comes from theta(k + D)
+  module Cr (c d : W.N) (k : DP.Map (Ord c) (Ord d)) (y : ((thPar D).G (Ord d)).car)
+      (r : SF.Im ((thPar D').G (Ord c)) ((thPar D').G (Ord d)) ((thPar D').arr (Ord c) (Ord d) k) ((a d).1 y)) {
+    Bd : TDL = PXo (Ord d) D ;
+    Bd' : TDL = PXo (Ord d) D' ;
+    module C = TF2.ThCont[Bd] ;
+    module C' = TF2.ThCont[Bd'] ;
+    module PR0 = TR.PtsRn[Bd,Bd',plusR (Ord d) D D' S] ;
+    module I = TR.ImPts[PXo (Ord c) D',Bd',plusL (Ord c) (Ord d) k D',(a d).1 y,r] ;
+    module GW = GS[PXo (Ord c) D,Bd,plusL (Ord c) (Ord d) k D] ;
+    -- a point of y, relabelled, is a point of theta(X + S) y
+    memR (p : C.PtC) (m : LT.memG C.PtC p (C.pts y.1)) : LT.memG C'.PtC (PR0.f p) (C'.pts ((a d).1 y).1) =
+      PL.subst (W.List C'.PtC) (LT.memG C'.PtC (PR0.f p)) (W.map C.PtC C'.PtC PR0.f (C.pts y.1)) (C'.pts ((a d).1 y).1)
+        (PL.sym (W.List C'.PtC) (C'.pts ((a d).1 y).1) (W.map C.PtC C'.PtC PR0.f (C.pts y.1)) (PR0.ptsRn y.1))
+        (memMapF C.PtC C'.PtC PR0.f p (C.pts y.1) m) ;
+    ptL (n : W.N) (x : (Ord d).car) (b : SF.Im (Ord c) (Ord d) k x) : GW.IM (n,inl x) =
+      ((n,inl b.1),PL.ap (Ord d).car C.PtC (\ u -> (n,inl u)) (k.1 b.1) x b.2) ;
+    pt (n : W.N) : (z : (Sm (Ord d) (D.G (Ord n))).car) -> LT.memG C.PtC (n,z) (C.pts y.1) -> GW.IM (n,z) = split {
+      inl x -> \ m -> ptL n x (LeftPre[Ord c,Ord d,k,D',x].result n (I.result (n,inl x) (memR (n,inl x) m))) ;
+      inr w -> \ m -> ((n,inr w),refl (n,inr w)) } ;
+    res : SF.Im ((thPar D).G (Ord c)) ((thPar D).G (Ord d)) ((thPar D).arr (Ord c) (Ord d) k) y = GW.Wit[y,\ x m -> pt x.1 x.2 m].res ;
+  } ;
+  mor : O.Mor (thPar D) (thPar D') = (a,(nat,\ c d k y r -> Cr[c,d,k,y,r].res)) ;
+} ;
+thParM (D D' : TDL) (S : O.Mor D D') : O.Mor (thPar D) (thPar D') = ThParM[D,D',S].mor ;
+
+-- functor laws in D
+module ThParLaws (D : TDL) {
+  idEq (c n : W.N) : (y : (Sm (Ord c) (D.G (Ord n))).car) ->
+      Id (Sm (Ord c) (D.G (Ord n))).car (((plusR (Ord c) D D (O.idS D)).1 n).1 y) (((O.idS (PXo (Ord c) D)).1 n).1 y) = split {
+    inl x -> refl (inl x) ; inr z -> refl (inr z) } ;
+  thParM-id : O.MorEq (thPar D) (thPar D) (thParM D D (O.idS D)) (O.idS (thPar D)) = \ c y ->
+    PL.trans ((thPar D).G (Ord c)).car ((TF2.thArr (PXo (Ord c) D) (PXo (Ord c) D) (plusR (Ord c) D D (O.idS D))).1 y)
+        ((TF2.thArr (PXo (Ord c) D) (PXo (Ord c) D) (O.idS (PXo (Ord c) D))).1 y) y
+      (PL.ap (O.Mor (PXo (Ord c) D) (PXo (Ord c) D)) ((thPar D).G (Ord c)).car (\ M -> (TF2.thArr (PXo (Ord c) D) (PXo (Ord c) D) M).1 y)
+        (plusR (Ord c) D D (O.idS D)) (O.idS (PXo (Ord c) D))
+        (O.mor-eq (PXo (Ord c) D) (PXo (Ord c) D) (plusR (Ord c) D D (O.idS D)) (O.idS (PXo (Ord c) D)) (idEq c)))
+      (TF2.thetaP.arr-id (PXo (Ord c) D) y) ;
+} ;
+module ThParLawsC (D D' D'' : TDL) (S : O.Mor D D') (S' : O.Mor D' D'') {
+  compEq (c n : W.N) : (y : (Sm (Ord c) (D.G (Ord n))).car) ->
+      Id (Sm (Ord c) (D''.G (Ord n))).car
+        (((O.compS (PXo (Ord c) D) (PXo (Ord c) D') (PXo (Ord c) D'') (plusR (Ord c) D D' S) (plusR (Ord c) D' D'' S')).1 n).1 y)
+        (((plusR (Ord c) D D'' (O.compS D D' D'' S S')).1 n).1 y) = split {
+    inl x -> refl (inl x) ; inr z -> refl (inr ((S'.1 n).1 ((S.1 n).1 z))) } ;
+  M1 (c : W.N) : O.Mor (PXo (Ord c) D) (PXo (Ord c) D'') =
+    O.compS (PXo (Ord c) D) (PXo (Ord c) D') (PXo (Ord c) D'') (plusR (Ord c) D D' S) (plusR (Ord c) D' D'' S') ;
+  M2 (c : W.N) : O.Mor (PXo (Ord c) D) (PXo (Ord c) D'') = plusR (Ord c) D D'' (O.compS D D' D'' S S') ;
+  thParM-comp : O.MorEq (thPar D) (thPar D'') (O.compS (thPar D) (thPar D') (thPar D'') (thParM D D' S) (thParM D' D'' S'))
+      (thParM D D'' (O.compS D D' D'' S S')) = \ c y ->
+    PL.trans ((thPar D'').G (Ord c)).car
+        ((TF2.thArr (PXo (Ord c) D') (PXo (Ord c) D'') (plusR (Ord c) D' D'' S')).1 ((TF2.thArr (PXo (Ord c) D) (PXo (Ord c) D') (plusR (Ord c) D D' S)).1 y))
+        ((TF2.thArr (PXo (Ord c) D) (PXo (Ord c) D'')
+          (O.compS (PXo (Ord c) D) (PXo (Ord c) D') (PXo (Ord c) D'') (plusR (Ord c) D D' S) (plusR (Ord c) D' D'' S'))).1 y)
+        ((TF2.thArr (PXo (Ord c) D) (PXo (Ord c) D'') (plusR (Ord c) D D'' (O.compS D D' D'' S S'))).1 y)
+      (TF2.thetaP.arr-comp (PXo (Ord c) D) (PXo (Ord c) D') (PXo (Ord c) D'') (plusR (Ord c) D D' S) (plusR (Ord c) D' D'' S') y)
+      (PL.ap (O.Mor (PXo (Ord c) D) (PXo (Ord c) D'')) ((thPar D'').G (Ord c)).car (\ M -> (TF2.thArr (PXo (Ord c) D) (PXo (Ord c) D'') M).1 y)
+        (M1 c) (M2 c) (O.mor-eq (PXo (Ord c) D) (PXo (Ord c) D'') (M1 c) (M2 c) (compEq c))) ;
+} ;

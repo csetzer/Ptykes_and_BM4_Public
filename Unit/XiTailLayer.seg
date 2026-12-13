@@ -1,0 +1,395 @@
+-- A stage carries terms for all nonempty skeletons of length <= n.
+-- Requests index their last round by d, so they have d+1 rounds.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module KT = KBTree[l] ; module LT = LabTree[l] ; module GR = Girard[l] ;
+module S = XiTailSearch[l] ; module C = XiTailCode[l] ; module R = XiTailRanks[l] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ;
+D : CatEmb[l].CE = S.D ;
+module P = XiTailParser[l] ; module B = XiTailBranch[l] ; module Wr = XiTailWrite[l] ;
+module CF = CatEmbFin[l] ; module PG = PtyxGerm[l] ; module LC = LOCat[l] ;
+Lt : W.N -> W.N -> U l = CF.Lt ; Le : W.N -> W.N -> U l = PG.LeN ;
+Yes : W.Bool -> U l = B.True ; No : W.Bool -> U l = B.False ;
+module Z = XiTailRounds[l] ; module Om = XiTailOmega[l] ;
+module Family (T : W.N -> W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+  (enum : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true)) {
+  module G = P.Family[T,dec,enum] ; module U0 = Z.Family[T,dec,enum] ;
+  module Sch = G.Sch ;
+  module K = XiTailSkeleton[l].Family[T,dec,enum] ; module H = XiTailSkeleton[l] ;
+  module Mt = XiTailMatch[l].Family[T,dec,enum] ;
+  module T0 = XiTailStages[l] ; module TS = XiTailSection[l] ;
+  Q : CatEmb[l].CE = T0.Q ;
+
+  record Req (Y : DP.LO) {
+    x : K.Sk Y ;
+    d : W.N ;
+    legal : K.Valid Y x (suc d) ;
+  } ;
+  A (Y : DP.LO) : Q.Obj = (G.P,Y) ;
+  mor (X Y : DP.LO) (f : DP.Map X Y) : Q.Mor (A X) (A Y) = (TS.B.idm G.P,f) ;
+  obj (s : T0.State) (Y : DP.LO) : D.Obj = T0.Step[s].L.F.F (A Y) ;
+  arr (s : T0.State) (X Y : DP.LO) (f : DP.Map X Y) : D.Mor (obj s X) (obj s Y) =
+    T0.Step[s].L.F.a (A X) (A Y) (mor X Y f) ;
+  Car (s : T0.State) (Y : DP.LO) : U l = (s.T.G (A Y)).car ;
+  Val (s : T0.State) (Y : DP.LO) : U l = (G.P.G (obj s Y)).car ;
+  Rank (n : W.N) (s : T0.State) : U l+ = (Y : DP.LO) (a : Req[Y]) -> Lt a.d n -> Car s Y ;
+  Natural (n : W.N) (s : T0.State) (r : Rank n s) : U l+ =
+    (X Y : DP.LO) (f : DP.Map X Y) (a : Req[X]) (b : Req[Y]) (u : Lt a.d n) (v : Lt b.d n) ->
+    Id W.N a.d b.d -> K.Fits X Y f a.x b.x (suc a.d) ->
+    Id (Car s Y) ((s.T.arr (A X) (A Y) (mor X Y f)).1 (r X a u)) (r Y b v) ;
+  Hit (i : W.N) (h : C.RHist) : U l = Yes (G.Col[i].H.validH h) ;
+  index (i : W.N) (h : C.RHist) : W.N = H.age i h.2 ;
+  child (Y : DP.LO) (a : Req[Y]) (i : W.N) (h : C.RHist) (v : Hit i h) (t : Lt (index i h) a.d) :
+    Req[Om.tail Y] = new Req[Om.tail Y,x := K.Change[Y,a.x,i,h,v].y,d := index i h,
+      legal := K.Change[Y,a.x,i,h,v].Legal[suc a.d,W.ltN-sucR _ _ t,a.legal].result] ;
+  -- Only histories strictly shorter than the requesting word are used.
+  slot (V : U l) : (b : W.Bool) -> (Yes b -> V) -> W.Or W.Unit V = split {
+    false -> \ _ -> inl tt ; true -> \ f -> inr (f (refl true)) } ;
+  get (V : U l) : (b : W.Bool) (f : Yes b -> V) (e : Yes b) ->
+    Id (W.Or W.Unit V) (slot V b f) (inr (f e)) = split {
+    false -> \ f e -> B.wrong _ e ;
+    true -> \ f e -> PL.ap (Yes true) _ (\ h -> inr (f h)) _ _ (W.HB.uip true true (refl true) e) } ;
+  module Due (i j k : W.N) (e : Yes (G.due k i j)) {
+    h : C.RHist = Sch.at j ;
+    tail : Yes (W.andB (G.Col[i].H.validH h) (W.eqN (Sch.due i h) k)) =
+      W.andB-r (Sch.canon j) (W.andB (G.Col[i].H.validH h) (W.eqN (Sch.due i h) k)) e ;
+    valid : Hit i h = W.andB-l (G.Col[i].H.validH h) (W.eqN (Sch.due i h) k) tail ;
+    time : Id W.N (Sch.due i h) k = W.eqN-sound _ _
+      (W.andB-r (G.Col[i].H.validH h) (W.eqN (Sch.due i h) k) tail) ;
+    bound : Lt (index i h) k = PL.subst W.N (Lt (index i h)) _ _ time (K.bounded i h.1 h.2) ;
+    short (d : W.N) (a : Le k d) : Lt (index i h) d = W.ltN-le-lt (suc (index i h)) k (suc d) bound a ;
+  } ;
+  module Render (n : W.N) (s : T0.State) (r : Rank n s) (Y : DP.LO) (a : Req[Y]) (b : Le a.d n) {
+    O : D.Obj = obj s Y ; V : U l = P.Val O ;
+    module Cell (i : W.N) (h : C.RHist) {
+      v : W.Bool = G.Col[i].H.validH h ; t : W.Bool = W.ltN (index i h) a.d ;
+      eligible : W.Bool = W.andB v t ;
+      value (p : Hit i h) (u : Lt (index i h) a.d) : V =
+        r (Om.tail Y) (child Y a i h p u) (W.ltN-le-lt (suc (index i h)) a.d (suc n) u b) ;
+      read (e : Yes eligible) : V = value (W.andB-l v t e) (W.andB-r v t e) ;
+      entry : P.Opt O = slot V eligible read ;
+      at (p : Hit i h) (u : Lt (index i h) a.d) : Id (P.Opt O) entry (inr (value p u)) =
+        PL.trans _ _ _ _ (get V eligible read (W.andB-intro v t p u))
+          (W.ap2 (Yes v) (Yes t) (P.Opt O) (\ c d -> inr (value c d)) (W.andB-l v t (W.andB-intro v t p u)) p (W.andB-r v t (W.andB-intro v t p u)) u
+            (W.HB.uip v true _ _) (W.HB.uip t true _ _)) ;
+    } ;
+    data0 : Z.Input[O] = new Z.Input[O,bs := \ i -> (a.x i).1,neg := \ i -> (a.x i).2,
+      pos := \ i j -> Cell[i,Sch.at j].entry] ;
+    module W0 = U0.At[O,data0] ;
+    word : S.Word O = W0.word (suc a.d) ;
+    lookup (i : W.N) (h : C.RHist) (p : Hit i h) (u : Lt (index i h) a.d) :
+      Id (P.Opt O) (data0.pos i (Sch.code h)) (inr (Cell[i,h].value p u)) =
+      PL.trans _ _ _ _ (PL.ap C.RHist (P.Opt O) (\ z -> Cell[i,z].entry) _ _ (Sch.at-code h))
+        (Cell[i,h].at p u) ;
+  } ;
+  weak (i n : W.N) : Lt i n -> Le i n = W.ltN-sucR i n ;
+  Real (n : W.N) (s : T0.State) (r : Rank n s) : U l+ =
+    (Y : DP.LO) (a : Req[Y]) (t : Lt a.d n) -> (p : Val s Y) *
+      (Id (T0.Step[s].L.R.obj.G (A Y)).car ((s.e.m (A Y)).1 (r Y a t)) (inr p) *
+       Id (S.Word (obj s Y)) p.1 Render[n,s,r,Y,a,weak a.d n t].word) ;
+  record Layer (n : W.N) (s : T0.State) {
+    rank : Rank n s ;
+    nat : Natural n s rank ;
+    real : Real n s rank ;
+  } ;
+
+
+  module Pair (n m : W.N) (s t : T0.State) (r : Rank n s) (r' : Rank m t)
+    (X Y : DP.LO) (a : Req[X]) (b : Req[Y]) (u : Le a.d n) (v : Le b.d m)
+    (g : D.Mor (obj s X) (obj t Y)) {
+    module I = Render[n,s,r,X,a,u] ; module J = Render[m,t,r',Y,b,v] ;
+    module M = Mt.Move[I.O,J.O,g,I.data0,J.data0] ;
+    Rel : U l+ = (c : Req[Om.tail X]) (d : Req[Om.tail Y]) (z : Lt c.d n) (z' : Lt d.d m) ->
+      Id W.N c.d d.d -> K.Fits (Om.tail X) (Om.tail Y) (Om.plus X Y g.2) c.x d.x (suc c.d) ->
+      Id J.V ((S.V.arr I.O.1 J.O.1 g.1).1 (r (Om.tail X) c z)) (r' (Om.tail Y) d z') ;
+    module Prefix (len : W.N) (left : Le len (suc a.d)) (right : Le len (suc b.d))
+      (f : K.Fits X Y g.2 a.x b.x len) (rel : Rel) {
+      module Cell (i j k : W.N) (l0 : Lt k len) (e : Yes (G.due k i j)) {
+        module Q0 = Due[i,j,k,e] ; h : C.RHist = Q0.h ;
+        p : Hit i h = Q0.valid ;
+        z : Lt (index i h) len = C.ltTrans (index i h) k len Q0.bound l0 ;
+        t0 : Lt (index i h) a.d = Q0.short a.d (W.ltN-le-lt (suc k) len (suc (suc a.d)) l0 left) ;
+        t1 : Lt (index i h) b.d = Q0.short b.d (W.ltN-le-lt (suc k) len (suc (suc b.d)) l0 right) ;
+        c : Req[Om.tail X] = child X a i h p t0 ; d : Req[Om.tail Y] = child Y b i h p t1 ;
+        x : I.V = I.Cell[i,h].value p t0 ; y : J.V = J.Cell[i,h].value p t1 ;
+        fit : K.Fits X Y g.2 a.x b.x (H.height i h) =
+          \ k0 h0 -> f k0 (W.ltN-le-lt k0 (index i h) len h0 z) ;
+        eqn : Id J.V ((S.V.arr I.O.1 J.O.1 g.1).1 x) y =
+          rel c d (W.ltN-le-lt (suc (index i h)) a.d (suc n) t0 u)
+            (W.ltN-le-lt (suc (index i h)) b.d (suc m) t1 v) (refl (index i h))
+            (K.Natural[X,Y,g.2,a.x,b.x,i,h,p,p].result fit) ;
+        result : M.Rel (I.W0.V.pick (I.data0.pos i j)) (J.W0.V.pick (J.data0.pos i j)) =
+          PL.trans _ _ _ _ (PL.ap (P.Opt I.O) _ (\ w -> S.move I.O J.O g (I.W0.V.pick w)) _ _
+            (I.Cell[i,h].at p t0))
+            (PL.trans _ _ _ _ (PL.ap J.V (S.Word J.O) (\ w -> consL (J.W0.L.rank w) nilL) _ _ eqn)
+              (PL.sym _ _ _ (PL.ap _ _ J.W0.V.pick _ _ (J.Cell[i,h].at p t1)))) ;
+      } ;
+      result : M.Rel (I.W0.word len) (J.W0.word len) =
+        M.Via.Prefix[len,\ i h -> (f i h i (PG.le-refl i)).1,
+          \ i k a0 b0 _ -> M.neg _ _ (f k b0 i a0).2,
+          \ i j k _ _ l0 _ e -> Cell[i,j,k,l0,e].result].result ;
+    } ;
+  } ;
+  module Move (n : W.N) (s : T0.State) (l0 : Layer[n,s]) (X Y : DP.LO) (f : DP.Map X Y) {
+    g : D.Mor (obj s X) (obj s Y) = arr s X Y f ;
+    module SE = XiCurryC[l].RT1[Q,T0.Step[s].L.R.Sec.raw].EM[A X,A Y,mor X Y f] ;
+    module Both (a : Req[X]) (b : Req[Y]) (u : Le a.d n) (v : Le b.d n) {
+      module P0 = Pair[n,n,s,s,l0.rank,l0.rank,X,Y,a,b,u,v,g] ;
+      rel : P0.Rel = \ c d z z' e r -> PL.trans _ _ _ _
+        (SE.eq C.O (l0.rank (Om.tail X) c z))
+        (l0.nat (Om.tail X) (Om.tail Y) (Om.plus X Y f) c d z z' e r) ;
+      prefix (len : W.N) (a0 : Le len (suc a.d)) (b0 : Le len (suc b.d)) (r : K.Fits X Y f a.x b.x len) :
+        P0.M.Rel (P0.I.W0.word len) (P0.J.W0.word len) = P0.Prefix[len,a0,b0,r,rel].result ;
+      full (e : Id W.N a.d b.d) (r : K.Fits X Y f a.x b.x (suc a.d)) : P0.M.Rel P0.I.word P0.J.word =
+        PL.trans _ _ _ _ (prefix (suc a.d) (PG.le-refl _) (PL.subst W.N (\ z -> Le (suc a.d) (suc z))
+          _ _ e (PG.le-refl (suc a.d))) r) (PL.ap W.N _ (\ j -> P0.J.W0.word (suc j)) _ _ e) ;
+    } ;
+  } ;
+
+
+  module Node (n : W.N) (s : T0.State) (l0 : Layer[n,s]) (Y : DP.LO) (a : Req[Y]) (t : Lt a.d n) {
+    module W0 = Render[n,s,l0.rank,Y,a,weak a.d n t] ;
+    z : Car s Y = l0.rank Y a t ;
+    p : Val s Y = (l0.real Y a t).1 ;
+    e : Id (T0.Step[s].L.R.obj.G (A Y)).car ((s.e.m (A Y)).1 z) (inr p) = (l0.real Y a t).2.1 ;
+    w : Id (S.Word (obj s Y)) p.1 W0.word = (l0.real Y a t).2.2 ;
+  } ;
+  module Edge (n : W.N) (s : T0.State) (l0 : Layer[n,s]) (X : DP.LO) (a : Req[X]) (u : Le a.d n)
+    (i : W.N) (root : C.REntry) (z : C.RStep) (ss : H.Steps)
+    (p : Hit i (root,consL z ss)) (b : Lt (suc (H.age i ss)) a.d) {
+    module I = Render[n,s,l0.rank,X,a,u] ;
+    module Ext = K.Extension[X,a.x,i,root,z,ss,p] ;
+    module N = Ext.E.N ;
+    Y : DP.LO = Om.tail X ; f : DP.Map Y Y = Ext.A.m ;
+    h : C.RHist = (root,ss) ; h' : C.RHist = (root,consL z ss) ;
+    d : W.N = H.age i ss ;
+    prior : Hit i h = Ext.E.prior ;
+    b0 : Lt d a.d = W.ltN-le-lt d (suc d) a.d (weak d (suc d) (W.ltN-suc d)) b ;
+    c : Req[Y] = child X a i h prior b0 ; c' : Req[Y] = child X a i h' p b ;
+    t : Lt d n = W.ltN-le-lt (suc d) a.d (suc n) b0 u ;
+    t' : Lt (suc d) n = W.ltN-le-lt (suc (suc d)) a.d (suc n) b u ;
+    module Old = Node[n,s,l0,Y,c,t] ; module New = Node[n,s,l0,Y,c',t'] ;
+    module View = G.Assembly.B.Stage[s,X].Edge[z.1,z.2.2.1,N.k] ;
+    module Pair0 = View.Pair[Old.z,New.z,Old.p,New.p,Old.e,New.e] ;
+    module M = Move[n,s,l0,Y,Y,f].Both[c,c',weak d n t,weak (suc d) n t'] ;
+    O : D.Obj = obj s Y ; module L = Wr.Letters[O] ;
+    w : Id (S.Word O) Pair0.pt.1 (New.W0.W0.word (suc d)) = PL.trans _ _ _ _
+      (PL.ap _ _ (S.move O O View.a) _ _ Old.w)
+      (M.prefix (suc d) (PG.le-refl (suc d)) (weak (suc d) (suc (suc d)) (W.ltN-suc (suc d))) Ext.result) ;
+    ext : G.Assembly.B.Words[O].Longer New.p Pair0.pt =
+      (L.bit (c'.x (suc d)).1,(New.W0.W0.fields (suc d),PL.trans _ _ _ _ New.w
+        (PL.ap (S.Word O) (S.Word O) (\ y -> L.app y (New.W0.W0.round (suc d))) _ _ (PL.sym _ _ _ w)))) ;
+    drop : Yes (R.check I.O.1 z.1 z.2.2.1 N.k (I.Cell[i,h].value prior b0) (I.Cell[i,h'].value p b)) =
+      Pair0.drop ext ;
+  } ;
+
+
+  module Build (n : W.N) (s : T0.State) (l0 : Layer[n,s]) (X : DP.LO) (a : Req[X]) (u : Le a.d n) {
+    module I = Render[n,s,l0.rank,X,a,u] ; module F = I.W0 ;
+
+    module Neg (k : W.N) (t : Le k a.d) (i : W.N) (g : Le i k) (no : No (a.x i).1) {
+      cmp (c : W.Bool) : W.Bool = W.ifW W.Bool c true (P.less X ((a.x i).2 k) ((a.x i).2 (Z.pred k))) ;
+      ok : Yes (cmp (W.eqN i k)) = Z.splitLt k i g _
+        (\ h -> PL.trans _ _ _ _ (PL.ap _ _ cmp _ _ (B.neq i k h)) ((a.legal k t i g no).2 h))
+        (\ e -> PL.ap _ _ cmp _ _ (PL.trans _ _ _ _ (PL.ap _ _ (W.eqN i) _ _ (PL.sym _ _ _ e)) (W.eqN-refl i))) ;
+      result : Yes (F.I.check i k ((a.x i).2 k) ((a.x i).2 (Z.pred k))) =
+        W.andB-intro (G.Col[i].H.LG.P X ((a.x i).2 k)) (cmp (W.eqN i k)) (a.legal k t i g no).1 ok ;
+    } ;
+    module Test (i : W.N) (en : Yes (a.x i).1) (k : W.N) (p : F.Tab) (saved : F.Saved k p)
+      (root : C.REntry) {
+      module Child (z : C.RStep) (ss : H.Steps) (v : Hit i (root,consL z ss))
+        (b : Lt (suc (H.age i ss)) a.d) (time : Id W.N (Sch.due i (root,consL z ss)) k) {
+        module E = Edge[n,s,l0,X,a,u,i,root,z,ss,v,b] ;
+        h : C.RHist = E.h ; m : W.N = Sch.due i h ; j : W.N = Sch.code h ;
+        g : Lt m k = PL.subst W.N (Lt m) _ _ time (Sch.due-parent i root z ss) ;
+        first : Le i m = W.ltN-sucR i m (W.ltN-le-lt i E.d m (H.ageLe i ss) (K.bounded i root ss)) ;
+        due : Yes (G.due m i j) =
+          W.andB-intro _ _ (Sch.canon-code h) (W.andB-intro _ _
+            (PL.trans _ _ _ _ (PL.ap _ _ G.Col[i].H.validH _ _ (Sch.at-code h)) E.prior)
+            (PL.trans _ _ _ _ (PL.ap C.RHist W.Bool (\ x -> W.eqN (Sch.due i x) m) _ _ (Sch.at-code h)) (W.eqN-refl m))) ;
+        lookup : Id (P.Opt I.O) (p i j) (inr E.Old.z) = PL.trans _ _ _ _
+          (saved m i j g first (Sch.due-code i root ss) en due) (I.lookup i h E.prior E.b0) ;
+        ok : W.Bool = G.Col[i].H.validSteps root (consL z ss) ;
+        eval (t : Yes ok) : W.Bool =
+          F.I.edge z.1 z.2.2.1 G.Col[i].H.Newest[root,z,ss,t].k E.New.z (p i j) ;
+        result : Yes (P.test ok eval) = PL.trans _ _ _ _ (B.testYes ok eval E.Ext.E.K.ok)
+          (PL.trans _ _ _ _ (PL.ap (P.Opt I.O) W.Bool (F.I.edge z.1 z.2.2.1 E.N.k E.New.z) _ _ lookup) E.drop) ;
+      } ;
+      check : (ss : H.Steps) (v : Hit i (root,ss)) (b : Lt (H.age i ss) a.d) ->
+        Id W.N (Sch.due i (root,ss)) k -> Yes (F.I.parent p i (I.Cell[i,(root,ss)].value v b) root ss) = split {
+        nilL -> \ v b time -> refl true ;
+        consL z ss -> \ v b time -> Child[z,ss,v,b,time].result } ;
+    } ;
+    module Slot (k : W.N) (t : Le k a.d) (i j : W.N) (en : Yes (a.x i).1) (e : Yes (G.due k i j)) {
+      module D0 = Due[i,j,k,e] ; module C0 = I.Cell[i,D0.h] ;
+      result : (y : I.V) * (Id (P.Opt I.O) (I.data0.pos i j) (inr y) *
+        ((p : F.Tab) -> F.Saved k p -> Yes (F.I.valid p i j y))) =
+        (C0.value D0.valid (D0.short a.d t),(C0.at D0.valid (D0.short a.d t),
+          \ p w -> Test[i,en,k,p,w,D0.h.1].check D0.h.2 D0.valid (D0.short a.d t) D0.time)) ;
+    } ;
+    legal : F.Legal (suc a.d) = \ k t i g ->
+      (\ no -> Neg[k,t,i,g,no].result,\ j h en e -> Slot[k,t,i,j,en,e].result) ;
+    point : Val s X = F.point (suc a.d) legal ;
+  } ;
+
+
+  module Admit (n : W.N) (s : T0.State) (l0 : Layer[n,s]) (X : DP.LO) (a : Req[X]) (u : Le a.d n) {
+    module D0 = Build[n,s,l0,X,a,u] ; module I = D0.I ; module F = D0.F ;
+    module J = T0.Step[s] ; module O = G.Assembly.B.Stage[s,X].Cert[D0.point].Omega ;
+    Y : DP.LO = Om.tail X ; Z0 : D.Obj = obj s Y ;
+    f : DP.Map X Y = K.left X ;
+    g : D.Mor I.O Z0 = arr s X Y f ;
+    module L = Wr.Move[I.O,Z0,g] ;
+    pt : Val s Y = (G.P.arr I.O Z0 g).1 D0.point ;
+    par : Id O.Val (O.U0.par C.O) (inr pt) =
+      PL.ap (G.P.G I.O).car O.Val (\ r -> inr ((G.P.arr I.O Z0 g).1 r)) _ _
+        (XiRankApply[l].Fixed[I.O].id G.P D0.point) ;
+    module Letter (i : W.N) (h : C.RHist) (p : Hit i h) (t : Lt (index i h) a.d) (en : Yes (a.x i).1) {
+      module C0 = K.Change[X,a.x,i,h,p] ;
+      c : Req[Y] = child X a i h p t ;
+      v : Lt c.d n = W.ltN-le-lt (suc c.d) a.d (suc n) t u ;
+      module N = Node[n,s,l0,Y,c,v] ;
+      module M = Move[n,s,l0,X,Y,f].Both[a,c,u,weak c.d n v] ;
+      first : Lt i (suc c.d) = H.ageLe i h.2 ;
+      second : Lt i (suc a.d) = W.ltN-sucR i a.d (W.ltN-le-lt i c.d a.d first t) ;
+      same : Id (S.Word Z0) (S.move I.O Z0 g (F.word i)) (N.W0.W0.word i) =
+        M.prefix i (weak _ _ second) (weak _ _ first) C0.cut ;
+      module Left = Mt.Cut[Z0,N.W0.data0] ; module Right = Mt.Cut[I.O,I.data0] ;
+      smaller : Left.Part i (suc c.d) = Left.part i (suc c.d) first ;
+      larger : Right.Part i (suc a.d) = Right.part i (suc a.d) second ;
+      pref : S.Word Z0 = N.W0.W0.word i ;
+      suffix : S.Word Z0 = S.move I.O Z0 g larger.1 ;
+      e1 : Id (S.Word Z0) N.p.1 (L.J.app pref (consL O.Wd.no smaller.1)) =
+        PL.trans _ _ _ _ N.w (PL.trans _ _ _ _ smaller.2
+          (PL.ap W.Bool (S.Word Z0) (\ b -> L.J.app pref (consL (L.J.bit b) smaller.1)) _ _ C0.flip)) ;
+      e2 : Id (S.Word Z0) pt.1 (L.J.app pref (consL O.Wd.yes suffix)) =
+        PL.trans _ _ _ _ (PL.ap _ _ (S.move I.O Z0 g) _ _ larger.2)
+          (PL.trans _ _ _ _ (L.app (F.word i) (consL (L.I.bit (a.x i).1) larger.1))
+            (W.ap2 (S.Word Z0) (P.Letter Z0) (S.Word Z0) (\ w z -> L.J.app w (consL z suffix)) _ _ _ _
+              same (PL.trans _ _ _ _ (L.bit (a.x i).1) (PL.ap _ _ L.J.bit _ _ en)))) ;
+      flip : O.Wd.Flip N.p pt = (pref,(smaller.1,(suffix,(e1,e2)))) ;
+      test : O.Test N.z = PL.subst O.Val (\ z -> O.Before z (O.U0.par C.O)) _ _ (PL.sym _ _ _ N.e)
+        (PL.subst O.Val (O.Before (inr N.p)) _ _ (PL.sym _ _ _ par) flip) ;
+    } ;
+    allApp : (w v : S.Word I.O) -> O.All w -> O.All v -> O.All (L.I.app w v) = split {
+      nilL -> \ v _ b -> b ;
+      consL z w | r -> \ v b d -> (b.1,r v b.2 d) } ;
+    allBit : (b : W.Bool) -> O.All (consL (L.I.bit b) nilL) = split {
+      false -> (tt,tt) ; true -> (tt,tt) } ;
+    fits (m : W.N) : (z : (LT.Opt X).car) -> O.Fits (L.I.include m z).2 = split {
+      inl e -> tt ; inr x -> tt } ;
+    body : (w : LT.LL X) -> O.All (L.I.body w) = split {
+      nilL -> tt ; consL z w | r -> (fits z.1 z.2,r) } ;
+    module Check = Mt.Match[I.O,I.O,I.data0,I.data0,\ w _ -> O.All w,tt,\ w _ v _ -> allApp w v,allBit] ;
+    positive (i j k : W.N) (b : Le k a.d) (en : Yes (a.x i).1) (e : Yes (G.due k i j)) :
+      O.All (F.V.pick (I.data0.pos i j)) =
+      PL.subst (P.Opt I.O) (\ z -> O.All (F.V.pick z)) _ _ (PL.sym _ _ _
+        (I.Cell[i,Sch.at j].at Due[i,j,k,e].valid (Due[i,j,k,e].short a.d b)))
+        (Letter[i,Sch.at j,Due[i,j,k,e].valid,Due[i,j,k,e].short a.d b,en].test,tt) ;
+    all : O.All D0.point.1 = Check.Prefix[suc a.d,\ i h -> refl (a.x i).1,
+      \ i k _ _ _ -> (tt,body ((a.x i).2 k)),\ i j k _ _ b en e -> positive i j k b en e].result ;
+    value : Car J.state X = (inr D0.point,XiTailSupport[l].Exact[s.T,s.e,A X,D0.point].admit (O.admit all)) ;
+  } ;
+
+
+  module Next (n : W.N) (s : T0.State) (l0 : Layer[n,s]) {
+    module J = T0.Step[s] ; t : T0.State = J.state ;
+    rank : Rank (suc n) t = \ Y a b -> Admit[n,s,l0,Y,a,b].value ;
+    module Transport (X Y : DP.LO) (f : DP.Map X Y) (a : Req[X]) (b : Req[Y])
+      (u : Le a.d n) (v : Le b.d n) (e : Id W.N a.d b.d) (p : K.Fits X Y f a.x b.x (suc a.d)) {
+      module Old = Build[n,s,l0,X,a,u] ; module New = Build[n,s,l0,Y,b,v] ;
+      g : D.Mor Old.I.O New.I.O = arr s X Y f ;
+      payload : Id (Val s Y) ((J.L.F.obj.arr (A X) (A Y) (mor X Y f)).1 Old.point) New.point =
+        PL.trans _ _ _ _ (PL.ap _ _ (G.P.arr Old.I.O New.I.O g).1 _ _
+          (XiRankApply[l].Fixed[Old.I.O].id G.P Old.point))
+          (G.Assembly.B.M.gEq New.I.O _ _ (Move[n,s,l0,X,Y,f].Both[a,b,u,v].full e p)) ;
+      eqn : Id (Car t Y) ((t.T.arr (A X) (A Y) (mor X Y f)).1 (rank X a u)) (rank Y b v) =
+        J.L.Sub.eqPt (A Y) _ _ (PL.ap (Val s Y) (J.L.R.obj.G (A Y)).car (\ z -> inr z) _ _ payload) ;
+    } ;
+    nat : Natural (suc n) t rank = \ X Y f a b u v e p -> Transport[X,Y,f,a,b,u,v,e,p].eqn ;
+    module Raise (Y : DP.LO) (a : Req[Y]) (v : Lt a.d n) {
+      module Old = Node[n,s,l0,Y,a,v] ; b : Le a.d n = weak a.d n v ;
+      module New = Build[n,s,l0,Y,a,b] ;
+      eqn : Id (Car t Y) ((J.link.m (A Y)).1 Old.z) (rank Y a b) =
+        J.L.Sub.eqPt (A Y) _ _ (PL.trans _ _ _ _ Old.e
+          (PL.ap (Val s Y) (J.L.R.obj.G (A Y)).car (\ p -> inr p) _ _
+            (G.Assembly.B.M.gEq (obj s Y) Old.p New.point Old.w))) ;
+    } ;
+    module Lift (X : DP.LO) {
+      g : D.Mor (obj s X) (obj t X) = J.M.k (A X) ;
+      module E = S.O.Ext[(obj s X).1,(obj t X).1,g.1] ;
+      plus : DP.Map (Om.tail X) (Om.tail X) = Om.plus X X (LC.idMap X) ;
+      idpt : (x : (Om.tail X).car) -> Id (Om.tail X).car (plus.1 x) x = split {
+        inl z -> refl (inl z) ; inr z -> refl (inr z) } ;
+      idmap : Id (DP.Map (Om.tail X) (Om.tail X)) plus (LC.idMap (Om.tail X)) =
+        LC.map-eq (Om.tail X) (Om.tail X) _ _ idpt ;
+      extend (x : Car s (Om.tail X)) :
+        Id (Car t (Om.tail X)) ((J.link.m (A (Om.tail X))).1 x) (E.f C.O x) =
+        E.det (\ Y -> (J.link.m (TS.F (A X,Y))).1)
+          (\ Y Z1 f -> J.link.nat (TS.F (A X,Y)) (TS.F (A X,Z1))
+            (TS.a (A X,Y) (A X,Z1) (Q.idm (A X),f))) (\ i y -> refl ((J.link.m (TS.F (A X,LC.ord i))).1 y)) C.O x ;
+      module Compare (a b : Req[X]) (u : Le a.d n) (v : Le b.d (suc n)) {
+        module P0 = Pair[n,suc n,s,t,l0.rank,rank,X,X,a,b,u,v,g] ;
+        Y : DP.LO = Om.tail X ;
+        rel : P0.Rel = \ c d z z' e r -> PL.trans _ _ _ _ (PL.sym _ _ _ (extend (l0.rank Y c z)))
+          (PL.trans _ _ _ _ Raise[Y,c,z].eqn
+            (PL.trans _ _ _ _ (PL.sym _ _ _ (t.T.arr-id (A Y) (rank Y c (weak c.d n z))))
+              (nat Y Y (LC.idMap Y) c d (weak c.d n z) z' e
+                (PL.subst (DP.Map Y Y) (\ f -> K.Fits Y Y f c.x d.x (suc c.d)) _ _ idmap r)))) ;
+        prefix (k : W.N) (h : Le k (suc a.d)) (h' : Le k (suc b.d)) (r : K.Fits X X (LC.idMap X) a.x b.x k) :
+          P0.M.Rel (P0.I.W0.word k) (P0.J.W0.word k) = P0.Prefix[k,h,h',r,rel].result ;
+      } ;
+      module Head (a : Req[X]) (u : Le a.d n) {
+        module Old = Build[n,s,l0,X,a,u] ;
+        v : Le a.d (suc n) = weak a.d (suc n) u ;
+        module New = Render[suc n,t,rank,X,a,v] ;
+        p : Val t X = (J.M.m (A X)).1 Old.point ;
+        eqn : Id (S.Word (obj t X)) p.1 New.word =
+          Compare[a,a,u,v].prefix (suc a.d) (PG.le-refl _) (PG.le-refl _) (K.self X a.x (suc a.d)) ;
+      } ;
+    } ;
+    real : Real (suc n) t rank = \ X a u ->
+      (Lift[X].Head[a,u].p,(refl (inr Lift[X].Head[a,u].p),Lift[X].Head[a,u].eqn)) ;
+    layer : Layer[suc n,t] = new Layer[suc n,t,rank := rank,nat := nat,real := real] ;
+  } ;
+
+
+  -- No nonempty skeleton is requested at payload height zero.
+  zeroLayer (s : T0.State) : Layer[zero,s] = new Layer[zero,s,
+    rank := \ Y a h -> W.ltN-zero-abs _ a.d h,
+    nat := \ X Y f a b u v e p -> W.ltN-zero-abs _ a.d u,
+    real := \ Y a h -> W.ltN-zero-abs _ a.d h] ;
+  module M = G.Assembly ;
+  base : DP.LO = XiRankClosed[l].Z ;
+  positive (n : W.N) : Req[base] = new Req[base,x := K.constant base,d := n,legal := K.trivial base (suc n)] ;
+  one (n : W.N) (s : T0.State) (l0 : Layer[n,s]) : M.One s =
+    (Build[n,s,l0,base,positive n,PG.le-refl n].point,Admit[n,s,l0,base,positive n,PG.le-refl n].all) ;
+  module Longer (n : W.N) (s : T0.State) (l0 : Layer[n,s]) {
+    module N = Next[n,s,l0] ;
+    a : Req[base] = positive n ; b : Req[base] = positive (suc n) ;
+    module W0 = N.Lift[base].Compare[a,b,PG.le-refl n,PG.le-refl (suc n)] ;
+    module New = W0.P0.J.W0 ;
+    u : M.One s = one n s l0 ; v : M.One N.t = one (suc n) N.t N.layer ;
+    p : Val N.t base = (T0.Step[s].M.m (A base)).1 u.1 ;
+    e : Id (S.Word (obj N.t base)) p.1 (New.word (suc n)) =
+      W0.prefix (suc n) (PG.le-refl (suc n)) (weak _ _ (W.ltN-suc (suc n)))
+        (K.self base (K.constant base) (suc n)) ;
+    result : M.Ext s u v = (New.L.bit true,(New.fields (suc n),
+      PL.ap (S.Word (obj N.t base)) _ (\ z -> New.L.app z (New.round (suc n))) _ _ (PL.sym _ _ _ e))) ;
+  } ;
+  -- Iterate the state and the layer in the same order as M.Word.
+  fillAt : (j n : W.N) (s : T0.State) -> Layer[n,s] -> M.Word j s = split {
+    zero -> one ;
+    suc j | rec -> \ n s l0 -> rec (suc n) T0.Step[s].state Next[n,s,l0].layer } ;
+  extendAt : (j n : W.N) (s : T0.State) (l0 : Layer[n,s]) ->
+    M.Prefix j s (fillAt j n s l0) (fillAt (suc j) n s l0) = split {
+    zero -> \ n s l0 -> Longer[n,s,l0].result ;
+    suc j | rec -> \ n s l0 -> rec (suc n) T0.Step[s].state Next[n,s,l0].layer } ;
+  module J = XiTailBranch[l].Family[T,dec,enum] ;
+  fill : J.Fill = \ n -> fillAt n zero T0.Start.state (zeroLayer T0.Start.state) ;
+  extend : J.Extend fill = \ n -> extendAt n zero T0.Start.state (zeroLayer T0.Start.state) ;
+  data0 : M.Data = J.assemble fill extend ;
+  attempt : XiTailReduction[l].Attempt[G.F] = J.attempt fill extend ;
+
+} ;

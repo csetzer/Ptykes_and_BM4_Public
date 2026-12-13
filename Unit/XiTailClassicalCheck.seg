@@ -1,0 +1,13 @@
+-- Separate classical interface. The construction of xiPlus uses none
+-- of the classical assumptions of GirardClassical.
+import XiTailCheck ; open XiTailCheck.XiRankCheck.XiCurryDev ;
+module Theory
+ (ua : [l] Axioms[l].Univalence)
+ (images : [l] [k] Replacement[l,k].Images)
+ (surjections : [l] [k] [j] (Replacement[l,k].Surjectivity (images @l @k)) @j) {
+ open XiTailCheck.XiRankCheck.XiCurryDev.Theory[ua,images,surjections] ;
+ open XiTailCheck.XiRankCheck.Theory[ua,images,surjections] ;
+ open XiTailCheck.Theory[ua,images,surjections] ;
+ import LabTree3 ; import Girard3 ; import AlmostFull ; import FinDilWF ; import StabTab ; import GirardClassical ;
+ import XiTailClassical ;
+} ;

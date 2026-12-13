@@ -1,0 +1,148 @@
+-- Compare two descriptions of the guard at every colour.
+-- The source consults ancestors. The target traverses a projected record.
+import Base ; import Prelude ; import Lib ; import XiPlacement ; import BM4View ; import BM4Open ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open BM4View[l] ; open BM4Open[l] ;
+
+-- Query arguments are the running level, sought colour, original level
+-- and opened candidate. ltW also serves as the answer when no test is due.
+Query : U l = Nat -> Nat -> Nat -> V -> Sign ;
+emptyQ : Query = \ m t n v -> ltW ;
+decide (previous test : Sign) : Sign -> Sign = split {
+  ltW -> previous ; eqW -> test ; gtW -> ltW ; clashW -> clashW } ;
+rhs (b i : Nat) (c : Forest) (n : Nat) : V = ifB V (eqN b n) (opened b i c) (strict b i c) ;
+push (s : Query) (b i : Nat) (c : Forest) : Query =
+  \ m t n v -> ifB Sign (leb b m)
+    (decide (s b t n v) (order v (rhs b i c n)) (indexCmp t i)) (s m t n v) ;
+scan : Forest -> Query -> U l = split {
+  endF -> \ s -> Top ;
+  tree m t c r | ic ir -> \ s ->
+    Id Sign (s m t m (opened m t c)) ltW * (ic (push s m t c) * ir s) } ;
+
+-- Projection to a single input generator. A lower colour is opaque,
+-- but its actual arguments still contribute. A higher colour exposes
+-- both the new body and its arguments. Occurrences need not be distinct.
+data Record : U l = noneR | pairR (a r : Record)
+  | localR (v : V) (args : Record) | lowerR (args : Record)
+  | higherR (body args : Record) ;
+uses (P : V -> U l) : Record -> U l = split {
+  noneR -> Top ;
+  pairR a r | ia ir -> ia * ir ;
+  localR v args | ih -> P v * ih ;
+  lowerR args | ih -> ih ;
+  higherR body args | ib ia -> ib * ia } ;
+Window : U l = Nat -> Bool ;
+above (b : Nat) : Window = leb b ;
+below (k : Window) (b : Nat) : Window = \ m -> and (k m) (not (leb b m)) ;
+call (v : V) (body args : Record) : Sign -> Record = split {
+  ltW -> higherR body args ; eqW -> localR v args ;
+  gtW -> lowerR args ; clashW -> lowerR args } ;
+project (i : Nat) : Forest -> Window -> Record = split {
+  endF -> \ k -> noneR ;
+  tree m t c r | ic ir -> \ k ->
+    pairR (ifB Record (k m)
+      (call (opened m t c) (ic (above m)) (ic (below k m)) (indexCmp i t))
+      (ic (below k m))) (ir k) } ;
+
+bothT : (a b : Bool) -> IsT (and a (not b)) -> IsT a * IsF b = split {
+  false -> \ b h -> efq h ;
+  true -> split { true -> \ h -> efq h ; false -> \ h -> (tt,tt) } } ;
+selfLe : (m : Nat) -> IsT (leb m m) = split { zero -> tt ; suc m | ih -> ih } ;
+selfIdx : (m : Nat) -> Id Sign (indexCmp m m) eqW = split {
+  zero -> refl eqW ; suc m | ih -> ih } ;
+equalIdx : (m n : Nat) -> Id Sign (indexCmp m n) eqW -> Id Nat m n = split {
+  zero -> split { zero -> \ e -> refl zero ;
+    suc n -> \ e -> efq (subst Sign (\ z -> IsT (isEqual z)) eqW ltW (sym Sign _ _ e) tt) } ;
+  suc m | ih -> split {
+    zero -> \ e -> efq (subst Sign (\ z -> IsT (isEqual z)) eqW gtW (sym Sign _ _ e) tt) ;
+    suc n -> \ e -> ap Nat Nat (\ k -> suc k) _ _ (ih n e) } } ;
+atRoot (b i : Nat) (c : Forest) (v : V) : (h : Bool) ->
+  Id Sign (order v (ifB V h (opened b i c) (strict b i c))) ltW -> LT v (opened b i c) = split {
+  true -> \ e -> e ; false -> ordinaryGuard b i c v } ;
+module At (i : Nat) (P : V -> U l) {
+  Covers (s : Query) (k : Window) : U l =
+    (m n : Nat) (v : V) -> IsT (k m) -> Id Sign (s m i n v) ltW -> P v ;
+  module Step (s : Query) (k : Window) (h : Covers s k) (b t : Nat) (c : Forest) {
+    q : Query = push s b t c ;
+    args : Covers q (below k b) = \ m n v a e ->
+      h m n v (bothT (k m) (leb b m) a).1
+        (trans Sign _ _ _ (sym Sign _ _ (ifB-F Sign
+          (decide (s b i n v) (order v (rhs b t c n)) (indexCmp i t))
+          (s m i n v) (leb b m) (bothT (k m) (leb b m) a).2)) e) ;
+    out (j : IsT (k b)) (l0 : Id Sign (indexCmp i t) ltW) : Covers q (above b) =
+      \ m n v a e -> h b n v j
+        (trans Sign _ _ _ (sym Sign _ _ (trans Sign _ _ _
+           (ifB-T Sign (decide (s b i n v) (order v (rhs b t c n)) (indexCmp i t))
+             (s m i n v) (leb b m) a)
+           (ap Sign Sign (decide (s b i n v) (order v (rhs b t c n))) _ _ l0))) e) ;
+    v0 : V = opened b t c ;
+    here (j : IsT (k b)) (a : Id Sign (indexCmp i t) eqW)
+      (e : Id Sign (s b t b v0) ltW) : P v0 =
+      h b b v0 j (subst Nat (\ y -> Id Sign (s b y b v0) ltW)
+        t i (sym Nat _ _ (equalIdx i t a)) e) ;
+    active (body args0 : Record) (argGood : uses P args0)
+      (bodyGood : Covers q (above b) -> uses P body)
+      (e : Id Sign (s b t b v0) ltW) (j : IsT (k b)) :
+      (d : Sign) -> Id Sign (indexCmp i t) d -> uses P (call v0 body args0 d) = split {
+      ltW -> \ l0 -> (bodyGood (out j l0),argGood) ;
+      eqW -> \ a -> (here j a e,argGood) ;
+      gtW -> \ a -> argGood ; clashW -> \ a -> argGood } ;
+    select (body args0 : Record) (argGood : uses P args0)
+      (bodyGood : Covers q (above b) -> uses P body) (e : Id Sign (s b t b v0) ltW) :
+      (u : Bool) -> Id Bool (k b) u ->
+      uses P (ifB Record u (call v0 body args0 (indexCmp i t)) args0) = split {
+      false -> \ a -> argGood ;
+      true -> \ a -> active body args0 argGood bodyGood e
+        (subst Bool IsT true (k b) (sym Bool _ _ a) tt) (indexCmp i t) (refl (indexCmp i t)) } ;
+  } ;
+  sound : (f : Forest) (s : Query) -> scan f s -> (k : Window) -> Covers s k ->
+    uses P (project i f k) = split {
+    endF -> \ s h k a -> tt ;
+    tree m t c r | ic ir -> \ s h k a ->
+      (Step[s,k,a,m,t,c].select (project i c (above m)) (project i c (below k m))
+        (ic (push s m t c) h.2.1 (below k m) Step[s,k,a,m,t,c].args)
+        (ic (push s m t c) h.2.1 (above m)) h.1 (k m) (refl (k m)),
+       ir s h.2.2 k a) } ;
+} ;
+
+-- At the head the query stops at this caller. The ordinary test is
+-- enough, even when the forest demanded a stop at equality on the right.
+module Head (b i : Nat) (c : Forest) {
+  parent : V = opened b i c ;
+  P (v : V) : U l = LT v parent ;
+  weaken (v : V) (n : Nat) : LT v (rhs b i c n) -> P v =
+    atRoot b i c v (eqN b n) ;
+  stops (s : Query) : At[i,P].Covers (push s b i c) (above b) =
+    \ m n v h e -> weaken v n
+      (trans Sign _ _ _ (sym Sign _ _ (trans Sign _ _ _
+        (ifB-T Sign (decide (s b i n v) (order v (rhs b i c n)) (indexCmp i i))
+          (s m i n v) (leb b m) h)
+        (ap Sign Sign (decide (s b i n v) (order v (rhs b i c n))) _ _ (selfIdx i)))) e) ;
+  guard : U l = uses P (project i c (above b)) ;
+  prove (s : Query) (e : scan c (push s b i c)) : guard =
+    At[i,P].sound c (push s b i c) e (above b) (stops s) ;
+} ;
+Guarded : Forest -> U l = split {
+  endF -> Top ;
+  tree b i c r | ic ir -> Head[b,i,c].guard * (ic * ir) } ;
+allGuards : (f : Forest) (s : Query) -> scan f s -> Guarded f = split {
+  endF -> \ s h -> tt ;
+  tree b i c r | ic ir -> \ s h -> (Head[b,i,c].prove s h.2.1,
+     (ic (push s b i c) h.2.1,ir s h.2.2)) } ;
+
+-- A generator can have several occurrences. One witness suffices.
+Occ (v : V) : Record -> U l = split {
+  noneR -> Empty ;
+  pairR a r | ia ir -> Plus ia ir ;
+  localR x args | ih -> Plus (Id V v x) ih ;
+  lowerR args | ih -> ih ;
+  higherR body args | ib ia -> Plus ib ia } ;
+either (A B C : U l) (f : A -> C) (g : B -> C) : Plus A B -> C = split {
+  inl a -> f a ; inr b -> g b } ;
+lookup (P : V -> U l) (v : V) : (u : Record) -> uses P u -> Occ v u -> P v = split {
+  noneR -> \ h e -> efq e ;
+  pairR a r | ia ir -> \ h -> either _ _ _ (ia h.1) (ir h.2) ;
+  localR x args | ih -> \ h -> either (Id V v x) _ _ (\ e -> subst V P x v (sym V _ _ e) h.1) (ih h.2) ;
+  lowerR args | ih -> ih ;
+  higherR body args | ib ia -> \ h -> either _ _ _ (ib h.1) (ia h.2) } ;

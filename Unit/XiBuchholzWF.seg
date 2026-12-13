@@ -1,0 +1,33 @@
+-- Accessibility of the double marker in the repaired comparison suffices
+-- for well-foundedness of the entire Buchholz cut.
+import Base ; import Prelude ; import Lib ; import Dilator ;
+import XiPlacement ; import XiPlacementGuard ; import XiBuchholzBoundary ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open XiPlacementGuard[l] ; open XiBuchholzBoundary[l] ;
+module W = Dilator[l] ;
+
+CutTerm : U l = (a : Word) * Cut a ;
+NormalTerm : U l = (w : Word) * (Guarded zero w * (Hereditary w * Sorted w)) ;
+marked (a : CutTerm) : NormalTerm = (image (entry a.1),imageNormal (entry a.1) a.2) ;
+last : NormalTerm = (cap,imageNormal lastPoint tt) ;
+
+strict : Sign -> W.Bool = split { ltW -> true ; eqW -> false ; gtW -> false ; clashW -> false } ;
+cutLess (a b : CutTerm) : W.Bool = strict (sourceCmp a.1 b.1) ;
+placementLess (x y : NormalTerm) : W.Bool = strict (placementCmp zero x.1 y.1) ;
+markedStrict (a b : CutTerm) (h : Id W.Bool (cutLess a b) true) :
+  Id W.Bool (placementLess (marked a) (marked b)) true =
+  trans W.Bool (placementLess (marked a) (marked b)) (cutLess a b) true
+    (ap Sign W.Bool strict (placementCmp zero (marked a).1 (marked b).1) (sourceCmp a.1 b.1)
+      (boundaryComparison (entry a.1) (entry b.1) a.2 b.2)) h ;
+belowLast (a : CutTerm) : Id W.Bool (placementLess (marked a) last) true =
+  ap Sign W.Bool strict (placementCmp zero (marked a).1 cap) ltW (capAbove a.1 a.2) ;
+
+module CutAcc = W.Acc[CutTerm,cutLess] ;
+module PlacementAcc = W.Acc[NormalTerm,placementLess] ;
+module Pull = W.Pull[CutTerm,cutLess,NormalTerm,placementLess,marked,markedStrict] ;
+
+capAccessibleImpliesCutWF (h : PlacementAcc.AccP last) : CutAcc.WF = \ a ->
+  Pull.pull a (PlacementAcc.accPred last h (marked a) (belowLast a)) ;
+placementWFImpliesCutWF (h : PlacementAcc.WF) : CutAcc.WF =
+  capAccessibleImpliesCutWF (h last) ;

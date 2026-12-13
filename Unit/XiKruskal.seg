@@ -1,0 +1,204 @@
+-- A uniform Kruskal theorem one type up: definitions (xi-collapse-note,
+-- section 5, "Design for step (a)").  No theorem is proved here.
+--
+-- Dilator relations.  A type V0 of trace terms, a validity predicate
+-- Vv n v (v uses the variables below n), and a relation D rho v v' between
+-- trace terms, indexed by a relation rho between their variables.  An
+-- instance at a set Z over a poset is (v, n, y) with y : N -> Z0 (the
+-- variables instantiated); it is related to (v', n', y') at c when
+-- D (prec c on the y's) v v'.  DAF: for every almost-full prec over every
+-- set over a poset, the instances are almost full (the variable form of
+-- "WPO-dilator", as VarUniform.waf is the variable form of "WPO-functor").
+--
+-- 2-containers (P one type up).  Shapes S (a code K and a point z), dilator
+-- positions Pd s with arities ar s p (the generators of K), ca s atom
+-- positions (the arguments).  The lifting Wl s s' ra D relates two shapes,
+-- given a relation ra between their atom positions and a dilator relation D
+-- between their dilator positions (P chooses the placements pi).
+-- P(V0) is again a dilator relation (PEl, PVal, PRel); WAF2: P preserves
+-- DAF (the variable form of "WPO-2-ptyx").
+--
+-- Xi terms: var i | xi s f g (components f p, argument map g).  The
+-- embedding order emb rho x y, by recursion on y (the coefficient rule (i)):
+--   var i <= var j            iff rho i j;
+--   x <= xi s' f' g'          iff x <= f' p' with its variables sent to the
+--                                 arguments g' . a, a increasing (a PAR
+--                                 coefficient), or x = var i is related to
+--                                 an argument g' k, or x = xi s f g and the
+--                                 lifting relates the two shapes.
+-- XiAF: the Xi terms with emb satisfy DAF (the target statement).
+-- Sanity: liftEmb (the lifting gives emb), embMono (monotone in rho), and
+-- the degenerate case without atoms is VarUniform (Deg.trEmb).
+level l ;
+module W = Dilator[l] ;
+module TB = TransBar[l] ;
+module VR = VarRamsey[l] ;
+module VH = VarHigman[l] ;
+module VU = VarUniform[l] ;
+
+oe (A B C : U l) (f : A -> C) (g : B -> C) (e : W.Or A B) : C = TB.orElim A B C f g e ;
+
+-- relations between variables
+VR2 : U l+ = W.N -> W.N -> U l ;
+-- dilator relations
+VRel (V0 : U l) : U l+ = VR2 -> V0 -> V0 -> U l ;
+
+-- instances at a set over a poset
+Inst (V0 : U l) (Z0 : U l) : U l = V0 * (W.N * (W.N -> Z0)) ;
+InstV (V0 : U l) (Vv : W.N -> V0 -> U l) (C : U l) (Z0 : U l) (Z : C -> Z0 -> U l) (c : C) (e : Inst V0 Z0) : U l =
+  Vv e.2.1 e.1 * ((i : W.N) -> VH.LtN i e.2.1 -> Z c (e.2.2 i)) ;
+InstR (V0 : U l) (D : VRel V0) (C : U l) (Z0 : U l) (prec : C -> Z0 -> Z0 -> U l) (c : C) (e e' : Inst V0 Z0) : U l =
+  D (\ i j -> prec c (e.2.2 i) (e'.2.2 j)) e.1 e'.1 ;
+
+-- uniformly almost full dilator relations over a poset C (validity and
+-- relation may depend on the state, as the relation R of VarMinBad does)
+DAFC (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+  (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+  (V0 : U l) (Vv : C -> W.N -> V0 -> U l) (D : C -> VRel V0) : U l+ =
+  (Z0 : U l) (Z : C -> Z0 -> U l) (Z-mono : (p q : C) -> le p q -> (x : Z0) -> Z p x -> Z q x)
+  (prec : C -> Z0 -> Z0 -> U l) (prec-mono : (p q : C) -> le p q -> (x y : Z0) -> prec p x y -> prec q x y) ->
+  VR.On[C,le,le-refl,le-trans,Z0,Z].AFR prec ->
+  VR.On[C,le,le-refl,le-trans,Inst V0 Z0,\ c -> InstV V0 (Vv c) C Z0 Z c].AFR (\ c -> InstR V0 (D c) C Z0 prec c) ;
+-- over every poset, for a relation not depending on the state
+DAF (V0 : U l) (Vv : W.N -> V0 -> U l) (D : VRel V0) : U l+ =
+  (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+  (le-trans : (p q r : C) -> le p q -> le q r -> le p r) ->
+  DAFC C le le-refl le-trans V0 (\ c -> Vv) (\ c -> D) ;
+
+-- increasing maps from [m] into [c]
+Coef (m c : W.N) (a : W.N -> W.N) : U l =
+  ((j : W.N) -> VH.LtN j m -> VH.LtN (a j) c) *
+  ((i j : W.N) -> VH.LtN i j -> VH.LtN j m -> VH.LtN (a i) (a j)) ;
+
+module Ctr2 (S : U l) (Pd : S -> U l) (ar : (s : S) -> Pd s -> W.N) (ca : S -> W.N)
+  (Wl : (s s' : S) -> VR2 -> ((p : Pd s) (p' : Pd s') -> VR2 -> U l) -> U l) {
+
+  -- P applied to a dilator relation
+  PEl (V0 : U l) : U l = (s : S) * ((Pd s -> V0) * (W.N -> W.N)) ;
+  PVal (V0 : U l) (Vv : W.N -> V0 -> U l) (n : W.N) (e : PEl V0) : U l =
+    ((p : Pd e.1) -> Vv (ar e.1 p) (e.2.1 p)) * ((k : W.N) -> VH.LtN k (ca e.1) -> VH.LtN (e.2.2 k) n) ;
+  PRel (V0 : U l) (D : VRel V0) (rho : VR2) (e e' : PEl V0) : U l =
+    Wl e.1 e'.1 (\ k k' -> rho (e.2.2 k) (e'.2.2 k')) (\ p p' pi -> D pi (e.2.1 p) (e'.2.1 p')) ;
+  -- the hypothesis on P: over every poset, it preserves uniformly
+  -- almost-full (state-dependent) dilator relations
+  WAF2 : U l+ = (C : U l) (le : C -> C -> U l) (le-refl : (p : C) -> le p p)
+    (le-trans : (p q r : C) -> le p q -> le q r -> le p r)
+    (V0 : U l) (Vv : C -> W.N -> V0 -> U l)
+    (Vv-mono : (p q : C) -> le p q -> (n : W.N) (v : V0) -> Vv p n v -> Vv q n v)
+    (D : C -> VRel V0)
+    (D-mono : (p q : C) -> le p q -> (rho : VR2) (v v' : V0) -> D p rho v v' -> D q rho v v') ->
+    DAFC C le le-refl le-trans V0 Vv D ->
+    DAFC C le le-refl le-trans (PEl V0) (\ c -> PVal V0 (Vv c)) (\ c -> PRel V0 (D c)) ;
+
+  -- Xi terms
+  data Tm : U l = var (i : W.N) | xi (s : S) (f : Pd s -> Tm) (g : W.N -> W.N) ;
+  ValR : Tm -> W.N -> U l = split {
+    var i -> \ n -> VH.LtN i n ;
+    xi s f g | r -> \ n -> ((p : Pd s) -> r p (ar s p)) * ((k : W.N) -> VH.LtN k (ca s) -> VH.LtN (g k) n) } ;
+  Val (n : W.N) (t : Tm) : U l = ValR t n ;
+
+  -- the embedding order, by recursion on the target
+  ERel : U l+ = VR2 -> Tm -> U l ;
+  varH (rho : VR2) (j : W.N) : Tm -> U l = split { var i -> rho i j ; xi s f g -> W.Empty } ;
+  -- the variables of f' p' sent to the arguments g' . a
+  coefRho (s' : S) (p' : Pd s') (g' : W.N -> W.N) (a : W.N -> W.N) (rho : VR2) : VR2 =
+    \ i j -> rho i (g' (a j)) ;
+  coefH (s' : S) (g' : W.N -> W.N) (r : Pd s' -> ERel) (rho : VR2) (x : Tm) : U l =
+    (p' : Pd s') * ((a : W.N -> W.N) * (Coef (ar s' p') (ca s') a * r p' (coefRho s' p' g' a rho) x)) ;
+  argH (s' : S) (g' : W.N -> W.N) (rho : VR2) : Tm -> U l = split {
+    var i -> (k : W.N) * (VH.LtN k (ca s') * rho i (g' k)) ; xi s f g -> W.Empty } ;
+  liftH (s' : S) (g' : W.N -> W.N) (r : Pd s' -> ERel) (rho : VR2) : Tm -> U l = split {
+    var i -> W.Empty ;
+    xi s f g -> Wl s s' (\ k k' -> rho (g k) (g' k')) (\ p p' pi -> r p' pi (f p)) } ;
+  embR : Tm -> ERel = split {
+    var j -> \ rho -> varH rho j ;
+    xi s' f' g' | r -> \ rho x -> W.Or (W.Or (coefH s' g' r rho x) (argH s' g' rho x)) (liftH s' g' r rho x) } ;
+  emb (rho : VR2) (x y : Tm) : U l = embR y rho x ;
+
+  -- Xi terms as P(Xi): the lifting of emb gives emb
+  toP (s : S) (f : Pd s -> Tm) (g : W.N -> W.N) : PEl Tm = (s,(f,g)) ;
+  liftEmb (rho : VR2) (s : S) (f : Pd s -> Tm) (g : W.N -> W.N) (s' : S) (f' : Pd s' -> Tm) (g' : W.N -> W.N)
+    (h : PRel Tm emb rho (toP s f g) (toP s' f' g')) : emb rho (xi s f g) (xi s' f' g') = inr h ;
+
+  -- the target statement: Xi is a uniformly almost-full dilator relation
+  XiAF : U l+ = DAF Tm Val emb ;
+
+  -- monotonicity in the variable relation
+  module Mono
+    (wl-mono : (s s' : S) (ra ra' : VR2) (D : (p : Pd s) (p' : Pd s') -> VR2 -> U l) ->
+       ((k k' : W.N) -> ra k k' -> ra' k k') ->
+       ((p : Pd s) (p' : Pd s') (pi pi' : VR2) -> ((i j : W.N) -> pi i j -> pi' i j) -> D p p' pi -> D p p' pi') ->
+       Wl s s' ra D -> Wl s s' ra' D) {
+    MonoS (y : Tm) : U l+ = (rho rho' : VR2) -> ((i j : W.N) -> rho i j -> rho' i j) ->
+      (x : Tm) -> embR y rho x -> embR y rho' x ;
+    varM (j : W.N) (rho rho' : VR2) (m : (i j0 : W.N) -> rho i j0 -> rho' i j0) : (x : Tm) -> varH rho j x -> varH rho' j x = split {
+      var i -> \ e -> m i j e ; xi s f g -> \ e -> e } ;
+    argM (s' : S) (g' : W.N -> W.N) (rho rho' : VR2) (m : (i j : W.N) -> rho i j -> rho' i j) :
+      (x : Tm) -> argH s' g' rho x -> argH s' g' rho' x = split {
+      var i -> \ e -> (e.1,(e.2.1,m i (g' e.1) e.2.2)) ; xi s f g -> \ e -> e } ;
+    liftM (s' : S) (g' : W.N -> W.N) (f' : Pd s' -> Tm) (ih : (p' : Pd s') -> MonoS (f' p'))
+      (rho rho' : VR2) (m : (i j : W.N) -> rho i j -> rho' i j) :
+      (x : Tm) -> liftH s' g' (\ p' -> embR (f' p')) rho x -> liftH s' g' (\ p' -> embR (f' p')) rho' x = split {
+      var i -> \ e -> e ;
+      xi s f g -> \ e -> wl-mono s s' (\ k k' -> rho (g k) (g' k')) (\ k k' -> rho' (g k) (g' k'))
+        (\ p p' pi -> embR (f' p') pi (f p)) (\ k k' -> m (g k) (g' k'))
+        (\ p p' pi pi' mp -> ih p' pi pi' mp (f p)) e } ;
+    embMono : (y : Tm) -> MonoS y = split {
+      var j -> \ rho rho' m x e -> varM j rho rho' m x e ;
+      xi s' f' g' | r -> \ rho rho' m x e ->
+        oe (W.Or (coefH s' g' (\ p' -> embR (f' p')) rho x) (argH s' g' rho x)) (liftH s' g' (\ p' -> embR (f' p')) rho x)
+          (embR (xi s' f' g') rho' x)
+          (\ e1 -> inl (oe (coefH s' g' (\ p' -> embR (f' p')) rho x) (argH s' g' rho x)
+            (W.Or (coefH s' g' (\ p' -> embR (f' p')) rho' x) (argH s' g' rho' x))
+            (\ c -> inl (c.1,(c.2.1,(c.2.2.1,
+               r c.1 (coefRho s' c.1 g' c.2.1 rho) (coefRho s' c.1 g' c.2.1 rho')
+                 (\ i j q -> m i (g' (c.2.1 j)) q) x c.2.2.2))))
+            (\ a -> inr (argM s' g' rho rho' m x a)) e1))
+          (\ e2 -> inr (liftM s' g' f' r rho rho' m x e2)) e } ;
+  } ;
+} ;
+
+-- the degenerate case: no atoms, all arities 0.  A VarUniform container
+-- (shapes S, positions P, lifting Wl0) gives a 2-container whose lifting
+-- ignores the placements; VarUniform terms embed in Xi terms, and the
+-- VarUniform order is sent into emb, at every rho.
+module Deg (S : U l) (P : S -> U l)
+  (Wl0 : (Z0 Z1 : U l) -> (Z0 -> Z1 -> U l) -> (s : S) -> (P s -> Z0) -> (s' : S) -> (P s' -> Z1) -> U l)
+  (wl-mono : (Z0 Z1 : U l) (R R' : Z0 -> Z1 -> U l) -> ((x : Z0) (y : Z1) -> R x y -> R' x y) ->
+     (s : S) (g : P s -> Z0) (s' : S) (g' : P s' -> Z1) -> Wl0 Z0 Z1 R s g s' g' -> Wl0 Z0 Z1 R' s g s' g')
+  (wl-pull : (Z0 Z1 Z0' Z1' : U l) (h0 : Z0' -> Z0) (h1 : Z1' -> Z1) (R : Z0 -> Z1 -> U l)
+     (s : S) (g : P s -> Z0') (s' : S) (g' : P s' -> Z1') ->
+     Wl0 Z0 Z1 R s (\ p -> h0 (g p)) s' (\ p -> h1 (g' p)) -> Wl0 Z0' Z1' (\ x y -> R (h0 x) (h1 y)) s g s' g') {
+  ar0 (s : S) (p : P s) : W.N = zero ;
+  ca0 (s : S) : W.N = zero ;
+  idP (s : S) (p : P s) : P s = p ;
+  triv : VR2 = \ i j -> W.Unit ;
+  WlD (s s' : S) (ra : VR2) (D : (p : P s) (p' : P s') -> VR2 -> U l) : U l =
+    Wl0 (P s) (P s') (\ p p' -> D p p' triv) s (idP s) s' (idP s') ;
+  module K2 = Ctr2[S,P,ar0,ca0,WlD] ;
+  coef0 (a : W.N -> W.N) : Coef zero zero a =
+    (\ j l -> W.absurdE (VH.LtN (a j) zero) (VH.posLt j zero l),\ i j l l2 -> W.absurdE (VH.LtN (a i) (a j)) (VH.posLt j zero l2)) ;
+  -- VarUniform's terms and order (copied: VarUniform.Uniform takes waf)
+  data T : U l = sup (s : S) (f : P s -> T) ;
+  sh : T -> S = split { sup s f -> s } ;
+  kid : (x : T) -> P (sh x) -> T = split { sup s f -> f } ;
+  embR0 : T -> T -> U l = split {
+    sup s' f' | r -> \ x -> W.Or ((p : P s') * r p x) (Wl0 T (P s') (\ v p -> r p v) (sh x) (kid x) s' (\ p -> p)) } ;
+  zeroF (k : W.N) : W.N = zero ;
+  tr : T -> K2.Tm = split { sup s f | r -> xi s r zeroF } ;
+  -- the order on trees, sent into emb at every rho
+  EmbS (y : T) : U l+ = (x : T) (rho : VR2) -> embR0 y x -> K2.emb rho (tr x) (tr y) ;
+  liftT (s' : S) (f' : P s' -> T) (r : (p : P s') -> EmbS (f' p)) (rho : VR2) :
+    (x : T) -> Wl0 T (P s') (\ v p -> embR0 (f' p) v) (sh x) (kid x) s' (\ p -> p) ->
+    K2.emb rho (tr x) (tr (sup s' f')) = split {
+    sup s f -> \ w -> inr (wl-mono (P s) (P s') (\ p p' -> embR0 (f' p') (f p))
+        (\ p p' -> K2.embR (tr (f' p')) triv (tr (f p)))
+        (\ p p' e -> r p' (f p) triv e) s (idP s) s' (idP s')
+        (wl-pull T (P s') (P s) (P s') f (idP s') (\ v p -> embR0 (f' p) v) s (idP s) s' (idP s') w)) } ;
+  trEmb : (y : T) -> EmbS y = split {
+    sup s' f' | r -> \ x rho e -> oe ((p : P s') * embR0 (f' p) x)
+        (Wl0 T (P s') (\ v p -> embR0 (f' p) v) (sh x) (kid x) s' (\ p -> p))
+        (K2.emb rho (tr x) (tr (sup s' f')))
+        (\ c -> inl (inl (c.1,(zeroF,(coef0 zeroF,r c.1 x (K2.coefRho s' c.1 zeroF zeroF rho) c.2)))))
+        (\ w -> liftT s' f' r rho x w) e } ;
+} ;

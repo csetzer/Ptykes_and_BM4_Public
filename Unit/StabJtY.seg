@@ -1,0 +1,555 @@
+-- Covering for joint types with an arbitrary stable target Y (not only a
+-- decoded code): every pair of maps f : Decode K1 -> Y, g : Decode K2 -> Y
+-- factors through a listed cospan of SJ.JL[F,K1,K2].  A port of StabJt.Cov,
+-- Real, Fact, Cover7 (the target code K3 was only used through its
+-- decoded functor).  Used for the Xi collapse (XiImg), where Y = X_k.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module PF = PtyxFinite[l] ;
+module CE = CatEmb[l] ;
+module SF = StabFun[l] ;
+module CF = CatEmbFin[l] ;
+module SC = StabCode[l] ;
+module SDi = StabDir[l] ;
+module SJ0 = StabJt0[l] ;
+module SSm = StabSum[l] ;
+module FL = FinList[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ;
+module SJ = StabJt[l] ;
+
+module JFacY (F : CF.CEF) (K1 K2 : SC.Code[F]) (Y : SF.SF[F.C])
+  (f : SF.Over[F.C].Mor (SC.Decode[F,K1].obj) Y) (g : SF.Over[F.C].Mor (SC.Decode[F,K2].obj) Y) {
+  module O = SF.Over[F.C] ;
+  JF (j : SJ.JL[F,K1,K2].JT') : U l = (m : O.Mor (SC.Decode[F,j.1].obj) Y) *
+    (Id (O.Mor (SC.Decode[F,K1].obj) Y) (O.compS (SC.Decode[F,K1].obj) (SC.Decode[F,j.1].obj) Y j.2.1 m) f *
+     Id (O.Mor (SC.Decode[F,K2].obj) Y) (O.compS (SC.Decode[F,K2].obj) (SC.Decode[F,j.1].obj) Y j.2.2 m) g) ;
+} ;
+-- covering: every pair of maps into a decoded code factors through a listed cospan
+
+module CovY (F : CF.CEF) (K1 K2 : SC.Code[F]) (Y : SF.SF[F.C])
+  (f : SF.Over[F.C].Mor (SC.Decode[F,K1].obj) Y) (g : SF.Over[F.C].Mor (SC.Decode[F,K2].obj) Y) {
+  module O = SF.Over[F.C] ;
+  module D1 = SC.Decode[F,K1] ;
+  module D2 = SC.Decode[F,K2] ;
+  post (A B : F.C.Obj) (l0 : F.C.Mor A B) : (Y.G A).car -> (Y.G B).car = (Y.arr A B l0).1 ;
+  module G1 = StabFin[l].GI[F,K1,Y] ;
+  module G2 = StabFin[l].GI[F,K2,Y] ;
+  g1 (n : W.N) : F.C.Obj = F.C.fin (K1.gen n) ;
+  g2 (n : W.N) : F.C.Obj = F.C.fin (K2.gen n) ;
+  -- which K2 generators are already images of K1 points
+  module H = StabHom[l].HomE[F,K2,K1] ;
+  Hit (n : W.N) (hn : CF.Lt n K2.m) : U l = (v : D1.Pt (g2 n)) * Id ((Y.G (g2 n)).car) ((f.1 (K2.gen n)).1 v) (G2.gimg g n hn) ;
+  decHit (n : W.N) (hn : CF.Lt n K2.m) : W.Or (Hit n hn) (Hit n hn -> W.Empty) =
+    CF.EnumDec[D1.Pt (g2 n),FL.lenL (D1.Pt (g2 n)) (H.imgL n),\ i h -> FL.nthO (D1.Pt (g2 n)) (H.imgL n) i,
+      FL.toEnum (D1.Pt (g2 n)) (H.imgL n) (H.imgM n),
+      \ v -> Id ((Y.G (g2 n)).car) ((f.1 (K2.gen n)).1 v) (G2.gimg g n hn),
+      \ v -> SDi.lo-dec (Y.G (g2 n)) ((f.1 (K2.gen n)).1 v) (G2.gimg g n hn)].result ;
+  bitH (n : W.N) (hn : CF.Lt n K2.m) : W.Or (Hit n hn) (Hit n hn -> W.Empty) -> W.Bool = split { inl x -> false ; inr x -> true } ;
+  bitL (n : W.N) : W.Or (CF.Lt n K2.m) (CF.Lt n K2.m -> W.Empty) -> W.Bool = split { inl hn -> bitH n hn (decHit n hn) ; inr x -> false } ;
+  bit (n : W.N) : W.Bool = bitL n (W.decB (W.ltN n K2.m) true) ;
+  keptH (n : W.N) (hn : CF.Lt n K2.m) : (r : W.Or (Hit n hn) (Hit n hn -> W.Empty)) -> Id W.Bool (bitH n hn r) true -> Hit n hn -> W.Empty = split {
+    inl x -> \ e -> W.absurdB (Hit n hn -> W.Empty) e ; inr x -> \ e -> x } ;
+  keptL (n : W.N) (hn : CF.Lt n K2.m) : (r : W.Or (CF.Lt n K2.m) (CF.Lt n K2.m -> W.Empty)) -> Id W.Bool (bitL n r) true -> Hit n hn -> W.Empty = split {
+    inl hn' -> \ e -> PL.subst (CF.Lt n K2.m) (\ x -> Hit n x -> W.Empty) hn' hn (W.HB.uip (W.ltN n K2.m) true hn' hn) (keptH n hn' (decHit n hn') e) ;
+    inr x -> \ e -> W.absurdB (Hit n hn -> W.Empty) e } ;
+  dropH (n : W.N) (hn : CF.Lt n K2.m) : (r : W.Or (Hit n hn) (Hit n hn -> W.Empty)) -> (Id W.Bool (bitH n hn r) true -> W.Empty) -> Hit n hn = split {
+    inl x -> \ ne -> x ; inr x -> \ ne -> CF.efq (Hit n hn) (ne (refl true)) } ;
+  dropL (n : W.N) (hn : CF.Lt n K2.m) : (r : W.Or (CF.Lt n K2.m) (CF.Lt n K2.m -> W.Empty)) -> (Id W.Bool (bitL n r) true -> W.Empty) -> Hit n hn = split {
+    inl hn' -> \ ne -> PL.subst (CF.Lt n K2.m) (Hit n) hn' hn (W.HB.uip (W.ltN n K2.m) true hn' hn) (dropH n hn' (decHit n hn') ne) ;
+    inr x -> \ ne -> CF.efq (Hit n hn) (x hn) } ;
+  T2 : W.Wd = StabSub[l].wordOf K2.m bit ;
+  lT2 : Id W.N (W.len T2) K2.m = StabSub[l].len-wordOf K2.m bit ;
+  atT (n : W.N) (hn : CF.Lt n K2.m) : Id W.Bool (W.at T2 n) (bit n) = StabSub[l].at-wordOf K2.m bit n hn ;
+  module R2 = StabSub[l].Restr[F,K2,T2,lT2] ;
+  K2' : SC.Code[F] = R2.code ;
+  -- the generator points and the table read in Y
+  x1 (n1 : W.N) (h1 : CF.Lt n1 K1.m) : (Y.G (g1 n1)).car = G1.gimg f n1 h1 ;
+  x2 (k : W.N) (hk : CF.Lt k K2'.m) : (Y.G (F.C.fin (K2'.gen k))).car = G2.gimg g (W.sel T2 k) (R2.ltl k hk) ;
+  tv (n1 : W.N) (h1 : CF.Lt n1 K1.m) (k : W.N) (hk : CF.Lt k K2'.m) : CF.Opt (CF.JT F.C (K1.gen n1) (K2'.gen k)) -> W.O3 = split {
+    inl jj -> (Y.G (F.C.fin jj.1)).cmp (post (g1 n1) (F.C.fin jj.1) jj.2.1 (x1 n1 h1)) (post (F.C.fin (K2'.gen k)) (F.C.fin jj.1) jj.2.2 (x2 k hk)) ;
+    inr u -> lt } ;
+  tbl : SJ.Tab[F,K1,K2'].Tbl = \ n1 h1 k hk t ht -> tv n1 h1 k hk (F.jt (K1.gen n1) (K2'.gen k) t ht) ;
+} ;
+
+-- a table agreeing with the one read in Y is realised in Y
+module RealY (F : CF.CEF) (K1 K2 : SC.Code[F]) (Y : SF.SF[F.C])
+  (f : SF.Over[F.C].Mor (SC.Decode[F,K1].obj) Y) (g : SF.Over[F.C].Mor (SC.Decode[F,K2].obj) Y)
+  (tb : SJ.Tab[F,K1,CovY[F,K1,K2,Y,f,g].K2'].Tbl) (ag : SJ.Tab[F,K1,CovY[F,K1,K2,Y,f,g].K2'].AgT CovY[F,K1,K2,Y,f,g].tbl tb) {
+  module CV = CovY[F,K1,K2,Y,f,g] ;
+  module D1 = CV.D1 ;
+  module D2 = CV.D2 ;
+  module T0 = SSm.SumC[F,K1,CV.K2',tb] ;
+  module S = T0.S ;
+  K2' : SC.Code[F] = CV.K2' ;
+  ptsC (i : W.N) (hi : CF.Lt i S.mS) : (c : S.CutT i) -> (Y.G (F.C.fin (S.genC i c))).car = split {
+    inl h -> CV.x1 i h ; inr p -> CV.x2 p.1 (S.lt2i i hi p) } ;
+  pts (i : W.N) (hi : CF.Lt i S.mS) : (Y.G (F.C.fin (S.genS i))).car = ptsC i hi (W.cut S.m1 i) ;
+  img (A : F.C.Obj) (p : S.PS.Pt A) : (Y.G A).car = CV.post (F.C.fin (S.genS p.1)) A p.2.2 (pts p.1 p.2.1) ;
+  imgV (A : F.C.Obj) : S.VT A -> (Y.G A).car = split {
+    inl a -> CV.post (F.C.fin (K1.gen a.1)) A a.2.2 (CV.x1 a.1 a.2.1) ;
+    inr b -> CV.post (F.C.fin (K2'.gen b.1)) A b.2.2 (CV.x2 b.1 b.2.1) } ;
+  imgVv (A : F.C.Obj) (i : W.N) (hi : CF.Lt i S.mS) : (c : S.CutT i) (q : F.C.Mor (F.C.fin (S.genC i c)) A) ->
+      Id ((Y.G A).car) (CV.post (F.C.fin (S.genC i c)) A q (ptsC i hi c)) (imgV A (S.view' A i hi c q)) = split {
+    inl h -> \ q -> refl (CV.post (F.C.fin (K1.gen i)) A q (CV.x1 i h)) ;
+    inr p -> \ q -> refl (CV.post (F.C.fin (K2.gen (W.sel CV.T2 p.1))) A q (CV.x2 p.1 (S.lt2i i hi p))) } ;
+  img-view (A : F.C.Obj) (p : S.PS.Pt A) : Id ((Y.G A).car) (img A p) (imgV A (S.view A p)) = imgVv A p.1 p.2.1 (W.cut S.m1 p.1) p.2.2 ;
+  ref (C0 : SC.Code[F]) (c : F.C.Fin) (p q : SC.Pts[F,C0.m,C0.gen].Pt (F.C.fin c)) : SC.Decode[F,C0].Ref (F.C.fin c) p q =
+    (c,(F.C.idm (F.C.fin c),(p.2.2,(q.2.2,(F.C.id-r (F.C.fin (C0.gen p.1)) (F.C.fin c) p.2.2,F.C.id-r (F.C.fin (C0.gen q.1)) (F.C.fin c) q.2.2))))) ;
+  c11 (d : F.C.Fin) (a b : S.P1.Pt (F.C.fin d)) : Id W.O3 (K1.ord d a b) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inl b))) =
+    PL.trans W.O3 (K1.ord d a b) (D1.cmp (F.C.fin d) a b) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inl b)))
+      (PL.sym W.O3 (D1.cmp (F.C.fin d) a b) (K1.ord d a b) (D1.spec (F.C.fin d) a b (ref K1 d a b)))
+      (PL.trans W.O3 (D1.cmp (F.C.fin d) a b) ((Y.G (F.C.fin d)).cmp ((f.1 d).1 a) ((f.1 d).1 b)) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inl b)))
+        (PL.sym W.O3 ((Y.G (F.C.fin d)).cmp ((f.1 d).1 a) ((f.1 d).1 b)) (D1.cmp (F.C.fin d) a b) ((f.1 d).2 a b))
+        (W.ap2 ((Y.G (F.C.fin d)).car) ((Y.G (F.C.fin d)).car) W.O3 ((Y.G (F.C.fin d)).cmp) ((f.1 d).1 a) (imgV (F.C.fin d) (inl a)) ((f.1 d).1 b) (imgV (F.C.fin d) (inl b))
+          (CV.G1.val f d a) (CV.G1.val f d b))) ;
+  c22 (d : F.C.Fin) (a b : S.P2.Pt (F.C.fin d)) : Id W.O3 (K2'.ord d a b) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inr b))) =
+    PL.trans W.O3 (K2'.ord d a b) (D2.cmp (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b))
+        ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inr b)))
+      (PL.sym W.O3 (D2.cmp (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b)) (K2.ord d (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b))
+        (D2.spec (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b) (ref K2 d (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b))))
+      (PL.trans W.O3 (D2.cmp (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b))
+          ((Y.G (F.C.fin d)).cmp ((g.1 d).1 (CV.R2.lift (F.C.fin d) a)) ((g.1 d).1 (CV.R2.lift (F.C.fin d) b)))
+          ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inr b)))
+        (PL.sym W.O3 ((Y.G (F.C.fin d)).cmp ((g.1 d).1 (CV.R2.lift (F.C.fin d) a)) ((g.1 d).1 (CV.R2.lift (F.C.fin d) b)))
+          (D2.cmp (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b)) ((g.1 d).2 (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b)))
+        (W.ap2 ((Y.G (F.C.fin d)).car) ((Y.G (F.C.fin d)).car) W.O3 ((Y.G (F.C.fin d)).cmp)
+          ((g.1 d).1 (CV.R2.lift (F.C.fin d) a)) (imgV (F.C.fin d) (inr a)) ((g.1 d).1 (CV.R2.lift (F.C.fin d) b)) (imgV (F.C.fin d) (inr b))
+          (CV.G2.val g d (CV.R2.lift (F.C.fin d) a)) (CV.G2.val g d (CV.R2.lift (F.C.fin d) b)))) ;
+  -- comparison of images at a listed cospan and at any refinement
+  module Ref (n1 : W.N) (h1 : CF.Lt n1 K1.m) (k : W.N) (hk : CF.Lt k K2'.m) (jj : CF.JT F.C (K1.gen n1) (K2'.gen k)) (d : F.C.Fin)
+    (mm : F.C.Mor (F.C.fin jj.1) (F.C.fin d)) {
+    J : F.C.Obj = F.C.fin jj.1 ;
+    Fd : F.C.Obj = F.C.fin d ;
+    a0 : (Y.G J).car = CV.post (CV.g1 n1) J jj.2.1 (CV.x1 n1 h1) ;
+    b0 : (Y.G J).car = CV.post (F.C.fin (K2'.gen k)) J jj.2.2 (CV.x2 k hk) ;
+    result : Id W.O3 ((Y.G J).cmp a0 b0)
+      ((Y.G Fd).cmp (CV.post (CV.g1 n1) Fd (F.C.comp (CV.g1 n1) J Fd jj.2.1 mm) (CV.x1 n1 h1))
+        (CV.post (F.C.fin (K2'.gen k)) Fd (F.C.comp (F.C.fin (K2'.gen k)) J Fd jj.2.2 mm) (CV.x2 k hk))) =
+      PL.trans W.O3 ((Y.G J).cmp a0 b0) ((Y.G Fd).cmp (CV.post J Fd mm a0) (CV.post J Fd mm b0))
+          ((Y.G Fd).cmp (CV.post (CV.g1 n1) Fd (F.C.comp (CV.g1 n1) J Fd jj.2.1 mm) (CV.x1 n1 h1))
+            (CV.post (F.C.fin (K2'.gen k)) Fd (F.C.comp (F.C.fin (K2'.gen k)) J Fd jj.2.2 mm) (CV.x2 k hk)))
+        (PL.sym W.O3 ((Y.G Fd).cmp (CV.post J Fd mm a0) (CV.post J Fd mm b0)) ((Y.G J).cmp a0 b0) ((Y.arr J Fd mm).2 a0 b0))
+        (W.ap2 ((Y.G Fd).car) ((Y.G Fd).car) W.O3 ((Y.G Fd).cmp) (CV.post J Fd mm a0) (CV.post (CV.g1 n1) Fd (F.C.comp (CV.g1 n1) J Fd jj.2.1 mm) (CV.x1 n1 h1))
+          (CV.post J Fd mm b0) (CV.post (F.C.fin (K2'.gen k)) Fd (F.C.comp (F.C.fin (K2'.gen k)) J Fd jj.2.2 mm) (CV.x2 k hk))
+          (Y.arr-comp (CV.g1 n1) J Fd jj.2.1 mm (CV.x1 n1 h1)) (Y.arr-comp (F.C.fin (K2'.gen k)) J Fd jj.2.2 mm (CV.x2 k hk))) ;
+  } ;
+  tvE (n1 : W.N) (h1 : CF.Lt n1 K1.m) (k : W.N) (hk : CF.Lt k K2'.m) (t : W.N) (ht : CF.Lt t (F.jtN (K1.gen n1) (K2'.gen k)))
+    (jj : CF.JT F.C (K1.gen n1) (K2'.gen k)) (e : Id (CF.Opt (CF.JT F.C (K1.gen n1) (K2'.gen k))) (F.jt (K1.gen n1) (K2'.gen k) t ht) (inl jj)) :
+      Id W.O3 (tb n1 h1 k hk t ht) ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0) =
+    PL.trans W.O3 (tb n1 h1 k hk t ht) (CV.tbl n1 h1 k hk t ht) ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+      (ag n1 h1 k hk t ht)
+      (PL.ap (CF.Opt (CF.JT F.C (K1.gen n1) (K2'.gen k))) W.O3 (CV.tv n1 h1 k hk) (F.jt (K1.gen n1) (K2'.gen k) t ht) (inl jj) e) ;
+  c12 (d : F.C.Fin) (a : S.P1.Pt (F.C.fin d)) (b : S.P2.Pt (F.C.fin d)) :
+      Id W.O3 (T0.look d a b) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inr b))) =
+    PL.trans W.O3 (T0.look d a b)
+        ((Y.G (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1)).cmp
+          Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].a0
+          Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].b0)
+        ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inr b)))
+      (tvE a.1 a.2.1 b.1 b.2.1 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].t SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].ht
+        SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].ej)
+      (PL.trans W.O3
+        ((Y.G (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1)).cmp
+          Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].a0
+          Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].b0)
+        ((Y.G (F.C.fin d)).cmp
+          (CV.post (CV.g1 a.1) (F.C.fin d) (F.C.comp (CV.g1 a.1) (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1) (F.C.fin d)
+            SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.2.1 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1) (CV.x1 a.1 a.2.1))
+          (CV.post (F.C.fin (K2'.gen b.1)) (F.C.fin d) (F.C.comp (F.C.fin (K2'.gen b.1)) (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1) (F.C.fin d)
+            SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.2.2 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1) (CV.x2 b.1 b.2.1)))
+        ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inr b)))
+        Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].result
+        (W.ap2 (F.C.Mor (CV.g1 a.1) (F.C.fin d)) (F.C.Mor (F.C.fin (K2'.gen b.1)) (F.C.fin d)) W.O3
+          (\ u v -> (Y.G (F.C.fin d)).cmp (CV.post (CV.g1 a.1) (F.C.fin d) u (CV.x1 a.1 a.2.1)) (CV.post (F.C.fin (K2'.gen b.1)) (F.C.fin d) v (CV.x2 b.1 b.2.1)))
+          (F.C.comp (CV.g1 a.1) (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1) (F.C.fin d)
+            SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.2.1 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1) a.2.2
+          (F.C.comp (F.C.fin (K2'.gen b.1)) (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1) (F.C.fin d)
+            SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.2.2 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1) b.2.2
+          SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.2.1 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.2.2)) ;
+  ordV-real (d : F.C.Fin) : (x y : S.VT (F.C.fin d)) -> Id W.O3 (T0.ordV d x y) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) x) (imgV (F.C.fin d) y)) = split {
+    inl a -> split { inl b -> c11 d a b ; inr b -> c12 d a b } ;
+    inr a -> split {
+      inl b -> PL.trans W.O3 (W.flip (T0.look d b a)) (W.flip ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl b)) (imgV (F.C.fin d) (inr a))))
+          ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inl b)))
+        (PL.ap W.O3 W.O3 W.flip (T0.look d b a) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl b)) (imgV (F.C.fin d) (inr a))) (c12 d b a))
+        (PL.sym W.O3 ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inl b))) (W.flip ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl b)) (imgV (F.C.fin d) (inr a))))
+          ((Y.G (F.C.fin d)).cflip (imgV (F.C.fin d) (inl b)) (imgV (F.C.fin d) (inr a)))) ;
+      inr b -> c22 d a b } } ;
+  real (d : F.C.Fin) (p q : S.PS.Pt (F.C.fin d)) : Id W.O3 (T0.ordS d p q) ((Y.G (F.C.fin d)).cmp (img (F.C.fin d) p) (img (F.C.fin d) q)) =
+    PL.trans W.O3 (T0.ordS d p q) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (S.view (F.C.fin d) p)) (imgV (F.C.fin d) (S.view (F.C.fin d) q)))
+      ((Y.G (F.C.fin d)).cmp (img (F.C.fin d) p) (img (F.C.fin d) q))
+      (ordV-real d (S.view (F.C.fin d) p) (S.view (F.C.fin d) q))
+      (PL.sym W.O3 ((Y.G (F.C.fin d)).cmp (img (F.C.fin d) p) (img (F.C.fin d) q)) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (S.view (F.C.fin d) p)) (imgV (F.C.fin d) (S.view (F.C.fin d) q)))
+        (W.ap2 ((Y.G (F.C.fin d)).car) ((Y.G (F.C.fin d)).car) W.O3 ((Y.G (F.C.fin d)).cmp) (img (F.C.fin d) p) (imgV (F.C.fin d) (S.view (F.C.fin d) p))
+          (img (F.C.fin d) q) (imgV (F.C.fin d) (S.view (F.C.fin d) q)) (img-view (F.C.fin d) p) (img-view (F.C.fin d) q))) ;
+  -- validity of the table
+  sv1 : T0.SV1 = \ n1 h1 k hk t ht t' ht' jj e jj' e' fc ->
+    PL.trans W.O3 (tb n1 h1 k hk t ht) ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+        (tb n1 h1 k hk t' ht')
+      (tvE n1 h1 k hk t ht jj e)
+      (PL.trans W.O3 ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+          ((Y.G (F.C.fin jj'.1)).cmp Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].a0 Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].b0) (tb n1 h1 k hk t' ht')
+        (PL.sym W.O3 ((Y.G (F.C.fin jj'.1)).cmp Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].a0 Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].b0)
+            ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+          (PL.trans W.O3 ((Y.G (F.C.fin jj'.1)).cmp Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].a0 Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].b0)
+              ((Y.G (F.C.fin jj.1)).cmp (CV.post (CV.g1 n1) (F.C.fin jj.1) (F.C.comp (CV.g1 n1) (F.C.fin jj'.1) (F.C.fin jj.1) jj'.2.1 fc.1) (CV.x1 n1 h1))
+                (CV.post (F.C.fin (K2'.gen k)) (F.C.fin jj.1) (F.C.comp (F.C.fin (K2'.gen k)) (F.C.fin jj'.1) (F.C.fin jj.1) jj'.2.2 fc.1) (CV.x2 k hk)))
+              ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+            Ref[n1,h1,k,hk,jj',jj.1,fc.1].result
+            (W.ap2 (F.C.Mor (CV.g1 n1) (F.C.fin jj.1)) (F.C.Mor (F.C.fin (K2'.gen k)) (F.C.fin jj.1)) W.O3
+              (\ u v -> (Y.G (F.C.fin jj.1)).cmp (CV.post (CV.g1 n1) (F.C.fin jj.1) u (CV.x1 n1 h1)) (CV.post (F.C.fin (K2'.gen k)) (F.C.fin jj.1) v (CV.x2 k hk)))
+              (F.C.comp (CV.g1 n1) (F.C.fin jj'.1) (F.C.fin jj.1) jj'.2.1 fc.1) jj.2.1 (F.C.comp (F.C.fin (K2'.gen k)) (F.C.fin jj'.1) (F.C.fin jj.1) jj'.2.2 fc.1) jj.2.2
+              fc.2.1 fc.2.2)))
+        (PL.sym W.O3 (tb n1 h1 k hk t' ht') ((Y.G (F.C.fin jj'.1)).cmp Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].a0 Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].b0)
+          (tvE n1 h1 k hk t' ht' jj' e'))) ;
+  mn1 (n1 : W.N) (h1 : CF.Lt n1 K1.m) : SDi.Minimal F Y (CV.g1 n1) (CV.x1 n1 h1) = SDi.MinGen[F,Y,K1,f,n1,h1].result ;
+  mn2 (k : W.N) (hk : CF.Lt k K2'.m) : SDi.Minimal F Y (F.C.fin (K2'.gen k)) (CV.x2 k hk) = SDi.MinGen[F,Y,K2,g,W.sel CV.T2 k,CV.R2.ltl k hk].result ;
+  module NoId (n1 : W.N) (h1 : CF.Lt n1 K1.m) (k : W.N) (hk : CF.Lt k K2'.m) (jj : CF.JT F.C (K1.gen n1) (K2'.gen k))
+    (e0 : Id W.O3 ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0) eq) {
+    module CO = SDi.Collide[F,Y,CV.g1 n1,F.C.fin (K2'.gen k),F.C.fin jj.1,CV.x1 n1 h1,CV.x2 k hk,mn1 n1 h1,jj.2.1,jj.2.2,
+      (Y.G (F.C.fin jj.1)).ceq Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0 e0] ;
+    nn : W.N = W.sel CV.T2 k ;
+    hn : CF.Lt nn K2.m = CV.R2.ltl k hk ;
+    hit (r : CO.Res) : CV.Hit nn hn =
+      (D1.PP.post (CV.g1 n1) (CV.g2 nn) r.1 (n1,(h1,F.C.idm (CV.g1 n1))),
+       PL.trans ((Y.G (CV.g2 nn)).car) ((f.1 (K2.gen nn)).1 (D1.PP.post (CV.g1 n1) (CV.g2 nn) r.1 (n1,(h1,F.C.idm (CV.g1 n1)))))
+           (CV.post (CV.g1 n1) (CV.g2 nn) r.1 (CV.x1 n1 h1)) (CV.G2.gimg g nn hn)
+         (PL.sym ((Y.G (CV.g2 nn)).car) (CV.post (CV.g1 n1) (CV.g2 nn) r.1 (CV.x1 n1 h1)) ((f.1 (K2.gen nn)).1 (D1.PP.post (CV.g1 n1) (CV.g2 nn) r.1 (n1,(h1,F.C.idm (CV.g1 n1)))))
+           (f.2.1 (K1.gen n1) (K2.gen nn) r.1 (n1,(h1,F.C.idm (CV.g1 n1)))))
+         r.2.2) ;
+    kept : Id W.Bool (CV.bit nn) true =
+      PL.trans W.Bool (CV.bit nn) (W.at CV.T2 nn) true (PL.sym W.Bool (W.at CV.T2 nn) (CV.bit nn) (CV.atT nn hn)) (W.at-sel CV.T2 k hk) ;
+    result : W.Empty =
+      TC.rec CO.Res @l W.Empty CF.empty-prop (\ r -> CV.keptL nn hn (W.decB (W.ltN nn K2.m) true) kept (hit r)) CO.result ;
+  } ;
+  sv2c (n1 : W.N) (h1 : CF.Lt n1 K1.m) (k : W.N) (hk : CF.Lt k K2'.m) (t : W.N) (ht : CF.Lt t (F.jtN (K1.gen n1) (K2'.gen k)))
+    (e : Id W.O3 (tb n1 h1 k hk t ht) eq) : (o : CF.Opt (CF.JT F.C (K1.gen n1) (K2'.gen k))) ->
+      Id (CF.Opt (CF.JT F.C (K1.gen n1) (K2'.gen k))) (F.jt (K1.gen n1) (K2'.gen k) t ht) o -> W.Empty = split {
+    inl jj -> \ eo -> NoId[n1,h1,k,hk,jj,PL.trans W.O3 ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+        (tb n1 h1 k hk t ht) eq (PL.sym W.O3 (tb n1 h1 k hk t ht) ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+          (tvE n1 h1 k hk t ht jj eo)) e].result ;
+    inr u -> \ eo -> W.absurdB W.Empty (PL.ap W.O3 W.Bool W.isEq lt eq
+      (PL.trans W.O3 lt (tb n1 h1 k hk t ht) eq
+        (PL.sym W.O3 (tb n1 h1 k hk t ht) lt (PL.trans W.O3 (tb n1 h1 k hk t ht) (CV.tbl n1 h1 k hk t ht) lt (ag n1 h1 k hk t ht)
+          (PL.ap (CF.Opt (CF.JT F.C (K1.gen n1) (K2'.gen k))) W.O3 (CV.tv n1 h1 k hk) (F.jt (K1.gen n1) (K2'.gen k) t ht) (inr u) eo)))
+        e)) } ;
+  sv2 : T0.SV2 = \ n1 h1 k hk t ht e -> sv2c n1 h1 k hk t ht e (F.jt (K1.gen n1) (K2'.gen k) t ht) (refl (F.jt (K1.gen n1) (K2'.gen k) t ht)) ;
+  sv3 : T0.SV3 = \ x hx y hy z hz t1 h1 j1 e1 t2 h2 j2 e2 l1 l2 ->
+    PL.trans W.O3 (T0.ordS j2.1 (x,(hx,F.C.comp (F.C.fin (S.genS x)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.1 j2.2.1)) (z,(hz,j2.2.2)))
+        ((Y.G (F.C.fin j2.1)).cmp (img (F.C.fin j2.1) (x,(hx,F.C.comp (F.C.fin (S.genS x)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.1 j2.2.1))) (img (F.C.fin j2.1) (z,(hz,j2.2.2)))) lt
+      (real j2.1 (x,(hx,F.C.comp (F.C.fin (S.genS x)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.1 j2.2.1)) (z,(hz,j2.2.2)))
+      ((Y.G (F.C.fin j2.1)).ctrans (img (F.C.fin j2.1) (x,(hx,F.C.comp (F.C.fin (S.genS x)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.1 j2.2.1)))
+        (img (F.C.fin j2.1) (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1))) (img (F.C.fin j2.1) (z,(hz,j2.2.2)))
+        (PL.trans W.O3 ((Y.G (F.C.fin j2.1)).cmp (img (F.C.fin j2.1) (x,(hx,F.C.comp (F.C.fin (S.genS x)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.1 j2.2.1)))
+            (img (F.C.fin j2.1) (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1))))
+            (T0.ordS j2.1 (x,(hx,F.C.comp (F.C.fin (S.genS x)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.1 j2.2.1)) (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1))) lt
+          (PL.sym W.O3 (T0.ordS j2.1 (x,(hx,F.C.comp (F.C.fin (S.genS x)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.1 j2.2.1)) (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1)))
+            ((Y.G (F.C.fin j2.1)).cmp (img (F.C.fin j2.1) (x,(hx,F.C.comp (F.C.fin (S.genS x)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.1 j2.2.1)))
+              (img (F.C.fin j2.1) (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1))))
+            (real j2.1 (x,(hx,F.C.comp (F.C.fin (S.genS x)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.1 j2.2.1)) (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1))))
+          l1)
+        (PL.trans W.O3 ((Y.G (F.C.fin j2.1)).cmp (img (F.C.fin j2.1) (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1))) (img (F.C.fin j2.1) (z,(hz,j2.2.2))))
+            (T0.ordS j2.1 (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1)) (z,(hz,j2.2.2))) lt
+          (PL.sym W.O3 (T0.ordS j2.1 (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1)) (z,(hz,j2.2.2)))
+            ((Y.G (F.C.fin j2.1)).cmp (img (F.C.fin j2.1) (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1))) (img (F.C.fin j2.1) (z,(hz,j2.2.2))))
+            (real j2.1 (y,(hy,F.C.comp (F.C.fin (S.genS y)) (F.C.fin j1.1) (F.C.fin j2.1) j1.2.2 j2.2.1)) (z,(hz,j2.2.2))))
+          l2)) ;
+  sv : T0.SV = (sv1,(sv2,sv3)) ;
+  mnC (i : W.N) (hi : CF.Lt i S.mS) : (c : S.CutT i) -> SDi.Minimal F Y (F.C.fin (S.genC i c)) (ptsC i hi c) = split {
+    inl h -> mn1 i h ; inr p -> mn2 p.1 (S.lt2i i hi p) } ;
+} ;
+
+-- the same for an arbitrary word T2 and a table agreeing on the joint types
+module CovW (F : CF.CEF) (K1 K2 : SC.Code[F]) (Y : SF.SF[F.C])
+  (f : SF.Over[F.C].Mor (SC.Decode[F,K1].obj) Y) (g : SF.Over[F.C].Mor (SC.Decode[F,K2].obj) Y) (T2 : W.Wd) (lT2 : Id W.N (W.len T2) K2.m) {
+  module O = SF.Over[F.C] ;
+  module D1 = SC.Decode[F,K1] ;
+  module D2 = SC.Decode[F,K2] ;
+  post (A B : F.C.Obj) (l0 : F.C.Mor A B) : (Y.G A).car -> (Y.G B).car = (Y.arr A B l0).1 ;
+  module G1 = StabFin[l].GI[F,K1,Y] ;
+  module G2 = StabFin[l].GI[F,K2,Y] ;
+  g1 (n : W.N) : F.C.Obj = F.C.fin (K1.gen n) ;
+  g2 (n : W.N) : F.C.Obj = F.C.fin (K2.gen n) ;
+  module R2 = StabSub[l].Restr[F,K2,T2,lT2] ;
+  K2' : SC.Code[F] = R2.code ;
+  -- the generator points and the table read in Y
+  x1 (n1 : W.N) (h1 : CF.Lt n1 K1.m) : (Y.G (g1 n1)).car = G1.gimg f n1 h1 ;
+  x2 (k : W.N) (hk : CF.Lt k K2'.m) : (Y.G (F.C.fin (K2'.gen k))).car = G2.gimg g (W.sel T2 k) (R2.ltl k hk) ;
+  tv (n1 : W.N) (h1 : CF.Lt n1 K1.m) (k : W.N) (hk : CF.Lt k K2'.m) : CF.Opt (CF.JT F.C (K1.gen n1) (K2'.gen k)) -> W.O3 = split {
+    inl jj -> (Y.G (F.C.fin jj.1)).cmp (post (g1 n1) (F.C.fin jj.1) jj.2.1 (x1 n1 h1)) (post (F.C.fin (K2'.gen k)) (F.C.fin jj.1) jj.2.2 (x2 k hk)) ;
+    inr u -> lt } ;
+  tbl : SJ.Tab[F,K1,K2'].Tbl = \ n1 h1 k hk t ht -> tv n1 h1 k hk (F.jt (K1.gen n1) (K2'.gen k) t ht) ;
+} ;
+
+module RealW (F : CF.CEF) (K1 K2 : SC.Code[F]) (Y : SF.SF[F.C])
+  (f : SF.Over[F.C].Mor (SC.Decode[F,K1].obj) Y) (g : SF.Over[F.C].Mor (SC.Decode[F,K2].obj) Y) (T2 : W.Wd) (lT2 : Id W.N (W.len T2) K2.m)
+  (tb : SJ.Tab[F,K1,CovW[F,K1,K2,Y,f,g,T2,lT2].K2'].Tbl)
+  (agE : (n1 : W.N) (h1 : CF.Lt n1 K1.m) (k : W.N) (hk : CF.Lt k CovW[F,K1,K2,Y,f,g,T2,lT2].K2'.m) (t : W.N)
+    (ht : CF.Lt t (F.jtN (K1.gen n1) (CovW[F,K1,K2,Y,f,g,T2,lT2].K2'.gen k)))
+    (jj : CF.JT F.C (K1.gen n1) (CovW[F,K1,K2,Y,f,g,T2,lT2].K2'.gen k))
+    (e : Id (CF.Opt (CF.JT F.C (K1.gen n1) (CovW[F,K1,K2,Y,f,g,T2,lT2].K2'.gen k))) (F.jt (K1.gen n1) (CovW[F,K1,K2,Y,f,g,T2,lT2].K2'.gen k) t ht) (inl jj)) ->
+    Id W.O3 (tb n1 h1 k hk t ht) (CovW[F,K1,K2,Y,f,g,T2,lT2].tv n1 h1 k hk (inl jj))) {
+  module CV = CovW[F,K1,K2,Y,f,g,T2,lT2] ;
+  module D1 = CV.D1 ;
+  module D2 = CV.D2 ;
+  module T0 = SSm.SumC[F,K1,CV.K2',tb] ;
+  module S = T0.S ;
+  K2' : SC.Code[F] = CV.K2' ;
+  ptsC (i : W.N) (hi : CF.Lt i S.mS) : (c : S.CutT i) -> (Y.G (F.C.fin (S.genC i c))).car = split {
+    inl h -> CV.x1 i h ; inr p -> CV.x2 p.1 (S.lt2i i hi p) } ;
+  pts (i : W.N) (hi : CF.Lt i S.mS) : (Y.G (F.C.fin (S.genS i))).car = ptsC i hi (W.cut S.m1 i) ;
+  img (A : F.C.Obj) (p : S.PS.Pt A) : (Y.G A).car = CV.post (F.C.fin (S.genS p.1)) A p.2.2 (pts p.1 p.2.1) ;
+  imgV (A : F.C.Obj) : S.VT A -> (Y.G A).car = split {
+    inl a -> CV.post (F.C.fin (K1.gen a.1)) A a.2.2 (CV.x1 a.1 a.2.1) ;
+    inr b -> CV.post (F.C.fin (K2'.gen b.1)) A b.2.2 (CV.x2 b.1 b.2.1) } ;
+  imgVv (A : F.C.Obj) (i : W.N) (hi : CF.Lt i S.mS) : (c : S.CutT i) (q : F.C.Mor (F.C.fin (S.genC i c)) A) ->
+      Id ((Y.G A).car) (CV.post (F.C.fin (S.genC i c)) A q (ptsC i hi c)) (imgV A (S.view' A i hi c q)) = split {
+    inl h -> \ q -> refl (CV.post (F.C.fin (K1.gen i)) A q (CV.x1 i h)) ;
+    inr p -> \ q -> refl (CV.post (F.C.fin (K2.gen (W.sel CV.T2 p.1))) A q (CV.x2 p.1 (S.lt2i i hi p))) } ;
+  img-view (A : F.C.Obj) (p : S.PS.Pt A) : Id ((Y.G A).car) (img A p) (imgV A (S.view A p)) = imgVv A p.1 p.2.1 (W.cut S.m1 p.1) p.2.2 ;
+  ref (C0 : SC.Code[F]) (c : F.C.Fin) (p q : SC.Pts[F,C0.m,C0.gen].Pt (F.C.fin c)) : SC.Decode[F,C0].Ref (F.C.fin c) p q =
+    (c,(F.C.idm (F.C.fin c),(p.2.2,(q.2.2,(F.C.id-r (F.C.fin (C0.gen p.1)) (F.C.fin c) p.2.2,F.C.id-r (F.C.fin (C0.gen q.1)) (F.C.fin c) q.2.2))))) ;
+  c11 (d : F.C.Fin) (a b : S.P1.Pt (F.C.fin d)) : Id W.O3 (K1.ord d a b) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inl b))) =
+    PL.trans W.O3 (K1.ord d a b) (D1.cmp (F.C.fin d) a b) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inl b)))
+      (PL.sym W.O3 (D1.cmp (F.C.fin d) a b) (K1.ord d a b) (D1.spec (F.C.fin d) a b (ref K1 d a b)))
+      (PL.trans W.O3 (D1.cmp (F.C.fin d) a b) ((Y.G (F.C.fin d)).cmp ((f.1 d).1 a) ((f.1 d).1 b)) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inl b)))
+        (PL.sym W.O3 ((Y.G (F.C.fin d)).cmp ((f.1 d).1 a) ((f.1 d).1 b)) (D1.cmp (F.C.fin d) a b) ((f.1 d).2 a b))
+        (W.ap2 ((Y.G (F.C.fin d)).car) ((Y.G (F.C.fin d)).car) W.O3 ((Y.G (F.C.fin d)).cmp) ((f.1 d).1 a) (imgV (F.C.fin d) (inl a)) ((f.1 d).1 b) (imgV (F.C.fin d) (inl b))
+          (CV.G1.val f d a) (CV.G1.val f d b))) ;
+  c22 (d : F.C.Fin) (a b : S.P2.Pt (F.C.fin d)) : Id W.O3 (K2'.ord d a b) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inr b))) =
+    PL.trans W.O3 (K2'.ord d a b) (D2.cmp (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b))
+        ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inr b)))
+      (PL.sym W.O3 (D2.cmp (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b)) (K2.ord d (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b))
+        (D2.spec (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b) (ref K2 d (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b))))
+      (PL.trans W.O3 (D2.cmp (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b))
+          ((Y.G (F.C.fin d)).cmp ((g.1 d).1 (CV.R2.lift (F.C.fin d) a)) ((g.1 d).1 (CV.R2.lift (F.C.fin d) b)))
+          ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inr b)))
+        (PL.sym W.O3 ((Y.G (F.C.fin d)).cmp ((g.1 d).1 (CV.R2.lift (F.C.fin d) a)) ((g.1 d).1 (CV.R2.lift (F.C.fin d) b)))
+          (D2.cmp (F.C.fin d) (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b)) ((g.1 d).2 (CV.R2.lift (F.C.fin d) a) (CV.R2.lift (F.C.fin d) b)))
+        (W.ap2 ((Y.G (F.C.fin d)).car) ((Y.G (F.C.fin d)).car) W.O3 ((Y.G (F.C.fin d)).cmp)
+          ((g.1 d).1 (CV.R2.lift (F.C.fin d) a)) (imgV (F.C.fin d) (inr a)) ((g.1 d).1 (CV.R2.lift (F.C.fin d) b)) (imgV (F.C.fin d) (inr b))
+          (CV.G2.val g d (CV.R2.lift (F.C.fin d) a)) (CV.G2.val g d (CV.R2.lift (F.C.fin d) b)))) ;
+  -- comparison of images at a listed cospan and at any refinement
+  module Ref (n1 : W.N) (h1 : CF.Lt n1 K1.m) (k : W.N) (hk : CF.Lt k K2'.m) (jj : CF.JT F.C (K1.gen n1) (K2'.gen k)) (d : F.C.Fin)
+    (mm : F.C.Mor (F.C.fin jj.1) (F.C.fin d)) {
+    J : F.C.Obj = F.C.fin jj.1 ;
+    Fd : F.C.Obj = F.C.fin d ;
+    a0 : (Y.G J).car = CV.post (CV.g1 n1) J jj.2.1 (CV.x1 n1 h1) ;
+    b0 : (Y.G J).car = CV.post (F.C.fin (K2'.gen k)) J jj.2.2 (CV.x2 k hk) ;
+    result : Id W.O3 ((Y.G J).cmp a0 b0)
+      ((Y.G Fd).cmp (CV.post (CV.g1 n1) Fd (F.C.comp (CV.g1 n1) J Fd jj.2.1 mm) (CV.x1 n1 h1))
+        (CV.post (F.C.fin (K2'.gen k)) Fd (F.C.comp (F.C.fin (K2'.gen k)) J Fd jj.2.2 mm) (CV.x2 k hk))) =
+      PL.trans W.O3 ((Y.G J).cmp a0 b0) ((Y.G Fd).cmp (CV.post J Fd mm a0) (CV.post J Fd mm b0))
+          ((Y.G Fd).cmp (CV.post (CV.g1 n1) Fd (F.C.comp (CV.g1 n1) J Fd jj.2.1 mm) (CV.x1 n1 h1))
+            (CV.post (F.C.fin (K2'.gen k)) Fd (F.C.comp (F.C.fin (K2'.gen k)) J Fd jj.2.2 mm) (CV.x2 k hk)))
+        (PL.sym W.O3 ((Y.G Fd).cmp (CV.post J Fd mm a0) (CV.post J Fd mm b0)) ((Y.G J).cmp a0 b0) ((Y.arr J Fd mm).2 a0 b0))
+        (W.ap2 ((Y.G Fd).car) ((Y.G Fd).car) W.O3 ((Y.G Fd).cmp) (CV.post J Fd mm a0) (CV.post (CV.g1 n1) Fd (F.C.comp (CV.g1 n1) J Fd jj.2.1 mm) (CV.x1 n1 h1))
+          (CV.post J Fd mm b0) (CV.post (F.C.fin (K2'.gen k)) Fd (F.C.comp (F.C.fin (K2'.gen k)) J Fd jj.2.2 mm) (CV.x2 k hk))
+          (Y.arr-comp (CV.g1 n1) J Fd jj.2.1 mm (CV.x1 n1 h1)) (Y.arr-comp (F.C.fin (K2'.gen k)) J Fd jj.2.2 mm (CV.x2 k hk))) ;
+  } ;
+  tvE (n1 : W.N) (h1 : CF.Lt n1 K1.m) (k : W.N) (hk : CF.Lt k K2'.m) (t : W.N) (ht : CF.Lt t (F.jtN (K1.gen n1) (K2'.gen k)))
+    (jj : CF.JT F.C (K1.gen n1) (K2'.gen k)) (e : Id (CF.Opt (CF.JT F.C (K1.gen n1) (K2'.gen k))) (F.jt (K1.gen n1) (K2'.gen k) t ht) (inl jj)) :
+      Id W.O3 (tb n1 h1 k hk t ht) ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0) =
+    agE n1 h1 k hk t ht jj e ;
+  c12 (d : F.C.Fin) (a : S.P1.Pt (F.C.fin d)) (b : S.P2.Pt (F.C.fin d)) :
+      Id W.O3 (T0.look d a b) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inr b))) =
+    PL.trans W.O3 (T0.look d a b)
+        ((Y.G (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1)).cmp
+          Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].a0
+          Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].b0)
+        ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inr b)))
+      (tvE a.1 a.2.1 b.1 b.2.1 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].t SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].ht
+        SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].ej)
+      (PL.trans W.O3
+        ((Y.G (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1)).cmp
+          Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].a0
+          Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].b0)
+        ((Y.G (F.C.fin d)).cmp
+          (CV.post (CV.g1 a.1) (F.C.fin d) (F.C.comp (CV.g1 a.1) (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1) (F.C.fin d)
+            SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.2.1 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1) (CV.x1 a.1 a.2.1))
+          (CV.post (F.C.fin (K2'.gen b.1)) (F.C.fin d) (F.C.comp (F.C.fin (K2'.gen b.1)) (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1) (F.C.fin d)
+            SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.2.2 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1) (CV.x2 b.1 b.2.1)))
+        ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl a)) (imgV (F.C.fin d) (inr b)))
+        Ref[a.1,a.2.1,b.1,b.2.1,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j,d,SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1].result
+        (W.ap2 (F.C.Mor (CV.g1 a.1) (F.C.fin d)) (F.C.Mor (F.C.fin (K2'.gen b.1)) (F.C.fin d)) W.O3
+          (\ u v -> (Y.G (F.C.fin d)).cmp (CV.post (CV.g1 a.1) (F.C.fin d) u (CV.x1 a.1 a.2.1)) (CV.post (F.C.fin (K2'.gen b.1)) (F.C.fin d) v (CV.x2 b.1 b.2.1)))
+          (F.C.comp (CV.g1 a.1) (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1) (F.C.fin d)
+            SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.2.1 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1) a.2.2
+          (F.C.comp (F.C.fin (K2'.gen b.1)) (F.C.fin SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.1) (F.C.fin d)
+            SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].j.2.2 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.1) b.2.2
+          SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.2.1 SJ0.FindJ[F,K1.gen a.1,K2'.gen b.1,d,a.2.2,b.2.2].fac.2.2)) ;
+  ordV-real (d : F.C.Fin) : (x y : S.VT (F.C.fin d)) -> Id W.O3 (T0.ordV d x y) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) x) (imgV (F.C.fin d) y)) = split {
+    inl a -> split { inl b -> c11 d a b ; inr b -> c12 d a b } ;
+    inr a -> split {
+      inl b -> PL.trans W.O3 (W.flip (T0.look d b a)) (W.flip ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl b)) (imgV (F.C.fin d) (inr a))))
+          ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inl b)))
+        (PL.ap W.O3 W.O3 W.flip (T0.look d b a) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl b)) (imgV (F.C.fin d) (inr a))) (c12 d b a))
+        (PL.sym W.O3 ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inr a)) (imgV (F.C.fin d) (inl b))) (W.flip ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (inl b)) (imgV (F.C.fin d) (inr a))))
+          ((Y.G (F.C.fin d)).cflip (imgV (F.C.fin d) (inl b)) (imgV (F.C.fin d) (inr a)))) ;
+      inr b -> c22 d a b } } ;
+  real (d : F.C.Fin) (p q : S.PS.Pt (F.C.fin d)) : Id W.O3 (T0.ordS d p q) ((Y.G (F.C.fin d)).cmp (img (F.C.fin d) p) (img (F.C.fin d) q)) =
+    PL.trans W.O3 (T0.ordS d p q) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (S.view (F.C.fin d) p)) (imgV (F.C.fin d) (S.view (F.C.fin d) q)))
+      ((Y.G (F.C.fin d)).cmp (img (F.C.fin d) p) (img (F.C.fin d) q))
+      (ordV-real d (S.view (F.C.fin d) p) (S.view (F.C.fin d) q))
+      (PL.sym W.O3 ((Y.G (F.C.fin d)).cmp (img (F.C.fin d) p) (img (F.C.fin d) q)) ((Y.G (F.C.fin d)).cmp (imgV (F.C.fin d) (S.view (F.C.fin d) p)) (imgV (F.C.fin d) (S.view (F.C.fin d) q)))
+        (W.ap2 ((Y.G (F.C.fin d)).car) ((Y.G (F.C.fin d)).car) W.O3 ((Y.G (F.C.fin d)).cmp) (img (F.C.fin d) p) (imgV (F.C.fin d) (S.view (F.C.fin d) p))
+          (img (F.C.fin d) q) (imgV (F.C.fin d) (S.view (F.C.fin d) q)) (img-view (F.C.fin d) p) (img-view (F.C.fin d) q))) ;
+  -- validity of the table
+  sv1 : T0.SV1 = \ n1 h1 k hk t ht t' ht' jj e jj' e' fc ->
+    PL.trans W.O3 (tb n1 h1 k hk t ht) ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+        (tb n1 h1 k hk t' ht')
+      (tvE n1 h1 k hk t ht jj e)
+      (PL.trans W.O3 ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+          ((Y.G (F.C.fin jj'.1)).cmp Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].a0 Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].b0) (tb n1 h1 k hk t' ht')
+        (PL.sym W.O3 ((Y.G (F.C.fin jj'.1)).cmp Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].a0 Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].b0)
+            ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+          (PL.trans W.O3 ((Y.G (F.C.fin jj'.1)).cmp Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].a0 Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].b0)
+              ((Y.G (F.C.fin jj.1)).cmp (CV.post (CV.g1 n1) (F.C.fin jj.1) (F.C.comp (CV.g1 n1) (F.C.fin jj'.1) (F.C.fin jj.1) jj'.2.1 fc.1) (CV.x1 n1 h1))
+                (CV.post (F.C.fin (K2'.gen k)) (F.C.fin jj.1) (F.C.comp (F.C.fin (K2'.gen k)) (F.C.fin jj'.1) (F.C.fin jj.1) jj'.2.2 fc.1) (CV.x2 k hk)))
+              ((Y.G (F.C.fin jj.1)).cmp Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].a0 Ref[n1,h1,k,hk,jj,jj.1,F.C.idm (F.C.fin jj.1)].b0)
+            Ref[n1,h1,k,hk,jj',jj.1,fc.1].result
+            (W.ap2 (F.C.Mor (CV.g1 n1) (F.C.fin jj.1)) (F.C.Mor (F.C.fin (K2'.gen k)) (F.C.fin jj.1)) W.O3
+              (\ u v -> (Y.G (F.C.fin jj.1)).cmp (CV.post (CV.g1 n1) (F.C.fin jj.1) u (CV.x1 n1 h1)) (CV.post (F.C.fin (K2'.gen k)) (F.C.fin jj.1) v (CV.x2 k hk)))
+              (F.C.comp (CV.g1 n1) (F.C.fin jj'.1) (F.C.fin jj.1) jj'.2.1 fc.1) jj.2.1 (F.C.comp (F.C.fin (K2'.gen k)) (F.C.fin jj'.1) (F.C.fin jj.1) jj'.2.2 fc.1) jj.2.2
+              fc.2.1 fc.2.2)))
+        (PL.sym W.O3 (tb n1 h1 k hk t' ht') ((Y.G (F.C.fin jj'.1)).cmp Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].a0 Ref[n1,h1,k,hk,jj',jj'.1,F.C.idm (F.C.fin jj'.1)].b0)
+          (tvE n1 h1 k hk t' ht' jj' e'))) ;
+  mn1 (n1 : W.N) (h1 : CF.Lt n1 K1.m) : SDi.Minimal F Y (CV.g1 n1) (CV.x1 n1 h1) = SDi.MinGen[F,Y,K1,f,n1,h1].result ;
+  mn2 (k : W.N) (hk : CF.Lt k K2'.m) : SDi.Minimal F Y (F.C.fin (K2'.gen k)) (CV.x2 k hk) = SDi.MinGen[F,Y,K2,g,W.sel CV.T2 k,CV.R2.ltl k hk].result ;
+  mnC (i : W.N) (hi : CF.Lt i S.mS) : (c : S.CutT i) -> SDi.Minimal F Y (F.C.fin (S.genC i c)) (ptsC i hi c) = split {
+    inl h -> mn1 i h ; inr p -> mn2 p.1 (S.lt2i i hi p) } ;
+} ;
+
+-- the factorisation through the sum code of an agreeing table
+module FactY (F : CF.CEF) (K1 K2 : SC.Code[F]) (Y : SF.SF[F.C])
+  (f : SF.Over[F.C].Mor (SC.Decode[F,K1].obj) Y) (g : SF.Over[F.C].Mor (SC.Decode[F,K2].obj) Y)
+  (tb : SJ.Tab[F,K1,CovY[F,K1,K2,Y,f,g].K2'].Tbl) (ag : SJ.Tab[F,K1,CovY[F,K1,K2,Y,f,g].K2'].AgT CovY[F,K1,K2,Y,f,g].tbl tb)
+  (sv' : SSm.SumC[F,K1,CovY[F,K1,K2,Y,f,g].K2',tb].SV) {
+  module RR = RealY[F,K1,K2,Y,f,g,tb,ag] ;
+  module CV = RR.CV ;
+  module S = RR.S ;
+  module D1 = CV.D1 ;
+  module D2 = CV.D2 ;
+  module O = SF.Over[F.C] ;
+  cd : SC.Code[F] = SSm.SumCode[F,K1,CV.K2',tb,sv'].code ;
+  module Dc = SC.Decode[F,cd] ;
+  module M = SJ.MkX[F,cd,Y,RR.pts,\ i hi -> RR.mnC i hi (W.cut S.m1 i),RR.real] ;
+  cov1 (c : F.C.Fin) (a : D1.Pt (F.C.fin c)) : SF.Im (Dc.Gt (F.C.fin c)) (Y.G (F.C.fin c)) (M.mor.1 c) ((f.1 c).1 a) =
+    (S.in1 (F.C.fin c) a,
+     PL.trans ((Y.G (F.C.fin c)).car) (RR.img (F.C.fin c) (S.in1 (F.C.fin c) a)) (RR.imgV (F.C.fin c) (inl a)) ((f.1 c).1 a)
+       (PL.trans ((Y.G (F.C.fin c)).car) (RR.img (F.C.fin c) (S.in1 (F.C.fin c) a)) (RR.imgV (F.C.fin c) (S.view (F.C.fin c) (S.in1 (F.C.fin c) a))) (RR.imgV (F.C.fin c) (inl a))
+         (RR.img-view (F.C.fin c) (S.in1 (F.C.fin c) a))
+         (PL.ap (S.VT (F.C.fin c)) ((Y.G (F.C.fin c)).car) (RR.imgV (F.C.fin c)) (S.view (F.C.fin c) (S.in1 (F.C.fin c) a)) (inl a) (S.view-in1 (F.C.fin c) a)))
+       (PL.sym ((Y.G (F.C.fin c)).car) ((f.1 c).1 a) (RR.imgV (F.C.fin c) (inl a)) (CV.G1.val f c a))) ;
+  module L1 = SDi.Lift[F.C,D1.obj,Dc.obj,Y,f,M.mor,cov1] ;
+  -- the K2 side
+  module C2 (c : F.C.Fin) (b : D2.Pt (F.C.fin c)) {
+    Fc : F.C.Obj = F.C.fin c ;
+    gb : Id ((Y.G Fc).car) ((g.1 c).1 b) (CV.post (CV.g2 b.1) Fc b.2.2 (CV.G2.gimg g b.1 b.2.1)) = CV.G2.val g c b ;
+    module Kp (e : Id W.Bool (W.at CV.T2 b.1) true) {
+      k : W.N = W.rank CV.T2 b.1 ;
+      hk : CF.Lt k CV.R2.mT = W.rank-lt CV.T2 b.1 e ;
+      es : Id W.N (W.sel CV.T2 k) b.1 = W.sel-rank CV.T2 b.1 e ;
+      jl (n3 : W.N) (e3 : Id W.N (W.sel CV.T2 k) n3) : (hn : CF.Lt n3 K2.m) (fi : F.C.Mor (CV.g2 n3) Fc) ->
+          Id ((Y.G Fc).car) (CV.post (CV.g2 (W.sel CV.T2 k)) Fc (PL.subst W.N (\ x -> F.C.Mor (CV.g2 x) Fc) n3 (W.sel CV.T2 k) (PL.sym W.N (W.sel CV.T2 k) n3 e3) fi)
+            (CV.G2.gimg g (W.sel CV.T2 k) (CV.R2.ltl k hk))) (CV.post (CV.g2 n3) Fc fi (CV.G2.gimg g n3 hn)) =
+        idJ W.N (W.sel CV.T2 k) (\ n4 e4 -> (hn : CF.Lt n4 K2.m) (fi : F.C.Mor (CV.g2 n4) Fc) ->
+            Id ((Y.G Fc).car) (CV.post (CV.g2 (W.sel CV.T2 k)) Fc (PL.subst W.N (\ x -> F.C.Mor (CV.g2 x) Fc) n4 (W.sel CV.T2 k) (PL.sym W.N (W.sel CV.T2 k) n4 e4) fi)
+              (CV.G2.gimg g (W.sel CV.T2 k) (CV.R2.ltl k hk))) (CV.post (CV.g2 n4) Fc fi (CV.G2.gimg g n4 hn)))
+          (\ hn fi -> PL.ap (CF.Lt (W.sel CV.T2 k) K2.m) ((Y.G Fc).car) (\ u -> CV.post (CV.g2 (W.sel CV.T2 k)) Fc fi (CV.G2.gimg g (W.sel CV.T2 k) u))
+            (CV.R2.ltl k hk) hn (W.HB.uip (W.ltN (W.sel CV.T2 k) K2.m) true (CV.R2.ltl k hk) hn))
+          n3 e3 ;
+      q : S.P2.Pt Fc = (k,(hk,PL.subst W.N (\ x -> F.C.Mor (CV.g2 x) Fc) b.1 (W.sel CV.T2 k) (PL.sym W.N (W.sel CV.T2 k) b.1 es) b.2.2)) ;
+      result : SF.Im (Dc.Gt Fc) (Y.G Fc) (M.mor.1 c) ((g.1 c).1 b) =
+        (S.in2 Fc q,
+         PL.trans ((Y.G Fc).car) (RR.img Fc (S.in2 Fc q)) (RR.imgV Fc (inr q)) ((g.1 c).1 b)
+           (PL.trans ((Y.G Fc).car) (RR.img Fc (S.in2 Fc q)) (RR.imgV Fc (S.view Fc (S.in2 Fc q))) (RR.imgV Fc (inr q))
+             (RR.img-view Fc (S.in2 Fc q)) (PL.ap (S.VT Fc) ((Y.G Fc).car) (RR.imgV Fc) (S.view Fc (S.in2 Fc q)) (inr q) (S.view-in2 Fc q)))
+           (PL.trans ((Y.G Fc).car) (RR.imgV Fc (inr q)) (CV.post (CV.g2 b.1) Fc b.2.2 (CV.G2.gimg g b.1 b.2.1)) ((g.1 c).1 b)
+             (jl b.1 es b.2.1 b.2.2)
+             (PL.sym ((Y.G Fc).car) ((g.1 c).1 b) (CV.post (CV.g2 b.1) Fc b.2.2 (CV.G2.gimg g b.1 b.2.1)) gb))) ;
+    } ;
+    module Dr (ne : Id W.Bool (W.at CV.T2 b.1) true -> W.Empty) {
+      hit : CV.Hit b.1 b.2.1 =
+        CV.dropL b.1 b.2.1 (W.decB (W.ltN b.1 K2.m) true)
+          (\ e -> ne (PL.trans W.Bool (W.at CV.T2 b.1) (CV.bit b.1) true (CV.atT b.1 b.2.1) e)) ;
+      v1 : D1.Pt (CV.g2 b.1) = hit.1 ;
+      w : D1.Pt Fc = D1.PP.post (CV.g2 b.1) Fc b.2.2 v1 ;
+      result : SF.Im (Dc.Gt Fc) (Y.G Fc) (M.mor.1 c) ((g.1 c).1 b) =
+        (S.in1 Fc w,
+         PL.trans ((Y.G Fc).car) (RR.img Fc (S.in1 Fc w)) ((f.1 c).1 w) ((g.1 c).1 b)
+           (cov1 c w).2
+           (PL.trans ((Y.G Fc).car) ((f.1 c).1 w) (CV.post (CV.g2 b.1) Fc b.2.2 ((f.1 (K2.gen b.1)).1 v1)) ((g.1 c).1 b)
+             (PL.sym ((Y.G Fc).car) (CV.post (CV.g2 b.1) Fc b.2.2 ((f.1 (K2.gen b.1)).1 v1)) ((f.1 c).1 w) (f.2.1 (K2.gen b.1) c b.2.2 v1))
+             (PL.trans ((Y.G Fc).car) (CV.post (CV.g2 b.1) Fc b.2.2 ((f.1 (K2.gen b.1)).1 v1)) (CV.post (CV.g2 b.1) Fc b.2.2 (CV.G2.gimg g b.1 b.2.1)) ((g.1 c).1 b)
+               (PL.ap ((Y.G (CV.g2 b.1)).car) ((Y.G Fc).car) (CV.post (CV.g2 b.1) Fc b.2.2) ((f.1 (K2.gen b.1)).1 v1) (CV.G2.gimg g b.1 b.2.1) hit.2)
+               (PL.sym ((Y.G Fc).car) ((g.1 c).1 b) (CV.post (CV.g2 b.1) Fc b.2.2 (CV.G2.gimg g b.1 b.2.1)) gb)))) ;
+    } ;
+    result : SF.Im (Dc.Gt Fc) (Y.G Fc) (M.mor.1 c) ((g.1 c).1 b) =
+      CF.or-elim (Id W.Bool (W.at CV.T2 b.1) true) (Id W.Bool (W.at CV.T2 b.1) true -> W.Empty) (SF.Im (Dc.Gt Fc) (Y.G Fc) (M.mor.1 c) ((g.1 c).1 b))
+        (\ e -> Kp[e].result) (\ ne -> Dr[ne].result) (W.decB (W.at CV.T2 b.1) true) ;
+    resA : (r : W.Or (Id W.Bool (W.at CV.T2 b.1) true) (Id W.Bool (W.at CV.T2 b.1) true -> W.Empty)) (e : Id W.Bool (W.at CV.T2 b.1) true) ->
+        Id (Dc.Pt Fc) (CF.or-elim (Id W.Bool (W.at CV.T2 b.1) true) (Id W.Bool (W.at CV.T2 b.1) true -> W.Empty) (SF.Im (Dc.Gt Fc) (Y.G Fc) (M.mor.1 c) ((g.1 c).1 b))
+          (\ e1 -> Kp[e1].result) (\ ne -> Dr[ne].result) r).1
+        (S.in2 Fc (W.rank CV.T2 b.1,(W.rank-lt CV.T2 b.1 e,PL.subst W.N (\ x -> F.C.Mor (CV.g2 x) Fc) b.1 (W.sel CV.T2 (W.rank CV.T2 b.1))
+          (PL.sym W.N (W.sel CV.T2 (W.rank CV.T2 b.1)) b.1 (W.sel-rank CV.T2 b.1 e)) b.2.2))) = split {
+      inl e0 -> \ e -> PL.ap (Id W.Bool (W.at CV.T2 b.1) true) (Dc.Pt Fc)
+        (\ z -> S.in2 Fc (W.rank CV.T2 b.1,(W.rank-lt CV.T2 b.1 z,PL.subst W.N (\ x -> F.C.Mor (CV.g2 x) Fc) b.1 (W.sel CV.T2 (W.rank CV.T2 b.1))
+          (PL.sym W.N (W.sel CV.T2 (W.rank CV.T2 b.1)) b.1 (W.sel-rank CV.T2 b.1 z)) b.2.2))) e0 e (W.HB.uip (W.at CV.T2 b.1) true e0 e) ;
+      inr ne -> \ e -> CF.efq (Id (Dc.Pt Fc) (Dr[ne].result.1)
+        (S.in2 Fc (W.rank CV.T2 b.1,(W.rank-lt CV.T2 b.1 e,PL.subst W.N (\ x -> F.C.Mor (CV.g2 x) Fc) b.1 (W.sel CV.T2 (W.rank CV.T2 b.1))
+          (PL.sym W.N (W.sel CV.T2 (W.rank CV.T2 b.1)) b.1 (W.sel-rank CV.T2 b.1 e)) b.2.2)))) (ne e) } ;
+    resB : (r : W.Or (Id W.Bool (W.at CV.T2 b.1) true) (Id W.Bool (W.at CV.T2 b.1) true -> W.Empty)) (ne : Id W.Bool (W.at CV.T2 b.1) true -> W.Empty) ->
+        Id W.Bool (FL.isInlO (S.P1.Pt Fc) (S.P2.Pt Fc) (S.view Fc (CF.or-elim (Id W.Bool (W.at CV.T2 b.1) true) (Id W.Bool (W.at CV.T2 b.1) true -> W.Empty)
+          (SF.Im (Dc.Gt Fc) (Y.G Fc) (M.mor.1 c) ((g.1 c).1 b)) (\ e1 -> Kp[e1].result) (\ ne1 -> Dr[ne1].result) r).1)) true = split {
+      inl e0 -> \ ne -> CF.efq (Id W.Bool (FL.isInlO (S.P1.Pt Fc) (S.P2.Pt Fc) (S.view Fc Kp[e0].result.1)) true) (ne e0) ;
+      inr ne0 -> \ ne -> PL.ap (S.VT Fc) W.Bool (FL.isInlO (S.P1.Pt Fc) (S.P2.Pt Fc)) (S.view Fc (S.in1 Fc Dr[ne0].w)) (inl Dr[ne0].w)
+        (S.view-in1 Fc Dr[ne0].w) } ;
+  } ;
+  module L2 = SDi.Lift[F.C,D2.obj,Dc.obj,Y,g,M.mor,\ c b -> C2[c,b].result] ;
+} ;
+
+-- jt-cover for decoded codes
+module Cover7Y (F : CF.CEF) (K1 K2 : SC.Code[F]) (Y : SF.SF[F.C])
+  (f : SF.Over[F.C].Mor (SC.Decode[F,K1].obj) Y) (g : SF.Over[F.C].Mor (SC.Decode[F,K2].obj) Y) {
+  module CV = CovY[F,K1,K2,Y,f,g] ;
+  module L = SJ.JL[F,K1,K2] ;
+  module O = SF.Over[F.C] ;
+  module TB = SJ.Tab[F,K1,CV.K2'] ;
+  j : L.Ix = (CV.T2,CV.lT2) ;
+  MF : (k : W.N) * ((h : CF.Lt k (FL.lenL (L.VS j) (L.vsL j))) * ((q : L.VS j) *
+      (Id (CF.Opt (L.VS j)) (FL.nthO (L.VS j) (L.vsL j) k) (inl q) * TB.AgT CV.tbl q.1))) =
+    FL.memR-filterS TB.Tbl TB.AgT (L.OkS j) (\ tb -> W.decB (FL.isInlO (SSm.SumC[F,K1,CV.K2',tb].SV) (SSm.SumC[F,K1,CV.K2',tb].SV -> W.Empty) (L.dS j tb)) true)
+      TB.tblL CV.tbl
+      (\ tb' ag' -> FL.isInl-of (SSm.SumC[F,K1,CV.K2',tb'].SV) (L.dS j tb') RealY[F,K1,K2,Y,f,g,tb',ag'].sv) (TB.tblM CV.tbl) ;
+  q : L.VS j = MF.2.2.1 ;
+  module FA = FactY[F,K1,K2,Y,f,g,q.1,MF.2.2.2.2,L.svOf j q] ;
+  u0 : O.Mor (SC.Decode[F,K1].obj) FA.Dc.obj = FA.L1.mor ;
+  v0 : O.Mor (SC.Decode[F,K2].obj) FA.Dc.obj = FA.L2.mor ;
+  mq : FL.Mem (L.VS j) (L.vsL j) q = (MF.1,(MF.2.1,(q,(MF.2.2.2.1,refl q)))) ;
+  module HE1 = StabHom[l].HomE[F,K1,FA.cd] ;
+  module HE2 = StabHom[l].HomE[F,K2,FA.cd] ;
+  mpp : FL.MemR (L.Pr j q) (FL.PR (O.Mor (SC.Decode[F,K1].obj) FA.Dc.obj) (O.Mor (SC.Decode[F,K2].obj) FA.Dc.obj)
+      (\ x y -> Id (O.Mor (SC.Decode[F,K1].obj) FA.Dc.obj) y x) (\ x y -> Id (O.Mor (SC.Decode[F,K2].obj) FA.Dc.obj) y x)) (L.prL j q) (u0,v0) =
+    FL.MemProd[O.Mor (SC.Decode[F,K1].obj) FA.Dc.obj,O.Mor (SC.Decode[F,K2].obj) FA.Dc.obj,
+      \ x y -> Id (O.Mor (SC.Decode[F,K1].obj) FA.Dc.obj) y x,\ x y -> Id (O.Mor (SC.Decode[F,K2].obj) FA.Dc.obj) y x,
+      HE2.homL,v0,HE2.Surj[v0].result].result HE1.homL u0 HE1.Surj[u0].result ;
+  mp : FL.Mem (L.Pr j q) (L.prL j q) (u0,v0) =
+    (mpp.1,(mpp.2.1,(mpp.2.2.1,(mpp.2.2.2.1,
+      W.prodEq (O.Mor (SC.Decode[F,K1].obj) FA.Dc.obj) (O.Mor (SC.Decode[F,K2].obj) FA.Dc.obj) mpp.2.2.1 (u0,v0) mpp.2.2.2.2.1 mpp.2.2.2.2.2)))) ;
+  m2 : FL.Mem (L.E2 j) (L.e2L j) (q,(u0,v0)) = FL.MemSig[L.VS j,L.Pr j,L.prL j,q,(u0,v0),mp].result (L.vsL j) mq ;
+  m1 : FL.Mem L.E1 L.e1L (j,(q,(u0,v0))) =
+    FL.MemSig[L.Ix,L.E2,L.e2L,j,(q,(u0,v0)),m2].result L.ixL (L.ixM j) ;
+  tgt : L.JT' = L.toJT (j,(q,(u0,v0))) ;
+  mJ : FL.Mem L.JT' L.jtL tgt =
+    FL.memR-mapO L.E1 L.JT' (\ x y -> Id L.E1 y x) (\ x y -> Id L.JT' y x) L.toJT L.e1L (j,(q,(u0,v0))) tgt
+      (\ a' e -> PL.ap L.E1 L.JT' L.toJT a' (j,(q,(u0,v0))) e) m1 ;
+  jf : JFacY[F,K1,K2,Y,f,g].JF tgt = (FA.M.mor,(FA.L1.eq,FA.L2.eq)) ;
+  T : U l = (t : W.N) * ((h : CF.Lt t L.jtN) * ((jj : L.JT') * (Id (CF.Opt L.JT') (L.jt t h) (inl jj) * JFacY[F,K1,K2,Y,f,g].JF jj))) ;
+  result : T = (mJ.1,(mJ.2.1,(mJ.2.2.1,(mJ.2.2.2.1,
+    PL.subst L.JT' (JFacY[F,K1,K2,Y,f,g].JF) tgt mJ.2.2.1 (PL.sym L.JT' mJ.2.2.1 tgt mJ.2.2.2.2) jf)))) ;
+} ;

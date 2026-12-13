@@ -1,0 +1,88 @@
+-- Commutation with parent transport and preservation of guard comparisons.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+import XiPlacementOrder ; import XiPlacementGuard ; import XiPlacementSource ;
+import XiTailOrdinalRaw ; import XiTailOrdinalCode ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open XiPlacementOrder[l] ; open XiPlacementGuard[l] ; open XiPlacementSource[l] ;
+open XiTailOrdinalRaw[l] ;
+open XiTailOrdinalCode[l] ;
+pairEq (p : Nat) (a b r s : Raw) (e : Id Raw a b) (h : Id Raw r s) :
+  Id Raw (cell p a r) (cell p b s) =
+  trans Raw _ _ _ (ap Raw Raw (\ t -> cell p t r) a b e)
+    (ap Raw Raw (\ t -> cell p b t) r s h) ;
+pick (d : Nat) (a b : Raw) (e : Id Raw (code d a) b) (r : Raw) : (u : Bool) ->
+  Id Raw (code d (ifB Raw u a r)) (ifB Raw u b (code d r)) = split {
+  true -> e ; false -> refl (code d r) } ;
+module Shift (d p x : Nat) {
+  sh : Raw -> Raw = shift p x ;
+  pos (y : Nat) : Nat = ifB Nat (leb x y) (suc y) y ;
+  runs (y : Nat) : (i : Nat) -> Id Raw (run (pos y) i) (sh (run y i)) = split {
+    zero -> refl nilR ;
+    suc i | ih -> ap Raw Raw (cons (atom (pos y))) _ _ ih } ;
+  pads (a b : Raw) (e : Id Raw a (sh b)) : (n : Nat) ->
+     Id Raw (pad n a) (sh (pad n b)) = split {
+    zero -> e ; suc n | ih -> ap Raw Raw wrap _ _ ih } ;
+  nodeLaw (r : Raw) (h : Id Raw (code d (sh r)) (sh (code d r))) :
+    (j : Nat) -> Id Raw (code d (sh (node j r))) (sh (code d (node j r))) = split {
+    zero -> pads (node zero (code d (sh r))) (node zero (code d r))
+      (ap Raw Raw (\ t -> node zero t) _ _ h) (suc d) ;
+    suc j -> ap Raw Raw (\ t -> node (suc j) t) _ _ h } ;
+  law : (t : Raw) -> Id Raw (code d (sh t)) (sh (code d t)) = split {
+    nilR -> refl nilR ;
+    cell q a r | ia ir -> pairEq q _ _ _ _ (pick d (sh a) (sh (code d a)) ia a (leb q p)) ir ;
+    point m y i -> pads (base (pos y) i) (base y i)
+       (ap Raw Raw (\ t -> node zero t) _ _ (runs y (suc i))) (distance m d) ;
+    node j r | ir -> nodeLaw r ir j } ;
+  choose (a : Raw) (h : Safe d (sh a)) (f : Safe d a) : (u : Bool) ->
+    Safe d (ifB Raw u (sh a) a) = split { true -> h ; false -> f } ;
+  safe : (t : Raw) -> Safe d t -> Safe d (sh t) = split {
+    nilR -> \ h -> tt ; point m y i -> \ h -> h ; node j r | ir -> ir ;
+    cell q a r | ia ir -> \ h -> (choose a (ia h.1) h.1 (leb q p),ir h.2) } ;
+} ;
+
+-- The source term is depth-bounded. This allows comparison even
+-- against a transported parent before its validity is established.
+module DepthBound (b : Width) (d : Nat) {
+  Both (t : Raw) : U l =
+    ((e : Env) (m x : Nat) -> LeN m d -> Ok b d t e m x -> Safe d t) *
+    ((e : Env) (j : Nat) -> ListOk b d t e j -> Safe d t) ;
+  bounded : (t : Raw) -> Both t = split {
+    nilR -> (\ e m x u h -> efq h,\ e j h -> tt) ;
+    cell p a r | ia ir -> (\ e m x u h -> efq h,
+      \ e j h -> (ia.1 e p (extend (e.1 p) j) h.1.2 h.2.1,ir.2 e j h.2.2.2.2)) ;
+    point k y i -> (\ e m x u h -> leN-trans k m d h.1 u,\ e j h -> efq h) ;
+    node j r | ir -> (\ e m x u h -> ir.2 (push e m x (node j r)) j h.2,\ e j h -> efq h) } ;
+} ;
+
+-- At label 0 no guard bound is needed. Context lengths must agree
+-- there as well, since atoms at the bottom use the current context.
+module Envs (d : Nat) {
+  Related (a b : Raw) : U l = Safe d a * Id Raw (code d a) b ;
+  Rel (e f : Env) : U l = ((p : Nat) -> Id Nat (e.1 p) (f.1 p)) *
+    ((p j : Nat) -> Related (e.2 (suc p) j) (f.2 (suc p) j)) ;
+  begin : Rel start start = (\ p -> refl zero,\ p j -> (tt,refl nilR)) ;
+  moved (p x : Nat) (t : Raw) (s : Safe d t) :
+    (j : Nat) -> Related (move p x t j) (move p x (code d t) j) = split {
+    zero -> (s,refl (code d t)) ;
+    suc j -> (Shift[d,p,x].safe t s,Shift[d,p,x].law t) } ;
+  selectR (a b c g : Raw) (r : Related a b) (q : Related c g) : (u : Bool) ->
+     Related (ifB Raw u a c) (ifB Raw u b g) = split { true -> r ; false -> q } ;
+  step (e f : Env) (h : Rel e f) (m x : Nat) (t : Raw) (s : Safe d t) :
+     Rel (push e m x t) (push f m x (code d t)) =
+     (\ p -> ap Nat Nat (ifB Nat (leb p m) x) _ _ (h.1 p),
+       \ p j -> selectR (move (suc p) x t j) (move (suc p) x (code d t) j)
+         (e.2 (suc p) j) (f.2 (suc p) j)
+         (moved (suc p) x t s j) (h.2 p j) (leb (suc p) m)) ;
+  sameLengths (e f : Env) (h : Rel e f) (t : Raw) : (p : Nat) ->
+    Id Nat (e.1 p) ((push f zero (f.1 zero) t).1 p) = split {
+    zero -> h.1 zero ; suc p -> h.1 (suc p) } ;
+  again (e f : Env) (h : Rel e f) (t : Raw) :
+    Rel e (push f zero (f.1 zero) t) = (sameLengths e f h t,h.2) ;
+  guarded (e f : Env) (h : Rel e f) (j : Nat) (t : Raw) (s : Safe d t) :
+    (p : Nat) -> check e j t p -> check f j (code d t) p = split {
+    zero -> \ u -> tt ;
+    suc p -> \ u -> trans Sign _ _ _
+      (ap Raw Sign (cmp (code d t)) _ _ (sym Raw _ _ (h.2 p j).2))
+      (trans Sign _ _ _ (Verify[d].comparison t (e.2 (suc p) j) s (h.2 p j).1) u) } ;
+} ;

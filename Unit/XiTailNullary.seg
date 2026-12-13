@@ -1,0 +1,159 @@
+-- Flattened nullary syntax. Block n has ordinary indices 0,...,n-1.
+-- The extra word summand at cut j has prefix D_(n+(n-j))[], then
+-- letters of indices < j. j=0 is the extra last point. There are no
+-- such markers at depth zero. Comparisons ignore validity proofs.
+import Base ; import Prelude ; import Lib ;
+import XiPlacement ; import XiPlacementGuard ; import XiPlacementOrder ;
+import XiPlacementComparison ; import XiPlacementSource ; import XiBuchholzBoundary ; import XiTailOrdinalCut ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ;
+open XiPlacement[l] ; open XiPlacementGuard[l] ; open XiPlacementOrder[l] ;
+open XiPlacementSource[l] ; open XiBuchholzBoundary[l] ;
+module B = XiTailOrdinalCut[l] ;
+module C = XiPlacementComparison[l] ;
+two : Nat = suc (suc zero) ;
+tag (n j : Nat) : Nat = add n (distance j n) ;
+sep (n : Nat) : Nat = suc (add n n) ;
+-- The two components parse an ordinary word and a tagged word.
+-- Their arguments are respectively a strict index bound and a cut.
+Test : U l+ = (Nat -> U l) * (Nat -> U l) ;
+Branch (n i : Nat) (p : Test) : U l =
+  Plus (p.1 n) ((j : Nat) * (LeN (suc i) j * (LeN (suc j) n * p.2 j))) ;
+parse (n : Nat) : Word -> Test = split {
+  emptyW -> (\ k -> Top,\ j -> Empty) ;
+  topW r -> (\ k -> Empty,\ j -> Empty) ;
+  finiteW i a r | ia ir ->
+    (\ k -> LeN (suc i) k * (Branch n i ia * ir.1 k),
+     \ j -> Id Nat i (tag n j) * (B.voidG a * ir.1 j)) } ;
+Shape (n : Nat) (w : Word) : U l = Plus (Branch n zero (parse n w))
+  (LeN (suc zero) n * (parse n w).2 zero) ;
+Good (n : Nat) (w : Word) : U l =
+  Shape n w * (Finite w * (Hereditary w * (Sorted w * Guarded zero w))) ;
+Term : U l = (n : Nat) * ((w : Word) * Good n w) ;
+CutPoint : U l = (a : Word) * Cut a ;
+cmp (x y : Term) : Sign = thenCmp (indexCmp x.1 y.1) (sourceCmp x.2.1 y.2.1) ;
+buch (x y : CutPoint) : Sign = sourceCmp x.1 y.1 ;
+
+-- Leading-index bound for each block.
+distLe : (i n : Nat) -> LeN (distance i n) n = split {
+  zero -> leN-refl ;
+  suc i | ih -> split { zero -> tt ; suc n -> leNext _ n (ih n) } } ;
+tagLe (n j : Nat) : LeN (suc (tag n j)) (sep n) = leAddSecond _ n (distLe j n) n ;
+ordLead (n k : Nat) : (w : Word) -> (parse n w).1 k -> LeN (B.lead w) k = split {
+  emptyW -> \ h -> tt ; topW r -> \ h -> efq h ; finiteW i a r -> \ h -> h.1 } ;
+tagLead (n j : Nat) : (w : Word) -> (parse n w).2 j -> LeN (B.lead w) (sep n) = split {
+  emptyW -> \ h -> tt ; topW r -> \ h -> efq h ;
+  finiteW i a r -> \ h -> subst Nat (\ u -> LeN (suc u) (sep n))
+    (tag n j) i (sym Nat _ _ h.1) (tagLe n j) } ;
+branchLead (n : Nat) (w : Word) : Branch n zero (parse n w) -> LeN (B.lead w) (sep n) = split {
+  inl h -> leN-trans _ n _ (ordLead n n w h) (leNext n _ (leAddLeft n n)) ;
+  inr h -> tagLead n h.1 w h.2.2.2 } ;
+bound (n : Nat) (w : Word) : Shape n w -> LeN (B.lead w) (sep n) = split {
+  inl h -> branchLead n w h ; inr h -> tagLead n zero w h.2 } ;
+
+-- Upper embedding. The unused index 2n+1 separates the blocks.
+root (a : Word) : Word = finiteW zero a emptyW ;
+encode (n : Nat) (w : Word) : Word = root (B.pref (sep n) w) ;
+encodeOk (n : Nat) (w : Word) (p : Good n w) : Cut (encode n w) =
+  (((tt,p.2.1),tt),
+    ((B.prefGuard (sep n) w p.2.1 (B.bodyGuard (sep n) w p.2.1 p.2.2.2.2 (bound n w p.1)),
+       (B.prefHer (sep n) w p.2.2.1,tt)),
+      ((refl zero,tt),(tt,(B.prefSorted (sep n) w p.2.1 p.2.2.2.1 (bound n w p.1),tt))))) ;
+upper (x : Term) : CutPoint = (encode x.1 x.2.1,encodeOk x.1 x.2.1 x.2.2) ;
+
+-- Lower embedding. All arguments in a cut word are unmarked ordinary
+-- words at any depth bounding the leading index of the first argument.
+plain (n : Nat) : (w : Word) -> Finite w -> Sorted w -> B.Bodies n w ->
+    LeN (B.lead w) n -> (parse n w).1 n = split {
+  emptyW -> \ f h g e -> tt ; topW t -> \ f -> efq f ;
+  finiteW i a r | ia ir -> \ f h g e ->
+    (e,(inl (ia f.1 h.2.1 (B.inner n i a r g) (g i a (B.here i a r))),
+      ir f.2 h.2.2 (B.later n i a r g) (leN-trans _ (suc i) n (B.tailLead i a r h.1) e))) } ;
+one : Nat = suc zero ;
+letters (n : Nat) : (w : Word) -> Cut w -> B.Bodies n w -> (parse n w).1 one = split {
+  emptyW -> \ h g -> tt ; topW t -> \ h g -> efq h.1 ;
+  finiteW i a r | ia ir -> \ h g ->
+    (subst Nat (\ k -> LeN k zero) zero i (sym Nat _ _ h.2.2.1.1) tt,
+    (inl (plain n a h.1.1 h.2.2.2.2.1 (B.inner n i a r g) (g i a (B.here i a r))),
+     ir (h.1.2,(h.2.1.2.2,(h.2.2.1.2,h.2.2.2.2.2))) (B.later n i a r g))) } ;
+depth (w : Word) : Nat = suc (suc (B.rank w)) ;
+wide (w : Word) : LeN (B.rank w) (depth w) =
+  leNext _ _ (leNext _ _ (leN-refl (B.rank w))) ;
+mark (w : Word) : Nat = tag (depth w) one ;
+decodeOk (w : Word) (h : Cut w) : Good (depth w) (B.pref (mark w) w) =
+  (inl (inr (one,(tt,(tt,(refl (mark w),(tt,ls)))))),
+    ((tt,h.1),(B.prefHer (mark w) w h.2.1,
+     (B.prefSorted (mark w) w h.1 h.2.2.2 (leN-trans _ one (mark w) (ordLead (depth w) one w ls) tt),
+      B.prefGuard (mark w) w h.1 (B.weaken (depth w) (mark w)
+        (leAddLeft (depth w) (distance one (depth w))) w bs)))))
+  where {
+    bs : B.Bodies (depth w) w = B.weaken _ _ (wide w) w (B.cutBodies w h) ;
+    ls : (parse (depth w) w).1 one = letters (depth w) w h bs ;
+  } ;
+lower (x : CutPoint) : Term = (depth x.1,(B.pref (mark x.1) x.1,decodeOk x.1 x.2)) ;
+
+thenRight : (s : Sign) -> Id Sign (thenCmp s eqW) s = split {
+  ltW -> refl ltW ; eqW -> refl eqW ; gtW -> refl gtW ; clashW -> refl clashW } ;
+thenSelf (i : Nat) (s : Sign) : Id Sign (thenCmp (indexCmp i i) s) s =
+  ap Sign Sign (\ x -> thenCmp x s) _ eqW (indexSelf i) ;
+prefSame (m : Nat) (a b : Word) :
+  Id Sign (sourceCmp (B.pref m a) (B.pref m b)) (sourceCmp a b) =
+  thenSelf m (sourceCmp a b) ;
+sepMono (i j : Nat) (h : LeN (suc i) j) : LeN (suc (sep i)) (sep j) =
+  leN-trans _ (add j i) _ (leAddFirst (suc i) j i h)
+    (leAddSecond i j (C.strictWeak i j h) j) ;
+module SepCase (i j : Nat) {
+  up : (i j : Nat) -> Id Sign (indexCmp i j) ltW -> LeN (suc i) j = split {
+    zero -> split { zero -> \ e -> efq (C.differentLt eqW e) ; suc j -> \ e -> tt } ;
+    suc i | ih -> split { zero -> \ e -> efq (C.differentLt gtW e) ; suc j -> ih j } } ;
+  flip (u v : Nat) (e : Id Sign (indexCmp u v) gtW) : Id Sign (indexCmp v u) ltW =
+    trans Sign _ _ _ (indexSwap u v) (ap Sign Sign swap _ gtW e) ;
+  same (e : Id Sign (indexCmp i j) eqW) : Id Sign (indexCmp (sep i) (sep j)) eqW =
+    subst Nat (\ u -> Id Sign (indexCmp (sep i) (sep u)) eqW)
+      i j (indexEqual i j e) (indexSelf (sep i)) ;
+  check : (s : Sign) -> NoClash s -> Id Sign (indexCmp i j) s ->
+    Id Sign (indexCmp (sep i) (sep j)) s = split {
+    ltW -> \ q e -> B.idxLt _ _ (sepMono i j (up i j e)) ;
+    eqW -> \ q e -> same e ;
+    gtW -> \ q e -> trans Sign _ _ _ (indexSwap (sep j) (sep i))
+      (ap Sign Sign swap _ ltW (B.idxLt _ _ (sepMono j i (up j i (flip i j e))))) ;
+    clashW -> \ q e -> efq q } ;
+} ;
+sepCmp (i j : Nat) : Id Sign (indexCmp (sep i) (sep j)) (indexCmp i j) =
+  SepCase[i,j].check _ (indexNoClash i j) (refl (indexCmp i j)) ;
+upperComparison (x y : Term) : Id Sign (buch (upper x) (upper y)) (cmp x y) =
+  trans Sign _ _ _ (thenRight (sourceCmp (B.pref (sep x.1) x.2.1) (B.pref (sep y.1) y.2.1)))
+    (ap Sign Sign (\ s -> thenCmp s (sourceCmp x.2.1 y.2.1)) _ _ (sepCmp x.1 y.1)) ;
+
+-- The block chosen by the lower embedding is monotone. Equal block
+-- numbers cancel their common prefix, with no choice of representatives.
+nondec : (i j : Nat) -> LeN i j -> Id Sign (thenCmp (indexCmp i j) ltW) ltW = split {
+  zero -> split { zero -> \ h -> refl ltW ; suc j -> \ h -> refl ltW } ;
+  suc i | ih -> split { zero -> \ h -> efq h ; suc j -> ih j } } ;
+noninc : (i j : Nat) -> LeN j i -> Id Sign (thenCmp (indexCmp i j) gtW) gtW = split {
+  zero -> split { zero -> \ h -> refl gtW ; suc j -> \ h -> efq h } ;
+  suc i | ih -> split { zero -> \ h -> refl gtW ; suc j -> ih j } } ;
+module CutPair (x y : CutPoint) {
+  a : Word = x.1 ; b : Word = y.1 ;
+  i : Nat = B.rank a ; j : Nat = B.rank b ;
+  s : Sign = sourceCmp a b ;
+  ranks (h : B.below a b) : LeN i j = B.rankLe a b x.2.2.2.1 y.2.2.2.1 y.2.1 h ;
+  ranksBack (h : Id Sign s gtW) : LeN j i =
+    B.rankLe b a y.2.2.2.1 x.2.2.2.1 x.2.1 (B.ltBelow b a
+      (trans Sign _ _ _ (sourceSwap a b) (ap Sign Sign swap _ gtW h))) ;
+  cancel : (t : Sign) -> NoClash t -> Id Sign s t ->
+     Id Sign (thenCmp (indexCmp i j) t) t = split {
+    ltW -> \ q h -> nondec i j (ranks (B.ltBelow a b h)) ;
+    gtW -> \ q h -> noninc i j (ranksBack h) ;
+    eqW -> \ q h -> subst Word (\ w -> Id Sign (thenCmp (indexCmp i (B.rank w)) eqW) eqW)
+      a b (sourceEqual a b h) (thenSelf i eqW) ;
+    clashW -> \ q h -> efq q } ;
+  same (h : Id Sign (indexCmp i j) eqW) :
+    Id Sign (sourceCmp (B.pref (mark a) a) (B.pref (mark b) b)) s =
+    subst Nat (\ v -> Id Sign (sourceCmp (B.pref (mark a) a)
+      (B.pref (tag (suc (suc v)) one) b)) s) i j (indexEqual i j h) (prefSame (mark a) a b) ;
+  eqn : Id Sign (cmp (lower x) (lower y)) s =
+    trans Sign _ _ _ (thenCong (indexCmp i j) _ s same) (cancel s (sourceNoClash a b) (refl s)) ;
+} ;
+lowerComparison (x y : CutPoint) : Id Sign (cmp (lower x) (lower y)) (buch x y) =
+  CutPair[x,y].eqn ;

@@ -1,0 +1,49 @@
+-- Classical upper theorem at the precise type used by XiTailLPOReversal.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module W1 = Dilator[l+] ; module PL = Prelude[l] ;
+module DP = DilPtyx[l] ; module LW = LOWF[l] ; module CF = CatEmbFin[l] ;
+module S = XiTailLPO[l] ; module R = XiTailReduction[l] ;
+module X = XiTail[l] ; module D = XiTailDescent[l] ; module RC = XiRankClosed[l] ;
+module U0 = XiTailUpper[l] ;
+module SO1 = ScottOrder[l+] ; module TC1 = TruncationCombinators[l+] ;
+
+-- Conversion is needed on input orders as well as output orders.
+module Transfer (promote : (A : DP.LO) -> S.WO A -> LW.WF A) {
+  seqDil (E : R.DL) (d : LW.IsDil E) : S.Dil E =
+    \ Y w -> S.fromWF (E.G Y) (d Y (promote Y w)) ;
+  accDil (E : R.DL) (d : S.Dil E) : LW.IsDil E =
+    \ Y w -> promote (E.G Y) (d Y (S.fromWF Y w)) ;
+  accP (P : X.B.Obj) (p : S.Ptyx P) : RC.Ptyx P =
+    \ E d Y w -> promote (P.G (E,Y)) (p E (seqDil E d) Y (S.fromWF Y w)) ;
+  seqP (P : X.B.Obj) (p : RC.Ptyx P) : S.Ptyx P =
+    \ E d Y w -> S.fromWF (P.G (E,Y)) (p E (accDil E d) Y (promote Y w)) ;
+  toSeq (h : D.Ptyx3) : S.Ptyx3 = \ P p -> seqDil (X.xiPlus.G P) (h P (accP P p)) ;
+  toAcc (h : S.Ptyx3) : D.Ptyx3 = \ P p -> accDil (X.xiPlus.G P) (h P (seqP P p)) ;
+} ;
+
+module Classical (lem : U0.LEM2) (dc : U0.DC2) {
+  module C = U0.Classical[lem,dc] ;
+  module Promote (A : DP.LO) (w : S.WO A) {
+    module K = W.Acc[A.car,W.ltO A.car A.cmp] ;
+    decide (x : A.car) : ((K.AccP x -> W.Empty) -> W.Empty) -> K.AccP x =
+      C.small (K.AccP x) (XiTailChain[l].accProp A x) ;
+    -- Lift the state and relation to use exactly the DC of the upper proof.
+    Bad : U l+ = W1.Unit * ((x : A.car) * (K.AccP x -> W.Empty)) ;
+    val (b : Bad) : A.car = b.2.1 ;
+    Edge (b c : Bad) : U l+ = W1.Unit * K.Lt (val c) (val b) ;
+    Next (b : Bad) : U l+ = (c : Bad) * Edge b c ;
+    total (b : Bad) : SO1.Ex (Next b) =
+      C.dn (SO1.Ex (Next b)) (SO1.prop (Next b)) (\ none -> b.2.2
+        (K.acc (val b) (\ y e -> decide y (\ h ->
+          none (SO1.inc (Next b) ((tt,(y,h)),(tt,e))))))) ;
+    Run (b : Bad) : U l+ = (s : W.N -> Bad) *
+      (Id Bad (s zero) b * ((i : W.N) -> Edge (s i) (s (suc i)))) ;
+    impossible (b : Bad) : W.Empty = TC1.rec (Run b) @l W.Empty CF.empty-prop
+      (\ r -> w (\ i -> val (r.1 i)) (\ i -> W.isLt-sound _ (r.2.2 i).2))
+      (dc Bad Edge b total) ;
+    wf : LW.WF A = \ x -> decide x (\ h -> impossible (tt,(x,h))) ;
+  } ;
+  promote : (A : DP.LO) -> S.WO A -> LW.WF A = \ A w -> Promote[A,w].wf ;
+  ptyx : S.Ptyx3 = Transfer[promote].toSeq C.ptyx ;
+} ;

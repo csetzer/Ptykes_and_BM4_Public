@@ -1,0 +1,112 @@
+-- Finite joint comparison matrices, prior to quotient by equality of
+-- places. Position numbers index occurrences, not order ranks. Use the
+-- full matrix, including off-diagonal equalities, to compare the names.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+import BM4View ; import BM4Open ; import BM4Placement ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+module N = BM4Placement[l] ;
+
+-- Appending to the left of an arbitrary table leaves an explicit
+-- embedding of the old positions. Empty tables require no default name.
+data Table (A : U l) : U l = blank | addKey (a : A) (t : Table A) ;
+module Finite (A : U l) (a : Cmp A) {
+  Tab : U l = Table A ;
+  V : U l = View A ;
+  Pos : Tab -> U l = split {
+    blank -> Empty ; addKey x t | it -> Plus Top it } ;
+  key : (t : Tab) -> Pos t -> A = split {
+    blank -> split {} ; addKey x t | it -> split { inl u -> x ; inr i -> it i } } ;
+  size : Tab -> Nat = split {
+    blank -> zero ; addKey x t | it -> suc it } ;
+  matrix (t : Tab) (i j : Pos t) : Sign = a (key t i) (key t j) ;
+  Hit (t : Tab) (x : A) : U l = (i : Pos t) * Id A (key t i) x ;
+  Has (t : Tab) : V -> U l = N.every A (Hit t) ;
+  More (s t : Tab) : U l = (i : Pos s) -> Hit t (key s i) ;
+  grow (s t : Tab) (g : More s t) (x : A) (e : Hit s x) : Hit t x =
+    ((g e.1).1,trans A _ _ _ (g e.1).2 e.2) ;
+  keep (s t : Tab) (g : More s t) : (x : V) -> Has s x -> Has t x = split {
+    nilV -> \ h -> tt ;
+    exitV x r | ir -> \ h -> (grow s t g x h.1,ir h.2) ;
+    showV n j c r | ic ir -> \ h -> (ic h.1,ir h.2) } ;
+  cons (s : Tab) (x : A) : More s (addKey x s) = \ i -> (inr i,refl (key s i)) ;
+  collect : V -> Tab -> Tab = split {
+    nilV -> \ s -> s ; exitV x r | ir -> \ s -> addKey x (ir s) ;
+    showV m t c r | ic ir -> \ s -> ic (ir s) } ;
+  extends : (x : V) (s : Tab) -> More s (collect x s) = split {
+    nilV -> \ s i -> (i,refl (key s i)) ;
+    exitV x r | ir -> \ s i -> grow (collect r s) (addKey x (collect r s))
+      (cons (collect r s) x) _ (ir s i) ;
+    showV m t c r | ic ir -> \ s i -> grow (collect r s) (collect c (collect r s))
+      (ic (collect r s)) _ (ir s i) } ;
+  full : (x : V) (s : Tab) -> Has (collect x s) x = split {
+    nilV -> \ s -> tt ;
+    exitV x r | ir -> \ s ->
+      ((inl tt,refl x),keep (collect r s) (addKey x (collect r s)) (cons (collect r s) x) r (ir s)) ;
+    showV m t c r | ic ir -> \ s ->
+      (ic (collect r s),keep (collect r s) (collect c (collect r s)) (extends c (collect r s)) r (ir s)) } ;
+
+  module In (t : Tab) {
+    module C = N.Change[Pos t,A,key t] ;
+    module J = C.Orders[matrix t,a] ;
+    crossKey (i : Pos t) : (y : View (Pos t)) -> N.every (Pos t)
+      (\ j -> Id Sign (a (key t i) (key t j)) (matrix t i j)) y = split {
+      nilV -> tt ; exitV j s | is0 -> (refl (matrix t i j),is0) ;
+      showV n j d s | id0 is0 -> (id0,is0) } ;
+    cross : (x y : View (Pos t)) -> J.Cross x y = split {
+      nilV -> \ y -> tt ;
+      exitV i r | ir -> \ y -> (crossKey i y,ir y) ;
+      showV m i c r | ic ir -> \ y -> (ic y,ir y) } ;
+    name (x : V) (h : Has t x) : View (Pos t) = (C.lift x h).1 ;
+    back (x : V) (h : Has t x) : Id V (C.on (name x h)) x = (C.lift x h).2 ;
+    sign (x y : V) (h : Has t x) (g : Has t y) :
+      Id Sign (cmp (Pos t) (matrix t) (name x h) (name y g)) (cmp A a x y) =
+      trans Sign _ _ _ (sym Sign _ _ (J.sign (name x h) (name y g) (cross (name x h) (name y g))))
+        (trans Sign _ _ _ (ap V Sign (\ u -> cmp A a u (C.on (name y g))) _ _ (back x h))
+          (ap V Sign (cmp A a x) _ _ (back y g))) ;
+  } ;
+  module Pair (x y : V) {
+    t : Tab = collect x (collect y blank) ;
+    left : Has t x = full x (collect y blank) ;
+    right : Has t y = keep (collect y blank) t (extends x (collect y blank)) y (full y blank) ;
+    names : Nat = size t ;
+    result : Sign = cmp (Pos t) (matrix t) (In[t].name x left) (In[t].name y right) ;
+    exact : Id Sign result (cmp A a x y) = In[t].sign x y left right ;
+  } ;
+} ;
+
+-- One concrete common table for any two simultaneous rises. Both
+-- sides use the same positions and comparison, including coincidences.
+module Together (A : U l) (a : Cmp A) (x y : View A) {
+  module R = Rise[A,a] ;
+  module M = Finite[R.R,R.key].Pair[R.cut x,R.cut y] ;
+  exact : Id Sign M.result (cmp A a x y) =
+    trans Sign _ _ _ M.exact (R.compareCut x y) ;
+} ;
+
+-- At matching rises the child list is compared in the new joint
+-- alphabet. At a same-level call descend with the old alphabet.
+module Read (A : U l) (a : Cmp A) {
+  V : U l = View A ;
+  next (x y : V) (here : Sign) : Nat -> Sign = split {
+    zero -> here ; suc n -> Together[A,a,x,y].M.result } ;
+  step (x y : V) (here : Sign) (e : Id Sign here (cmp A a x y)) :
+    (n : Nat) -> Id Sign (next x y here n) (cmp A a x y) = split {
+    zero -> e ; suc n -> Together[A,a,x,y].exact } ;
+  run : Cmp V = split {
+    nilV -> split { nilV -> eqW ; exitV y s -> ltW ; showV n j d s -> ltW } ;
+    exitV x r | ir -> split {
+      nilV -> gtW ; exitV y s -> thenCmp (a x y) (ir s) ; showV n j d s -> ltW } ;
+    showV m i c r | ic ir -> split {
+      nilV -> gtW ; exitV y s -> gtW ;
+      showV n j d s -> chain (tag m i n j) (next c d (ic d) m) (ir s) } } ;
+  exact : (x y : V) -> Id Sign (run x y) (cmp A a x y) = split {
+    nilV -> split { nilV -> refl eqW ; exitV y s -> refl ltW ; showV n j d s -> refl ltW } ;
+    exitV x r | ir -> split {
+      nilV -> refl gtW ; exitV y s -> ap Sign Sign (thenCmp (a x y)) _ _ (ir s) ;
+      showV n j d s -> refl ltW } ;
+    showV m i c r | ic ir -> split {
+      nilV -> refl gtW ; exitV y s -> refl gtW ;
+      showV n j d s -> join3 (tag m i n j) _ _ _ _ (step c d (run c d) (ic d) m) (ir s) } } ;
+} ;
+module Native = Read[Forest,native] ;

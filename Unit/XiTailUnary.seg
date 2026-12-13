@@ -1,0 +1,130 @@
+-- Formation, compression and inclusion for the two positive widths.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+import XiPlacementOrder ; import XiPlacementGuard ; import XiPlacementSource ;
+import XiTailOrdinalRaw ; import XiTailOrdinalCode ; import XiTailOrdinalMove ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open XiPlacementOrder[l] ; open XiPlacementGuard[l] ; open XiPlacementSource[l] ;
+open XiTailOrdinalRaw[l] ;
+open XiTailOrdinalCode[l] ;
+open XiTailOrdinalMove[l] ;
+
+module Compress (d : Nat) {
+  module E = Envs[d] ;
+  module B = DepthBound[omega,d] ;
+  -- Sorting the image, using the comparison on singleton letters.
+  sortNode (p : Nat) (a : Raw) : (j : Nat) (r : Raw) ->
+    LE (first (code d (node j r))) (cell p (code d a) nilR) = split {
+    zero -> \ r -> tt ; suc j -> \ r -> tt } ;
+  sortOne (p : Nat) (a : Raw) (s : Safe d a) : (r : Raw) -> Safe d r ->
+    LE (first r) (cell p a nilR) -> LE (first (code d r)) (cell p (code d a) nilR) = split {
+    nilR -> \ h u -> tt ;
+    cell q b t -> \ h u -> subst Sign (\ v -> IsT (isBelow v)) _ _
+       (sym Sign _ _ (Verify[d].comparison (cell q b nilR) (cell p a nilR) (h.1,tt) (s,tt))) u ;
+    point m x i -> \ h u -> subst Raw (\ t -> LE (first t) (cell p (code d a) nilR))
+       (node zero (pointN d m x i).1) _ (sym Raw _ _ (pointN d m x i).2) tt ;
+    node j r -> \ h u -> sortNode p a j r }
+  ;
+  -- Singleton wrappers introduce only a bottom letter, which has no
+  -- comparison obligation. All positive-label bounds remain in scope.
+  makeWrap (e : Env) (m x : Nat) (t : Raw)
+    (h : Ok single d t (push e m x (wrap t)) zero x) :
+    Ok single d (wrap t) e m x = (tt,((tt,tt),(h,(tt,(tt,tt))))) ;
+  runSorted (y : Nat) : (i : Nat) -> LE (first (run y i)) (cons (atom y) nilR) = split {
+    zero -> tt ;
+    suc i -> subst Sign (\ v -> IsT (isBelow v)) eqW _ (sym Sign _ _
+      (trans Sign _ _ _ (thenId (cmp (atom y) (atom y)))
+        (trans Sign _ _ _ (atomCmp y y) (indexSelf y)))) tt } ;
+  runOk (e : Env) (y : Nat) (h : LeN (suc y) (e.1 zero)) :
+    (i : Nat) -> ListOk single d (run y i) e zero = split {
+    zero -> tt ;
+    suc i | ih -> ((tt,tt),((tt,(h,refl zero)),(tt,(runSorted y i,ih)))) } ;
+  pointOk (y i : Nat) : (n : Nat) (e : Env) (m x : Nat) -> LeN (suc y) x ->
+     Ok single d (pad n (base y i)) e m x = split {
+    zero -> \ e m x h -> (tt,runOk (push e m x (base y i)) y h (suc i)) ;
+    suc n | ih -> \ e m x h -> makeWrap e m x (pad n (base y i))
+      (ih (push e m x (pad (suc n) (base y i))) zero x h) } ;
+
+  TermMap (t : Raw) : U l = (e f : Env) -> E.Rel e f -> (m x : Nat) ->
+    LeN m d -> Ok omega d t e m x -> Ok single d (code d t) f m x ;
+  ListMap (r : Raw) : U l = (e f : Env) -> E.Rel e f -> (j : Nat) ->
+    ListOk omega d r e j -> ListOk single d (code d r) f j ;
+  nested (r : Raw) (u : ListMap r) (e : Env) (h : ListOk omega d r e zero) :
+    (n : Nat) (f : Env) -> E.Rel e f ->
+    Ok single d (pad n (node zero (code d r))) f zero (f.1 zero) = split {
+    zero -> \ f q -> (tt,u e (push f zero (f.1 zero) (node zero (code d r)))
+       (E.again e f q (node zero (code d r))) zero h) ;
+    suc n | ih -> \ f q -> makeWrap f zero (f.1 zero) (pad n (node zero (code d r)))
+      (ih (push f zero (f.1 zero) (pad (suc n) (node zero (code d r))))
+          (E.again e f q (pad (suc n) (node zero (code d r))))) } ;
+  nodes (r : Raw) (u : ListMap r) : (j : Nat) -> TermMap (node j r) = split {
+    zero -> \ e f q m x z h -> makeWrap f m x (pad d (node zero (code d r)))
+      (nested r u (push e m x (node zero r)) h.2 d (push f m x (code d (node zero r)))
+        (E.step e f q m x (node zero r) ((B.bounded (node zero r)).1 e m x z h))) ;
+    suc j -> \ e f q m x z h ->
+      (h.1,u (push e m x (node (suc j) r)) (push f m x (code d (node (suc j) r)))
+        (E.step e f q m x (node (suc j) r) ((B.bounded (node (suc j) r)).1 e m x z h))
+        (suc j) h.2) } ;
+  entry (a : Raw) (u : TermMap a) (e f : Env) (q : E.Rel e f) (j p : Nat)
+    (z : LeN p d) (h : Ok omega d a e p (extend (e.1 p) j)) :
+    Ok single d (code d a) f p (extend (f.1 p) j) =
+    subst Nat (\ x -> Ok single d (code d a) f p (extend x j)) _ _ (q.1 p)
+      (u e f q p (extend (e.1 p) j) z h) ;
+  convert : (t : Raw) -> TermMap t * ListMap t = split {
+    nilR -> (\ e f q m x z h -> efq h,\ e f q j h -> tt) ;
+    point k y i -> (\ e f q m x z h -> pointOk y i (distance k d) f m x h.2.1,
+      \ e f q j h -> efq h) ;
+    node j r | ir -> (nodes r ir.2 j,\ e f q j h -> efq h) ;
+    cell p a r | ia ir -> (\ e f q m x z h -> efq h,\ e f q j h ->
+      (h.1,(entry a ia.1 e f q j p h.1.2 h.2.1,
+        (E.guarded e f q j a ((B.bounded a).1 e p (extend (e.1 p) j) h.1.2 h.2.1) p h.2.2.1,
+        (sortOne p a ((B.bounded a).1 e p (extend (e.1 p) j) h.1.2 h.2.1) r
+           ((B.bounded r).2 e j h.2.2.2.2) h.2.2.2.1,ir.2 e f q j h.2.2.2.2))))) } ;
+} ;
+
+-- The reverse translation uses position zero at each extension and
+-- consequently is the identity on the common raw syntax.
+module Include (d : Nat) {
+  Both (t : Raw) : U l =
+    ((e : Env) (m x : Nat) -> Ok single d t e m x -> Ok omega d t e m x) *
+    ((e : Env) (j : Nat) -> ListOk single d t e j -> ListOk omega d t e j) ;
+  convert : (t : Raw) -> Both t = split {
+    nilR -> (\ e m x h -> efq h,\ e j h -> tt) ;
+    cell p a r | ia ir ->
+      (\ e m x h -> efq h,\ e j h -> (h.1,(ia.1 e p (extend (e.1 p) j) h.2.1,
+        (h.2.2.1,(h.2.2.2.1,ir.2 e j h.2.2.2.2))))) ;
+    point k y i -> (\ e m x h -> (h.1,(h.2.1,tt)),\ e j h -> efq h) ;
+    node j r | ir -> (\ e m x h -> (h.1,ir.2 (push e m x (node j r)) j h.2),
+      \ e j h -> efq h) } ;
+} ;
+compress : Closed -> Closed = split {
+  endBlock n -> endBlock n ; main d a -> main d (code d a) } ;
+keeps : (x : Closed) -> valid omega x -> valid single (compress x) = split {
+  endBlock n -> \ h -> tt ;
+  main d a -> (Compress[d].convert a).1 start start Envs[d].begin d zero (leN-refl d) } ;
+admits : (x : Closed) -> valid single x -> valid omega x = split {
+  endBlock n -> \ h -> tt ;
+  main d a -> (Include[d].convert a).1 start d zero } ;
+sameBlock (d : Nat) (a b : Raw) (h : valid omega (main d a)) (f : valid omega (main d b)) :
+  Id Sign (cmp (code d a) (code d b)) (cmp a b) = Verify[d].comparison a b
+    ((DepthBound[omega,d].bounded a).1 start d zero (leN-refl d) h)
+    ((DepthBound[omega,d].bounded b).1 start d zero (leN-refl d) f) ;
+tied (d g : Nat) (a b : Raw) (h : valid omega (main d a)) (e : Id Sign (indexCmp d g) eqW) :
+  valid omega (main g b) -> Id Sign (cmp (code d a) (code g b)) (cmp a b) =
+  subst Nat (\ i -> valid omega (main i b) ->
+    Id Sign (cmp (code d a) (code i b)) (cmp a b)) d g (indexEqual d g e) (sameBlock d a b h) ;
+law : (x y : Closed) -> valid omega x -> valid omega y ->
+  Id Sign (compare (compress x) (compress y)) (compare x y) = split {
+  endBlock n -> split {
+    endBlock k -> \ h f -> refl (indexCmp n k) ;
+    main g r -> \ h f -> refl (thenCmp (indexCmp n (suc g)) gtW) } ;
+  main d a -> split {
+    endBlock k -> \ h f -> refl (thenCmp (indexCmp (suc d) k) ltW) ;
+    main g r -> \ h f -> thenCong (indexCmp d g) _ _ (\ e -> tied d g a r h e f) } } ;
+
+toUnary (x : Order omega) : Order single = (compress x.1,keeps x.1 x.2) ;
+toOmega (x : Order single) : Order omega = (x.1,admits x.1 x.2) ;
+unaryComparison (x y : Order omega) :
+  Id Sign (compare (toUnary x).1 (toUnary y).1) (compare x.1 y.1) = law x.1 y.1 x.2 y.2 ;
+omegaComparison (x y : Order single) :
+  Id Sign (compare (toOmega x).1 (toOmega y).1) (compare x.1 y.1) = refl (compare x.1 y.1) ;

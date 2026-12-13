@@ -1,0 +1,104 @@
+-- Symmetry of the raw and repaired comparisons, including conflict.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+
+swap : Sign -> Sign = split { ltW -> gtW ; eqW -> eqW ; gtW -> ltW ; clashW -> clashW } ;
+eqSwap : (s : Sign) -> Id Bool (isEqual (swap s)) (isEqual s) = split {
+  ltW -> refl false ; eqW -> refl true ; gtW -> refl false ; clashW -> refl false } ;
+swapThen : (s : Sign) (a b : Sign) -> (Id Sign s eqW -> Id Sign b (swap a)) ->
+  Id Sign (thenCmp (swap s) b) (swap (thenCmp s a)) = split {
+  ltW -> \ a b h -> refl gtW ;
+  eqW -> \ a b h -> h (refl eqW) ;
+  gtW -> \ a b h -> refl ltW ;
+  clashW -> \ a b h -> refl clashW } ;
+thenCong : (s : Sign) (a b : Sign) -> (Id Sign s eqW -> Id Sign a b) ->
+  Id Sign (thenCmp s a) (thenCmp s b) = split {
+  ltW -> \ a b h -> refl ltW ;
+  eqW -> \ a b h -> h (refl eqW) ;
+  gtW -> \ a b h -> refl gtW ;
+  clashW -> \ a b h -> refl clashW } ;
+signEq : Sign -> U l = split { ltW -> Empty ; eqW -> Top ; gtW -> Empty ; clashW -> Empty } ;
+indexEqual : (v u : Nat) -> Id Sign (indexCmp v u) eqW -> Id Nat v u = split {
+  zero -> split {
+    zero -> \ e -> refl zero ;
+    suc u -> \ e -> efq (subst Sign signEq eqW ltW (sym Sign ltW eqW e) tt) } ;
+  suc v | ih -> split {
+    zero -> \ e -> efq (subst Sign signEq eqW gtW (sym Sign gtW eqW e) tt) ;
+    suc u -> \ e -> ap Nat Nat (\ n -> suc n) v u (ih u e) } } ;
+indexSwap : (v u : Nat) -> Id Sign (indexCmp u v) (swap (indexCmp v u)) = split {
+  zero -> split { zero -> refl eqW ; suc u -> refl gtW } ;
+  suc v | ih -> split { zero -> refl ltW ; suc u -> ih u } } ;
+
+sourceSwap : (a b : Word) -> Id Sign (sourceCmp b a) (swap (sourceCmp a b)) = split {
+  emptyW -> split { emptyW -> refl eqW ; topW r -> refl gtW ; finiteW v a r -> refl gtW } ;
+  topW r | ir -> split { emptyW -> refl ltW ; topW s -> ir s ; finiteW v a s -> refl ltW } ;
+  finiteW v a r | ia ir -> split {
+    emptyW -> refl ltW ; topW s -> refl gtW ;
+    finiteW u b s ->
+      trans Sign (thenCmp (indexCmp u v) (thenCmp (sourceCmp b a) (sourceCmp s r)))
+        (thenCmp (swap (indexCmp v u)) (thenCmp (sourceCmp b a) (sourceCmp s r)))
+        (swap (thenCmp (indexCmp v u) (thenCmp (sourceCmp a b) (sourceCmp r s))))
+        (ap Sign Sign (\ q -> thenCmp q (thenCmp (sourceCmp b a) (sourceCmp s r)))
+          (indexCmp u v) (swap (indexCmp v u)) (indexSwap v u))
+        (swapThen (indexCmp v u) (thenCmp (sourceCmp a b) (sourceCmp r s))
+          (thenCmp (sourceCmp b a) (sourceCmp s r))
+          (\ e -> trans Sign (thenCmp (sourceCmp b a) (sourceCmp s r))
+            (thenCmp (swap (sourceCmp a b)) (sourceCmp s r))
+            (swap (thenCmp (sourceCmp a b) (sourceCmp r s)))
+            (ap Sign Sign (\ q -> thenCmp q (sourceCmp s r))
+              (sourceCmp b a) (swap (sourceCmp a b)) (ia b))
+            (swapThen (sourceCmp a b) (sourceCmp r s) (sourceCmp s r) (\ q -> ir s)))) } } ;
+
+module Symmetric (cmp : Nat -> Word -> Word -> Sign)
+  (flip : (v : Nat) (a b : Word) -> Id Sign (cmp v b a) (swap (cmp v a b))) {
+  rawSwap : (a b : Word) -> Id Sign (lex cmp b a) (swap (lex cmp a b)) = split {
+    emptyW -> split { emptyW -> refl eqW ; topW r -> refl gtW ; finiteW v a r -> refl gtW } ;
+    topW r | ir -> split { emptyW -> refl ltW ; topW s -> ir s ; finiteW v a s -> refl ltW } ;
+    finiteW v a r | ia ir -> split {
+      emptyW -> refl ltW ; topW s -> refl gtW ;
+      finiteW u b s ->
+        trans Sign (thenCmp (indexCmp u v) (thenCmp (cmp u b a) (lex cmp s r)))
+          (thenCmp (swap (indexCmp v u)) (thenCmp (cmp u b a) (lex cmp s r)))
+          (swap (thenCmp (indexCmp v u) (thenCmp (cmp v a b) (lex cmp r s))))
+          (ap Sign Sign (\ q -> thenCmp q (thenCmp (cmp u b a) (lex cmp s r)))
+            (indexCmp u v) (swap (indexCmp v u)) (indexSwap v u))
+          (swapThen (indexCmp v u) (thenCmp (cmp v a b) (lex cmp r s))
+            (thenCmp (cmp u b a) (lex cmp s r))
+            (\ e -> trans Sign (thenCmp (cmp u b a) (lex cmp s r))
+              (thenCmp (swap (cmp v a b)) (lex cmp s r))
+              (swap (thenCmp (cmp v a b) (lex cmp r s)))
+              (ap Sign Sign (\ q -> thenCmp q (lex cmp s r))
+                (cmp u b a) (swap (cmp v a b))
+                (trans Sign (cmp u b a) (cmp v b a) (swap (cmp v a b))
+                  (ap Nat Sign (\ k -> cmp k b a) u v (sym Nat v u (indexEqual v u e)))
+                  (flip v a b)))
+              (swapThen (cmp v a b) (lex cmp r s) (lex cmp s r) (\ q -> ir s)))) } } ;
+} ;
+decideSwap : (x y : Bool) (a b : Sign) -> Id Sign b (swap a) ->
+  Id Sign (decide y x b) (swap (decide x y a)) = split {
+  true -> split { true -> \ a b e -> refl clashW ; false -> \ a b e -> refl gtW } ;
+  false -> split { true -> \ a b e -> refl ltW ; false -> \ a b e -> e } } ;
+ifSwap (a b : Sign) (e : Id Sign b (swap a)) : (s : Bool) ->
+  Id Sign (ifB Sign s eqW b) (swap (ifB Sign s eqW a)) = split {
+  true -> refl eqW ; false -> e } ;
+stepSwap (cmp : Nat -> Word -> Word -> Sign)
+  (flip : (v : Nat) (a b : Word) -> Id Sign (cmp v b a) (swap (cmp v a b)))
+  (k : Nat) (a b : Word) : Id Sign (step cmp k b a) (swap (step cmp k a b)) =
+  trans Sign (step cmp k b a) (ifB Sign (sameWord a b) eqW bak) (swap (step cmp k a b))
+    (ap Bool Sign (\ s -> ifB Sign s eqW bak) (sameWord b a) (sameWord a b)
+      (trans Bool (sameWord b a) (isEqual (swap (sourceCmp a b))) (sameWord a b)
+        (ap Sign Bool isEqual (sourceCmp b a) (swap (sourceCmp a b)) (sourceSwap a b))
+        (eqSwap (sourceCmp a b))))
+    (ifSwap fwd bak (decideSwap left right (lex cmp a b) (lex cmp b a) (Symmetric[cmp,flip].rawSwap a b))
+      (sameWord a b))
+  where {
+    left : Bool = anyVisit k (\ v c -> isBelow (cmp v (liftWord k v a) c)) b direct ;
+    right : Bool = anyVisit k (\ v c -> isBelow (cmp v (liftWord k v b) c)) a direct ;
+    fwd : Sign = decide left right (lex cmp a b) ;
+    bak : Sign = decide right left (lex cmp b a) ;
+  } ;
+fuelSwap : (fuel k : Nat) (a b : Word) ->
+  Id Sign (compareFuel fuel k b a) (swap (compareFuel fuel k a b)) = split {
+    zero -> \ k a b -> refl clashW ;
+    suc n | ih -> stepSwap (compareFuel n) ih } ;

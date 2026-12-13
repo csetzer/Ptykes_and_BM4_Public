@@ -1,0 +1,130 @@
+-- Proof-relevant paths for the actual occurrence traversal.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+
+data Guard (k : Nat) : (parent : Word) (v : Nat) (child : Word) -> U l =
+    guardHere (v : Nat) (a r : Word) (h : IsT (leb k v)) : Guard k (finiteW v a r) v a
+  | guardIn (u : Nat) (a r : Word) (h : IsT (leb k u))
+      (v : Nat) (b : Word) (g : Guard k a v b) : Guard k (finiteW u a r) v b
+  | guardTail (u : Nat) (a r : Word) (v : Nat) (b : Word)
+      (g : Guard k r v b) : Guard k (finiteW u a r) v b
+  | guardTop (r : Word) (v : Nat) (b : Word) (g : Guard k r v b) : Guard k (topW r) v b ;
+
+data Visit (k : Nat) : (mode : Mode) (parent : Word) (v : Nat) (child : Word) -> U l =
+    visitHere (m : Mode) (v : Nat) (a r : Word) (h : IsT (leb k v))
+      (s : IsT (selected v m)) : Visit k m (finiteW v a r) v a
+  | visitSelected (m : Mode) (u : Nat) (a r : Word) (h : IsT (leb k u))
+      (s : IsT (selected u m)) (v : Nat) (b : Word) (g : Visit k (support u) a v b)
+      : Visit k m (finiteW u a r) v b
+  | visitTransparent (m : Mode) (u : Nat) (a r : Word) (h : IsT (leb k u))
+      (s : IsF (selected u m)) (v : Nat) (b : Word) (g : Visit k m a v b)
+      : Visit k m (finiteW u a r) v b
+  | visitTail (m : Mode) (u : Nat) (a r : Word) (v : Nat) (b : Word)
+      (g : Visit k m r v b) : Visit k m (finiteW u a r) v b
+  | visitTop (m : Mode) (r : Word) (v : Nat) (b : Word)
+      (g : Visit k m r v b) : Visit k m (topW r) v b ;
+
+guardOfVisit (k : Nat) : (m : Mode) (a : Word) (v : Nat) (b : Word) ->
+  Visit k m a v b -> Guard k a v b = split {
+  visitHere m v a r h s -> guardHere v a r h ;
+  visitSelected m u a r h s v b g | ih -> guardIn u a r h v b ih ;
+  visitTransparent m u a r h s v b g | ih -> guardIn u a r h v b ih ;
+  visitTail m u a r v b g | ih -> guardTail u a r v b ih ;
+  visitTop m r v b g | ih -> guardTop r v b ih } ;
+
+Lt (a b : Word) : U l = Id Sign (sourceCmp a b) ltW ;
+-- A guard compares each exposed child to a bound at that child's stage.
+module Bounds (bound : Nat -> Nat -> Word -> Word) {
+  Guarded (k : Nat) (a : Word) : U l = (v : Nat) (b : Word) -> Guard k a v b -> Lt b (bound k v a) ;
+
+  -- The comparison needs the hereditary guard. Sortedness can be imposed
+  -- separately, with either strict or non-strict adjacent comparisons.
+  Hereditary : Word -> U l = split {
+    emptyW -> Top ;
+    topW r | ih -> ih ;
+    finiteW v a r | ia ir -> Guarded v a * (ia * ir) } ;
+
+  guardData (k : Nat) : (a : Word) (v : Nat) (b : Word) ->
+    Guard k a v b -> Hereditary a -> IsT (leb k v) * (Guarded v b * Hereditary b) = split {
+    guardHere v a r h -> \ n -> (h,(n.1,n.2.1)) ;
+    guardIn u a r h v b g | ih -> \ n -> ih n.2.1 ;
+    guardTail u a r v b g | ih -> \ n -> ih n.2.2 ;
+    guardTop r v b g | ih -> ih } ;
+} ;
+unlifted (k v : Nat) (a : Word) : Word = a ;
+module Buchholz = Bounds[unlifted] ;
+Guarded : Nat -> Word -> U l = Buchholz.Guarded ;
+Hereditary : Word -> U l = Buchholz.Hereditary ;
+guardData (k : Nat) : (a : Word) (v : Nat) (b : Word) ->
+  Guard k a v b -> Hereditary a -> IsT (leb k v) * (Guarded v b * Hereditary b) = Buchholz.guardData k ;
+
+-- A strict size bound for every visited argument.
+leNext : (a b : Nat) -> LeN a b -> LeN a (suc b) = split {
+  zero -> \ b h -> tt ;
+  suc a | ih -> split { zero -> \ h -> efq h ; suc b -> \ h -> ih b h } } ;
+addZero : (n : Nat) -> Id Nat (add n zero) n = split {
+  zero -> refl zero ;
+  suc n | ih -> ap Nat Nat (\ n -> suc n) (add n zero) n ih } ;
+addSuc : (a b : Nat) -> Id Nat (add a (suc b)) (suc (add a b)) = split {
+  zero -> \ b -> refl (suc b) ;
+  suc a | ih -> \ b -> ap Nat Nat (\ n -> suc n) (add a (suc b)) (suc (add a b)) (ih b) } ;
+leAddLeft : (a b : Nat) -> LeN a (add a b) = split {
+  zero -> \ b -> tt ;
+  suc a | ih -> ih } ;
+leAddRight : (a b : Nat) -> LeN b (add a b) = split {
+  zero -> leN-refl ;
+  suc a | ih -> \ b -> leNext b (add a b) (ih b) } ;
+leAddFirst : (a b c : Nat) -> LeN a b -> LeN (add a c) (add b c) = split {
+  zero -> \ b c h -> leAddRight b c ;
+  suc a | ih -> split { zero -> \ c h -> efq h ; suc b -> \ c h -> ih b c h } } ;
+leAddSecond (a b : Nat) (h : LeN a b) : (c : Nat) -> LeN (add c a) (add c b) = split {
+  zero -> h ; suc c | ih -> ih } ;
+guardSmall (k : Nat) : (a : Word) (v : Nat) (b : Word) ->
+  Guard k a v b -> LeN (suc (measure b)) (measure a) = split {
+  guardHere v a r h -> leAddLeft (measure a) (measure r) ;
+  guardIn u a r h v b g | ih -> leN-trans (suc (measure b)) (measure a)
+    (suc (add (measure a) (measure r))) ih (leNext (measure a) (add (measure a) (measure r)) (leAddLeft (measure a) (measure r))) ;
+  guardTail u a r v b g | ih -> leN-trans (suc (measure b)) (measure r)
+    (suc (add (measure a) (measure r))) ih (leNext (measure r) (add (measure a) (measure r)) (leAddRight (measure a) (measure r))) ;
+  guardTop r v b g | ih -> leNext (suc (measure b)) (measure r) ih } ;
+
+measureBranch (v shifted : Nat) (a ar r rr : Word)
+  (ia : Id Nat (measure ar) (measure a)) (ir : Id Nat (measure rr) (measure r)) :
+  (b : Bool) -> Id Nat (measure (ifB Word b (finiteW shifted ar rr) (finiteW v a rr))) (measure (finiteW v a r)) = split {
+  true -> trans Nat (suc (add (measure ar) (measure rr))) (suc (add (measure a) (measure rr))) (measure (finiteW v a r))
+    (ap Nat Nat (\ n -> suc (add n (measure rr))) (measure ar) (measure a) ia)
+    (ap Nat Nat (\ n -> suc (add (measure a) n)) (measure rr) (measure r) ir) ;
+  false -> ap Nat Nat (\ n -> suc (add (measure a) n)) (measure rr) (measure r) ir } ;
+raiseMeasure (k shift : Nat) : (a : Word) -> Id Nat (measure (raise k shift a)) (measure a) = split {
+  emptyW -> refl zero ;
+  topW r | ir -> ap Nat Nat (\ n -> suc n) (measure (raise k shift r)) (measure r) ir ;
+  finiteW v a r | ia ir ->
+    measureBranch v (add shift v) a (raise k shift a) r (raise k shift r) ia ir (leb k v) } ;
+
+orNone : (a b : Bool) -> IsF a -> IsF b -> IsF (or a b) = split {
+  true -> \ b h j -> efq h ; false -> \ b h j -> j } ;
+ifNone : (t x y : Bool) -> (IsT t -> IsF x) -> (IsF t -> IsF y) -> IsF (ifB Bool t x y) = split {
+  true -> \ x y yes no -> yes tt ;
+  false -> \ x y yes no -> no tt } ;
+anyVisitNone (k : Nat) (p : Nat -> Word -> Bool) :
+  (a : Word) (m : Mode) -> ((v : Nat) (b : Word) -> Visit k m a v b -> IsF (p v b)) ->
+  IsF (anyVisit k p a m) = split {
+  emptyW -> \ m h -> tt ;
+  topW r | ih -> \ m h -> ih m (\ v b g -> h v b (visitTop m r v b g)) ;
+  finiteW u a r | ia ir -> \ m h -> orNone
+    (ifB Bool (leb k u)
+      (ifB Bool (selected u m) (or (p u a) (anyVisit k p a (support u))) (anyVisit k p a m))
+      false)
+    (anyVisit k p r m)
+    (ifNone (leb k u)
+      (ifB Bool (selected u m) (or (p u a) (anyVisit k p a (support u))) (anyVisit k p a m))
+      false
+      (\ high -> ifNone (selected u m)
+        (or (p u a) (anyVisit k p a (support u))) (anyVisit k p a m)
+        (\ sel -> orNone (p u a) (anyVisit k p a (support u))
+          (h u a (visitHere m u a r high sel))
+          (ia (support u) (\ v b g -> h v b (visitSelected m u a r high sel v b g))))
+        (\ tr -> ia m (\ v b g -> h v b (visitTransparent m u a r high tr v b g))))
+      (\ low -> tt))
+    (ir m (\ v b g -> h v b (visitTail m u a r v b g))) } ;

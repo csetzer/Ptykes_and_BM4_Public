@@ -1,0 +1,71 @@
+-- Finite-height presentation of the ordinary unguarded ranked terms over D.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module PG = PtyxGerm[l] ; module NS = NSumLO[l] ;
+module C0 = XiRankClosed[l] ; module L = XiRankLimit[l] ;
+module CO = LOColim[l] ; module LT = LabTree[l] ; module O = StabFun[l].Over[LC.ce] ;
+module Tree (D : StabFun[l].SF[LC.ce]) {
+  module EA = LOComp[l].EA[D] ;
+  fam (A : DP.LO) : NS.NFam = \ _ -> D.G A ;
+  layer (A : DP.LO) : DP.LO = NS.NSum[fam A].lo ;
+  lift (A B : DP.LO) (f : DP.Map A B) : DP.Map (layer A) (layer B) =
+    NS.nsMapLO (fam A) (fam B) (\ _ -> D.arr A B f) ;
+  V : W.N -> DP.LO = split { zero -> LC.ord zero ; suc n | a -> layer a } ;
+  up : (i j : W.N) -> PG.LeN i j -> DP.Map (V i) (V j) = split {
+    zero -> \ j _ -> LT.emptyMap (V j) ; suc i | rec -> split {
+      zero -> \ h -> W.ltN-zero-abs _ i h ;
+      suc j -> \ h -> lift (V i) (V j) (rec j h) } } ;
+  uid : (i : W.N) (h : PG.LeN i i) (x : (V i).car) -> Id (V i).car ((up i i h).1 x) x = split {
+    zero -> \ h x -> W.ltN-zero-abs _ x.1 x.2 ;
+    suc i | rec -> \ h x -> PL.ap _ _ (\ a -> (x.1,a)) _ _ (PL.trans _ _ _ _
+      (EA.eqArr (V i) (V i) (up i i h) (LC.idMap (V i)) (rec h) x.2) (D.arr-id (V i) x.2)) } ;
+  comp : (i j k : W.N) (h : PG.LeN i j) (t : PG.LeN j k) (x : (V i).car) ->
+    Id (V k).car ((up j k t).1 ((up i j h).1 x)) ((up i k (PG.le-trans i j k h t)).1 x) = split {
+    zero -> \ j k h t x -> W.ltN-zero-abs _ x.1 x.2 ;
+    suc i | rec -> split { zero -> \ k h t x -> W.ltN-zero-abs _ i h ;
+      suc j -> split { zero -> \ h t x -> W.ltN-zero-abs _ j t ;
+        suc k -> \ h t x -> PL.ap (D.G (V k)).car (V (suc k)).car (\ a -> (x.1,a)) _ _ (PL.trans _ _ _ _
+          (D.arr-comp (V i) (V j) (V k) (up i j h) (up j k t) x.2)
+          (EA.eqArr (V i) (V k) (LC.compMap (V i) (V j) (V k) (up i j h) (up j k t)) (up i k (PG.le-trans (suc i) (suc j) (suc k) h t))
+            (\ y -> PL.trans _ _ _ _ (rec j k h t y) (PL.ap (PG.LeN i k) (V k).car (\ e -> (up i k e).1 y) (PG.le-trans i j k h t) (PG.le-trans (suc i) (suc j) (suc k) h t) (PG.le-irr i k _ _))) x.2)) } } } ;
+  module Union = CO.Colim[V,up,uid,comp] ;
+} ;
+
+module Compare (D : XiRankStages[l].DL) {
+  module B = Tree[D] ; module F = C0.Family[D] ;
+  J : L.C.Obj = (F.P,C0.Z) ; module X = L.Fiber[J] ;
+  enc : (n : W.N) -> DP.Map (B.V n) (F.X n) = split {
+    zero -> LC.idMap C0.Z ;
+    suc n | rec -> LC.compMap _ _ _ (B.lift (B.V n) (F.X n) rec) F.Stage[n].roll } ;
+  undo (n : W.N) : DP.Map (F.X (suc n)) (B.layer (F.X n)) =
+    (F.Stage[n].unroll,\ x y -> PL.trans _ _ _ _ (PL.sym _ _ _ (F.Stage[n].roll.2 (F.Stage[n].unroll x) (F.Stage[n].unroll y)))
+      (W.ap2 (F.X (suc n)).car (F.X (suc n)).car W.O3 (F.X (suc n)).cmp _ _ _ _ (F.Stage[n].onto x) (F.Stage[n].onto y))) ;
+  dec : (n : W.N) -> DP.Map (F.X n) (B.V n) = split {
+    zero -> LC.idMap C0.Z ;
+    suc n | rec -> LC.compMap _ _ _ (undo n) (B.lift (F.X n) (B.V n) rec) } ;
+  sec : (n : W.N) (x : (B.V n).car) -> Id (B.V n).car ((dec n).1 ((enc n).1 x)) x = split {
+    zero -> \ x -> refl x ;
+    suc n | rec -> \ x -> PL.ap (D.G (B.V n)).car (B.V (suc n)).car (\ a -> (x.1,a)) _ _ (PL.trans _ _ _ _
+      (D.arr-comp (B.V n) (F.X n) (B.V n) (enc n) (dec n) x.2)
+      (PL.trans _ _ _ _ (B.EA.eqArr (B.V n) (B.V n) (LC.compMap (B.V n) (F.X n) (B.V n) (enc n) (dec n)) (LC.idMap (B.V n)) rec x.2) (D.arr-id (B.V n) x.2))) } ;
+  ret : (n : W.N) (x : (F.X n).car) -> Id (F.X n).car ((enc n).1 ((dec n).1 x)) x = split {
+    zero -> \ x -> refl x ; suc n | rec -> split { inl a -> W.ltN-zero-abs _ a.1 a.2 ;
+      inr x -> PL.ap (D.G (F.X n)).car (F.X (suc n)).car (\ a -> inr (x.1,a)) _ _ (PL.trans _ _ _ _
+        (D.arr-comp (F.X n) (B.V n) (F.X n) (dec n) (enc n) x.2)
+        (PL.trans _ _ _ _ (B.EA.eqArr (F.X n) (F.X n) (LC.compMap (F.X n) (B.V n) (F.X n) (dec n) (enc n)) (LC.idMap (F.X n)) rec x.2) (D.arr-id (F.X n) x.2))) } } ;
+  fup (i j : W.N) (h : PG.LeN i j) : DP.Map (F.X i) (F.X j) = (X.H.up i j h).1 zero ;
+  sq : (i j : W.N) (h : PG.LeN i j) (x : (B.V i).car) ->
+    Id (F.X j).car ((fup i j h).1 ((enc i).1 x)) ((enc j).1 ((B.up i j h).1 x)) = split {
+    zero -> \ j h x -> W.ltN-zero-abs _ x.1 x.2 ;
+    suc i | rec -> split { zero -> \ h x -> W.ltN-zero-abs _ i h ;
+      suc j -> \ h x -> PL.ap (D.G (F.X j)).car (F.X (suc j)).car (\ a -> inr (x.1,a)) _ _
+        (PL.trans _ _ _ _ (D.arr-comp (B.V i) (F.X i) (F.X j) (enc i) (fup i j h) x.2)
+          (PL.trans _ _ _ _ (B.EA.eqArr (B.V i) (F.X j) (LC.compMap _ _ _ (enc i) (fup i j h)) (LC.compMap _ _ _ (B.up i j h) (enc j)) (rec j h) x.2)
+            (PL.sym _ _ _ (D.arr-comp (B.V i) (B.V j) (F.X j) (B.up i j h) (enc j) x.2)))) } } ;
+  natural (i j : W.N) (h : PG.LeN i j) (x : (B.V i).car) :
+    Id (F.X j).car ((X.up i j h).1 ((enc i).1 x)) ((enc j).1 ((B.up i j h).1 x)) =
+    PL.trans _ _ _ _ (O.Ext[F.T.X i,F.T.X j,X.H.up i j h].fin-eq zero ((enc i).1 x)) (sq i j h x) ;
+  module Into = CO.Ind[B.V,B.up,B.uid,B.comp,X.F,X.up,X.uid,X.comp,enc,natural] ;
+  raw : DP.Map B.Union.lo (L.G J) = Into.map ;
+} ;

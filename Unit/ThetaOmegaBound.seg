@@ -1,0 +1,69 @@
+-- Comparing a renamed term with a single target collapse.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module B = ThetaOmegaWF[l] ; module PL = Prelude[l] ; module W = Dilator[l] ;
+module TP = ThetaParam[l] ; module DP = DilPtyx[l] ; module LW = LOWF[l] ;
+module LC = LOCat[l] ; module Flat = ThetaFlat[l] ; module O = B.O ;
+DL : U l+ = B.DL ;
+Lt (A : DP.LO) (x y : A.car) : U l = Id W.Bool (W.ltO A.car A.cmp x y) true ;
+
+module Fiber (E : DL) (X : DP.LO) {
+  module A = ThetaWF[l].AccessibleRoot[TP.PXo X E] ;
+  module F = Flat.Flat[E,X] ;
+  module Sum = W.SumOrd[X.car,W.ltO X.car X.cmp,(E.G A.X).car,W.ltO (E.G A.X).car (E.G A.X).cmp] ;
+  module PullSum = W.Pull[A.DX.car,W.ltO A.DX.car A.DX.cmp,A.DX.car,Sum.ltS,\ u -> u,TP.monoS X (E.G A.X)] ;
+  vac : A.SQQ.AllQ nl = \ t m -> CatEmbFin[l].efq (A.Q t) m ;
+  atomAcc (x : X.car) (ax : B.Acc X x) : A.Q (F.atom x) = \ h ->
+    A.claim (inl x) (PullSum.pull (inl x) (Sum.accL x ax)) zero (inl x) nl h vac (refl (inl x)) ;
+  atoms (wx : LW.WF X) : DP.Map X A.X =
+    (\ x -> (F.atom x,((F.atomNF x,refl true),atomAcc x (wx x))),\ x y -> refl (X.cmp x y)) ;
+  module Mark (wx : LW.WF X) (n : W.N) (i : DP.Map (LC.ord n) X) (z : (E.G (LC.ord n)).car) (nz : F.L.NZ n (inr z)) {
+    module N = F.Node[n,i,z,nz] ;
+    qa : A.SQQ.AllQ N.a = F.eachAtom A.Q (\ x -> atomAcc x (wx x)) n i ;
+    module I = A.SQQ.Img[n,inr z,N.a,N.good,qa] ;
+    k : DP.Map (LC.ord n) A.X = LC.compMap (LC.ord n) X A.X i (atoms wx) ;
+    -- The two argument lists have identical raw terms, including at the
+    -- nth projection; the accessibility fields only affect their proofs.
+    rawNth : (m : W.N) (j : DP.Map (LC.ord m) X) (na : F.L.NF (F.args m j)) (ok : A.SQQ.AllQ (F.args m j))
+      (s : W.N) (h : TP.CF.Lt s (A.SQQ.LX.lenL (A.SQQ.liftL (F.args m j) na ok))) (h' : TP.CF.Lt s m) ->
+      Id F.T.Tm (A.SQQ.S.nthP (A.SQQ.liftL (F.args m j) na ok) s h).1 (F.atom (j.1 (s,h'))) = split {
+      zero -> \ j na ok s h h' -> W.ltN-zero-abs _ s h' ;
+      suc m | rec -> \ j na ok -> split {
+        zero -> \ h h' -> PL.ap (LC.Pt (suc m)) F.T.Tm (\ p -> F.atom (j.1 p)) (Flat.first m) (zero,h') (LC.ptEq (suc m) _ _ (refl zero)) ;
+        suc s -> \ h h' -> rec (Flat.tailMap X m j) (F.L.nfCs (F.atom (j.1 (Flat.first m))) (F.args m (Flat.tailMap X m j)) na).2.2
+          (\ t hit -> ok t (inr hit)) s h h' } } ;
+    iotaEq : Id (DP.Map (LC.ord n) A.X) I.iota k = LC.map-eq _ _ _ _ (\ p -> A.X.ceq _ _
+      (PL.trans W.O3 _ _ _ (PL.ap _ _ (\ t -> F.T.cmp t (F.atom (i.1 p))) _ _
+        (rawNth n i I.nfa I.ha p.1 (PL.subst W.N (TP.CF.Lt p.1) n (A.SQQ.LX.lenL I.A) (PL.sym _ _ _ I.eA) p.2) p.2)) (X.crefl (i.1 p)))) ;
+    dx : (E.G X).car = (E.arr (LC.ord n) X i).1 z ;
+    rank : (E.G A.X).car = (E.arr X A.X (atoms wx)).1 dx ;
+    eqRank : Id A.DX.car I.img (inr rank) = PL.ap _ _ (\ v -> inr v) _ _
+      (PL.trans _ _ _ _ (PL.ap _ _ (\ j -> (E.arr (LC.ord n) A.X j).1 z) _ _ iotaEq)
+        (PL.sym _ _ _ (E.arr-comp (LC.ord n) X A.X i (atoms wx) z))) ;
+    module Cut = A.Step[inr rank,n,inr z,N.a,N.good,qa,eqRank] ;
+  } ;
+} ;
+
+module Below (D E : DL) (f : O.Mor D E) (X : DP.LO) (wx : LW.WF X)
+  (n : W.N) (i : DP.Map (LC.ord n) X) (z : (E.G (LC.ord n)).car)
+  (nz : Flat.Flat[E,X].L.NZ n (inr z)) {
+  module H = B.Lift[D,E,f,X] ; module K = Fiber[E,X] ;
+  module M = K.Mark[wx,n,i,z,nz] ; module A = H.A ;
+  module Cut = M.Cut ; module R = H.R ;
+  module At (smaller : (s : (D.G H.Y).car) -> Lt (E.G H.Y) (H.Ef.f H.Y s) M.rank -> B.Acc (E.G H.Y) (H.Ef.f H.Y s)) {
+    root (m : W.N) (k : DP.Map (LC.ord m) H.Y) : (w : (H.B.G (LC.ord m)).car) ->
+        A.ADX.Lt ((H.C.arr (LC.ord m) H.Y k).1 (R.sz m w)) (inr M.rank) ->
+        A.ADX.AccP ((H.C.arr (LC.ord m) H.Y k).1 (R.sz m w)) = split {
+      inl x -> \ _ -> H.PullSum.pull (inl x) (H.Sum.accL x (wx x)) ;
+      inr v -> \ lower -> H.PullSum.pull (inr H.Image[m,k,v].y) (H.Sum.accR wx _
+        (PL.subst _ (B.Acc (E.G H.Y)) _ _ H.Image[m,k,v].equal (smaller H.Image[m,k,v].t
+          (PL.subst _ (\ y -> Lt (E.G H.Y) y M.rank) _ _ (PL.sym _ _ _ H.Image[m,k,v].equal) lower)))) } ;
+    terms : (t : R.Tm) -> Cut.MI (R.rn t) = split {
+      th m w b | rb -> \ ht hlt -> Cut.CoreI[m,R.sz m w,R.rn b,rb,ht,hlt].res
+        (\ qb lower -> A.claim (A.img m (R.sz m w) (R.rn b) ht qb) (root m A.SQQ.Img[m,R.sz m w,R.rn b,ht,qb].iota w lower) m (R.sz m w) (R.rn b) ht qb (refl (A.img m (R.sz m w) (R.rn b) ht qb))) ;
+      nl -> tt ; cs x r | ix ir -> (ix,ir) } ;
+    result (t : R.TO.Car) (lt : Lt A.TO.lo (H.Ext.f X t) M.N.val) : B.Acc A.TO.lo (H.Ext.f X t) =
+      PL.subst _ (B.Acc A.TO.lo) _ _ (H.eval t) (Cut.thI (R.rn t.1) (terms t.1) (R.arrF t).2
+        (W.isLt-sound _ (PL.subst _ (\ v -> Lt A.TO.lo v M.N.val) _ _ (PL.sym _ _ _ (H.eval t)) lt))) ;
+  } ;
+} ;

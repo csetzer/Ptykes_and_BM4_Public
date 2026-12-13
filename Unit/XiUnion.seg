@@ -1,0 +1,186 @@
+-- The chain X_0 -> X_1 -> ... and Xi P as its union (PLAN-XI.md).
+--
+-- XiX.LevG decodes the generalised code of the full-support traces
+-- satisfying a goodness predicate Gd.  Instances:
+--   X_k   = LevG at Good k                                   (XiX.Lev)
+--   Xi P  = LevG at GoodW t = Good (size t) t                (here)
+-- (size t bounds the height of t, so every good term is good at its own
+-- size: `down`; goodness rises along the levels: `raise`).
+-- LMap: an implication Gd => Gd' induces a morphism of the decodings
+-- (generators (n,t,g,fs) |-> (n,t,phi g,fs); natural by definition,
+-- order-preserving since the tables are the same comparison of terms,
+-- cartesian by splitting points).  So:
+--   step k : X_k -> X_{k+1},   inc k : X_k -> Xi P,   step k ; inc (k+1) = inc k,
+--   every point of Xi P is in the image of inc (size of its trace).
+-- Xi P is a stable functor on linear orders (a decoding, StabCodeG), its
+-- trace is the set of good full-support terms: generator points are
+-- minimal (genMin), every point is the relabelling of a generator (nf).
+-- Hypotheses: PmComp and PmStab (for the order laws, XiInj.Laws.lkAll).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module PF = PtyxFinite[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module SDi = StabDir[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module T2 = ThetaLO2[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XF = XiFuel[l] ;
+module XN = XiNat[l] ;
+module XGd = XiGood[l] ;
+module XXm = XiX[l] ;
+module XIn = XiInj[l] ;
+module O = SF.Over[LC.ce] ;
+module TC = TruncationCombinators[l] ;
+
+BT (b : W.Bool) : U l = Id W.Bool b true ;
+
+module XiU (PG : T3.DL3 -> T3.DL3) (Pm : (D D' : T3.DL3) -> O.Mor D D' -> O.Mor (PG D) (PG D')) {
+  module XJ = XIn.XiInj[PG,Pm] ;
+  module XX = XJ.XX ;
+  module XG = XJ.XG ;
+  module X = XJ.X ;
+  module XNm = XN.XiNat[PG,Pm] ;
+  module XFm = XF.XiFuel[PG,Pm] ;
+  Tm : U l = X.Tm ;
+  Fc (d : W.N) : DP.LO = T3.F3.C.fin d ;
+  sz (t : Tm) : W.N = X.size t ;
+
+  --------------------------------------------------------------------
+  -- a morphism of decodings along an implication of goodness predicates
+  module LMap (Gd : Tm -> U l) (gdP : (t : Tm) -> PL.isProp (Gd t))
+    (gdRn : (n : W.N) (h : W.N -> W.N) (mh : XGd.MonoB n h) (t : Tm) -> BT (XNm.bndT n t) -> Gd t -> Gd (X.rn h t))
+    (gdHB : (t : Tm) -> Gd t -> XNm.HBt t)
+    (ltr : (a b d : Tm) -> Gd a -> Gd b -> Gd d -> Id W.O3 (X.cmp a b) lt -> Id W.O3 (X.cmp b d) lt -> Id W.O3 (X.cmp a d) lt)
+    (lfl : (a b : Tm) -> Gd a -> Gd b -> Id W.O3 (X.cmp b a) (W.flip (X.cmp a b)))
+    (lrf : (a : Tm) -> Gd a -> Id W.O3 (X.cmp a a) eq)
+    (leq : (a b : Tm) -> Gd a -> Gd b -> Id W.O3 (X.cmp a b) eq -> Id Tm a b)
+    (Gd' : Tm -> U l) (gdP' : (t : Tm) -> PL.isProp (Gd' t))
+    (gdRn' : (n : W.N) (h : W.N -> W.N) (mh : XGd.MonoB n h) (t : Tm) -> BT (XNm.bndT n t) -> Gd' t -> Gd' (X.rn h t))
+    (gdHB' : (t : Tm) -> Gd' t -> XNm.HBt t)
+    (ltr' : (a b d : Tm) -> Gd' a -> Gd' b -> Gd' d -> Id W.O3 (X.cmp a b) lt -> Id W.O3 (X.cmp b d) lt -> Id W.O3 (X.cmp a d) lt)
+    (lfl' : (a b : Tm) -> Gd' a -> Gd' b -> Id W.O3 (X.cmp b a) (W.flip (X.cmp a b)))
+    (lrf' : (a : Tm) -> Gd' a -> Id W.O3 (X.cmp a a) eq)
+    (leq' : (a b : Tm) -> Gd' a -> Gd' b -> Id W.O3 (X.cmp a b) eq -> Id Tm a b)
+    (phi : (t : Tm) -> Gd t -> Gd' t) {
+    module A = XX.LevG[Gd,gdP,gdRn,gdHB,ltr,lfl,lrf,leq] ;
+    module B = XX.LevG[Gd',gdP',gdRn',gdHB',ltr',lfl',lrf',leq'] ;
+    phiI (i : A.I) : B.I = (i.1,(i.2.1,(phi i.2.1 i.2.2.1,i.2.2.2))) ;
+    pmap (c : W.N) (p : A.Pt c) : B.Pt c = (phiI p.1,p.2) ;
+    cmpEq (c : W.N) (p q : A.Pt c) : Id W.O3 (B.DX.cmp (Fc c) (pmap c p) (pmap c q)) (A.DX.cmp (Fc c) p q) =
+      TC.rec (A.DX.Ref (Fc c) p q) @l (Id W.O3 (B.DX.cmp (Fc c) (pmap c p) (pmap c q)) (A.DX.cmp (Fc c) p q))
+        (PF.o3-set (B.DX.cmp (Fc c) (pmap c p) (pmap c q)) (A.DX.cmp (Fc c) p q))
+        (\ r -> PL.trans W.O3 (B.DX.cmp (Fc c) (pmap c p) (pmap c q)) (A.DX.rv (Fc c) p q r) (A.DX.cmp (Fc c) p q)
+          (B.DX.spec (Fc c) (pmap c p) (pmap c q) r)
+          (PL.sym W.O3 (A.DX.cmp (Fc c) p q) (A.DX.rv (Fc c) p q r) (A.DX.spec (Fc c) p q r)))
+        (T3.F3.C.dir (Fc c) p.1.1 q.1.1 p.2 q.2) ;
+    fam : O.Fam A.Xk B.Xk = \ c -> (pmap c,\ p q -> cmpEq c p q) ;
+    nat : O.Nat A.Xk B.Xk fam = \ c d k y -> refl (B.PP.post (Fc c) (Fc d) k (pmap c y)) ;
+    module Ct (c d : W.N) (k : T3.F3.C.Mor (Fc c) (Fc d)) (y : A.Pt d)
+      (r : SF.Im (B.Xk.G (Fc c)) (B.Xk.G (Fc d)) (B.Xk.arr (Fc c) (Fc d) k) (pmap d y)) {
+      sp : B.PP.Split (Fc d) (B.PP.post (Fc c) (Fc d) k r.1) (pmap d y) =
+        B.PP.pt-split (Fc d) (B.PP.post (Fc c) (Fc d) k r.1) (pmap d y) r.2 ;
+      m : T3.F3.C.Mor (Fc y.1.1) (Fc c) = PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc c)) r.1.1 (phiI y.1) sp.1 r.1.2 ;
+      sc (a b : B.I) (z : Id B.I a b) (m0 : T3.F3.C.Mor (Fc a.1) (Fc c)) :
+          Id (T3.F3.C.Mor (Fc b.1) (Fc d))
+            (T3.F3.C.comp (Fc b.1) (Fc c) (Fc d) (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc c)) a b z m0) k)
+            (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc d)) a b z (T3.F3.C.comp (Fc a.1) (Fc c) (Fc d) m0 k)) =
+        idJ B.I a (\ b1 z1 -> Id (T3.F3.C.Mor (Fc b1.1) (Fc d))
+            (T3.F3.C.comp (Fc b1.1) (Fc c) (Fc d) (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc c)) a b1 z1 m0) k)
+            (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc d)) a b1 z1 (T3.F3.C.comp (Fc a.1) (Fc c) (Fc d) m0 k)))
+          (refl (T3.F3.C.comp (Fc a.1) (Fc c) (Fc d) m0 k)) b z ;
+      res : SF.Im (A.Xk.G (Fc c)) (A.Xk.G (Fc d)) (A.Xk.arr (Fc c) (Fc d) k) y =
+        ((y.1,m),PL.ap (T3.F3.C.Mor (Fc y.1.1) (Fc d)) (A.Pt d) (\ M -> (y.1,M)) (T3.F3.C.comp (Fc y.1.1) (Fc c) (Fc d) m k) y.2
+          (PL.trans (T3.F3.C.Mor (Fc y.1.1) (Fc d)) (T3.F3.C.comp (Fc y.1.1) (Fc c) (Fc d) m k)
+            (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc d)) r.1.1 (phiI y.1) sp.1 (T3.F3.C.comp (Fc r.1.1.1) (Fc c) (Fc d) r.1.2 k)) y.2
+            (sc r.1.1 (phiI y.1) sp.1 r.1.2) sp.2)) ;
+    } ;
+    cart : O.Cart A.Xk B.Xk fam = \ c d k y r -> Ct[c,d,k,y,r].res ;
+    mor : O.Mor A.Xk B.Xk = (fam,(nat,cart)) ;
+  } ;
+  --------------------------------------------------------------------
+  module Un (pmC : XJ.PmComp) (pmStab : XJ.PmStab) {
+    lk : (k : W.N) -> XG.PO.Lk k = XJ.Laws[pmC,pmStab].lkAll ;
+    Gk (k : W.N) (t : Tm) : U l = XG.Good k t ;
+    -- goodness rises, and every good term is good at its size
+    raise0 : (k : W.N) (t : Tm) -> XF.LeN k zero -> Gk k t -> Gk zero t = split {
+      zero -> \ t h g -> g ;
+      suc k -> \ t h g -> XF.ltZeroAbs (Gk zero t) k h } ;
+    raise : (L k : W.N) (t : Tm) -> XF.LeN k L -> Gk k t -> Gk L t = split {
+      zero -> raise0 ;
+      suc L | r -> \ k t h g -> CF.or-elim (CF.Lt k (suc L)) (CF.Lt k (suc L) -> W.Empty) (Gk (suc L) t)
+        (\ hl -> XG.up L t (r k t hl g))
+        (\ n -> PL.subst W.N (\ x -> Gk x t) k (suc L) (XF.eqFromLt k (suc L) h (XXm.notT (W.ltN k (suc L)) n)) g)
+        (W.decB (W.ltN k (suc L)) true) } ;
+    downS (k : W.N) (r : (t : Tm) -> Gk k t -> Gk (sz t) t) : (t : Tm) -> Gk (suc k) t -> Gk (sz t) t = split {
+      at n -> \ g -> tt ;
+      th K c z ys ts -> \ g -> (g.1,(g.2.1,(\ j hj ->
+          (raise (W.plus (sz ys) (sz ts)) (sz (X.nthT ts j)) (X.nthT ts j) (XFm.compLt0 K c z ys ts j) (r (X.nthT ts j) (g.2.2.1 j hj).1),
+           (g.2.2.1 j hj).2),g.2.2.2))) ;
+      nl -> \ g -> CF.efq (Gk (sz nl) nl) g ;
+      cs a b -> \ g -> CF.efq (Gk (sz (cs a b)) (cs a b)) g } ;
+    down : (k : W.N) (t : Tm) -> Gk k t -> Gk (sz t) t = split {
+      zero -> \ t g -> CF.efq (Gk (sz t) t) g ;
+      suc k | r -> downS k r } ;
+
+    --------------------------------------------------------------------
+    -- Xi P: the good terms at their own size
+    GoodW (t : Tm) : U l = Gk (sz t) t ;
+    gwP (t : Tm) : PL.isProp (GoodW t) = XG.goodP (sz t) t ;
+    gwRn (n : W.N) (h : W.N -> W.N) (mh : XGd.MonoB n h) (t : Tm) (hb : BT (XNm.bndT n t)) (g : GoodW t) : GoodW (X.rn h t) =
+      PL.subst W.N (\ m -> Gk m (X.rn h t)) (sz t) (sz (X.rn h t)) (PL.sym W.N (sz (X.rn h t)) (sz t) (XFm.sizeRn h t))
+        (XG.goodRn n h mh (sz t) t hb g) ;
+    gwHB (t : Tm) (g : GoodW t) : XNm.HBt t = XG.goodHB (sz t) t g ;
+    L2 (a b : Tm) : W.N = W.plus (sz a) (sz b) ;
+    gA (a b : Tm) (ga : GoodW a) : Gk (L2 a b) a = raise (L2 a b) (sz a) a (XF.leL (sz a) (sz b)) ga ;
+    gB (a b : Tm) (gb : GoodW b) : Gk (L2 a b) b = raise (L2 a b) (sz b) b (XF.leR (sz a) (sz b)) gb ;
+    L3 (a b d : Tm) : W.N = W.plus (sz a) (W.plus (sz b) (sz d)) ;
+    wtr (a b d : Tm) (ga : GoodW a) (gb : GoodW b) (gd : GoodW d) (h1 : Id W.O3 (X.cmp a b) lt) (h2 : Id W.O3 (X.cmp b d) lt) :
+        Id W.O3 (X.cmp a d) lt =
+      (lk (L3 a b d)).1 a b d
+        (raise (L3 a b d) (sz a) a (XF.leL (sz a) (W.plus (sz b) (sz d))) ga)
+        (raise (L3 a b d) (sz b) b (XF.leTr (sz b) (W.plus (sz b) (sz d)) (L3 a b d) (XF.leL (sz b) (sz d)) (XF.leR (sz a) (W.plus (sz b) (sz d)))) gb)
+        (raise (L3 a b d) (sz d) d (XF.leTr (sz d) (W.plus (sz b) (sz d)) (L3 a b d) (XF.leR (sz b) (sz d)) (XF.leR (sz a) (W.plus (sz b) (sz d)))) gd)
+        h1 h2 ;
+    wfl (a b : Tm) (ga : GoodW a) (gb : GoodW b) : Id W.O3 (X.cmp b a) (W.flip (X.cmp a b)) = (lk (L2 a b)).2.1 a b (gA a b ga) (gB a b gb) ;
+    wrf (a : Tm) (ga : GoodW a) : Id W.O3 (X.cmp a a) eq = (lk (sz a)).2.2.1 a ga ;
+    weq (a b : Tm) (ga : GoodW a) (gb : GoodW b) (h : Id W.O3 (X.cmp a b) eq) : Id Tm a b = (lk (L2 a b)).2.2.2 a b (gA a b ga) (gB a b gb) h ;
+    module XiP = XX.LevG[GoodW,gwP,gwRn,gwHB,wtr,wfl,wrf,weq] ;
+    -- THE DILATOR (pre-dilator: well-foundedness is outside the type theory)
+    XiPf : T3.DL3 = XiP.Xk ;
+
+    --------------------------------------------------------------------
+    -- the chain and the inclusions
+    Xk (k : W.N) : T3.DL3 = XX.Lev[k,lk k].Xk ;
+    module St (k : W.N) {
+      module M = LMap[Gk k,XG.goodP k,\ n h mh t hb g -> XG.goodRn n h mh k t hb g,XG.goodHB k,(lk k).1,(lk k).2.1,(lk k).2.2.1,(lk k).2.2.2,
+      Gk (suc k),XG.goodP (suc k),\ n h mh t hb g -> XG.goodRn n h mh (suc k) t hb g,XG.goodHB (suc k),
+      (lk (suc k)).1,(lk (suc k)).2.1,(lk (suc k)).2.2.1,(lk (suc k)).2.2.2,XG.up k] ;
+    } ;
+    step (k : W.N) : O.Mor (Xk k) (Xk (suc k)) = St[k].M.mor ;
+    module In (k : W.N) {
+      module M = LMap[Gk k,XG.goodP k,\ n h mh t hb g -> XG.goodRn n h mh k t hb g,XG.goodHB k,(lk k).1,(lk k).2.1,(lk k).2.2.1,(lk k).2.2.2,
+      GoodW,gwP,gwRn,gwHB,wtr,wfl,wrf,weq,down k] ;
+    } ;
+    inc (k : W.N) : O.Mor (Xk k) XiPf = In[k].M.mor ;
+    coh (k : W.N) : Id (O.Mor (Xk k) XiPf) (O.compS (Xk k) (Xk (suc k)) XiPf (step k) (inc (suc k))) (inc k) =
+      O.mor-eq (Xk k) XiPf (O.compS (Xk k) (Xk (suc k)) XiPf (step k) (inc (suc k))) (inc k) (\ c p ->
+        PL.ap (GoodW p.1.2.1) (XiP.Pt c) (\ g -> ((p.1.1,(p.1.2.1,(g,p.1.2.2.2))),p.2))
+          (down (suc k) p.1.2.1 (XG.up k p.1.2.1 p.1.2.2.1)) (down k p.1.2.1 p.1.2.2.1)
+          (gwP p.1.2.1 (down (suc k) p.1.2.1 (XG.up k p.1.2.1 p.1.2.2.1)) (down k p.1.2.1 p.1.2.2.1))) ;
+    -- Xi P is the union: every point comes from X_k, k the size of its trace
+    union (c : W.N) (p : XiP.Pt c) : (k : W.N) * SF.Im ((Xk k).G (Fc c)) (XiPf.G (Fc c)) ((inc k).1 c) p =
+      (sz p.1.2.1,(((p.1.1,(p.1.2.1,(p.1.2.2.1,p.1.2.2.2))),p.2),
+        PL.ap (GoodW p.1.2.1) (XiP.Pt c) (\ g -> ((p.1.1,(p.1.2.1,(g,p.1.2.2.2))),p.2))
+          (down (sz p.1.2.1) p.1.2.1 p.1.2.2.1) p.1.2.2.1 (gwP p.1.2.1 (down (sz p.1.2.1) p.1.2.1 p.1.2.2.1) p.1.2.2.1))) ;
+    -- the trace of Xi P: the good full-support terms; generator points are
+    -- minimal, every point is the relabelling of a generator
+    genMin (i : XiP.I) : SDi.Minimal T3.F3 XiPf (Fc i.1) (i,T3.F3.C.idm (Fc i.1)) = XiP.DX.genMin i ;
+    nf (A : DP.LO) (p : XiP.PP.Pt A) : Id (XiP.PP.Pt A) ((XiPf.arr (Fc p.1.1) A p.2).1 (p.1,T3.F3.C.idm (Fc p.1.1))) p =
+      XiP.PP.pt3 A p (T3.F3.C.comp (Fc p.1.1) (Fc p.1.1) A (T3.F3.C.idm (Fc p.1.1)) p.2) (T3.F3.C.id-l (Fc p.1.1) A p.2) ;
+  } ;
+} ;

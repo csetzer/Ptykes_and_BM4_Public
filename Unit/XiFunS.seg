@@ -1,0 +1,267 @@
+-- Functoriality of Xi in P, part 2 (semantic): Xi a as a morphism of
+-- stable functors Psi : Xi P -> Xi P' (PLAN-XI.md, "FUNCTORIALITY IN P").
+--
+-- Xi P = XiUnion.Un.XiPf is the decoding XiX.LevG of the generators
+-- (n, t, g, fs): t good at its own size, of full support of arity n.
+-- Psi sends the generator (n, t, g, fs) to (n, mapT t, goodM g, fsM fs) and
+-- a point (i, f) to (Psi i, f):
+--   * order: the tables are cmp of relabelled traces, preserved by mapT
+--     (XiFun.rnM, XiFun.cmpM);
+--   * natural by definition (post acts on the map only);
+--   * cartesian by splitting points (as XiUnion.LMap).
+-- Hypotheses: PmStab for P and for P' (through the order laws of Xi P).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module PF = PtyxFinite[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module T3 = ThetaP3Term[l] ;
+module T2 = ThetaLO2[l] ;
+module XT = XiTerm[l] ;
+module XGd = XiGood[l] ;
+module XU = XiUnion[l] ;
+module P2 = Ptyx2Cat[l] ;
+module XFn = XiFun[l] ;
+module O = SF.Over[LC.ce] ;
+module TC = TruncationCombinators[l] ;
+
+module XiPsi (P P' : P2.Pt2) (a : P2.Mor2 P P')
+  (pmStab : XiInj[l].XiInj[P.PG,P.Pm].PmStab) (pmStab' : XiInj[l].XiInj[P'.PG,P'.Pm].PmStab) {
+  module F = XFn.XiFun[P,P',a] ;
+  module FG = XFn.XiFunG[P,P',a] ;
+  module UA = XU.XiU[P.PG,P.Pm].Un[P.pmC,pmStab] ;
+  module UB = XU.XiU[P'.PG,P'.Pm].Un[P'.pmC,pmStab'] ;
+  module A = UA.XiP ;
+  module B = UB.XiP ;
+  module X = F.X ;
+  module X' = F.X' ;
+  Tm : U l = F.Tm ;
+  Tm' : U l = F.Tm' ;
+  BT (b : W.Bool) : U l = Id W.Bool b true ;
+  Fc (d : W.N) : DP.LO = T3.F3.C.fin d ;
+  XW : T3.DL3 = UA.XiPf ;
+  XW' : T3.DL3 = UB.XiPf ;
+
+  gW (t : Tm) (g : UA.GoodW t) : UB.GoodW (F.mapT t) =
+    PL.subst W.N (\ m -> FG.XG'.Good m (F.mapT t)) (X.size t) (X'.size (F.mapT t))
+      (PL.sym W.N (X'.size (F.mapT t)) (X.size t) (F.sizeM t)) (FG.goodM (X.size t) t g) ;
+  phiI (i : A.I) : B.I =
+    (i.1,(F.mapT i.2.1,(gW i.2.1 i.2.2.1,FG.tr (FG.XG.FS i.1 i.2.1) (FG.XG'.FS i.1 (F.mapT i.2.1)) (FG.fsM i.1 i.2.1) i.2.2.2))) ;
+  pmap (c : W.N) (p : A.Pt c) : B.Pt c = (phiI p.1,p.2) ;
+  rpM (d : W.N) (p : A.Pt d) : Id Tm' (B.rp d (pmap d p)) (F.mapT (A.rp d p)) =
+    PL.sym Tm' (F.mapT (A.rp d p)) (B.rp d (pmap d p)) (F.rnM (A.Fp d p) p.1.2.1) ;
+  ordM (d : W.N) (p q : A.Pt d) : Id W.O3 (B.ord d (pmap d p) (pmap d q)) (A.ord d p q) =
+    PL.trans W.O3 (B.ord d (pmap d p) (pmap d q)) (X'.cmp (F.mapT (A.rp d p)) (F.mapT (A.rp d q))) (A.ord d p q)
+      (W.ap2 Tm' Tm' W.O3 X'.cmp (B.rp d (pmap d p)) (F.mapT (A.rp d p)) (B.rp d (pmap d q)) (F.mapT (A.rp d q)) (rpM d p) (rpM d q))
+      (F.cmpM (A.rp d p) (A.rp d q)) ;
+  cmpEq (c : W.N) (p q : A.Pt c) : Id W.O3 (B.DX.cmp (Fc c) (pmap c p) (pmap c q)) (A.DX.cmp (Fc c) p q) =
+    TC.rec (A.DX.Ref (Fc c) p q) @l (Id W.O3 (B.DX.cmp (Fc c) (pmap c p) (pmap c q)) (A.DX.cmp (Fc c) p q))
+      (PF.o3-set (B.DX.cmp (Fc c) (pmap c p) (pmap c q)) (A.DX.cmp (Fc c) p q))
+      (\ r -> PL.trans W.O3 (B.DX.cmp (Fc c) (pmap c p) (pmap c q)) (B.DX.rv (Fc c) (pmap c p) (pmap c q) r) (A.DX.cmp (Fc c) p q)
+        (B.DX.spec (Fc c) (pmap c p) (pmap c q) r)
+        (PL.trans W.O3 (B.DX.rv (Fc c) (pmap c p) (pmap c q) r) (A.DX.rv (Fc c) p q r) (A.DX.cmp (Fc c) p q)
+          (ordM r.1 (p.1,r.2.2.1) (q.1,r.2.2.2.1))
+          (PL.sym W.O3 (A.DX.cmp (Fc c) p q) (A.DX.rv (Fc c) p q r) (A.DX.spec (Fc c) p q r))))
+      (T3.F3.C.dir (Fc c) p.1.1 q.1.1 p.2 q.2) ;
+  fam : O.Fam XW XW' = \ c -> (pmap c,\ p q -> cmpEq c p q) ;
+  nat : O.Nat XW XW' fam = \ c d k y -> refl (B.PP.post (Fc c) (Fc d) k (pmap c y)) ;
+  module Ct (c d : W.N) (k : T3.F3.C.Mor (Fc c) (Fc d)) (y : A.Pt d)
+    (r : SF.Im (XW'.G (Fc c)) (XW'.G (Fc d)) (XW'.arr (Fc c) (Fc d) k) (pmap d y)) {
+    sp : B.PP.Split (Fc d) (B.PP.post (Fc c) (Fc d) k r.1) (pmap d y) =
+      B.PP.pt-split (Fc d) (B.PP.post (Fc c) (Fc d) k r.1) (pmap d y) r.2 ;
+    m : T3.F3.C.Mor (Fc y.1.1) (Fc c) = PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc c)) r.1.1 (phiI y.1) sp.1 r.1.2 ;
+    sc (u v : B.I) (z : Id B.I u v) (m0 : T3.F3.C.Mor (Fc u.1) (Fc c)) :
+        Id (T3.F3.C.Mor (Fc v.1) (Fc d))
+          (T3.F3.C.comp (Fc v.1) (Fc c) (Fc d) (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc c)) u v z m0) k)
+          (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc d)) u v z (T3.F3.C.comp (Fc u.1) (Fc c) (Fc d) m0 k)) =
+      idJ B.I u (\ v1 z1 -> Id (T3.F3.C.Mor (Fc v1.1) (Fc d))
+          (T3.F3.C.comp (Fc v1.1) (Fc c) (Fc d) (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc c)) u v1 z1 m0) k)
+          (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc d)) u v1 z1 (T3.F3.C.comp (Fc u.1) (Fc c) (Fc d) m0 k)))
+        (refl (T3.F3.C.comp (Fc u.1) (Fc c) (Fc d) m0 k)) v z ;
+    res : SF.Im (XW.G (Fc c)) (XW.G (Fc d)) (XW.arr (Fc c) (Fc d) k) y =
+      ((y.1,m),PL.ap (T3.F3.C.Mor (Fc y.1.1) (Fc d)) (A.Pt d) (\ M -> (y.1,M)) (T3.F3.C.comp (Fc y.1.1) (Fc c) (Fc d) m k) y.2
+        (PL.trans (T3.F3.C.Mor (Fc y.1.1) (Fc d)) (T3.F3.C.comp (Fc y.1.1) (Fc c) (Fc d) m k)
+          (PL.subst B.I (\ i -> T3.F3.C.Mor (Fc i.1) (Fc d)) r.1.1 (phiI y.1) sp.1 (T3.F3.C.comp (Fc r.1.1.1) (Fc c) (Fc d) r.1.2 k)) y.2
+          (sc r.1.1 (phiI y.1) sp.1 r.1.2) sp.2)) ;
+  } ;
+  cart : O.Cart XW XW' fam = \ c d k y r -> Ct[c,d,k,y,r].res ;
+  -- THE MORPHISM Xi a : Xi P -> Xi P'
+  Psi : O.Mor XW XW' = (fam,(nat,cart)) ;
+} ;
+
+----------------------------------------------------------------------
+-- commutation with the collapse:  xi' (Phi x) = mapT (xi x), where
+-- Phi = (a_{Xi P'} o P(Psi)) at omega.
+--   valM: valTh' (mapT t) = Phi (valTh t): the code map e_W' of mapT t is
+--   e_W ; Psi (generator images, StabFin.GI.det, XiFun.nthM), the iota of
+--   the arguments are equal (same atom lists), then P'.pmC and Nat2 twice,
+--   and Ext.spec at omega.
+module XiPsiCol (P P' : P2.Pt2) (a : P2.Mor2 P P')
+  (pmStab : XiInj[l].XiInj[P.PG,P.Pm].PmStab) (pmStab' : XiInj[l].XiInj[P'.PG,P'.Pm].PmStab)
+  (pmNF : XiNF[l].XiNF[P.PG,P.Pm].PmNF) (pmNF' : XiNF[l].XiNF[P'.PG,P'.Pm].PmNF) {
+  module PS = XiPsi[P,P',a,pmStab,pmStab'] ;
+  module F = PS.F ;
+  module C = XiCol[l].XiCol[P.PG,P.Pm].Cl[P.pmC,pmStab,pmNF] ;
+  module C' = XiCol[l].XiCol[P'.PG,P'.Pm].Cl[P'.pmC,pmStab',pmNF'] ;
+  module MOm = XiMerge[l].MO[LOWF[l].omega] ;
+  Tm : U l = F.Tm ;
+  Tm' : U l = F.Tm' ;
+  Fc (d : W.N) : DP.LO = T3.F3.C.fin d ;
+  XW : T3.DL3 = PS.XW ;
+  XW' : T3.DL3 = PS.XW' ;
+  om : DP.LO = LOWF[l].omega ;
+  M : O.Mor (P.PG XW) (P'.PG XW') = O.compS (P.PG XW) (P.PG XW') (P'.PG XW') (P.Pm XW XW' PS.Psi) (a.1 XW') ;
+  module EM = O.Ext[P.PG XW,P'.PG XW',M] ;
+  Phi (x : C.PW.car) : C'.PW.car = EM.f om x ;
+  phiArr (c : W.N) (i : T3.F3.C.Mor (Fc c) om) (u : ((P.PG XW).G (Fc c)).car) :
+      Id C'.PW.car (Phi (((P.PG XW).arr (Fc c) om i).1 u)) (((P'.PG XW').arr (Fc c) om i).1 ((M.1 c).1 u)) =
+    EM.spec om (((P.PG XW).arr (Fc c) om i).1 u) (c,(i,(u,refl (((P.PG XW).arr (Fc c) om i).1 u)))) ;
+  -- maps read off equal sorted atom lists
+  iotaEq (c : W.N) (as1 as2 : W.List W.N) (e : Id (W.List W.N) as1 as2) :
+      (l1 : Id W.N (MOm.LX.lenL as1) c) (s1 : Id W.Bool (MOm.LX.sortedB as1) true)
+      (l2 : Id W.N (MOm.LX.lenL as2) c) (s2 : Id W.Bool (MOm.LX.sortedB as2) true) ->
+      Id (DP.Map (LC.ord c) om) (MOm.mapOf as1 c l1 s1) (MOm.mapOf as2 c l2 s2) =
+    idJ (W.List W.N) as1 (\ b eb -> (l1 : Id W.N (MOm.LX.lenL as1) c) (s1 : Id W.Bool (MOm.LX.sortedB as1) true)
+        (l2 : Id W.N (MOm.LX.lenL b) c) (s2 : Id W.Bool (MOm.LX.sortedB b) true) ->
+        Id (DP.Map (LC.ord c) om) (MOm.mapOf as1 c l1 s1) (MOm.mapOf b c l2 s2))
+      (\ l1 s1 l2 s2 -> W.ap2 (Id W.N (MOm.LX.lenL as1) c) (Id W.Bool (MOm.LX.sortedB as1) true) (DP.Map (LC.ord c) om)
+        (MOm.mapOf as1 c) l1 l2 s1 s2 (W.HN.uip (MOm.LX.lenL as1) c l1 l2) (W.HB.uip (MOm.LX.sortedB as1) true s1 s2))
+      as2 e ;
+
+  module VM (K : XT.CdS) (c : W.N) (z : (F.X.PGK K c).car) (ys ts : Tm) (g : C.UN.GoodW (th K c z ys ts)) {
+    t : Tm = th K c z ys ts ;
+    g' : C'.UN.GoodW (F.mapT t) = PS.gW t g ;
+    m : W.N = C.mOf ys ts ;
+    m' : W.N = C'.mOf (F.mapT ys) (F.mapT ts) ;
+    module CK = C.CK[m,K,c,z,ys,ts,g] ;
+    module CK' = C'.CK[m',K,c,F.ev K c z,F.mapT ys,F.mapT ts,g'] ;
+    DK : T3.DL3 = F.X.Dec K ;
+    eW : O.Mor DK XW = CK.eW ;
+    eW' : O.Mor DK XW' = CK'.eW ;
+    eT : O.Mor DK XW' = O.compS DK XW XW' eW PS.Psi ;
+    module GI = StabFin[l].GI[T3.F3,XT.R K,XW'] ;
+    GF' (n : W.N) : U l = PS.B.Wn n ;
+    gEq (n : W.N) (hn : CF.Lt n (XT.R K).m) : Id (XW'.G (Fc (K.2.1 n))).car (GI.gimg eW' n hn) (GI.gimg eT n hn) =
+      PL.ap (GF' (K.2.1 n)) (XW'.G (Fc (K.2.1 n))).car
+        (\ u -> ((K.2.1 n,u),T3.F3.C.comp (Fc (K.2.1 n)) (Fc (K.2.1 n)) (Fc (K.2.1 n)) (T3.F3.C.idm (Fc (K.2.1 n))) (T3.F3.C.idm (Fc (K.2.1 n)))))
+        (GI.gimg eW' n hn).1.2 (GI.gimg eT n hn).1.2
+        (PL.Sigma-eq Tm' (\ u -> C'.UN.GoodW u * PS.BT (PS.FG.XG'.FS (K.2.1 n) u))
+          (GI.gimg eW' n hn).1.2.1 (GI.gimg eT n hn).1.2.1 (GI.gimg eW' n hn).1.2.2 (GI.gimg eT n hn).1.2.2
+          (PL.sym Tm' (F.mapT (F.X.nthT ts n)) (F.X'.nthT (F.mapT ts) n) (F.nthM ts n))
+          (T2.prodProp (C'.UN.GoodW (GI.gimg eT n hn).1.2.1) (PS.BT (PS.FG.XG'.FS (K.2.1 n) (GI.gimg eT n hn).1.2.1))
+            (C'.UN.gwP (GI.gimg eT n hn).1.2.1) (W.HB.uip (PS.FG.XG'.FS (K.2.1 n) (GI.gimg eT n hn).1.2.1) true))) ;
+    eWE : Id (O.Mor DK XW') eW' eT = GI.det eW' eT gEq ;
+    -- the arguments
+    io : DP.Map (LC.ord c) om = CK.C.IO.iota ;
+    io' : DP.Map (LC.ord c) om = CK'.C.IO.iota ;
+    ioE : Id (DP.Map (LC.ord c) om) io' io =
+      iotaEq c (F.X'.atomsL (F.mapT ys)) (F.X.atomsL ys) (F.atomsLM ys) CK'.C.IO.laL CK'.C.IO.srt CK.C.IO.laL CK.C.IO.srt ;
+    u0 : ((P.PG XW).G (Fc c)).car = ((P.Pm DK XW eW).1 c).1 z ;
+    zz : ((P'.PG DK).G (Fc c)).car = F.ev K c z ;
+    -- P'(e_W') (eta z) = M (P(e_W) z)
+    pz : Id ((P'.PG XW').G (Fc c)).car (((P'.Pm DK XW' eW').1 c).1 zz) ((M.1 c).1 u0) =
+      PL.trans ((P'.PG XW').G (Fc c)).car (((P'.Pm DK XW' eW').1 c).1 zz) (((P'.Pm DK XW' eT).1 c).1 zz) ((M.1 c).1 u0)
+        (PL.ap (O.Mor DK XW') ((P'.PG XW').G (Fc c)).car (\ Q -> ((P'.Pm DK XW' Q).1 c).1 zz) eW' eT eWE)
+        (PL.trans ((P'.PG XW').G (Fc c)).car (((P'.Pm DK XW' eT).1 c).1 zz)
+          (((P'.Pm XW XW' PS.Psi).1 c).1 (((P'.Pm DK XW eW).1 c).1 zz)) ((M.1 c).1 u0)
+          (PL.ap (O.Mor (P'.PG DK) (P'.PG XW')) ((P'.PG XW').G (Fc c)).car (\ Q -> (Q.1 c).1 zz)
+            (P'.Pm DK XW' eT) (O.compS (P'.PG DK) (P'.PG XW) (P'.PG XW') (P'.Pm DK XW eW) (P'.Pm XW XW' PS.Psi))
+            (P'.pmC DK XW XW' eW PS.Psi))
+          (PL.trans ((P'.PG XW').G (Fc c)).car (((P'.Pm XW XW' PS.Psi).1 c).1 (((P'.Pm DK XW eW).1 c).1 zz))
+            (((P'.Pm XW XW' PS.Psi).1 c).1 (((a.1 XW).1 c).1 u0)) ((M.1 c).1 u0)
+            (PL.ap ((P'.PG XW).G (Fc c)).car ((P'.PG XW').G (Fc c)).car ((P'.Pm XW XW' PS.Psi).1 c).1
+              (((P'.Pm DK XW eW).1 c).1 zz) (((a.1 XW).1 c).1 u0) (a.2.1 DK XW eW c z))
+            (a.2.1 XW XW' PS.Psi c u0))) ;
+    res : Id C'.PW.car (C'.valTh K c (F.ev K c z) (F.mapT ys) (F.mapT ts) g') (Phi (C.valTh K c z ys ts g)) =
+      PL.trans C'.PW.car (C'.valTh K c (F.ev K c z) (F.mapT ys) (F.mapT ts) g')
+        (((P'.PG XW').arr (Fc c) om io).1 ((M.1 c).1 u0)) (Phi (C.valTh K c z ys ts g))
+        (W.ap2 (DP.Map (LC.ord c) om) ((P'.PG XW').G (Fc c)).car C'.PW.car (\ i v -> ((P'.PG XW').arr (Fc c) om i).1 v)
+          io' io (((P'.Pm DK XW' eW').1 c).1 zz) ((M.1 c).1 u0) ioE pz)
+        (PL.sym C'.PW.car (Phi (C.valTh K c z ys ts g)) (((P'.PG XW').arr (Fc c) om io).1 ((M.1 c).1 u0)) (phiArr c io u0)) ;
+  } ;
+
+  -- t is the collapse of x  =>  mapT t is the collapse of Phi x
+  vwM : (t : Tm) (g : C.UN.GoodW t) (x : C.PW.car) -> C.VW t g x -> C'.VW (F.mapT t) (PS.gW t g) (Phi x) = split {
+    at n -> \ g x v -> v ;
+    th K c z ys ts -> \ g x v -> PL.trans C'.PW.car (C'.valTh K c (F.ev K c z) (F.mapT ys) (F.mapT ts) (PS.gW (th K c z ys ts) g))
+      (Phi (C.valTh K c z ys ts g)) (Phi x) VM[K,c,z,ys,ts,g].res
+      (PL.ap C.PW.car C'.PW.car Phi (C.valTh K c z ys ts g) x v) ;
+    nl -> \ g x v -> v ;
+    cs p q -> \ g x v -> v } ;
+  -- THEOREM: Xi a commutes with the collapse
+  xiM (x : C.PW.car) : Id Tm' (C'.xi (Phi x)) (F.mapT (C.xi x)) =
+    PL.ap (C'.ResW (Phi x)) Tm' (\ r -> r.1) (C'.xiR (Phi x))
+      (F.mapT (C.xi x),(PS.gW (C.xi x) (C.xiGood x),vwM (C.xi x) (C.xiGood x) x (C.xiR x).2.2))
+      (C'.resP (Phi x) (C'.xiR (Phi x)) (F.mapT (C.xi x),(PS.gW (C.xi x) (C.xiGood x),vwM (C.xi x) (C.xiGood x) x (C.xiR x).2.2))) ;
+} ;
+
+----------------------------------------------------------------------
+-- functor laws for Psi: Xi id = id, Xi (a ; b) = Xi a ; Xi b
+module PsiId (P : P2.Pt2) (pmStab : XiInj[l].XiInj[P.PG,P.Pm].PmStab) {
+  module PS = XiPsi[P,P,P2.id2 P,pmStab,pmStab] ;
+  module FI = XFn.XiFunId[P] ;
+  ptE (c : W.N) (p : PS.A.Pt c) : Id (PS.B.Pt c) (PS.pmap c p) p =
+    PL.ap (PS.B.Wn p.1.1) (PS.B.Pt c) (\ u -> ((p.1.1,u),p.2)) (PS.phiI p.1).2 p.1.2
+      (PL.Sigma-eq PS.Tm' (\ u -> PS.UB.GoodW u * PS.BT (PS.FG.XG'.FS p.1.1 u))
+        (PS.F.mapT p.1.2.1) p.1.2.1 (PS.phiI p.1).2.2 p.1.2.2 (FI.idT p.1.2.1)
+        (T2.prodProp (PS.UB.GoodW p.1.2.1) (PS.BT (PS.FG.XG'.FS p.1.1 p.1.2.1))
+          (PS.UB.gwP p.1.2.1) (W.HB.uip (PS.FG.XG'.FS p.1.1 p.1.2.1) true))) ;
+  psiId : Id (O.Mor PS.XW PS.XW) PS.Psi (O.idS PS.XW) = O.mor-eq PS.XW PS.XW PS.Psi (O.idS PS.XW) ptE ;
+} ;
+module PsiComp (P P' P'' : P2.Pt2) (a : P2.Mor2 P P') (b : P2.Mor2 P' P'')
+  (pmStab : XiInj[l].XiInj[P.PG,P.Pm].PmStab) (pmStab' : XiInj[l].XiInj[P'.PG,P'.Pm].PmStab)
+  (pmStab'' : XiInj[l].XiInj[P''.PG,P''.Pm].PmStab) {
+  module PA = XiPsi[P,P',a,pmStab,pmStab'] ;
+  module PB = XiPsi[P',P'',b,pmStab',pmStab''] ;
+  module PC = XiPsi[P,P'',P2.comp2 P P' P'' a b,pmStab,pmStab''] ;
+  module FC = XFn.XiFunComp[P,P',P'',a,b] ;
+  ptE (c : W.N) (p : PA.A.Pt c) : Id (PC.B.Pt c) (PC.pmap c p) (PB.pmap c (PA.pmap c p)) =
+    PL.ap (PC.B.Wn p.1.1) (PC.B.Pt c) (\ u -> ((p.1.1,u),p.2)) (PC.phiI p.1).2 (PB.phiI (PA.phiI p.1)).2
+      (PL.Sigma-eq PC.Tm' (\ u -> PC.UB.GoodW u * PC.BT (PC.FG.XG'.FS p.1.1 u))
+        (PC.F.mapT p.1.2.1) (PB.F.mapT (PA.F.mapT p.1.2.1)) (PC.phiI p.1).2.2 (PB.phiI (PA.phiI p.1)).2.2 (FC.compT p.1.2.1)
+        (T2.prodProp (PC.UB.GoodW (PB.F.mapT (PA.F.mapT p.1.2.1))) (PC.BT (PC.FG.XG'.FS p.1.1 (PB.F.mapT (PA.F.mapT p.1.2.1))))
+          (PC.UB.gwP (PB.F.mapT (PA.F.mapT p.1.2.1))) (W.HB.uip (PC.FG.XG'.FS p.1.1 (PB.F.mapT (PA.F.mapT p.1.2.1))) true))) ;
+  psiComp : Id (O.Mor PA.XW PB.XW') PC.Psi (O.compS PA.XW PA.XW' PB.XW' PA.Psi PB.Psi) =
+    O.mor-eq PA.XW PB.XW' PC.Psi (O.compS PA.XW PA.XW' PB.XW' PA.Psi PB.Psi) ptE ;
+} ;
+
+----------------------------------------------------------------------
+-- the non-constant test case: whiskering s o - between Post 2-ptykes
+module PostTest (E E' : SF.SF[LC.ce]) (s : O.Mor E E') {
+  module PI = XiInstPost[l].PostInst[E] ;
+  module PI' = XiInstPost[l].PostInst[E'] ;
+  module PC = XiPsiCol[P2.postP E,P2.postP E',P2.postM E E' s,PI.pmStab,PI'.pmStab,PI.pmNF,PI'.pmNF] ;
+  Psi : O.Mor PC.XW PC.XW' = PC.PS.Psi ;
+  xiM (x : PC.C.PW.car) : Id PC.Tm' (PC.C'.xi (PC.Phi x)) (PC.F.mapT (PC.C.xi x)) = PC.xiM x ;
+} ;
+
+----------------------------------------------------------------------
+-- congruence: pointwise equal morphisms of 2-ptykes give equal Psi
+module PsiEq (P P' : P2.Pt2) (a b : P2.Mor2 P P') (e : P2.Eq2 P P' a b)
+  (pmStab : XiInj[l].XiInj[P.PG,P.Pm].PmStab) (pmStab' : XiInj[l].XiInj[P'.PG,P'.Pm].PmStab) {
+  module PA = XiPsi[P,P',a,pmStab,pmStab'] ;
+  module PB = XiPsi[P,P',b,pmStab,pmStab'] ;
+  Tm : U l = PA.Tm ;
+  Tm' : U l = PA.Tm' ;
+  mapEq : (t : Tm) -> Id Tm' (PA.F.mapT t) (PB.F.mapT t) = split {
+    at n -> refl (at n) ;
+    th K c z ys ts | rys rts ->
+      PL.trans Tm' (th K c (PA.F.ev K c z) (PA.F.mapT ys) (PA.F.mapT ts)) (th K c (PB.F.ev K c z) (PA.F.mapT ys) (PA.F.mapT ts))
+        (th K c (PB.F.ev K c z) (PB.F.mapT ys) (PB.F.mapT ts))
+        (PL.ap (PA.F.X'.PGK K c).car Tm' (\ u -> th K c u (PA.F.mapT ys) (PA.F.mapT ts)) (PA.F.ev K c z) (PB.F.ev K c z)
+          (e (PA.F.X.Dec K) c z))
+        (W.ap2 Tm' Tm' Tm' (\ u v -> th K c (PB.F.ev K c z) u v) (PA.F.mapT ys) (PB.F.mapT ys) (PA.F.mapT ts) (PB.F.mapT ts) rys rts) ;
+    nl -> refl nl ;
+    cs t r | rt rr -> W.ap2 Tm' Tm' Tm' (\ u v -> cs u v) (PA.F.mapT t) (PB.F.mapT t) (PA.F.mapT r) (PB.F.mapT r) rt rr } ;
+  ptE (c : W.N) (p : PA.A.Pt c) : Id (PA.B.Pt c) (PA.pmap c p) (PB.pmap c p) =
+    PL.ap (PA.B.Wn p.1.1) (PA.B.Pt c) (\ u -> ((p.1.1,u),p.2)) (PA.phiI p.1).2 (PB.phiI p.1).2
+      (PL.Sigma-eq Tm' (\ u -> PA.UB.GoodW u * PA.BT (PA.FG.XG'.FS p.1.1 u))
+        (PA.F.mapT p.1.2.1) (PB.F.mapT p.1.2.1) (PA.phiI p.1).2.2 (PB.phiI p.1).2.2 (mapEq p.1.2.1)
+        (T2.prodProp (PA.UB.GoodW (PB.F.mapT p.1.2.1)) (PA.BT (PA.FG.XG'.FS p.1.1 (PB.F.mapT p.1.2.1)))
+          (PA.UB.gwP (PB.F.mapT p.1.2.1)) (W.HB.uip (PA.FG.XG'.FS p.1.1 (PB.F.mapT p.1.2.1)) true))) ;
+  psiEq : Id (O.Mor PA.XW PA.XW') PA.Psi PB.Psi = O.mor-eq PA.XW PA.XW' PA.Psi PB.Psi ptE ;
+} ;

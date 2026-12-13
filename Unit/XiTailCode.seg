@@ -1,0 +1,390 @@
+-- Finite codes for the data of local-rank histories. An embedding
+-- [n] -> [m] is coded by its list of values, a labelled word over
+-- [n] by the same word over omega. Decoding checks the code with
+-- booleans and recovers the original object up to equality.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module LC = LOCat[l] ; module LW = LOWF[l] ; module LT = LabTree[l] ;
+module CF = CatEmbFin[l] ; module KT = KBTree[l] ; module SF = StabFun[l] ;
+NL : U l = W.List W.N ;
+Fin : W.N -> DP.LO = LC.ord ;
+O : DP.LO = LW.omega ;
+lenN : NL -> W.N = split { nilL -> zero ; consL x xs | r -> suc r } ;
+nth : NL -> W.N -> W.N = split {
+  nilL -> \ q -> zero ;
+  consL x xs | r -> split { zero -> x ; suc q -> r q } } ;
+toLt (a b : W.N) (h : CF.Lt a b) : Id W.O3 (W.cmpN a b) lt =
+  W.isLt-sound (W.cmpN a b) (PL.trans _ _ _ _ (W.ltN-cmp a b) h) ;
+ofLt (a b : W.N) (h : Id W.O3 (W.cmpN a b) lt) : CF.Lt a b =
+  PL.trans _ _ _ _ (PL.sym _ _ _ (W.ltN-cmp a b)) (PL.ap W.O3 W.Bool W.isLt _ _ h) ;
+ltTrans (a b c : W.N) (h : CF.Lt a b) (h' : CF.Lt b c) : CF.Lt a c =
+  ofLt a c (W.cmpN-trans a b c (toLt a b h) (toLt b c h')) ;
+
+------------------------------------------------------------------------
+-- Embeddings between finite ordinals.
+vals : (n : W.N) -> ((x : W.N) -> CF.Lt x n -> W.N) -> NL = split {
+  zero -> \ f -> nilL ;
+  suc n | r -> \ f -> consL (f zero (refl true)) (r (\ x h -> f (suc x) h)) } ;
+nth-vals : (n : W.N) (f : (x : W.N) -> CF.Lt x n -> W.N) (x : W.N) (h : CF.Lt x n) ->
+    Id W.N (nth (vals n f) x) (f x h) = split {
+  zero -> \ f x h -> W.ltN-zero-abs (Id W.N (nth nilL x) (f x h)) x h ;
+  suc n | r -> \ f -> split {
+    zero -> \ h -> PL.ap (CF.Lt zero (suc n)) W.N (f zero) (refl true) h
+      (W.HB.uip (W.ltN zero (suc n)) true (refl true) h) ;
+    suc x -> \ h -> r (\ y hy -> f (suc y) hy) x h } } ;
+len-vals : (n : W.N) (f : (x : W.N) -> CF.Lt x n -> W.N) -> Id W.N (lenN (vals n f)) n = split {
+  zero -> \ f -> refl zero ;
+  suc n | r -> \ f -> W.sucEq _ _ (r (\ x h -> f (suc x) h)) } ;
+allLt (m : W.N) : NL -> W.Bool = split {
+  nilL -> true ; consL x xs | r -> W.andB (W.ltN x m) r } ;
+above : NL -> W.N -> W.Bool = split {
+  nilL -> \ lo -> true ; consL x xs | r -> \ lo -> W.andB (W.ltN lo x) (r x) } ;
+sorted : NL -> W.Bool = split { nilL -> true ; consL x xs -> above xs x } ;
+validMap (n m : W.N) (vs : NL) : W.Bool = W.andB (W.eqN (lenN vs) n) (W.andB (allLt m vs) (sorted vs)) ;
+
+allLt-nth (m : W.N) : (vs : NL) -> Id W.Bool (allLt m vs) true -> (x : W.N) -> CF.Lt x (lenN vs) ->
+    CF.Lt (nth vs x) m = split {
+  nilL -> \ h x hx -> W.ltN-zero-abs (CF.Lt zero m) x hx ;
+  consL y ys | r -> \ h -> split {
+    zero -> \ hx -> W.andB-l (W.ltN y m) (allLt m ys) h ;
+    suc x -> \ hx -> r (W.andB-r (W.ltN y m) (allLt m ys) h) x hx } } ;
+above-nth : (vs : NL) (lo : W.N) -> Id W.Bool (above vs lo) true -> (x : W.N) -> CF.Lt x (lenN vs) ->
+    CF.Lt lo (nth vs x) = split {
+  nilL -> \ lo h x hx -> W.ltN-zero-abs (CF.Lt lo zero) x hx ;
+  consL y ys | r -> \ lo h -> split {
+    zero -> \ hx -> W.andB-l (W.ltN lo y) (above ys y) h ;
+    suc x -> \ hx -> ltTrans lo y (nth ys x) (W.andB-l (W.ltN lo y) (above ys y) h)
+      (r y (W.andB-r (W.ltN lo y) (above ys y) h) x hx) } } ;
+above-sorted : (vs : NL) (lo : W.N) -> Id W.Bool (above vs lo) true -> Id W.Bool (sorted vs) true = split {
+  nilL -> \ lo h -> refl true ;
+  consL y ys -> \ lo h -> W.andB-r (W.ltN lo y) (above ys y) h } ;
+gtOf (a b : W.N) (h : CF.Lt b a) : Id W.O3 (W.cmpN a b) gt =
+  PL.trans _ _ _ _ (W.cmpN-flip b a) (PL.ap W.O3 W.O3 W.flip _ _ (toLt b a h)) ;
+sorted-cmp : (vs : NL) -> Id W.Bool (sorted vs) true -> (a b : W.N) -> CF.Lt a (lenN vs) -> CF.Lt b (lenN vs) ->
+    Id W.O3 (W.cmpN (nth vs a) (nth vs b)) (W.cmpN a b) = split {
+  nilL -> \ h a b ha hb -> W.ltN-zero-abs (Id W.O3 (W.cmpN zero zero) (W.cmpN a b)) a ha ;
+  consL y ys | r -> \ h -> split {
+    zero -> split {
+      zero -> \ ha hb -> W.cmpN-refl y ;
+      suc b -> \ ha hb -> toLt y (nth ys b) (above-nth ys y h b hb) } ;
+    suc a -> split {
+      zero -> \ ha hb -> gtOf (nth ys a) y (above-nth ys y h a ha) ;
+      suc b -> \ ha hb -> r (above-sorted ys y h) a b ha hb } } } ;
+
+module Decode (n m : W.N) (vs : NL) (h : Id W.Bool (validMap n m vs) true) {
+  hl : Id W.N (lenN vs) n = W.eqN-sound (lenN vs) n (W.andB-l (W.eqN (lenN vs) n) (W.andB (allLt m vs) (sorted vs)) h) ;
+  rest : Id W.Bool (W.andB (allLt m vs) (sorted vs)) true = W.andB-r (W.eqN (lenN vs) n) (W.andB (allLt m vs) (sorted vs)) h ;
+  bound (x : W.N) (hx : CF.Lt x n) : CF.Lt x (lenN vs) =
+    PL.subst W.N (\ k -> CF.Lt x k) n (lenN vs) (PL.sym _ _ _ hl) hx ;
+  pt (p : LC.Pt n) : LC.Pt m = (nth vs p.1,allLt-nth m vs (W.andB-l (allLt m vs) (sorted vs) rest) p.1 (bound p.1 p.2)) ;
+  map : DP.Map (Fin n) (Fin m) = (pt,\ p q -> sorted-cmp vs (W.andB-r (allLt m vs) (sorted vs) rest) p.1 q.1 (bound p.1 p.2) (bound q.1 q.2)) ;
+} ;
+
+module Code (n m : W.N) (k : DP.Map (Fin n) (Fin m)) {
+  f (x : W.N) (h : CF.Lt x n) : W.N = (k.1 (x,h)).1 ;
+  vs : NL = vals n f ;
+  allOf : (c : W.N) (g : (x : W.N) -> CF.Lt x c -> W.N) -> ((x : W.N) (h : CF.Lt x c) -> CF.Lt (g x h) m) ->
+      Id W.Bool (allLt m (vals c g)) true = split {
+    zero -> \ g b -> refl true ;
+    suc c | r -> \ g b -> W.andB-intro _ _ (b zero (refl true)) (r (\ x h -> g (suc x) h) (\ x h -> b (suc x) h)) } ;
+  aboveOf : (c : W.N) (g : (x : W.N) -> CF.Lt x c -> W.N) (lo : W.N) ->
+      ((x : W.N) (h : CF.Lt x c) (y : W.N) (h' : CF.Lt y c) -> Id W.O3 (W.cmpN (g x h) (g y h')) (W.cmpN x y)) ->
+      ((x : W.N) (h : CF.Lt x c) -> CF.Lt lo (g x h)) -> Id W.Bool (above (vals c g) lo) true = split {
+    zero -> \ g lo mono b -> refl true ;
+    suc c | r -> \ g lo mono b -> W.andB-intro _ _ (b zero (refl true))
+      (r (\ x h -> g (suc x) h) (g zero (refl true)) (\ x h y h' -> mono (suc x) h (suc y) h')
+        (\ x h -> ofLt (g zero (refl true)) (g (suc x) h) (mono zero (refl true) (suc x) h))) } ;
+  sortedOf : (c : W.N) (g : (x : W.N) -> CF.Lt x c -> W.N) ->
+      ((x : W.N) (h : CF.Lt x c) (y : W.N) (h' : CF.Lt y c) -> Id W.O3 (W.cmpN (g x h) (g y h')) (W.cmpN x y)) ->
+      Id W.Bool (sorted (vals c g)) true = split {
+    zero -> \ g mono -> refl true ;
+    suc c -> \ g mono -> aboveOf c (\ x h -> g (suc x) h) (g zero (refl true)) (\ x h y h' -> mono (suc x) h (suc y) h')
+      (\ x h -> ofLt (g zero (refl true)) (g (suc x) h) (mono zero (refl true) (suc x) h)) } ;
+  mono (x : W.N) (h : CF.Lt x n) (y : W.N) (h' : CF.Lt y n) : Id W.O3 (W.cmpN (f x h) (f y h')) (W.cmpN x y) =
+    k.2 (x,h) (y,h') ;
+  valid : Id W.Bool (validMap n m vs) true =
+    W.andB-intro _ _ (PL.subst W.N (\ z -> Id W.Bool (W.eqN z n) true) n (lenN vs) (PL.sym _ _ _ (len-vals n f)) (W.eqN-refl n))
+      (W.andB-intro _ _ (allOf n f (\ x h -> (k.1 (x,h)).2)) (sortedOf n f mono)) ;
+  back : Id (DP.Map (Fin n) (Fin m)) Decode[n,m,vs,valid].map k =
+    LC.map-eq (Fin n) (Fin m) _ _ (\ p -> LC.ptEq m _ _ (nth-vals n f p.1 p.2)) ;
+} ;
+
+------------------------------------------------------------------------
+-- Labelled words over [n], coded over omega.
+incl (n : W.N) : DP.Map (Fin n) O = (\ p -> p.1,\ p q -> refl (W.cmpN p.1 q.1)) ;
+Opt : U l = W.Or W.Unit W.N ;
+RL : U l = LT.LL O ;
+bndO (n : W.N) : Opt -> W.Bool = split { inl u -> true ; inr x -> W.ltN x n } ;
+bndL (n : W.N) : RL -> W.Bool = split {
+  nilL -> true ; consL a xs | r -> W.andB (bndO n a.2) r } ;
+decO (n : W.N) : (m : Opt) -> Id W.Bool (bndO n m) true -> W.Or W.Unit (LC.Pt n) = split {
+  inl u -> \ h -> inl u ; inr x -> \ h -> inr (x,h) } ;
+decL (n : W.N) : (xs : RL) -> Id W.Bool (bndL n xs) true -> LT.LL (Fin n) = split {
+  nilL -> \ h -> nilL ;
+  consL a xs | r -> \ h -> consL (a.1,decO n a.2 (W.andB-l (bndO n a.2) (bndL n xs) h))
+    (r (W.andB-r (bndO n a.2) (bndL n xs) h)) } ;
+encL (n : W.N) (ys : LT.LL (Fin n)) : RL = LT.mapL (Fin n) O (incl n) ys ;
+encO-decO (n : W.N) : (m : Opt) (h : Id W.Bool (bndO n m) true) -> Id Opt (LT.omap (Fin n) O (incl n) (decO n m h)) m = split {
+  inl u -> \ h -> refl (inl u) ; inr x -> \ h -> refl (inr x) } ;
+enc-dec (n : W.N) : (xs : RL) (h : Id W.Bool (bndL n xs) true) -> Id RL (encL n (decL n xs h)) xs = split {
+  nilL -> \ h -> refl nilL ;
+  consL a xs | r -> \ h -> W.ap2 (LT.Lab O).car RL RL (\ b bs -> consL b bs) _ _ _ _
+    (PL.ap Opt (LT.Lab O).car (\ m -> (a.1,m)) _ _ (encO-decO n a.2 (W.andB-l (bndO n a.2) (bndL n xs) h)))
+    (r (W.andB-r (bndO n a.2) (bndL n xs) h)) } ;
+bndO-enc (n : W.N) : (m : W.Or W.Unit (LC.Pt n)) -> Id W.Bool (bndO n (LT.omap (Fin n) O (incl n) m)) true = split {
+  inl u -> refl true ; inr p -> p.2 } ;
+bnd-enc (n : W.N) : (ys : LT.LL (Fin n)) -> Id W.Bool (bndL n (encL n ys)) true = split {
+  nilL -> refl true ;
+  consL b ys | r -> W.andB-intro _ _ (bndO-enc n b.2) r } ;
+decO-encO (n : W.N) : (m : W.Or W.Unit (LC.Pt n)) (h : Id W.Bool (bndO n (LT.omap (Fin n) O (incl n) m)) true) ->
+    Id (W.Or W.Unit (LC.Pt n)) (decO n (LT.omap (Fin n) O (incl n) m) h) m = split {
+  inl u -> \ h -> refl (inl u) ;
+  inr p -> \ h -> PL.ap (LC.Pt n) (W.Or W.Unit (LC.Pt n)) (\ q -> inr q) (p.1,h) p (LC.ptEq n (p.1,h) p (refl p.1)) } ;
+dec-enc (n : W.N) : (ys : LT.LL (Fin n)) (h : Id W.Bool (bndL n (encL n ys)) true) -> Id (LT.LL (Fin n)) (decL n (encL n ys) h) ys = split {
+  nilL -> \ h -> refl nilL ;
+  consL b ys | r -> \ h -> W.ap2 (LT.Lab (Fin n)).car (LT.LL (Fin n)) (LT.LL (Fin n)) (\ c cs -> consL c cs) _ _ _ _
+    (PL.ap (W.Or W.Unit (LC.Pt n)) (LT.Lab (Fin n)).car (\ m -> (b.1,m)) _ _
+      (decO-encO n b.2 (W.andB-l (bndO n (LT.omap (Fin n) O (incl n) b.2)) (bndL n (encL n ys)) h)))
+    (r (W.andB-r (bndO n (LT.omap (Fin n) O (incl n) b.2)) (bndL n (encL n ys)) h)) } ;
+-- Relabel coordinates by a coded map. On codes of embeddings this is
+-- the action of the embedding followed by the inclusion into omega.
+relO (vs : NL) : Opt -> Opt = split { inl u -> inl u ; inr x -> inr (nth vs x) } ;
+rel (vs : NL) (xs : RL) : RL = W.map (LT.Lab O).car (LT.Lab O).car (\ a -> (a.1,relO vs a.2)) xs ;
+module Rel (n m : W.N) (k : DP.Map (Fin n) (Fin m)) {
+  vs : NL = Code[n,m,k].vs ;
+  opt : (b : W.Or W.Unit (LC.Pt n)) -> Id Opt (relO vs (LT.omap (Fin n) O (incl n) b))
+      (LT.omap (Fin m) O (incl m) (LT.omap (Fin n) (Fin m) k b)) = split {
+    inl u -> refl (inl u) ;
+    inr p -> PL.ap W.N Opt (\ z -> inr z) _ _ (nth-vals n Code[n,m,k].f p.1 p.2) } ;
+  A : U l = (LT.Lab (Fin n)).car ; B : U l = (LT.Lab O).car ; C : U l = (LT.Lab (Fin m)).car ;
+  f1 (b : A) : B = LT.lm (Fin n) O (incl n) b ;
+  g (a : B) : B = (a.1,relO vs a.2) ;
+  f2 (b : A) : C = LT.lm (Fin n) (Fin m) k b ;
+  f3 (c : C) : B = LT.lm (Fin m) O (incl m) c ;
+  eqn (ys : LT.LL (Fin n)) : Id RL (rel vs (encL n ys)) (encL m (LT.mapL (Fin n) (Fin m) k ys)) =
+    PL.trans RL (W.map B B g (W.map A B f1 ys)) (W.map A B (\ x -> g (f1 x)) ys) (W.map C B f3 (W.map A C f2 ys))
+      (W.map-comp A B B f1 g ys)
+      (PL.trans RL (W.map A B (\ x -> g (f1 x)) ys) (W.map A B (\ x -> f3 (f2 x)) ys) (W.map C B f3 (W.map A C f2 ys))
+        (KT.map-ext A B (\ x -> g (f1 x)) (\ x -> f3 (f2 x)) (\ b -> PL.ap Opt B (\ z -> (b.1,z)) _ _ (opt b.2)) ys)
+        (PL.sym RL (W.map C B f3 (W.map A C f2 ys)) (W.map A B (\ x -> f3 (f2 x)) ys) (W.map-comp A C B f2 f3 ys))) ;
+} ;
+
+------------------------------------------------------------------------
+-- Histories of a labelled-tree praedilator, such as Girard's D_T.
+-- A raw step stores the parent arity, the coded embedding and the new
+-- entry. The newest step comes first, so the parent is the tail.
+REntry : U l = W.N * RL ;
+RStep : U l = W.N * (NL * REntry) ;
+RHist : U l = REntry * W.List RStep ;
+lastE (e : REntry) : W.List RStep -> REntry = split { nilL -> e ; consL s ss -> s.2.2 } ;
+tlS : W.List RStep -> W.List RStep = split { nilL -> nilL ; consL s ss -> ss } ;
+parent (h : RHist) : RHist = (h.1,tlS h.2) ;
+depth : W.List RStep -> W.N = split { nilL -> zero ; consL s ss | r -> suc r } ;
+module Tree (ok : (A : DP.LO) -> LT.LL A -> W.Bool)
+  (inv : (A B : DP.LO) (g : DP.Map A B) (r : LT.LL A) -> Id W.Bool (ok B (LT.mapL A B g r)) (ok A r))
+  (pcl : (A : DP.LO) (z r : LT.LL A) -> Id W.Bool (ok A (KT.appL (LT.Lab A).car z r)) true -> Id W.Bool (ok A r) true) {
+  module LTG = LT.LabTree[ok,inv,pcl] ;
+  module LG = LTG.LG ;
+  D : SF.SF[LC.ce] = LTG.dil ;
+  module M = XiTailRanks[l].History[D] ;
+  Pnt (n : W.N) : U l = (D.G (Fin n)).car ;
+  validP (n : W.N) (xs : RL) : W.Bool = W.andB (bndL n xs) (LG.P O xs) ;
+  encP (n : W.N) (d : Pnt n) : RL = encL n d.1 ;
+  validP-enc (n : W.N) (d : Pnt n) : Id W.Bool (validP n (encP n d)) true =
+    W.andB-intro _ _ (bnd-enc n d.1) (PL.trans _ _ _ _ (LG.okMap (Fin n) O (incl n) d.1) d.2) ;
+  module DecP (n : W.N) (xs : RL) (h : Id W.Bool (validP n xs) true) {
+    hb : Id W.Bool (bndL n xs) true = W.andB-l (bndL n xs) (LG.P O xs) h ;
+    ys : LT.LL (Fin n) = decL n xs hb ;
+    pt : Pnt n = (ys,PL.trans _ _ _ _ (PL.sym _ _ _ (LG.okMap (Fin n) O (incl n) ys))
+      (PL.trans _ _ _ _ (PL.ap RL W.Bool (LG.P O) _ _ (enc-dec n xs hb)) (W.andB-r (bndL n xs) (LG.P O xs) h))) ;
+    enc : Id RL (encP n pt) xs = enc-dec n xs hb ;
+  } ;
+  decP-enc (n : W.N) (d : Pnt n) (h : Id W.Bool (validP n (encP n d)) true) : Id (Pnt n) DecP[n,encP n d,h].pt d =
+    LG.gEq (Fin n) DecP[n,encP n d,h].pt d (dec-enc n d.1 DecP[n,encP n d,h].hb) ;
+  -- The edge inequality, tested on codes.
+  lessR (vs : NL) (y x : RL) : W.Bool = W.isLt (KT.kbG (LT.Lab O).car (LT.Lab O).cmp y (rel vs x)) ;
+  module Less (n m : W.N) (k : DP.Map (Fin n) (Fin m)) (d : Pnt n) (d' : Pnt m) {
+    module Q = Rel[n,m,k] ;
+    e : Pnt m = (D.arr (Fin n) (Fin m) k).1 d ;
+    eqn : Id W.Bool (lessR Q.vs (encP m d') (encP n d)) (W.isLt ((D.G (Fin m)).cmp d' e)) =
+      PL.ap W.O3 W.Bool W.isLt _ _ (PL.trans _ _ _ _
+        (PL.ap RL W.O3 (KT.kbG (LT.Lab O).car (LT.Lab O).cmp (encP m d')) _ _ (Q.eqn d.1))
+        (KT.kbG-map (LT.Lab (Fin m)).car (LT.Lab O).car (LT.Lab (Fin m)).cmp (LT.Lab O).cmp
+          (LT.lm (Fin m) O (incl m)) (LT.lmMap (Fin m) O (incl m)).2 d'.1 e.1)) ;
+  } ;
+  validE (e : REntry) : W.Bool = validP e.1 e.2 ;
+  validS (prev : REntry) (s : RStep) : W.Bool =
+    W.andB (W.eqN s.1 prev.1) (W.andB (validMap s.1 s.2.2.1 s.2.1)
+      (W.andB (validE s.2.2) (lessR s.2.1 s.2.2.2 prev.2))) ;
+  validSteps (root : REntry) : W.List RStep -> W.Bool = split {
+    nilL -> true ; consL s ss | r -> W.andB r (validS (lastE root ss) s) } ;
+  validH (h : RHist) : W.Bool = W.andB (validE h.1) (validSteps h.1 h.2) ;
+
+  encE (x : M.Entry) : REntry = (x.1,encP x.1 x.2) ;
+  encS (x : M.Entry) (v : M.Edge x) : RStep = (x.1,(Code[x.1,v.1.1,v.2.1].vs,encE v.1)) ;
+  enc : (i : W.N) -> M.Pt i -> RHist = split {
+    zero -> \ u -> (encE u,nilL) ;
+    suc i | r -> \ u -> ((r u.1).1,consL (encS (M.end i u.1) u.2) (r u.1).2) } ;
+  -- The parent of a coded history is the code of its parent, by computation.
+  parent-enc (i : W.N) (u : M.Pt i) (v : M.Edge (M.end i u)) : Id RHist (parent (enc (suc i) (u,v))) (enc i u) =
+    refl (enc i u) ;
+  depth-enc : (i : W.N) (u : M.Pt i) -> Id W.N (depth (enc i u).2) i = split {
+    zero -> \ u -> refl zero ; suc i | r -> \ u -> W.sucEq _ _ (r u.1) } ;
+  last-enc : (i : W.N) (u : M.Pt i) -> Id REntry (lastE (enc i u).1 (enc i u).2) (encE (M.end i u)) = split {
+    zero -> \ u -> refl (encE u) ; suc i -> \ u -> refl (encE u.2.1) } ;
+  validS-enc (x : M.Entry) (v : M.Edge x) : Id W.Bool (validS (encE x) (encS x v)) true =
+    W.andB-intro _ _ (W.eqN-refl x.1) (W.andB-intro _ _ Code[x.1,v.1.1,v.2.1].valid
+      (W.andB-intro _ _ (validP-enc v.1.1 v.1.2)
+        (PL.trans _ _ _ _ Less[x.1,v.1.1,v.2.1,x.2,v.1.2].eqn v.2.2))) ;
+  validSteps-enc : (i : W.N) (u : M.Pt i) -> Id W.Bool (validSteps (enc i u).1 (enc i u).2) true = split {
+    zero -> \ u -> refl true ;
+    suc i | r -> \ u -> W.andB-intro _ _ (r u.1)
+      (PL.subst REntry (\ e -> Id W.Bool (validS e (encS (M.end i u.1) u.2)) true) _ _
+        (PL.sym _ _ _ (last-enc i u.1)) (validS-enc (M.end i u.1) u.2)) } ;
+  root-enc : (i : W.N) (u : M.Pt i) -> Id W.Bool (validE (enc i u).1) true = split {
+    zero -> \ u -> validP-enc u.1 u.2 ; suc i | r -> \ u -> r u.1 } ;
+  valid-enc (i : W.N) (u : M.Pt i) : Id W.Bool (validH (enc i u)) true =
+    W.andB-intro _ _ (root-enc i u) (validSteps-enc i u) ;
+
+  -- The embedding read from the newest step of a valid history.
+  module Newest (root : REntry) (s : RStep) (ss : W.List RStep)
+    (h : Id W.Bool (validSteps root (consL s ss)) true) {
+    hs : Id W.Bool (validS (lastE root ss) s) true = W.andB-r (validSteps root ss) (validS (lastE root ss) s) h ;
+    hm : Id W.Bool (validMap s.1 s.2.2.1 s.2.1) true =
+      W.andB-l (validMap s.1 s.2.2.1 s.2.1) (W.andB (validE s.2.2) (lessR s.2.1 s.2.2.2 (lastE root ss).2))
+        (W.andB-r (W.eqN s.1 (lastE root ss).1) (W.andB (validMap s.1 s.2.2.1 s.2.1) (W.andB (validE s.2.2) (lessR s.2.1 s.2.2.2 (lastE root ss).2))) hs) ;
+    k : DP.Map (Fin s.1) (Fin s.2.2.1) = Decode[s.1,s.2.2.1,s.2.1,hm].map ;
+    hat : DP.Map O O = XiTailOmega[l].hat s.1 s.2.2.1 k ;
+  } ;
+  -- On a coded history it is the original embedding, whatever proof of validity is used.
+  module Agree (i : W.N) (u : M.Pt i) (v : M.Edge (M.end i u))
+    (h : Id W.Bool (validSteps (enc i u).1 (consL (encS (M.end i u) v) (enc i u).2)) true) {
+    module N = Newest[(enc i u).1,encS (M.end i u) v,(enc i u).2,h] ;
+    module C = Code[(M.end i u).1,v.1.1,v.2.1] ;
+    map : Id (DP.Map (Fin (M.end i u).1) (Fin v.1.1)) N.k v.2.1 =
+      PL.trans _ _ _ _ (PL.ap (Id W.Bool (validMap (M.end i u).1 v.1.1 C.vs) true) (DP.Map (Fin (M.end i u).1) (Fin v.1.1))
+        (\ q -> Decode[(M.end i u).1,v.1.1,C.vs,q].map) _ _ (W.HB.uip _ true N.hm C.valid)) C.back ;
+    hat : Id (DP.Map O O) N.hat (XiTailOmega[l].hat (M.end i u).1 v.1.1 v.2.1) =
+      PL.ap _ (DP.Map O O) (XiTailOmega[l].hat (M.end i u).1 v.1.1) _ _ map ;
+  } ;
+} ;
+
+------------------------------------------------------------------------
+-- Flat codes: lists of naturals, read back by a total reader.
+Rd (A : U l) : U l = NL -> A * NL ;
+app (xs ys : NL) : NL = KT.appL W.N xs ys ;
+module Codec (A : U l) (fl : A -> NL) (rd : Rd A)
+  (rt : (x : A) (rest : NL) -> Id (A * NL) (rd (app (fl x) rest)) (x,rest)) {
+  flL : W.List A -> NL = split { nilL -> nilL ; consL x xs | r -> app (fl x) r } ;
+  more (x : A) (p : W.List A * NL) : W.List A * NL = (consL x p.1,p.2) ;
+  rdL : W.N -> Rd (W.List A) = split {
+    zero -> \ t -> (nilL,t) ;
+    suc n | r -> \ t -> more (rd t).1 (r (rd t).2) } ;
+  lenL : W.List A -> W.N = split { nilL -> zero ; consL x xs | r -> suc r } ;
+  rtL : (xs : W.List A) (rest : NL) -> Id (W.List A * NL) (rdL (lenL xs) (app (flL xs) rest)) (xs,rest) = split {
+    nilL -> \ rest -> refl (nilL,rest) ;
+    consL x xs | r -> \ rest ->
+      PL.trans _ _ _ _ (PL.ap NL (W.List A * NL) (\ t -> more (rd t).1 (rdL (lenL xs) (rd t).2)) _ _
+          (KT.appL-assoc W.N (fl x) (flL xs) rest))
+        (PL.trans _ _ _ _ (PL.ap (A * NL) (W.List A * NL) (\ p -> more p.1 (rdL (lenL xs) p.2)) _ _ (rt x (app (flL xs) rest)))
+          (PL.ap (W.List A * NL) (W.List A * NL) (more x) _ _ (r rest))) } ;
+  -- A list is written with its length first.
+  flC (xs : W.List A) : NL = consL (lenL xs) (flL xs) ;
+  rdC : Rd (W.List A) = split { nilL -> (nilL,nilL) ; consL n t -> rdL n t } ;
+  rtC (xs : W.List A) (rest : NL) : Id (W.List A * NL) (rdC (app (flC xs) rest)) (xs,rest) = rtL xs rest ;
+} ;
+-- Pairs, from codecs of the components.
+module Pair (A B : U l) (fa : A -> NL) (ra : Rd A) (ta : (x : A) (rest : NL) -> Id (A * NL) (ra (app (fa x) rest)) (x,rest))
+  (fb : B -> NL) (rb : Rd B) (tb : (y : B) (rest : NL) -> Id (B * NL) (rb (app (fb y) rest)) (y,rest)) {
+  fl (p : A * B) : NL = app (fa p.1) (fb p.2) ;
+  rd (t : NL) : (A * B) * NL = (((ra t).1,(rb (ra t).2).1),(rb (ra t).2).2) ;
+  rt (p : A * B) (rest : NL) : Id ((A * B) * NL) (rd (app (fl p) rest)) (p,rest) =
+    PL.trans _ _ _ _ (PL.ap NL ((A * B) * NL) rd _ _ (KT.appL-assoc W.N (fa p.1) (fb p.2) rest))
+      (PL.trans _ _ _ _ (PL.ap (A * NL) ((A * B) * NL) (\ q -> ((q.1,(rb q.2).1),(rb q.2).2)) _ _ (ta p.1 (app (fb p.2) rest)))
+        (PL.ap (B * NL) ((A * B) * NL) (\ q -> ((p.1,q.1),q.2)) _ _ (tb p.2 rest))) ;
+} ;
+flN (x : W.N) : NL = consL x nilL ;
+rdN : Rd W.N = split { nilL -> (zero,nilL) ; consL x t -> (x,t) } ;
+rtN (x : W.N) (rest : NL) : Id (W.N * NL) (rdN (app (flN x) rest)) (x,rest) = refl (x,rest) ;
+flO : Opt -> NL = split { inl u -> flN zero ; inr x -> flN (suc x) } ;
+optOf : W.N -> Opt = split { zero -> inl tt ; suc x -> inr x } ;
+rdO (t : NL) : Opt * NL = (optOf (rdN t).1,(rdN t).2) ;
+rtO : (m : Opt) (rest : NL) -> Id (Opt * NL) (rdO (app (flO m) rest)) (m,rest) = split {
+  inl u -> \ rest -> PL.ap W.Unit (Opt * NL) (\ z -> (inl z,rest)) tt u (LT.unitEq tt u) ;
+  inr x -> \ rest -> refl (inr x,rest) } ;
+module PLab = Pair[W.N,Opt,flN,rdN,rtN,flO,rdO,rtO] ;
+module CRL = Codec[(LT.Lab O).car,PLab.fl,PLab.rd,PLab.rt] ;
+module CNL = Codec[W.N,flN,rdN,rtN] ;
+module PE = Pair[W.N,RL,flN,rdN,rtN,CRL.flC,CRL.rdC,CRL.rtC] ;
+module PS0 = Pair[NL,REntry,CNL.flC,CNL.rdC,CNL.rtC,PE.fl,PE.rd,PE.rt] ;
+module PS = Pair[W.N,NL * REntry,flN,rdN,rtN,PS0.fl,PS0.rd,PS0.rt] ;
+module CS = Codec[RStep,PS.fl,PS.rd,PS.rt] ;
+module PH = Pair[REntry,W.List RStep,PE.fl,PE.rd,PE.rt,CS.flC,CS.rdC,CS.rtC] ;
+flat (h : RHist) : NL = PH.fl h ;
+unflat (t : NL) : RHist = (PH.rd t).1 ;
+unflat-flat (h : RHist) : Id RHist (unflat (flat h)) h =
+  PL.trans _ _ _ _ (PL.ap NL RHist unflat _ _ (PL.sym _ _ _ (KT.appL-nil W.N (flat h))))
+    (PL.ap (RHist * NL) RHist (\ p -> p.1) _ _ (PH.rt h nilL)) ;
+
+------------------------------------------------------------------------
+-- Canonical indices from a given enumeration of number lists, and the
+-- due round of a raw history in column i. A parent is due strictly
+-- before its child, the index never exceeds the due round, and a
+-- history with s entries in column i is due no earlier than i+s.
+eqNL : NL -> NL -> W.Bool = split {
+  nilL -> split { nilL -> true ; consL y ys -> false } ;
+  consL x xs | r -> split { nilL -> false ; consL y ys -> W.andB (W.eqN x y) (r ys) } } ;
+eqNL-refl : (xs : NL) -> Id W.Bool (eqNL xs xs) true = split {
+  nilL -> refl true ; consL x xs | r -> W.andB-intro _ _ (W.eqN-refl x) r } ;
+eqNL-sound : (xs ys : NL) -> Id W.Bool (eqNL xs ys) true -> Id NL xs ys = split {
+  nilL -> split { nilL -> \ h -> refl nilL ; consL y ys -> \ h -> W.absurdB (Id NL nilL (consL y ys)) h } ;
+  consL x xs | r -> split {
+    nilL -> \ h -> W.absurdB (Id NL (consL x xs) nilL) h ;
+    consL y ys -> \ h -> W.ap2 W.N NL NL (\ a as -> consL a as) _ _ _ _
+      (W.eqN-sound x y (W.andB-l (W.eqN x y) (eqNL xs ys) h)) (r ys (W.andB-r (W.eqN x y) (eqNL xs ys) h)) } } ;
+maxN : W.N -> W.N -> W.N = split {
+  zero -> \ m -> m ;
+  suc n | r -> split { zero -> suc n ; suc m -> suc (r m) } } ;
+leN (n m : W.N) : W.Bool = W.ltN n (suc m) ;
+maxL : (x y : W.N) -> Id W.Bool (leN x (maxN x y)) true = split {
+  zero -> \ y -> refl true ;
+  suc x | r -> split { zero -> W.ltN-suc x ; suc y -> r y } } ;
+maxR : (x y : W.N) -> Id W.Bool (leN y (maxN x y)) true = split {
+  zero -> \ y -> W.ltN-suc y ;
+  suc x | r -> split { zero -> refl true ; suc y -> r y } } ;
+module Schedule (dec : W.N -> NL)
+  (enum : (t : NL) -> (j : W.N) * (Id NL (dec j) t * Id W.Bool (Girard[l].leN (Girard[l].lenN W.N t) (suc j)) true)) {
+  code (h : RHist) : W.N = (enum (flat h)).1 ;
+  dec-code (h : RHist) : Id NL (dec (code h)) (flat h) = (enum (flat h)).2.1 ;
+  at (j : W.N) : RHist = unflat (dec j) ;
+  canon (j : W.N) : W.Bool = W.andB (eqNL (flat (at j)) (dec j)) (W.eqN (code (at j)) j) ;
+  at-code (h : RHist) : Id RHist (at (code h)) h =
+    PL.trans _ _ _ _ (PL.ap NL RHist unflat _ _ (dec-code h)) (unflat-flat h) ;
+  canon-code (h : RHist) : Id W.Bool (canon (code h)) true =
+    W.andB-intro _ _
+      (PL.subst NL (\ t -> Id W.Bool (eqNL (flat (at (code h))) t) true) _ _ (PL.sym _ _ _
+          (PL.trans _ _ _ _ (dec-code h) (PL.ap RHist NL flat _ _ (PL.sym _ _ _ (at-code h)))))
+        (eqNL-refl (flat (at (code h)))))
+      (PL.subst RHist (\ g -> Id W.Bool (W.eqN (code g) (code h)) true) _ _ (PL.sym _ _ _ (at-code h)) (W.eqN-refl (code h))) ;
+  -- A canonical index is the code of the history it names.
+  canon-sound (j : W.N) (c : Id W.Bool (canon j) true) : Id W.N (code (at j)) j =
+    W.eqN-sound _ _ (W.andB-r (eqNL (flat (at j)) (dec j)) (W.eqN (code (at j)) j) c) ;
+  dueS (i : W.N) (root : REntry) : W.List RStep -> W.N = split {
+    nilL -> maxN (code (root,nilL)) (suc i) ;
+    consL s ss | r -> maxN (code (root,consL s ss)) (suc r) } ;
+  due (i : W.N) (h : RHist) : W.N = dueS i h.1 h.2 ;
+  due-code (i : W.N) (root : REntry) : (ss : W.List RStep) -> Id W.Bool (leN (code (root,ss)) (due i (root,ss))) true = split {
+    nilL -> maxL (code (root,nilL)) (suc i) ;
+    consL s ss -> maxL (code (root,consL s ss)) (suc (dueS i root ss)) } ;
+  due-parent (i : W.N) (root : REntry) (s : RStep) (ss : W.List RStep) :
+      Id W.Bool (W.ltN (due i (root,ss)) (due i (root,consL s ss))) true =
+    maxR (code (root,consL s ss)) (suc (dueS i root ss)) ;
+  due-len (i : W.N) (root : REntry) : (ss : W.List RStep) ->
+      Id W.Bool (W.ltN (W.plus i (depth ss)) (due i (root,ss))) true = split {
+    nilL -> PL.subst W.N (\ a -> Id W.Bool (W.ltN a (due i (root,nilL))) true) i (W.plus i zero)
+      (PL.sym _ _ _ (W.plus-zero i)) (maxR (code (root,nilL)) (suc i)) ;
+    consL s ss | r -> PL.subst W.N (\ a -> Id W.Bool (W.ltN a (due i (root,consL s ss))) true)
+      (suc (W.plus i (depth ss))) (W.plus i (suc (depth ss))) (PL.sym _ _ _ (W.plus-sucR i (depth ss)))
+      (W.ltN-le-lt (suc (W.plus i (depth ss))) (dueS i root ss) (due i (root,consL s ss)) r (due-parent i root s ss)) } ;
+} ;

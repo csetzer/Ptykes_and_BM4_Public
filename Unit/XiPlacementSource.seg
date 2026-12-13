@@ -1,0 +1,77 @@
+-- Equality reflection and exhaustiveness for the source word comparison.
+import Base ; import Prelude ; import Lib ;
+import XiPlacement ; import XiPlacementOrder ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ;
+open XiPlacement[l] ; open XiPlacementOrder[l] ;
+
+equalThen : (s r : Sign) -> Id Sign (thenCmp s r) eqW -> Id Sign s eqW * Id Sign r eqW = split {
+  ltW -> \ r e -> efq (subst Sign signEq eqW ltW (sym Sign ltW eqW e) tt) ;
+  eqW -> \ r e -> (refl eqW,e) ;
+  gtW -> \ r e -> efq (subst Sign signEq eqW gtW (sym Sign gtW eqW e) tt) ;
+  clashW -> \ r e -> efq (subst Sign signEq eqW clashW (sym Sign clashW eqW e) tt) } ;
+
+nodePath (v u : Nat) (a b r s : Word) (e : Id Nat v u) (f : Id Word a b) (g : Id Word r s) :
+  Id Word (finiteW v a r) (finiteW u b s) =
+  trans Word (finiteW v a r) (finiteW u a r) (finiteW u b s)
+    (ap Nat Word (\ n -> finiteW n a r) v u e)
+    (trans Word (finiteW u a r) (finiteW u b r) (finiteW u b s)
+      (ap Word Word (\ x -> finiteW u x r) a b f) (ap Word Word (\ x -> finiteW u b x) r s g)) ;
+finiteEqual (v u : Nat) (a b r s : Word) (ia : Id Sign (sourceCmp a b) eqW -> Id Word a b)
+  (ir : Id Sign (sourceCmp r s) eqW -> Id Word r s)
+  (e : Id Sign (sourceCmp (finiteW v a r) (finiteW u b s)) eqW) :
+  Id Word (finiteW v a r) (finiteW u b s) =
+  nodePath v u a b r s (indexEqual v u outer.1) (ia inner.1) (ir inner.2)
+  where {
+    outer : Id Sign (indexCmp v u) eqW * Id Sign (thenCmp (sourceCmp a b) (sourceCmp r s)) eqW =
+      equalThen (indexCmp v u) (thenCmp (sourceCmp a b) (sourceCmp r s)) e ;
+    inner : Id Sign (sourceCmp a b) eqW * Id Sign (sourceCmp r s) eqW =
+      equalThen (sourceCmp a b) (sourceCmp r s) outer.2 ;
+  } ;
+sourceEqual : (a b : Word) -> Id Sign (sourceCmp a b) eqW -> Id Word a b = split {
+  emptyW -> split {
+    emptyW -> \ e -> refl emptyW ;
+    topW r -> \ e -> efq (subst Sign signEq eqW ltW (sym Sign ltW eqW e) tt) ;
+    finiteW v a r -> \ e -> efq (subst Sign signEq eqW ltW (sym Sign ltW eqW e) tt) } ;
+  topW r | ir -> split {
+    emptyW -> \ e -> efq (subst Sign signEq eqW gtW (sym Sign gtW eqW e) tt) ;
+    topW s -> \ e -> ap Word Word (\ t -> topW t) r s (ir s e) ;
+    finiteW v a s -> \ e -> efq (subst Sign signEq eqW gtW (sym Sign gtW eqW e) tt) } ;
+  finiteW v a r | ia ir -> split {
+    emptyW -> \ e -> efq (subst Sign signEq eqW gtW (sym Sign gtW eqW e) tt) ;
+    topW s -> \ e -> efq (subst Sign signEq eqW ltW (sym Sign ltW eqW e) tt) ;
+    finiteW u b s -> finiteEqual v u a b r s (ia b) (ir s) } } ;
+indexSelf : (v : Nat) -> Id Sign (indexCmp v v) eqW = split { zero -> refl eqW ; suc v | ih -> ih } ;
+thenEqual (s r : Sign) (e : Id Sign s eqW) (f : Id Sign r eqW) : Id Sign (thenCmp s r) eqW =
+  subst Sign (\ x -> Id Sign (thenCmp x r) eqW) eqW s (sym Sign s eqW e) f ;
+sourceSelf : (a : Word) -> Id Sign (sourceCmp a a) eqW = split {
+  emptyW -> refl eqW ;
+  topW r | ih -> ih ;
+  finiteW v a r | ia ir -> thenEqual (indexCmp v v) (thenCmp (sourceCmp a a) (sourceCmp r r)) (indexSelf v)
+    (thenEqual (sourceCmp a a) (sourceCmp r r) ia ir) } ;
+
+NoClash : Sign -> U l = split { ltW -> Top ; eqW -> Top ; gtW -> Top ; clashW -> Empty } ;
+noClashThen : (s r : Sign) -> NoClash s -> NoClash r -> NoClash (thenCmp s r) = split {
+  ltW -> \ r x y -> tt ;
+  eqW -> \ r x y -> y ;
+  gtW -> \ r x y -> tt ;
+  clashW -> \ r x y -> x } ;
+indexNoClash : (v u : Nat) -> NoClash (indexCmp v u) = split {
+  zero -> split { zero -> tt ; suc u -> tt } ;
+  suc v | ih -> split { zero -> tt ; suc u -> ih u } } ;
+sourceNoClash : (a b : Word) -> NoClash (sourceCmp a b) = split {
+  emptyW -> split { emptyW -> tt ; topW r -> tt ; finiteW v a r -> tt } ;
+  topW r | ih -> split { emptyW -> tt ; topW s -> ih s ; finiteW v a s -> tt } ;
+  finiteW v a r | ia ir -> split {
+    emptyW -> tt ;
+    topW s -> tt ;
+    finiteW u b s -> noClashThen (indexCmp v u) (thenCmp (sourceCmp a b) (sourceCmp r s))
+      (indexNoClash v u) (noClashThen (sourceCmp a b) (sourceCmp r s) (ia b) (ir s)) } } ;
+
+Trichotomy (s : Sign) : U l =
+  Plus (Id Sign s ltW) (Plus (Id Sign s eqW) (Id Sign s gtW)) ;
+trichotomy : (s : Sign) -> NoClash s -> Trichotomy s = split {
+  ltW -> \ h -> inl (refl ltW) ;
+  eqW -> \ h -> inr (inl (refl eqW)) ;
+  gtW -> \ h -> inr (inr (refl gtW)) ;
+  clashW -> \ h -> efq h } ;

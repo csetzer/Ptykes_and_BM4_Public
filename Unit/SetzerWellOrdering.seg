@@ -1,0 +1,141 @@
+-- Setzer, Ordinal Systems Part 2, Theorem 6.9(a), in a classical Unit segment.
+-- The selection is indexed by well-ordered subsets of the term set.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module SI = SetzerIndexSystem[l] ; module SC = SetzerClassical[l] ; module Co = SetzerCone[l] ;
+module Hist = SetzerHistory[l] ; module CF = CatEmbFin[l] ; module TC = TruncationCombinators[l] ;
+module LW = LOWF[l] ;
+module Classical (lem : SC.LEM) (I : DP.LO) (E : I.car -> DP.LO) {
+  module Pr = SC.Proof[I,E] ; module S = SI.System[I,E] ; module H = Hist.Order[S.Sum.lo] ;
+  f (i : I.car) (x : (E i).car) : S.T = S.put (Pr.fib i) x ;
+  ltf (i : I.car) (x y : (E i).car) (h : SI.strict (E i) x y) : H.Lt (f i x) (f i y) =
+    PL.trans W.O3 _ _ lt (S.Sum.cmpSame i (inl x) (inl y)) h ;
+  unltf (i : I.car) (x y : (E i).car) (h : H.Lt (f i x) (f i y)) : SI.strict (E i) x y =
+    PL.trans W.O3 _ _ lt (PL.sym _ _ _ (S.Sum.cmpSame i (inl x) (inl y))) h ;
+  ltTop (i : I.car) (x : (E i).car) (v : S.single.car) : H.Lt (f i x) (i,inr v) =
+    S.Sum.cmpSame i (inl x) (inr v) ;
+  markerEq (i : I.car) (v : S.single.car) : Id S.T (S.mark i) (i,inr v) =
+    PL.ap S.single.car S.T (\ z -> (i,inr z)) (ThetaFlat[l].first zero) v (LOCat[l].ptEq W.one (ThetaFlat[l].first zero) v (PL.sym W.N v.1 zero (W.lt-one v.1 v.2))) ;
+  noMark (i : I.car) : (b : (S.block i).car) -> H.Lt (S.mark i) (i,b) -> W.Empty = split {
+    inl a -> \ h -> H.irr (S.mark i) (S.Sum.lo.ctrans _ _ _ h (ltTop i a (ThetaFlat[l].first zero))) ;
+    inr v -> \ h -> H.irr (S.mark i) (PL.subst S.T (H.Lt (S.mark i)) _ _ (PL.sym _ _ _ (markerEq i v)) h) } ;
+  prior (p q : H.Set) (x z : S.T) (zx : H.Lt z x) (e : H.Agree p q x) : H.Agree p q z =
+    \ u uz -> e u (S.Sum.lo.ctrans u z x uz zx) ;
+  module Proof (d : S.Data) (r : S.Laws[d].Rules) {
+    module D = S.Laws[d] ; module A = Pr.Argument[d,r] ;
+    module At (p : H.Set) {
+      module B = A.Subset[H.Has p,H.hp p] ;
+      Sat (i : I.car) : U l = (b : (E i).car) -> B.Eligible (f i b) -> B.Initial (Pr.fib i) b -> H.Has p (f i b) ;
+      Tail (i : I.car) : (S.block i).car -> U l = split {
+        inl a -> B.Initial (Pr.fib i) a ; inr v -> Sat i } ;
+      Event (x : S.T) : U l = B.Eligible x * (B.Kids (S.mark x.1) * (B.Initial Pr.ix x.1 * Tail x.1 x.2)) ;
+    } ;
+    module Transfer (p q : H.Set) {
+      module B = At[p].B ; module C = At[q].B ;
+      eligible (x : S.T) (eq : H.Agree p q x) (m : B.Eligible x) : C.Eligible x =
+        \ z k h -> (eq z h).1 (m z k h) ;
+      back (x : S.T) (eq : H.Agree p q x) (m : C.Eligible x) : B.Eligible x =
+        \ z k h -> (eq z h).2 (m z k h) ;
+      module Initial (x : S.T) (s : S.Sort) (a : (S.main s).car)
+        (under : (b : (S.main s).car) -> SI.strict (S.main s) b a -> H.Lt (S.put s b) x) (eq : H.Agree p q x) {
+        forward (t : B.Initial s a) : C.Initial s a = \ b h m ->
+          (eq (S.put s b) (under b h)).1 (t b h (back (S.put s b) (prior p q x (S.put s b) (under b h) eq) m)) ;
+        reverse (t : C.Initial s a) : B.Initial s a = \ b h m ->
+          (eq (S.put s b) (under b h)).2 (t b h (eligible (S.put s b) (prior p q x (S.put s b) (under b h) eq) m)) ;
+      } ;
+      fibreCase (i : I.car) (a : (E i).car) (eq : H.Agree p q (f i a)) : B.Initial (Pr.fib i) a -> C.Initial (Pr.fib i) a =
+        Initial[f i a,Pr.fib i,a,\ b h -> ltf i b a h,eq].forward ;
+      topCase (i : I.car) (v : S.single.car) (eq : H.Agree p q (i,inr v)) (t : At[p].Sat i) : At[q].Sat i =
+        \ a m init -> (eq (f i a) (ltTop i a v)).1 (t a
+          (back (f i a) (prior p q _ _ (ltTop i a v) eq) m)
+          (Initial[f i a,Pr.fib i,a,\ b h -> ltf i b a h,prior p q _ _ (ltTop i a v) eq].reverse init)) ;
+      tail (i : I.car) : (b : (S.block i).car) -> H.Agree p q (i,b) -> At[p].Tail i b -> At[q].Tail i b = split {
+        inl a -> fibreCase i a ; inr v -> topCase i v } ;
+      event (x : S.T) (eq : H.Agree p q x) (v : At[p].Event x) : At[q].Event x =
+        (eligible x eq v.1,(\ z k -> (eq z (S.Sum.ltMk1 z.1 x.1 z.2 x.2 (B.indexEarlier x.1 z k))).1 (v.2.1 z k),
+          (Initial[x,Pr.ix,x.1,\ j h -> S.Sum.ltMk1 j x.1 (S.mark j).2 x.2 h,eq].forward v.2.2.1,
+           tail x.1 x.2 eq v.2.2.2))) ;
+    } ;
+    -- Two different entries cannot follow the same past. If their blocks
+    -- differ, the later entry requires the earlier marker. Within one block,
+    -- the later entry requires the earlier eligible fibre term.
+    module Unique (p : H.Set) {
+      module V = At[p] ;
+      twoFibres (i : I.car) (a : (E i).car) : (b : (S.block i).car) ->
+        H.Bnd p (f i a) -> H.Lt (f i a) (i,b) -> V.Event (f i a) -> V.Event (i,b) -> W.Empty = split {
+        inl c -> \ bound lt va vc -> H.irr (f i a) (bound (f i a) (vc.2.2.2 a (unltf i a c lt) va.1)) ;
+        inr v -> \ bound lt va vc -> H.irr (f i a) (bound (f i a) (vc.2.2.2 a va.1 va.2.2.2)) } ;
+      sameBlock (i : I.car) : (b c : (S.block i).car) -> H.Bnd p (i,b) -> H.Lt (i,b) (i,c) ->
+        V.Event (i,b) -> V.Event (i,c) -> W.Empty = split {
+        inl a -> twoFibres i a ;
+        inr v -> \ c bound lt va vc -> noMark i c (PL.subst S.T (\ t -> H.Lt t (i,c)) _ _ (PL.sym _ _ _ (markerEq i v)) lt) } ;
+      Run (x : S.T) (j : I.car) : U l = (b : (S.block j).car) -> H.Bnd p x -> H.Lt x (j,b) ->
+        V.Event x -> V.Event (j,b) -> W.Empty ;
+      unique (x y : S.T) : H.Bnd p x -> H.Lt x y -> V.Event x -> V.Event y -> W.Empty =
+        Co.Around[I,x.1,Run x,
+          \ j ji b bound xy vx vy -> H.irr x (S.Sum.lo.ctrans x (j,b) x xy (S.Sum.ltMk1 j x.1 b x.2 ji)),
+          sameBlock x.1 x.2,
+          \ j ij b bound xy vx vy -> noMark x.1 x.2 (bound (S.mark x.1)
+            (vy.2.2.1 x.1 ij (\ z k h -> vx.2.1 z k)))].run y.1 y.2 ;
+    } ;
+    Rule (p : H.Set) (x : S.T) : U l = Ex (At[p].Event x) ;
+    exclusive (p : H.Set) (x y : S.T) (bound : H.Bnd p x) (xy : H.Lt x y) (a : Rule p x) (b : Rule p y) : W.Empty =
+      TC.rec (At[p].Event x) @l W.Empty CF.empty-prop (\ vx ->
+        TC.rec (At[p].Event y) @l W.Empty CF.empty-prop (Unique[p].unique x y bound xy vx) b) a ;
+    module Seq = H.Calculus[lem].Sequences[Rule,exclusive] ;
+    module M = Seq.Max[\ p x -> prop (At[p].Event x)] ;
+    P : H.Set = Seq.Uset ; module B = At[P].B ;
+    read (x : S.T) (hx : H.Has P x) (V : U l) (vp : PL.isProp V) (g : At[P].Event x -> V) : V =
+      TC.rec (At[P].Event x) @l V vp g (M.report x hx P (H.same P x)) ;
+    sound (x : S.T) (hx : H.Has P x) : B.Eligible x = \ z k h ->
+      read x hx (H.Has P z) (H.hp P z) (\ e -> e.1 z k h) ;
+    earlier (x : S.T) (hx : H.Has P x) : B.Initial Pr.ix x.1 = \ j h m ->
+      read x hx (H.Has P (S.mark j)) (H.hp P (S.mark j)) (\ e -> e.2.2.1 j h m) ;
+    fibreInitial (i : I.car) (a : (E i).car) (ha : H.Has P (f i a)) : B.Initial (Pr.fib i) a =
+      \ b h m -> read (f i a) ha (H.Has P (f i b)) (H.hp P (f i b)) (\ e -> e.2.2.2 b h m) ;
+    initial : (s : S.Sort) (a : (S.main s).car) -> H.Has P (S.put s a) -> B.Initial s a = split {
+      inl u -> \ a ha -> earlier (S.mark a) ha ; inr i -> fibreInitial i } ;
+    fibreStep (i : I.car) (a : (E i).car) (hi : H.Has P (S.mark i)) (m : B.Eligible (f i a)) (init : B.Initial (Pr.fib i) a) :
+      H.Has P (f i a) = read (S.mark i) hi (H.Has P (f i a)) (H.hp P (f i a)) (\ e -> e.2.2.2 a m init) ;
+    append (x : S.T) (bound : H.Bnd P x) (ev : At[P].Event x) : H.Has P x =
+      M.Append[x,bound,\ q e -> inc (At[q].Event x) (Transfer[P,q].event x e ev)].included ;
+    -- A reachable index can be appended once its fibre has no next entry.
+    -- If that fibre has a next entry, it too can be appended. Both alternatives
+    -- are already represented in the union of histories.
+    module Reach (i : I.car) (k : B.Kids (S.mark i)) (init : B.Initial Pr.ix i) (missing : H.Has P (S.mark i) -> W.Empty) {
+      later (z : S.T) (hz : H.Has P z) (h : SI.strict I i z.1) : W.Empty =
+        missing (earlier z hz i h (\ u v lt -> k u v)) ;
+      InBlock (j : I.car) (x : S.T) : U l = (v : (S.block j).car) -> H.Has P (j,v) -> H.Lt (j,v) x ;
+      bound (x : (S.block i).car) (loc : InBlock i (i,x)) : H.Bnd P (i,x) = \ z hz ->
+        Co.Around[I,i,\ j -> InBlock j (i,x),\ j ji v hv -> S.Sum.ltMk1 j i v x ji,loc,
+          \ j ij v hv -> CF.efq (H.Lt (j,v) (i,x)) (later (j,v) hv ij)].run z.1 z.2 hz ;
+      markCase (v : S.single.car) (hv : H.Has P (i,inr v)) : W.Empty =
+        missing (PL.subst S.T (H.Has P) _ _ (PL.sym _ _ _ (markerEq i v)) hv) ;
+      markLocal : InBlock i (S.mark i) = split {
+        inl a -> \ ha -> ltTop i a (ThetaFlat[l].first zero) ;
+        inr v -> \ hv -> CF.efq (H.Lt (i,inr v) (S.mark i)) (markCase v hv) } ;
+      Next : U l = (a : (E i).car) * (B.Eligible (f i a) * (B.Initial (Pr.fib i) a * (H.Has P (f i a) -> W.Empty))) ;
+      module NextTerm (n : Next) {
+        a : (E i).car = n.1 ;
+        lower (b : (E i).car) : H.Has P (f i b) -> H.Lt (f i b) (f i a) =
+          Co.Around[E i,a,\ t -> H.Has P (f i t) -> H.Lt (f i t) (f i a),
+            \ t h ht -> ltf i t a h,\ ha -> CF.efq (H.Lt (f i a) (f i a)) (n.2.2.2 ha),
+            \ t h ht -> CF.efq (H.Lt (f i t) (f i a)) (n.2.2.2 (fibreInitial i t ht a h n.2.1))].run b ;
+        localBound : InBlock i (f i a) = split { inl b -> lower b ;
+          inr v -> \ hv -> CF.efq (H.Lt (i,inr v) (f i a)) (markCase v hv) } ;
+        contradiction : W.Empty = n.2.2.2 (append (f i a) (bound (inl a) localBound) (n.2.1,(k,(init,n.2.2.1)))) ;
+      } ;
+      saturated (a : (E i).car) (m : B.Eligible (f i a)) (u : B.Initial (Pr.fib i) a) : H.Has P (f i a) =
+        CF.or-elim (H.Has P (f i a)) (H.Has P (f i a) -> W.Empty) (H.Has P (f i a)) (\ h -> h)
+          (\ no -> CF.efq (H.Has P (f i a)) NextTerm[(a,(m,(u,no)))].contradiction) (W.decB (P (f i a)) true) ;
+      contradiction : W.Empty = missing (append (S.mark i) (bound (S.mark i).2 markLocal) (\ z h lt -> k z h,(k,(init,saturated)))) ;
+    } ;
+    indexStep (i : I.car) (k : B.Kids (S.mark i)) (init : B.Initial Pr.ix i) : H.Has P (S.mark i) =
+      CF.or-elim (H.Has P (S.mark i)) (H.Has P (S.mark i) -> W.Empty) (H.Has P (S.mark i)) (\ h -> h)
+        (\ n -> CF.efq (H.Has P (S.mark i)) Reach[i,k,init,n].contradiction) (W.decB (P (S.mark i)) true) ;
+    admission : B.Admission = new B.Admission[sound := sound,initial := initial,indexStep := indexStep,fibreStep := fibreStep] ;
+    wellOrdered : LW.WF S.Sum.lo = Co.Theorem[I,E,d,r,lem,H.Has P,H.hp P].Complete[admission,Seq.uwf].wellOrdered ;
+  } ;
+  theorem : S.WellOrdering = \ d r -> Proof[d,r].wellOrdered ;
+} ;

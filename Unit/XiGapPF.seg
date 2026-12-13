@@ -1,0 +1,142 @@
+-- Freund's step P_F(Delta) = Delta o T(M o Delta) as a 2-container, and the
+-- transfer XiAF(P_F) => every gap-tree level T_n is almost full
+-- (xi-collapse-note, "Freund's step P_F"; Freund, arXiv:2003.02714).
+--
+-- Shapes.  A P_F-element over Delta at Y is an outer Delta-instance
+-- t0(e_0, ..., e_{a0-1}) whose arguments are trees: a leaf is an atom (an
+-- argument position k < c), a node is a finite multiset of Delta-instances
+-- (element i of arity a i) at subtrees ch i j.  Shapes forget the Delta
+-- trace terms: S = (c, a0, t0, leaves below c).  The dilator positions are
+-- the outer instance (inl tt) and the elements of the nodes (paths PdT);
+-- their arities are a0 and a i.
+--
+-- Lifting (Freund, Def. 2.4, relativised; = gap_xi.tree_le):
+--   TL t t'   leaf k <= leaf k'   iff ra k k';
+--             t <= node m'        iff t <= a child of an element of m', or
+--                                 t is a node m and m embeds into m'
+--                                 (injection h, element i below element h i
+--                                 by D, placements = TL on the children);
+--   Wl        the outer instances by D, placements = TL on the arguments.
+-- The placements are guarded by the arities (pi i j holds vacuously out of
+-- range).  wl-mono (by recursion on trees) and wl-some (the outer pair).
+--
+-- Theorem friedman: XiAF for P_F => DAF Tm (ValN n) (TnR n) for every n,
+-- where TnR n is the iterate P_F^n(Id), i.e. Freund's gap n-trees.
+level l ;
+module W = Dilator[l] ;
+module TB = TransBar[l] ;
+module VH = VarHigman[l] ;
+module XK = XiKruskal[l] ;
+module XG = XiGap[l] ;
+
+oe (A B C : U l) (f : A -> C) (g : B -> C) (e : W.Or A B) : C = TB.orElim A B C f g e ;
+
+-- trees: atoms (argument positions) and nodes of Delta-instances
+data Tr : U l = lf (k : W.N) | nd (m : W.N) (a : W.N -> W.N) (ch : W.N -> W.N -> Tr) ;
+LfOK (c : W.N) : Tr -> U l = split {
+  lf k -> VH.LtN k c ;
+  nd m a ch | r -> (i : W.N) -> VH.LtN i m -> (j : W.N) -> VH.LtN j (a i) -> r i j } ;
+-- positions in a tree: an element of a node, or a position in a child of one
+PdT : Tr -> U l = split {
+  lf k -> W.Empty ;
+  nd m a ch | r -> (i : W.N) * (VH.LtN i m * W.Or W.Unit ((j : W.N) * (VH.LtN j (a i) * r i j))) } ;
+posE (m : W.N) (a : W.N -> W.N) (ch : W.N -> W.N -> Tr) (i : W.N) (li : VH.LtN i m) : PdT (nd m a ch) = (i,(li,inl tt)) ;
+posC (m : W.N) (a : W.N -> W.N) (ch : W.N -> W.N -> Tr) (i : W.N) (li : VH.LtN i m) (j : W.N) (lj : VH.LtN j (a i))
+  (q : PdT (ch i j)) : PdT (nd m a ch) = (i,(li,inr (j,(lj,q)))) ;
+arE (a : W.N -> W.N) (ch : W.N -> W.N -> Tr) (r : (i j : W.N) -> PdT (ch i j) -> W.N) (i : W.N) :
+  W.Or W.Unit ((j : W.N) * (VH.LtN j (a i) * PdT (ch i j))) -> W.N = split {
+  inl u -> a i ; inr q -> r i q.1 q.2.2 } ;
+arT : (t : Tr) -> PdT t -> W.N = split {
+  lf k -> \ q -> W.absurdE W.N q ;
+  nd m a ch | r -> \ q -> arE a ch r q.1 q.2.2 } ;
+
+-- shapes
+S : U l = (c : W.N) * ((a0 : W.N) * ((t0 : W.N -> Tr) * ((j : W.N) -> VH.LtN j a0 -> LfOK c (t0 j)))) ;
+Pd (s : S) : U l = W.Or W.Unit ((j : W.N) * (VH.LtN j s.2.1 * PdT (s.2.2.1 j))) ;
+ar (s : S) : Pd s -> W.N = split { inl u -> s.2.1 ; inr q -> arT (s.2.2.1 q.1) q.2.2 } ;
+ca (s : S) : W.N = s.1 ;
+outer (s : S) : Pd s = inl tt ;
+posO (s : S) (j : W.N) (lj : VH.LtN j s.2.1) (q : PdT (s.2.2.1 j)) : Pd s = inr (j,(lj,q)) ;
+
+-- the tree order, relative to an atom relation ra and a dilator relation D
+DRel (P1 P2 : U l) : U l+ = P1 -> P2 -> XK.VR2 -> U l ;
+Inj (m m' : W.N) (h : W.N -> W.N) : U l =
+  ((i : W.N) -> VH.LtN i m -> VH.LtN (h i) m') *
+  ((i i2 : W.N) -> VH.LtN i m -> VH.LtN i2 m -> Id W.N (h i) (h i2) -> Id W.N i i2) ;
+tlLf (ra : XK.VR2) (k' : W.N) : Tr -> U l = split { lf k -> ra k k' ; nd m a ch -> W.Empty } ;
+-- r: the order below the children of the elements of node m'
+RecT (P1 P2 : U l) (ch' : W.N -> W.N -> Tr) : U l+ = (i j : W.N) -> (PdT (ch' i j) -> P2) -> (t : Tr) -> (PdT t -> P1) -> U l ;
+belowT (P1 P2 : U l) (m' : W.N) (a' : W.N -> W.N) (ch' : W.N -> W.N -> Tr) (r : RecT P1 P2 ch')
+  (u' : PdT (nd m' a' ch') -> P2) (t : Tr) (u : PdT t -> P1) : U l =
+  (i : W.N) * ((li : VH.LtN i m') * ((j : W.N) * ((lj : VH.LtN j (a' i)) *
+    r i j (\ q -> u' (posC m' a' ch' i li j lj q)) t u))) ;
+-- the placements of element i (of node m) against element i' (of node m')
+plT (P1 P2 : U l) (m' : W.N) (a' : W.N -> W.N) (ch' : W.N -> W.N -> Tr) (r : RecT P1 P2 ch')
+  (u' : PdT (nd m' a' ch') -> P2) (m : W.N) (a : W.N -> W.N) (ch : W.N -> W.N -> Tr) (u : PdT (nd m a ch) -> P1)
+  (i : W.N) (li : VH.LtN i m) (i' : W.N) (li' : VH.LtN i' m') : XK.VR2 = \ x y ->
+  (lx : VH.LtN x (a i)) -> (ly : VH.LtN y (a' i')) ->
+    r i' y (\ q -> u' (posC m' a' ch' i' li' y ly q)) (ch i x) (\ q -> u (posC m a ch i li x lx q)) ;
+msT (P1 P2 : U l) (D : DRel P1 P2) (m' : W.N) (a' : W.N -> W.N) (ch' : W.N -> W.N -> Tr) (r : RecT P1 P2 ch')
+  (u' : PdT (nd m' a' ch') -> P2) (m : W.N) (a : W.N -> W.N) (ch : W.N -> W.N -> Tr) (u : PdT (nd m a ch) -> P1) : U l =
+  (h : W.N -> W.N) * ((hj : Inj m m' h) * ((i : W.N) -> (li : VH.LtN i m) ->
+    D (u (posE m a ch i li)) (u' (posE m' a' ch' (h i) (hj.1 i li)))
+      (plT P1 P2 m' a' ch' r u' m a ch u i li (h i) (hj.1 i li)))) ;
+tlNd (P1 P2 : U l) (D : DRel P1 P2) (m' : W.N) (a' : W.N -> W.N) (ch' : W.N -> W.N -> Tr) (r : RecT P1 P2 ch')
+  (u' : PdT (nd m' a' ch') -> P2) : (t : Tr) -> (PdT t -> P1) -> U l = split {
+  lf k -> \ u -> W.Empty ;
+  nd m a ch -> \ u -> msT P1 P2 D m' a' ch' r u' m a ch u } ;
+TL (P1 P2 : U l) (ra : XK.VR2) (D : DRel P1 P2) : (t' : Tr) -> (PdT t' -> P2) -> (t : Tr) -> (PdT t -> P1) -> U l = split {
+  lf k' -> \ u' t u -> tlLf ra k' t ;
+  nd m' a' ch' | r -> \ u' t u -> W.Or (belowT P1 P2 m' a' ch' r u' t u) (tlNd P1 P2 D m' a' ch' r u' t u) } ;
+
+-- the lifting of P_F
+plO (s s' : S) (ra : XK.VR2) (D : DRel (Pd s) (Pd s')) : XK.VR2 = \ x y ->
+  (lx : VH.LtN x s.2.1) -> (ly : VH.LtN y s'.2.1) ->
+    TL (Pd s) (Pd s') ra D (s'.2.2.1 y) (posO s' y ly) (s.2.2.1 x) (posO s x lx) ;
+Wl (s s' : S) (ra : XK.VR2) (D : (p : Pd s) (p' : Pd s') -> XK.VR2 -> U l) : U l =
+  D (outer s) (outer s') (plO s s' ra D) ;
+
+-- monotonicity
+module TM (P1 P2 : U l) (ra ra' : XK.VR2) (D D' : DRel P1 P2) (mra : (k k' : W.N) -> ra k k' -> ra' k k')
+  (md' : (p : P1) (p' : P2) (pi pi' : XK.VR2) -> ((i j : W.N) -> pi i j -> pi' i j) -> D' p p' pi -> D' p p' pi')
+  (mdd : (p : P1) (p' : P2) (pi : XK.VR2) -> D p p' pi -> D' p p' pi) {
+  MS (t' : Tr) : U l+ = (u' : PdT t' -> P2) (t : Tr) (u : PdT t -> P1) -> TL P1 P2 ra D t' u' t u -> TL P1 P2 ra' D' t' u' t u ;
+  lfM (k' : W.N) : (t : Tr) -> tlLf ra k' t -> tlLf ra' k' t = split {
+    lf k -> mra k k' ; nd m a ch -> \ e -> e } ;
+  ndM (m' : W.N) (a' : W.N -> W.N) (ch' : W.N -> W.N -> Tr) (rm : (i j : W.N) -> MS (ch' i j))
+    (u' : PdT (nd m' a' ch') -> P2) :
+    (t : Tr) (u : PdT t -> P1) -> tlNd P1 P2 D m' a' ch' (\ i j -> TL P1 P2 ra D (ch' i j)) u' t u ->
+      tlNd P1 P2 D' m' a' ch' (\ i j -> TL P1 P2 ra' D' (ch' i j)) u' t u = split {
+    lf k -> \ u e -> e ;
+    nd m a ch -> \ u e -> (e.1,(e.2.1,\ i li ->
+      md' (u (posE m a ch i li)) (u' (posE m' a' ch' (e.1 i) (e.2.1.1 i li)))
+        (plT P1 P2 m' a' ch' (\ i0 j0 -> TL P1 P2 ra D (ch' i0 j0)) u' m a ch u i li (e.1 i) (e.2.1.1 i li))
+        (plT P1 P2 m' a' ch' (\ i0 j0 -> TL P1 P2 ra' D' (ch' i0 j0)) u' m a ch u i li (e.1 i) (e.2.1.1 i li))
+        (\ x y q lx ly -> rm (e.1 i) y (\ q0 -> u' (posC m' a' ch' (e.1 i) (e.2.1.1 i li) y ly q0)) (ch i x)
+           (\ q0 -> u (posC m a ch i li x lx q0)) (q lx ly))
+        (mdd (u (posE m a ch i li)) (u' (posE m' a' ch' (e.1 i) (e.2.1.1 i li)))
+          (plT P1 P2 m' a' ch' (\ i0 j0 -> TL P1 P2 ra D (ch' i0 j0)) u' m a ch u i li (e.1 i) (e.2.1.1 i li))
+          (e.2.2 i li)))) } ;
+  tlM : (t' : Tr) -> MS t' = split {
+    lf k' -> \ u' t u e -> lfM k' t e ;
+    nd m' a' ch' | r -> \ u' t u e ->
+      oe (belowT P1 P2 m' a' ch' (\ i j -> TL P1 P2 ra D (ch' i j)) u' t u)
+        (tlNd P1 P2 D m' a' ch' (\ i j -> TL P1 P2 ra D (ch' i j)) u' t u)
+        (TL P1 P2 ra' D' (nd m' a' ch') u' t u)
+        (\ b -> inl (b.1,(b.2.1,(b.2.2.1,(b.2.2.2.1,
+           r b.1 b.2.2.1 (\ q -> u' (posC m' a' ch' b.1 b.2.1 b.2.2.1 b.2.2.2.1 q)) t u b.2.2.2.2)))))
+        (\ n -> inr (ndM m' a' ch' r u' t u n)) e } ;
+} ;
+wl-mono (s s' : S) (ra ra' : XK.VR2) (D D' : (p : Pd s) (p' : Pd s') -> XK.VR2 -> U l)
+  (mra : (k k' : W.N) -> ra k k' -> ra' k k')
+  (md' : (p : Pd s) (p' : Pd s') (pi pi' : XK.VR2) -> ((i j : W.N) -> pi i j -> pi' i j) -> D' p p' pi -> D' p p' pi')
+  (mdd : (p : Pd s) (p' : Pd s') (pi : XK.VR2) -> D p p' pi -> D' p p' pi) (w : Wl s s' ra D) : Wl s s' ra' D' =
+  md' (outer s) (outer s') (plO s s' ra D) (plO s s' ra' D')
+    (\ x y q lx ly -> TM[Pd s,Pd s',ra,ra',D,D',mra,md',mdd].tlM (s'.2.2.1 y) (posO s' y ly) (s.2.2.1 x) (posO s x lx) (q lx ly))
+    (mdd (outer s) (outer s') (plO s s' ra D) w) ;
+wl-some (s s' : S) (ra : XK.VR2) (D : (p : Pd s) (p' : Pd s') -> XK.VR2 -> U l) (w : Wl s s' ra D) :
+  (p : Pd s) * ((p' : Pd s') * ((pi : XK.VR2) * D p p' pi)) = (outer s,(outer s',(plO s s' ra D,w))) ;
+
+-- the transfer for P_F
+module G = XG.Gap[S,Pd,ar,ca,Wl,wl-mono,wl-some] ;
+friedman (xaf : G.K2.XiAF) (n : W.N) : XK.DAF G.K2.Tm (G.ValN n) (G.TnR n) = G.gapAF xaf n ;

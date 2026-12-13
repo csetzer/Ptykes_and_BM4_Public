@@ -1,0 +1,79 @@
+-- Common finite presentation of the unary and omega blocks. At depth
+-- d+1, the outer collapse has label d and the innermost has label 0.
+-- A coordinate x counts extensions, and i is its position in that copy.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+import XiPlacementOrder ; import XiPlacementGuard ; import XiPlacementSource ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open XiPlacementOrder[l] ; open XiPlacementGuard[l] ; open XiPlacementSource[l] ;
+
+data Raw = nilR | cell (p : Nat) (a r : Raw)
+  | point (m x i : Nat) | node (j : Nat) (r : Raw) ;
+-- Larger remaining depth means an earlier letter or an earlier atom.
+cmp : Raw -> Raw -> Sign = split {
+  nilR -> split { nilR -> eqW ; cell p a r -> ltW ; point m x i -> ltW ; node j r -> ltW } ;
+  cell p a r | ia ir -> split {
+    nilR -> gtW ; cell q b s -> thenCmp (indexCmp q p) (thenCmp (ia b) (ir s)) ;
+    point m x i -> ltW ; node j s -> ltW } ;
+  point m x i -> split {
+    nilR -> gtW ; cell q b s -> gtW ;
+    point n y k -> thenCmp (indexCmp n m) (thenCmp (indexCmp x y) (indexCmp i k)) ;
+    node j s -> ltW } ;
+  node j r | ir -> split {
+    nilR -> gtW ; cell q b s -> gtW ; point n y k -> gtW ;
+    node k s -> thenCmp (indexCmp j k) (ir s) } } ;
+LT (a b : Raw) : U l = Id Sign (cmp a b) ltW ;
+LE (a b : Raw) : U l = IsT (isBelow (cmp a b)) ;
+first : Raw -> Raw = split {
+  nilR -> nilR ; cell p a r -> cell p a nilR ; point m x i -> nilR ; node j r -> nilR } ;
+-- Inserting a coordinate at cutoff x of level p leaves the older
+-- alphabets (q > p) alone, including all their parameters.
+shift (p x : Nat) : Raw -> Raw = split {
+  nilR -> nilR ;
+  cell q a r | ia ir -> cell q (ifB Raw (leb q p) ia a) ir ;
+  point m y i -> point m (ifB Nat (leb x y) (suc y) y) i ;
+  node j r | ir -> node j ir } ;
+extend (x : Nat) : Nat -> Nat = split { zero -> x ; suc j -> suc x } ;
+move (p x : Nat) (t : Raw) : Nat -> Raw = split {
+  zero -> t ; suc j -> shift p x t } ;
+
+-- Env stores each active binder's context length and parent, with
+-- both the current and weakened versions of the parent available.
+Env : U l = (Nat -> Nat) * (Nat -> Nat -> Raw) ;
+push (e : Env) (m x : Nat) (t : Raw) : Env =
+  (\ p -> ifB Nat (leb p m) x (e.1 p),
+   \ p j -> ifB Raw (leb p m) (move p x t j) (e.2 p j)) ;
+start : Env = (\ p -> zero,\ p j -> nilR) ;
+-- Bottom tree letters have the automatic leading-letter guard.
+check (e : Env) (j : Nat) (a : Raw) : Nat -> U l = split {
+  zero -> Top ; suc p -> LT a (e.2 (suc p) j) } ;
+data Width = single | omega ;
+digit : Width -> Nat -> U l = split {
+  single -> \ i -> Id Nat i zero ; omega -> \ i -> Top } ;
+
+-- One structural recursion computes term and list formation.
+-- A positive tag j is the last word summand at level j. Its letters
+-- use a fresh coordinate. Ordinary bottom words have tag zero.
+Rules : U l+ = (Env -> Nat -> Nat -> U l) * (Env -> Nat -> U l) ;
+rules (b : Width) (d : Nat) : Raw -> Rules = split {
+  nilR -> (\ e m x -> Empty,\ e j -> Top) ;
+  point k y i -> (\ e m x -> LeN k m * (LeN (suc y) x * digit b i),\ e j -> Empty) ;
+  node j r | ir ->
+    (\ e m x -> LeN j m * ir.2 (push e m x (node j r)) j,\ e j -> Empty) ;
+  cell p a r | ia ir -> (\ e m x -> Empty,
+    \ e j -> (LeN j p * LeN p d) *
+      (ia.1 e p (extend (e.1 p) j) *
+        (check e j a p * (LE (first r) (cell p a nilR) * ir.2 e j)))) } ;
+Ok (b : Width) (d : Nat) (t : Raw) : Env -> Nat -> Nat -> U l = (rules b d t).1 ;
+ListOk (b : Width) (d : Nat) (t : Raw) : Env -> Nat -> U l = (rules b d t).2 ;
+-- A last point after each positive block and the singleton block zero.
+data Closed = endBlock (n : Nat) | main (d : Nat) (a : Raw) ;
+valid (b : Width) : Closed -> U l = split {
+  endBlock n -> Top ; main d a -> Ok b d a start d zero } ;
+compare : Closed -> Closed -> Sign = split {
+  endBlock n -> split {
+    endBlock k -> indexCmp n k ; main d a -> thenCmp (indexCmp n (suc d)) gtW } ;
+  main d a -> split {
+    endBlock k -> thenCmp (indexCmp (suc d) k) ltW ;
+    main g r -> thenCmp (indexCmp d g) (cmp a r) } } ;
+Order (b : Width) : U l = (x : Closed) * valid b x ;

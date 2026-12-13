@@ -1,0 +1,78 @@
+-- The universal property in the category of praedilators and cartesian
+-- natural embeddings. Every colimit point is locally a stage representative.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module TC = TruncationCombinators[l] ;
+module DP = DilPtyx[l] ; module SF = StabFun[l] ; module LC = LOCat[l] ;
+module TP = ThetaParam[l] ; module Om = ThetaOmega[l] ; module PG = PtyxGerm[l] ;
+module PF = PtyxFinite[l] ; module O = SF.Over[LC.ce] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module Limit (D : Om.DL) (j : O.Mor D (TP.thPar D)) {
+  module T = Om.Tower[D,j] ;
+  module Cart (n c d : W.N) (k : DP.Map (Ord c) (Ord d)) (y : ((T.S n).G (Ord d)).car)
+    (r : SF.Im (T.G (Ord c)) (T.G (Ord d)) (T.arr (Ord c) (Ord d) k) (T.incAt (Ord d) n y)) {
+    module A = T.Fiber[Ord c] ; module B = T.Fiber[Ord d] ; module M = T.Move[Ord c,Ord d,k] ;
+    Hit : U l = SF.Im (A.F n) (B.F n) ((T.S n).arr (Ord c) (Ord d) k) y ;
+    module At (w : A.U0.Rep r.1.1) {
+      i : W.N = w.1.1 ; m : W.N = W.plus n i ; a : PG.LeN n m = PG.leL n i ; b : PG.LeN i m = PG.leR n i ;
+      x : A.U0.G = w.1 ; v : B.U0.G = M.M.gmap x ;
+      same : Id B.U0.Car (B.U0.cl v) (B.U0.cl (n,y)) = PL.trans _ _ _ _ (PL.sym _ _ _ (M.M.fm-cl x))
+        (PL.trans _ _ _ _ (PL.ap _ _ M.M.map.1 _ _ (A.U0.cl-rep r.1 w)) r.2) ;
+      atM : Id (B.F m).car (((T.S m).arr (Ord c) (Ord d) k).1 (A.U0.push x m b)) (B.U0.push (n,y) m a) =
+        PL.trans _ _ _ _ (PL.sym _ _ _ (M.Sq[i,m,b].eq x.2)) (B.U0.eq-at v (n,y) m b a same) ;
+      hit : Hit = O.Ext[T.S n,T.S m,T.up n m a].cart-all (Ord d) (Ord c) k y (A.U0.push x m b,atM) ;
+    } ;
+    result : Hit = TC.rec (A.U0.Rep r.1.1) @l Hit (SF.im-prop (A.F n) (B.F n) ((T.S n).arr (Ord c) (Ord d) k) y) (\ w -> At[w].hit) r.1.2 ;
+  } ;
+  leg (n : W.N) : O.Mor (T.S n) T.omega = (\ c -> T.leg n (Ord c),
+    (\ c d k x -> T.Move[Ord c,Ord d,k].M.fm-cl (n,x),\ c d k y r -> Cart[n,c,d,k,y,r].result)) ;
+  coherent (i k : W.N) (h : PG.LeN i k) : O.MorEq (T.S i) T.omega (O.compS (T.S i) (T.S k) T.omega (T.up i k h) (leg k)) (leg i) =
+    \ c x -> PL.trans _ _ _ _ (PL.ap _ _ (T.incAt (Ord c) k) _ _ (PL.sym _ _ _ (O.Ext[T.S i,T.S k,T.up i k h].fin-eq c x)))
+      (PL.sym _ _ _ (T.Fiber[Ord c].U0.cl-push (i,x) k h)) ;
+
+  module Universal (Q : Om.DL) (f : (i : W.N) -> O.Mor (T.S i) Q)
+    (co : (i k : W.N) (h : PG.LeN i k) -> O.MorEq (T.S i) Q (O.compS (T.S i) (T.S k) Q (T.up i k h) (f k)) (f i)) {
+    module At (c : W.N) {
+      module B = T.Fiber[Ord c] ; module U0 = B.U0 ;
+      Y : DP.LO = Q.G (Ord c) ;
+      value (v : U0.G) : Y.car = ((f v.1).1 c).1 v.2 ;
+      push (v : U0.G) (k : W.N) (h : PG.LeN v.1 k) : Id Y.car (value (k,U0.push v k h)) (value v) =
+        PL.trans _ _ _ _ (PL.ap _ _ ((f k).1 c).1 _ _ (O.Ext[T.S v.1,T.S k,T.up v.1 k h].fin-eq c v.2)) (co v.1 k h c v.2) ;
+      module Pair (v w : U0.G) {
+        k : W.N = W.plus v.1 w.1 ; a : PG.LeN v.1 k = PG.leL v.1 w.1 ; b : PG.LeN w.1 k = PG.leR v.1 w.1 ;
+        cmp : Id W.O3 (Y.cmp (value v) (value w)) (U0.cmpG v w) = PL.trans _ _ _ _
+          (W.ap2 _ _ _ Y.cmp _ _ _ _ (PL.sym _ _ _ (push v k a)) (PL.sym _ _ _ (push w k b)))
+          (((f k).1 c).2 (U0.push v k a) (U0.push w k b)) ;
+      } ;
+      module Desc = U0.Desc[Y.car,PF.lo-set Y,value,\ v w e -> Y.ceq _ _ (PL.trans _ _ _ _ Pair[v,w].cmp e)] ;
+      mono : (x y : U0.Car) -> Id W.O3 (Y.cmp (Desc.h x) (Desc.h y)) (U0.cmpC x y) =
+        U0.ind2 (\ x y -> Id W.O3 (Y.cmp (Desc.h x) (Desc.h y)) (U0.cmpC x y)) (\ x y -> PF.o3-set _ _)
+          (\ v w -> PL.trans _ _ _ _ (W.ap2 _ _ _ Y.cmp _ _ _ _ (Desc.h-cl v) (Desc.h-cl w))
+            (PL.trans _ _ _ _ Pair[v,w].cmp (PL.sym _ _ _ (U0.cmp-cl v w)))) ;
+      map : DP.Map U0.lo Y = (Desc.h,mono) ;
+    } ;
+    module Along (c d : W.N) (k : DP.Map (Ord c) (Ord d)) {
+      module A = At[c] ; module B = At[d] ; module M = T.Move[Ord c,Ord d,k].M ;
+      q : DP.Map A.Y B.Y = Q.arr (Ord c) (Ord d) k ;
+      nat : (x : A.U0.Car) -> Id B.Y.car (q.1 (A.map.1 x)) (B.map.1 (M.map.1 x)) =
+        A.U0.ind (\ x -> Id B.Y.car (q.1 (A.map.1 x)) (B.map.1 (M.map.1 x))) (\ x -> PF.lo-set B.Y _ _)
+          (\ v -> PL.trans _ _ _ _ (PL.ap _ _ q.1 _ _ (A.Desc.h-cl v))
+            (PL.trans _ _ _ _ ((f v.1).2.1 c d k v.2)
+              (PL.trans _ _ _ _ (PL.sym _ _ _ (B.Desc.h-cl (M.gmap v))) (PL.ap _ _ B.map.1 _ _ (PL.sym _ _ _ (M.fm-cl v)))))) ;
+      Hit (y : B.U0.Car) : U l = SF.Im A.U0.lo B.U0.lo M.map y ;
+      lift (v : B.U0.G) (t : SF.Im A.Y B.Y q (B.map.1 (B.U0.cl v))) : Hit (B.U0.cl v) =
+        T.Law[Ord d].lift (Ord c) k v.1 v.2 ((f v.1).2.2 c d k v.2 (t.1,PL.trans _ _ _ _ t.2 (B.Desc.h-cl v))) ;
+      cart : (y : B.U0.Car) -> SF.Im A.Y B.Y q (B.map.1 y) -> Hit y =
+        B.U0.ind (\ y -> SF.Im A.Y B.Y q (B.map.1 y) -> Hit y)
+          (\ y -> Axioms[l].FunExtLemmas[fe @l].isProp-Pi (SF.Im A.Y B.Y q (B.map.1 y)) (\ _ -> Hit y) (\ _ -> SF.im-prop _ _ M.map y)) lift ;
+    } ;
+    mediator : O.Mor T.omega Q = (\ c -> At[c].map,(\ c d k -> Along[c,d,k].nat,\ c d k -> Along[c,d,k].cart)) ;
+    factor (n : W.N) : O.MorEq (T.S n) Q (O.compS (T.S n) T.omega Q (leg n) mediator) (f n) =
+      \ c x -> At[c].Desc.h-cl (n,x) ;
+    unique (g : O.Mor T.omega Q)
+      (e : (n : W.N) -> O.MorEq (T.S n) Q (O.compS (T.S n) T.omega Q (leg n) g) (f n)) : Id (O.Mor T.omega Q) g mediator =
+      O.mor-eq T.omega Q g mediator (\ c -> At[c].U0.ind
+        (\ y -> Id (At[c].Y.car) ((g.1 c).1 y) (At[c].map.1 y)) (\ y -> PF.lo-set At[c].Y _ _)
+        (\ v -> PL.trans _ _ _ _ (e v.1 c v.2) (PL.sym _ _ _ (At[c].Desc.h-cl v)))) ;
+  } ;
+} ;

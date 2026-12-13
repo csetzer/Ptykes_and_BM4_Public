@@ -1,0 +1,84 @@
+-- Standalone constructive checks for the three-row forest interpretation.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+import BM4View ;
+import BM4Placement ;
+import BM4Open ;
+import BM4Names ;
+import BM4Scan ;
+import BM4Sections ;
+import BM4Forest ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open BM4View[l] ; open BM4Sections[l] ;
+module F = BM4Forest[l] ; module S = BM4Scan[l] ; module O = BM4Open[l] ;
+
+-- The finite statement, uniform in the colour bound. Validity witnesses
+-- play no role in comparison or recovery of the underlying trees.
+module Result (r : Nat) {
+  module M = F.Build[r] ;
+  Rows : U l = F.Target[r].Closed ;
+  image : F.W r -> Rows = M.map ;
+  signs (x y : F.W r) : Id Sign (compare (image x).1 (image y).1) (native x.1 y.1) = M.sign x y ;
+  leftInverse (x : F.W r) : Id Forest (decode (image x).1 zero) x.1 = M.recover x ;
+} ;
+one : Nat = suc zero ; two : Nat = suc one ; three : Nat = suc two ;
+leaf : Forest = root zero zero endF ;
+-- At colour zero a rise introduces a return argument in E(E(0)).
+branch : Forest = root one zero leaf ;
+simple : Forest = root zero zero branch ;
+module Tests {
+  l0 : F.W zero = (leaf,((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)),(refl ltW,(tt,tt))) ;
+  simpleOK : F.W zero = (simple,
+    ((((tt,tt),(tt,(tt,refl ltW))),tt),
+     (((((tt,tt),(tt,(tt,refl ltW))),tt),
+       (((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)),tt)),tt)),
+    (refl ltW,((refl ltW,((refl ltW,(tt,tt)),tt)),tt))) ;
+  return0 : Body = entry (live zero) zero
+    (entry (live one) zero (entry (back zero) zero doneB doneB) doneB) doneB ;
+  compiled : Id Body (Result[zero].image simpleOK).1 return0 = refl return0 ;
+  strictOrder : Id Sign (compare (Result[zero].image l0).1 (Result[zero].image simpleOK).1) ltW =
+    Result[zero].signs l0 simpleOK ;
+  -- Higher colour, then a drop in colour, then two equal arguments.
+  twins : Forest = tree zero zero endF leaf ;
+  high : Forest = root two zero twins ;
+  mid : Forest = root one one high ;
+  top0 : Forest = root zero zero mid ;
+  pairOK : F.W one = (top0,
+    ((((tt,tt),(tt,(tt,refl ltW))),tt),
+     (((((tt,tt),(tt,(tt,refl ltW))),tt),
+       (((((tt,tt),(tt,(tt,refl ltW))),tt),
+         (((((tt,tt),(tt,(tt,refl ltW))),tt),
+           (tt,((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)))),tt)),tt)),tt)),
+    (refl ltW,((refl ltW,((refl ltW,((refl ltW,(tt,(refl ltW,(tt,tt)))),tt)),tt)),tt))) ;
+  throughHigher : S.Head[zero,zero,mid].guard = S.Head[zero,zero,mid].prove S.emptyQ pairOK.2.2.2.1 ;
+  smaller : Id Sign (native simple top0) ltW = refl ltW ;
+} ;
+-- The eight-column example of BM4CutWitness.lean, positions 4 and 0.
+-- In the right-hand tree the level-zero stop at position 3 is decisive.
+module StrictExample {
+  last : Forest = root one one endF ;
+  fourChildren : Forest = root three one (root four one last) where {
+    four : Nat = suc three ; } ;
+  children : Forest = root one one
+    (tree two one leaf (root two zero fourChildren)) ;
+  word : Forest = root zero zero children ;
+  v : O.V = O.opened two zero fourChildren ;
+  ordinary : O.LT v (O.opened zero zero children) = refl ltW ;
+  strictFails : Id Sign (O.order v (O.strict zero zero children)) gtW = refl gtW ;
+  rejected (h : S.scan word S.emptyQ) : Empty =
+    subst Sign (\ z -> IsT (isBelow z)) ltW gtW (sym Sign gtW ltW h.2.1.2.1.2.2.1) tt ;
+} ;
+
+-- There are three occurrences and two distinct arguments in this
+-- diagram. Two copies of the same return need an off-diagonal equality.
+module Shared {
+  module R = Rise[Forest,native] ;
+  x : O.V = showV zero zero nilV (showV zero zero nilV nilV) ;
+  y : O.V = showV zero zero (exitV leaf nilV) nilV ;
+  module M = BM4Names[l].Together[Forest,native,x,y] ;
+  module Tab = BM4Names[l].Finite[R.R,R.key] ;
+  count : Id Nat M.M.names three = refl three ;
+  repeat : Id Sign (Tab.matrix M.M.t (inl tt) (inr (inl tt))) eqW = refl eqW ;
+  last : Id Sign (Tab.matrix M.M.t (inr (inl tt)) (inr (inr (inl tt)))) ltW = refl ltW ;
+  decided : Id Sign M.M.result ltW = M.exact ;
+} ;

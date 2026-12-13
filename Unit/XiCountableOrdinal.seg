@@ -1,0 +1,117 @@
+-- An internal well-order containing any well-ordered union of a sequence
+-- of finite supports. Trees code ordinal ranks, and comparison identifies
+-- trees with the same rank. Branches are indexed by a subset of a countable
+-- union of finite ordinals, exactly the index set needed by the test.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ; module LW = LOWF[l] ;
+module PL = Prelude[l] ; module CF = CatEmbFin[l] ; module TC = TruncationCombinators[l] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ; module AM = StabAmal[l] ; module Cl = GirardClassical[l] ;
+Slot (size : W.N -> W.N) : U l = (i : W.N) * LC.Pt (size i) ;
+Shape : U l = (size : W.N -> W.N) * (Slot size -> W.Bool) ;
+Ar (a : Shape) : U l = (p : Slot a.1) * Id W.Bool (a.2 p) true ;
+data Tree : U l = sup (a : Shape) (f : Ar a -> Tree) ;
+shape : Tree -> Shape = split { sup a f -> a } ;
+Kids (x : Tree) : U l = Ar (shape x) ;
+kid : (x : Tree) -> Kids x -> Tree = split { sup a f -> f } ;
+Le : Tree -> Tree -> U l = split { sup a f | rec -> \ y -> (i : Ar a) -> Ex ((j : Kids y) * rec i (kid y j)) } ;
+Lt (x y : Tree) : U l = Ex ((j : Kids y) * Le x (kid y j)) ;
+leI : (x y : Tree) -> ((i : Kids x) -> Lt (kid x i) y) -> Le x y = split { sup a f -> \ y g -> g } ;
+leE : (x y : Tree) -> Le x y -> (i : Kids x) -> Lt (kid x i) y = split { sup a f -> \ y g -> g } ;
+leProp : (x y : Tree) -> PL.isProp (Le x y) = split { sup a f -> \ y -> FE.isProp-Pi (Ar a) (\ i -> Lt (f i) y) (\ i -> prop ((j : Kids y) * Le (f i) (kid y j))) } ;
+ltI (x y : Tree) (i : Kids y) (h : Le x (kid y i)) : Lt x y = inc ((j : Kids y) * Le x (kid y j)) (i,h) ;
+rr : (x : Tree) -> Le x x = split { sup a f | rec -> \ i -> ltI (f i) (sup a f) i (rec i) } ;
+trans : (x y z : Tree) -> Le x y -> Le y z -> Le x z = split { sup a f | rec -> \ y z h k i ->
+  TC.bind ((j : Kids y) * Le (f i) (kid y j)) ((l0 : Kids z) * Le (f i) (kid z l0))
+    (\ u -> TC.map ((l0 : Kids z) * Le (kid y u.1) (kid z l0)) ((l0 : Kids z) * Le (f i) (kid z l0))
+      (\ v -> (v.1,rec i (kid y u.1) (kid z v.1) u.2 v.2)) (leE y z k u.1)) (h i) } ;
+childLe : (x : Tree) (i : Kids x) -> Le (kid x i) x = split { sup a f | rec -> \ i ->
+  leI (f i) (sup a f) (\ j -> ltI (kid (f i) j) (sup a f) i (rec i j)) } ;
+apart : (x : Tree) -> Lt x x -> W.Empty = split { sup a f | rec -> \ bad ->
+  TC.rec ((j : Ar a) * Le (sup a f) (f j)) @l W.Empty CF.empty-prop (\ p -> rec p.1 (p.2 p.1)) bad } ;
+up (x y : Tree) : Lt x y -> Le x y = TC.rec ((j : Kids y) * Le x (kid y j)) @l (Le x y) (leProp x y)
+  (\ p -> trans x (kid y p.1) y p.2 (childLe y p.1)) ;
+disjoint (x y : Tree) (lt : Lt x y) (rev : Le y x) : W.Empty = TC.rec ((j : Kids y) * Le x (kid y j)) @l W.Empty CF.empty-prop
+  (\ p -> apart y (ltI y y p.1 (trans y x (kid y p.1) rev p.2))) lt ;
+
+module Classical (lem : Cl.LEM) {
+  module Rec = XiRankClassical[l].OmegaRecursion[lem] ;
+  dn (A : U l) (p : PL.isProp A) (nn : (A -> W.Empty) -> W.Empty) : A =
+    CF.or-elim A (A -> W.Empty) A (\ x -> x) (\ n -> CF.efq A (nn n)) (lem A p) ;
+  reverse (x : Tree) (h : (y : Tree) -> (Lt y x -> W.Empty) -> Le x y) (y : Tree) (no : Le y x -> W.Empty) : Lt x y =
+    dn (Lt x y) (prop ((j : Kids y) * Le x (kid y j))) (\ nt -> no (leI y x (\ j ->
+      dn (Lt (kid y j) x) (prop ((i : Kids x) * Le (kid y j) (kid x i))) (\ n -> nt (ltI x y j (h (kid y j) n)))))) ;
+  complete : (x y : Tree) -> (Lt y x -> W.Empty) -> Le x y = split { sup a f | rec -> \ y n i ->
+    reverse (f i) (rec i) y (\ p -> n (ltI y (sup a f) i p)) } ;
+  strict (x y : Tree) : (Le y x -> W.Empty) -> Lt x y = reverse x (complete x) y ;
+  bit (A : U l) (p : PL.isProp A) : W.Bool = Rec.bit A (lem A p) ;
+  intro (A : U l) (p : PL.isProp A) : A -> Id W.Bool (bit A p) true = Rec.intro A (lem A p) ;
+  elim (A : U l) (p : PL.isProp A) : Id W.Bool (bit A p) true -> A = Rec.yes A (lem A p) ;
+  off : (b : W.Bool) -> (Id W.Bool b true -> W.Empty) -> Id W.Bool b false = split {
+    false -> \ n -> refl false ; true -> \ n -> CF.efq _ (n (refl true)) } ;
+  bext : (b c : W.Bool) -> (Id W.Bool b true -> Id W.Bool c true) -> (Id W.Bool c true -> Id W.Bool b true) -> Id W.Bool b c = split {
+    false -> split { false -> \ u v -> refl false ; true -> \ u v -> v (refl true) } ;
+    true -> split { false -> \ u v -> PL.sym _ _ _ (u (refl true)) ; true -> \ u v -> refl true } } ;
+
+  SetT : U l = Tree -> W.Bool ;
+  initial (y : Tree) : SetT = \ x -> bit (Le x y) (leProp x y) ;
+  Rep (p : SetT) : U l = (t : Tree) * Id SetT (initial t) p ;
+  Ord : U l = (p : SetT) * Ex (Rep p) ;
+  ord (t : Tree) : Ord = (initial t,inc (Rep (initial t)) (t,refl (initial t))) ;
+  same (x : Ord) (r : Rep x.1) : Id Ord (ord r.1) x = PL.Sigma-eq SetT (\ p -> Ex (Rep p)) _ _ _ _ r.2 (prop (Rep x.1)) ;
+  incL (x y : Ord) : U l = (t : Tree) -> Id W.Bool (x.1 t) true -> Id W.Bool (y.1 t) true ;
+  ip (x y : Ord) : PL.isProp (incL x y) = FE.isProp-Pi Tree (\ t -> Id W.Bool (x.1 t) true -> Id W.Bool (y.1 t) true)
+    (\ t -> FE.isProp-Pi (Id W.Bool (x.1 t) true) (\ _ -> Id W.Bool (y.1 t) true) (\ _ -> W.HB.uip (y.1 t) true)) ;
+  forward (s t : Tree) (h : Le s t) : incL (ord s) (ord t) = \ z e -> intro (Le z t) (leProp z t)
+    (trans z s t (elim (Le z s) (leProp z s) e) h) ;
+  backward (s t : Tree) (h : incL (ord s) (ord t)) : Le s t = elim (Le s t) (leProp s t) (h s (intro (Le s s) (leProp s s) (rr s))) ;
+  connex (x y : Ord) (n : incL y x -> W.Empty) : incL x y =
+    TC.rec (Rep x.1) @l (incL x y) (ip x y) (\ r -> TC.rec (Rep y.1) @l (incL x y) (ip x y) (\ t ->
+      PL.subst Ord (incL x) _ y (same y t)
+        (PL.subst Ord (\ z -> incL z (ord t.1)) _ x (same x r)
+          (forward r.1 t.1 (up r.1 t.1 (strict r.1 t.1 (\ k ->
+            n (PL.subst Ord (incL y) _ x (same x r)
+              (PL.subst Ord (\ z -> incL z (ord r.1)) _ y (same y t) (forward t.1 r.1 k))))))))) y.2) x.2 ;
+  antisym (x y : Ord) (u : incL x y) (v : incL y x) : Id Ord x y = PL.Sigma-eq SetT (\ p -> Ex (Rep p)) _ _ _ _
+    (FE.funext Tree (\ _ -> W.Bool) x.1 y.1 (\ t -> bext (x.1 t) (y.1 t) (u t) (v t))) (prop (Rep y.1)) ;
+  val (x y : Ord) : W.Bool = bit (incL x y) (ip x y) ;
+  cmp (x y : Ord) : W.O3 = AM.cmpB (val y x) (val x y) ;
+  both (x y : Ord) (e : Id W.Bool (val y x) (val x y)) : incL x y =
+    dn (incL x y) (ip x y) (\ n -> n (connex x y (\ k -> n (elim (incL x y) (ip x y)
+      (PL.trans _ _ _ _ (PL.sym _ _ _ e) (intro (incL y x) (ip y x) k)))))) ;
+  BoolLt : (a b : W.Bool) -> Id W.O3 (AM.cmpB a b) lt -> Id W.Bool a false * Id W.Bool b true = split {
+    false -> split { false -> \ e -> CF.efq _ (AM.o3-ne eq lt (refl false) e) ; true -> \ e -> (refl false,refl true) } ;
+    true -> split { false -> \ e -> CF.efq _ (AM.o3-ne gt lt (refl false) e) ; true -> \ e -> CF.efq _ (AM.o3-ne eq lt (refl false) e) } } ;
+  Lower (x y : Ord) : U l = incL x y * (incL y x -> W.Empty) ;
+  ltE (x y : Ord) (h : Id W.O3 (cmp x y) lt) : Lower x y =
+    (elim (incL x y) (ip x y) e.2,\ k -> W.absurdB W.Empty (PL.trans _ _ _ _ (PL.sym _ _ _ e.1) (intro (incL y x) (ip y x) k)))
+    where { e : Id W.Bool (val y x) false * Id W.Bool (val x y) true = BoolLt (val y x) (val x y) h ; } ;
+  ltIntro (x y : Ord) (h : Lower x y) : Id W.O3 (cmp x y) lt = W.ap2 W.Bool W.Bool W.O3 AM.cmpB _ false _ true
+    (off (val y x) (\ e -> h.2 (elim (incL y x) (ip y x) e))) (intro (incL x y) (ip x y) h.1) ;
+  omega1 : DP.LO = new DP.LO[car := Ord,cmp := cmp,
+    ceq := \ x y h -> antisym x y (both x y (AM.cmpB-eq _ _ h)) (both y x (PL.sym _ _ _ (AM.cmpB-eq _ _ h))),
+    crefl := \ x -> AM.cmpB-refl (val x x), cflip := \ x y -> AM.cmpB-flip (val y x) (val x y),
+    ctrans := \ x y z h k -> ltIntro x z (\ t a -> (ltE y z k).1 t ((ltE x y h).1 t a),
+      \ p -> (ltE x y h).2 (\ t a -> p t ((ltE y z k).1 t a)))] ;
+  sound (s t : Tree) (h : Lt s t) : Id W.O3 (cmp (ord s) (ord t)) lt =
+    ltIntro (ord s) (ord t) (forward s t (up s t h),\ p -> disjoint s t h (backward t s p)) ;
+  read (s t : Tree) (h : Id W.O3 (cmp (ord s) (ord t)) lt) : Lt s t =
+    strict s t (\ a -> (ltE (ord s) (ord t) h).2 (forward t s a)) ;
+  module AC = W.Acc[Ord,W.ltO Ord cmp] ;
+  module Below (t : Tree) (sub : (j : Kids t) -> (u : Tree) -> Le u (kid t j) -> AC.AccP (ord u))
+    (s : Tree) (h : Le s t) (x : Ord) (lt : AC.Lt x (ord s)) {
+    module R (r : Rep x.1) {
+      lower : Lt r.1 s = read r.1 s (PL.trans _ _ _ _ (PL.ap Ord W.O3 (\ v -> cmp v (ord s)) _ x (same x r)) (W.isLt-sound _ lt)) ;
+      close (w : (j : Kids s) * Le r.1 (kid s j)) : AC.AccP (ord r.1) =
+        TC.rec ((k : Kids t) * Le (kid s w.1) (kid t k)) @l (AC.AccP (ord r.1)) (ThetaWF[l].AccProp[Ord,W.ltO Ord cmp].accProp (ord r.1))
+          (\ v -> sub v.1 r.1 (trans r.1 (kid s w.1) (kid t v.1) w.2 v.2)) (leE s t h w.1) ;
+      acc : AC.AccP x = PL.subst Ord AC.AccP _ x (same x r) (TC.rec ((j : Kids s) * Le r.1 (kid s j)) @l (AC.AccP (ord r.1))
+        (ThetaWF[l].AccProp[Ord,W.ltO Ord cmp].accProp (ord r.1)) close lower) ;
+    } ;
+    acc : AC.AccP x = TC.rec (Rep x.1) @l (AC.AccP x) (ThetaWF[l].AccProp[Ord,W.ltO Ord cmp].accProp x) (\ r -> R[r].acc) x.2 ;
+  } ;
+  accessible : (t s : Tree) -> Le s t -> AC.AccP (ord s) = split { sup a f | rec -> \ s h ->
+    AC.acc (ord s) (\ x lt -> Below[sup a f,rec,s,h,x,lt].acc) } ;
+  wf (x : Ord) : AC.AccP x = TC.rec (Rep x.1) @l (AC.AccP x) (ThetaWF[l].AccProp[Ord,W.ltO Ord cmp].accProp x)
+    (\ r -> PL.subst Ord AC.AccP _ x (same x r) (accessible r.1 r.1 (rr r.1))) x.2 ;
+} ;

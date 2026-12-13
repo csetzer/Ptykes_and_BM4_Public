@@ -1,0 +1,56 @@
+-- The transition from i+1 to j+1 is the transition from i to j
+-- starting at the next state. No chosen representatives of terms.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module PG = PtyxGerm[l] ;
+module T = XiTailStages[l] ; module H = XiTailArrow[l] ;
+C : CatEmb[l].CE = T.Q ;
+next (s : T.State) : T.State = T.Step[s].state ;
+S (i : W.N) (s : T.State) : H.Stage = (T.run i s).T ;
+module At (A : C.Obj) {
+  F (i : W.N) (s : T.State) : DP.LO = (S i s).G A ;
+  first : (j : W.N) (s : T.State) -> DP.Map (F zero s) (F j s) = split {
+    zero -> \ s -> LC.idMap (F zero s) ;
+    suc j | rec -> \ s -> LC.compMap (F zero s) (F zero (next s)) (F j (next s))
+      (T.Step[s].link.m A) (rec (next s)) } ;
+  up : (i j : W.N) -> PG.LeN i j -> (s : T.State) -> DP.Map (F i s) (F j s) = split {
+    zero -> \ j h s -> first j s ;
+    suc i | rec -> split {
+      zero -> \ h s -> W.ltN-zero-abs _ i h ;
+      suc j -> \ h s -> rec j h (next s) } } ;
+  uid : (i : W.N) (h : PG.LeN i i) (s : T.State) (x : (F i s).car) -> Id (F i s).car ((up i i h s).1 x) x = split {
+    zero -> \ h s x -> refl x ;
+    suc i | rec -> \ h s -> rec h (next s) } ;
+  base : (j k : W.N) (h : PG.LeN j k) (s : T.State) (x : (F zero s).car) ->
+    Id (F k s).car ((up j k h s).1 ((first j s).1 x)) ((first k s).1 x) = split {
+    zero -> \ k h s x -> refl ((first k s).1 x) ;
+    suc j | rec -> split {
+      zero -> \ h s x -> W.ltN-zero-abs _ j h ;
+      suc k -> \ h s x -> rec k h (next s) ((T.Step[s].link.m A).1 x) } } ;
+  comp : (i j k : W.N) (e : PG.LeN i j) (h : PG.LeN j k) (s : T.State) (x : (F i s).car) ->
+    Id (F k s).car ((up j k h s).1 ((up i j e s).1 x)) ((up i k (PG.le-trans i j k e h) s).1 x) = split {
+    zero -> \ j k e h -> base j k h ;
+    suc i | rec -> split {
+      zero -> \ k e h s x -> W.ltN-zero-abs _ i e ;
+      suc j -> split {
+        zero -> \ e h s x -> W.ltN-zero-abs _ j h ;
+        suc k -> \ e h s x -> PL.trans _ _ _ _ (rec j k e h (next s) x)
+          (PL.ap (PG.LeN i k) _ (\ u -> (up i k u (next s)).1 x) _ _ (PG.le-irr i k _ _)) } } } ;
+} ;
+module Along (A B : C.Obj) (f : C.Mor A B) {
+  module X = At[A] ; module Y = At[B] ;
+  a (i : W.N) (s : T.State) : DP.Map (X.F i s) (Y.F i s) = (S i s).arr A B f ;
+  base : (j : W.N) (s : T.State) (x : (X.F zero s).car) ->
+    Id (Y.F j s).car ((Y.first j s).1 ((a zero s).1 x)) ((a j s).1 ((X.first j s).1 x)) = split {
+    zero -> \ s x -> refl ((a zero s).1 x) ;
+    suc j | rec -> \ s x -> PL.trans _ _ _ _
+      (PL.ap _ _ (Y.first j (next s)).1 _ _ (PL.sym _ _ _ (T.Step[s].link.nat A B f x)))
+      (rec (next s) ((T.Step[s].link.m A).1 x)) } ;
+  sq : (i j : W.N) (h : PG.LeN i j) (s : T.State) (x : (X.F i s).car) ->
+    Id (Y.F j s).car ((Y.up i j h s).1 ((a i s).1 x)) ((a j s).1 ((X.up i j h s).1 x)) = split {
+    zero -> \ j h -> base j ;
+    suc i | rec -> split {
+      zero -> \ h s x -> W.ltN-zero-abs _ i h ;
+      suc j -> \ h s -> rec j h (next s) } } ;
+} ;

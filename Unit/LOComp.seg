@@ -1,0 +1,243 @@
+-- Composition of stable functors on all linear orders (SF[LC.ce]) and
+-- post-composition as a 2-ptyx (PLAN-XI.md, instances, item (a)).
+--
+--   * PbLift[E,...]: the pull-back lemma.  For an LO square h : B -> A,
+--     k : C -> A and m : M -> B such that every point (b, c) of the LO
+--     pull-back of h, k has b in the image of m: if E(h) y is in the
+--     image of E(k), then y is in the image of E(m) (E.stab, then the
+--     pull-back factors through m pointwise, Im is a proposition).
+--   * Comp[E,D] : SF[LC.ce], A |-> E(D(A)), f |-> E(D(f)):
+--       cont: finitely many points of D(A) have one finite witness (Cov,
+--         by induction, LOCat.DirL merges two witnesses);
+--       stab: PbLift with m = D(p1), covered by D.stab.
+--   * Post[E]: D |-> E o D, f |-> E(f) on finite parts; Nat by E's
+--     functoriality, Cart by PbLift with m = D(k), covered by Cart of f;
+--     PmComp (pmC).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module T3 = ThetaP3Term[l] ;
+module XIn = XiInj[l] ;
+module O = SF.Over[LC.ce] ;
+module TC = TruncationCombinators[l] ;
+
+DL : U l+ = SF.SF[LC.ce] ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+
+-- E applied to pointwise equal maps
+module EA (E : DL) {
+  eqArr (A B : DP.LO) (f g : DP.Map A B) (e : (x : A.car) -> Id B.car (f.1 x) (g.1 x)) (y : (E.G A).car) :
+      Id (E.G B).car ((E.arr A B f).1 y) ((E.arr A B g).1 y) =
+    PL.ap (DP.Map A B) (E.G B).car (\ M -> (E.arr A B M).1 y) f g (LC.map-eq A B f g e) ;
+} ;
+
+----------------------------------------------------------------------
+-- the pull-back lemma
+module PbLift (E : DL) (A B C : DP.LO) (h : DP.Map B A) (k : DP.Map C A) (M : DP.LO) (m : DP.Map M B)
+  (cov : (q : LC.PB[A,B,C,h,k].Car) -> SF.Im M B m q.1)
+  (y : (E.G B).car) (yA : (E.G A).car) (r0 : Id (E.G A).car ((E.arr B A h).1 y) yA)
+  (r : SF.Im (E.G C) (E.G A) (E.arr C A k) yA) {
+  module PB = LC.PB[A,B,C,h,k] ;
+  module EE = EA[E] ;
+  P : DP.LO = PB.P ;
+  st : SF.Im (E.G P) (E.G A) (E.arr P A (LC.compMap P B A PB.p1 h)) ((E.arr B A h).1 y) =
+    E.stab A B C h k ((E.arr B A h).1 y) (y,refl ((E.arr B A h).1 y))
+      (r.1,PL.trans (E.G A).car ((E.arr C A k).1 r.1) yA ((E.arr B A h).1 y) r.2 (PL.sym (E.G A).car ((E.arr B A h).1 y) yA r0)) ;
+  w : (E.G P).car = st.1 ;
+  ew : Id (E.G B).car ((E.arr P B PB.p1).1 w) y =
+    DP.map-inj (E.G B) (E.G A) (E.arr B A h) ((E.arr P B PB.p1).1 w) y
+      (PL.trans (E.G A).car ((E.arr B A h).1 ((E.arr P B PB.p1).1 w)) ((E.arr P A (LC.compMap P B A PB.p1 h)).1 w) ((E.arr B A h).1 y)
+        (E.arr-comp P B A PB.p1 h w) st.2) ;
+  -- the pull-back factors through m
+  phi : DP.Map P M =
+    (\ q -> (cov q).1,
+     \ q q' -> PL.trans W.O3 (M.cmp (cov q).1 (cov q').1) (B.cmp (m.1 (cov q).1) (m.1 (cov q').1)) (B.cmp q.1 q'.1)
+       (PL.sym W.O3 (B.cmp (m.1 (cov q).1) (m.1 (cov q').1)) (M.cmp (cov q).1 (cov q').1) (m.2 (cov q).1 (cov q').1))
+       (W.ap2 B.car B.car W.O3 B.cmp (m.1 (cov q).1) q.1 (m.1 (cov q').1) q'.1 (cov q).2 (cov q').2)) ;
+  u : (E.G M).car = (E.arr P M phi).1 w ;
+  result : SF.Im (E.G M) (E.G B) (E.arr M B m) y =
+    (u,PL.trans (E.G B).car ((E.arr M B m).1 u) ((E.arr P B (LC.compMap P M B phi m)).1 w) y
+      (E.arr-comp P M B phi m w)
+      (PL.trans (E.G B).car ((E.arr P B (LC.compMap P M B phi m)).1 w) ((E.arr P B PB.p1).1 w) y
+        (EE.eqArr P B (LC.compMap P M B phi m) PB.p1 (\ q -> (cov q).2) w) ew)) ;
+} ;
+
+----------------------------------------------------------------------
+-- composition
+module Comp (E D : DL) {
+  module EE = EA[E] ;
+  G (A : DP.LO) : DP.LO = E.G (D.G A) ;
+  arr (A B : DP.LO) (f : DP.Map A B) : DP.Map (G A) (G B) = E.arr (D.G A) (D.G B) (D.arr A B f) ;
+  arr-id (A : DP.LO) (y : (G A).car) : Id (G A).car ((arr A A (LC.ce.idm A)).1 y) y =
+    PL.trans (G A).car ((arr A A (LC.ce.idm A)).1 y) ((E.arr (D.G A) (D.G A) (LC.ce.idm (D.G A))).1 y) y
+      (EE.eqArr (D.G A) (D.G A) (D.arr A A (LC.ce.idm A)) (LC.ce.idm (D.G A)) (\ x -> D.arr-id A x) y)
+      (E.arr-id (D.G A) y) ;
+  arr-comp (A B C : DP.LO) (f : DP.Map A B) (g : DP.Map B C) (y : (G A).car) :
+      Id (G C).car ((arr B C g).1 ((arr A B f).1 y)) ((arr A C (LC.ce.comp A B C f g)).1 y) =
+    PL.trans (G C).car ((arr B C g).1 ((arr A B f).1 y))
+      ((E.arr (D.G A) (D.G C) (LC.ce.comp (D.G A) (D.G B) (D.G C) (D.arr A B f) (D.arr B C g))).1 y)
+      ((arr A C (LC.ce.comp A B C f g)).1 y)
+      (E.arr-comp (D.G A) (D.G B) (D.G C) (D.arr A B f) (D.arr B C g) y)
+      (EE.eqArr (D.G A) (D.G C) (LC.ce.comp (D.G A) (D.G B) (D.G C) (D.arr A B f) (D.arr B C g)) (D.arr A C (LC.ce.comp A B C f g))
+        (\ x -> D.arr-comp A B C f g x) y) ;
+
+  -- finitely many points of D(A) have a common finite witness
+  CovT (A : DP.LO) (n : W.N) (pts : (x : W.N) -> CF.Lt x n -> (D.G A).car) : U l =
+    (d : W.N) * ((j : DP.Map (Ord d) A) * ((x : W.N) (hx : CF.Lt x n) -> SF.Im (D.G (Ord d)) (D.G A) (D.arr (Ord d) A j) (pts x hx))) ;
+  emp (A : DP.LO) : DP.Map (Ord zero) A =
+    (\ p -> W.ltN-zero-abs A.car p.1 p.2,\ p q -> W.ltN-zero-abs (Id W.O3 (A.cmp (W.ltN-zero-abs A.car p.1 p.2) (W.ltN-zero-abs A.car q.1 q.2)) (W.cmpN p.1 q.1)) p.1 p.2) ;
+  -- moving a witness along k : Ord d -> Ord d' with k ; j' = j
+  mv (A : DP.LO) (d d' : W.N) (j : DP.Map (Ord d) A) (j' : DP.Map (Ord d') A) (k : DP.Map (Ord d) (Ord d'))
+    (ek : Id (DP.Map (Ord d) A) (LC.compMap (Ord d) (Ord d') A k j') j) (a : (D.G A).car)
+    (r : SF.Im (D.G (Ord d)) (D.G A) (D.arr (Ord d) A j) a) : SF.Im (D.G (Ord d')) (D.G A) (D.arr (Ord d') A j') a =
+    ((D.arr (Ord d) (Ord d') k).1 r.1,
+     PL.trans (D.G A).car ((D.arr (Ord d') A j').1 ((D.arr (Ord d) (Ord d') k).1 r.1))
+       ((D.arr (Ord d) A (LC.compMap (Ord d) (Ord d') A k j')).1 r.1) a
+       (D.arr-comp (Ord d) (Ord d') A k j' r.1)
+       (PL.trans (D.G A).car ((D.arr (Ord d) A (LC.compMap (Ord d) (Ord d') A k j')).1 r.1) ((D.arr (Ord d) A j).1 r.1) a
+         (PL.ap (DP.Map (Ord d) A) (D.G A).car (\ M -> (D.arr (Ord d) A M).1 r.1) (LC.compMap (Ord d) (Ord d') A k j') j ek) r.2)) ;
+  module CovS (A : DP.LO) (n : W.N) (pts : (x : W.N) -> CF.Lt x (suc n) -> (D.G A).car)
+    (ih : CovT A n (\ x h -> pts (suc x) h)) (w : O.Wit D A (pts zero (refl true))) {
+    module DL0 = LC.DirL[A,ih.1,w.1,ih.2.1,w.2.1] ;
+    T : LC.DirL[A,ih.1,w.1,ih.2.1,w.2.1].T = DL0.result ;
+    cv : (x : W.N) (hx : CF.Lt x (suc n)) -> SF.Im (D.G (Ord T.1)) (D.G A) (D.arr (Ord T.1) A T.2.1) (pts x hx) = split {
+      zero -> \ hx -> PL.subst (CF.Lt zero (suc n)) (\ u -> SF.Im (D.G (Ord T.1)) (D.G A) (D.arr (Ord T.1) A T.2.1) (pts zero u))
+        (refl true) hx (W.HB.uip (W.ltN zero (suc n)) true (refl true) hx)
+        (mv A w.1 T.1 w.2.1 T.2.1 T.2.2.2.1 T.2.2.2.2.2 (pts zero (refl true)) w.2.2) ;
+      suc x -> \ hx -> mv A ih.1 T.1 ih.2.1 T.2.1 T.2.2.1 T.2.2.2.2.1 (pts (suc x) hx) (ih.2.2 x hx) } ;
+    res : CovT A (suc n) pts = (T.1,(T.2.1,cv)) ;
+  } ;
+  cov (A : DP.LO) : (n : W.N) (pts : (x : W.N) -> CF.Lt x n -> (D.G A).car) -> Ex (CovT A n pts) = split {
+    zero -> \ pts -> inc (CovT A zero pts) (zero,(emp A,\ x hx -> W.ltN-zero-abs (SF.Im (D.G (Ord zero)) (D.G A) (D.arr (Ord zero) A (emp A)) (pts x hx)) x hx)) ;
+    suc n | r -> \ pts -> TC.bind (CovT A n (\ x h -> pts (suc x) h)) (CovT A (suc n) pts)
+      (\ ih -> TC.map (O.Wit D A (pts zero (refl true))) (CovT A (suc n) pts) (\ w -> CovS[A,n,pts,ih,w].res)
+        (D.cont A (pts zero (refl true))))
+      (r (\ x h -> pts (suc x) h)) } ;
+
+  module ContW (A : DP.LO) (y : (G A).car) (we : O.Wit E (D.G A) y) (cv : CovT A we.1 (\ x h -> (we.2.1.1 (x,h)))) {
+    c : W.N = we.1 ;
+    i : DP.Map (Ord c) (D.G A) = we.2.1 ;
+    d : W.N = cv.1 ;
+    j : DP.Map (Ord d) A = cv.2.1 ;
+    pre (p : (Ord c).car) : SF.Im (D.G (Ord d)) (D.G A) (D.arr (Ord d) A j) (i.1 p) = cv.2.2 p.1 p.2 ;
+    i' : DP.Map (Ord c) (D.G (Ord d)) =
+      (\ p -> (pre p).1,
+       \ p q -> PL.trans W.O3 ((D.G (Ord d)).cmp (pre p).1 (pre q).1) ((D.G A).cmp (i.1 p) (i.1 q)) ((Ord c).cmp p q)
+         (PL.trans W.O3 ((D.G (Ord d)).cmp (pre p).1 (pre q).1)
+           ((D.G A).cmp ((D.arr (Ord d) A j).1 (pre p).1) ((D.arr (Ord d) A j).1 (pre q).1)) ((D.G A).cmp (i.1 p) (i.1 q))
+           (PL.sym W.O3 ((D.G A).cmp ((D.arr (Ord d) A j).1 (pre p).1) ((D.arr (Ord d) A j).1 (pre q).1)) ((D.G (Ord d)).cmp (pre p).1 (pre q).1)
+             ((D.arr (Ord d) A j).2 (pre p).1 (pre q).1))
+           (W.ap2 (D.G A).car (D.G A).car W.O3 (D.G A).cmp ((D.arr (Ord d) A j).1 (pre p).1) (i.1 p)
+             ((D.arr (Ord d) A j).1 (pre q).1) (i.1 q) (pre p).2 (pre q).2))
+         (i.2 p q)) ;
+    z : (E.G (Ord c)).car = we.2.2.1 ;
+    u : (G (Ord d)).car = (E.arr (Ord c) (D.G (Ord d)) i').1 z ;
+    eu : Id (G A).car ((arr (Ord d) A j).1 u) y =
+      PL.trans (G A).car ((arr (Ord d) A j).1 u)
+        ((E.arr (Ord c) (D.G A) (LC.compMap (Ord c) (D.G (Ord d)) (D.G A) i' (D.arr (Ord d) A j))).1 z) y
+        (E.arr-comp (Ord c) (D.G (Ord d)) (D.G A) i' (D.arr (Ord d) A j) z)
+        (PL.trans (G A).car ((E.arr (Ord c) (D.G A) (LC.compMap (Ord c) (D.G (Ord d)) (D.G A) i' (D.arr (Ord d) A j))).1 z)
+          ((E.arr (Ord c) (D.G A) i).1 z) y
+          (EE.eqArr (Ord c) (D.G A) (LC.compMap (Ord c) (D.G (Ord d)) (D.G A) i' (D.arr (Ord d) A j)) i (\ p -> (pre p).2) z)
+          we.2.2.2) ;
+    res : (d0 : W.N) * ((j0 : DP.Map (Ord d0) A) * SF.Im (G (Ord d0)) (G A) (arr (Ord d0) A j0) y) = (d,(j,(u,eu))) ;
+  } ;
+  cont (A : DP.LO) (y : (G A).car) : Ex ((d0 : W.N) * ((j0 : DP.Map (Ord d0) A) * SF.Im (G (Ord d0)) (G A) (arr (Ord d0) A j0) y)) =
+    TC.bind (O.Wit E (D.G A) y) ((d0 : W.N) * ((j0 : DP.Map (Ord d0) A) * SF.Im (G (Ord d0)) (G A) (arr (Ord d0) A j0) y))
+      (\ we -> TC.map (CovT A we.1 (\ x h -> (we.2.1.1 (x,h)))) ((d0 : W.N) * ((j0 : DP.Map (Ord d0) A) * SF.Im (G (Ord d0)) (G A) (arr (Ord d0) A j0) y))
+        (\ cv -> ContW[A,y,we,cv].res) (cov A we.1 (\ x h -> (we.2.1.1 (x,h)))))
+      (E.cont (D.G A) y) ;
+
+  -- stability
+  module StabC (A B B' : DP.LO) (f : DP.Map B A) (f' : DP.Map B' A) (y : (G A).car)
+    (r : SF.Im (G B) (G A) (arr B A f) y) (r' : SF.Im (G B') (G A) (arr B' A f') y) {
+    module PBo = LC.PB[A,B,B',f,f'] ;
+    Pb : DP.LO = PBo.P ;
+    covq (q : LC.PB[D.G A,D.G B,D.G B',D.arr B A f,D.arr B' A f'].Car) : SF.Im (D.G Pb) (D.G B) (D.arr Pb B PBo.p1) q.1 =
+      ((D.stab A B B' f f' ((D.arr B A f).1 q.1) (q.1,refl ((D.arr B A f).1 q.1))
+          (q.2.1,PL.sym (D.G A).car ((D.arr B A f).1 q.1) ((D.arr B' A f').1 q.2.1) q.2.2)).1,
+       DP.map-inj (D.G B) (D.G A) (D.arr B A f)
+         ((D.arr Pb B PBo.p1).1 (D.stab A B B' f f' ((D.arr B A f).1 q.1) (q.1,refl ((D.arr B A f).1 q.1))
+          (q.2.1,PL.sym (D.G A).car ((D.arr B A f).1 q.1) ((D.arr B' A f').1 q.2.1) q.2.2)).1) q.1
+         (PL.trans (D.G A).car
+           ((D.arr B A f).1 ((D.arr Pb B PBo.p1).1 (D.stab A B B' f f' ((D.arr B A f).1 q.1) (q.1,refl ((D.arr B A f).1 q.1))
+             (q.2.1,PL.sym (D.G A).car ((D.arr B A f).1 q.1) ((D.arr B' A f').1 q.2.1) q.2.2)).1))
+           ((D.arr Pb A (LC.compMap Pb B A PBo.p1 f)).1 (D.stab A B B' f f' ((D.arr B A f).1 q.1) (q.1,refl ((D.arr B A f).1 q.1))
+             (q.2.1,PL.sym (D.G A).car ((D.arr B A f).1 q.1) ((D.arr B' A f').1 q.2.1) q.2.2)).1)
+           ((D.arr B A f).1 q.1)
+           (D.arr-comp Pb B A PBo.p1 f (D.stab A B B' f f' ((D.arr B A f).1 q.1) (q.1,refl ((D.arr B A f).1 q.1))
+             (q.2.1,PL.sym (D.G A).car ((D.arr B A f).1 q.1) ((D.arr B' A f').1 q.2.1) q.2.2)).1)
+           (D.stab A B B' f f' ((D.arr B A f).1 q.1) (q.1,refl ((D.arr B A f).1 q.1))
+             (q.2.1,PL.sym (D.G A).car ((D.arr B A f).1 q.1) ((D.arr B' A f').1 q.2.1) q.2.2)).2)) ;
+    module PL1 = PbLift[E,D.G A,D.G B,D.G B',D.arr B A f,D.arr B' A f',D.G Pb,D.arr Pb B PBo.p1,covq,r.1,y,r.2,r'] ;
+    u : (G Pb).car = PL1.result.1 ;
+    res : SF.Im (G Pb) (G A) (arr Pb A (LC.compMap Pb B A PBo.p1 f)) y =
+      (u,PL.trans (G A).car ((arr Pb A (LC.compMap Pb B A PBo.p1 f)).1 u)
+        ((E.arr (D.G Pb) (D.G A) (LC.compMap (D.G Pb) (D.G B) (D.G A) (D.arr Pb B PBo.p1) (D.arr B A f))).1 u) y
+        (EE.eqArr (D.G Pb) (D.G A) (D.arr Pb A (LC.compMap Pb B A PBo.p1 f))
+          (LC.compMap (D.G Pb) (D.G B) (D.G A) (D.arr Pb B PBo.p1) (D.arr B A f))
+          (\ x -> PL.sym (D.G A).car ((D.arr B A f).1 ((D.arr Pb B PBo.p1).1 x)) ((D.arr Pb A (LC.compMap Pb B A PBo.p1 f)).1 x)
+            (D.arr-comp Pb B A PBo.p1 f x)) u)
+        (PL.trans (G A).car ((E.arr (D.G Pb) (D.G A) (LC.compMap (D.G Pb) (D.G B) (D.G A) (D.arr Pb B PBo.p1) (D.arr B A f))).1 u)
+          ((arr B A f).1 ((E.arr (D.G Pb) (D.G B) (D.arr Pb B PBo.p1)).1 u)) y
+          (PL.sym (G A).car ((arr B A f).1 ((E.arr (D.G Pb) (D.G B) (D.arr Pb B PBo.p1)).1 u))
+            ((E.arr (D.G Pb) (D.G A) (LC.compMap (D.G Pb) (D.G B) (D.G A) (D.arr Pb B PBo.p1) (D.arr B A f))).1 u)
+            (E.arr-comp (D.G Pb) (D.G B) (D.G A) (D.arr Pb B PBo.p1) (D.arr B A f) u))
+          (PL.trans (G A).car ((arr B A f).1 ((E.arr (D.G Pb) (D.G B) (D.arr Pb B PBo.p1)).1 u)) ((arr B A f).1 r.1) y
+            (PL.ap (G B).car (G A).car (arr B A f).1 ((E.arr (D.G Pb) (D.G B) (D.arr Pb B PBo.p1)).1 u) r.1 PL1.result.2)
+            r.2))) ;
+  } ;
+
+  obj : DL = new SF.SF[LC.ce, G := G, arr := arr, arr-id := arr-id, arr-comp := arr-comp, cont := cont,
+    stab := \ A B B' f f' y r r' -> StabC[A,B,B',f,f',y,r,r'].res] ;
+} ;
+
+----------------------------------------------------------------------
+-- post-composition with a fixed E as a 2-ptyx
+module Post (E : DL) {
+  module EE = EA[E] ;
+  PG (D : DL) : DL = Comp[E,D].obj ;
+  fam (D D' : DL) (f : O.Mor D D') (c : W.N) : DP.Map (E.G (D.G (Ord c))) (E.G (D'.G (Ord c))) =
+    E.arr (D.G (Ord c)) (D'.G (Ord c)) (f.1 c) ;
+  nat (D D' : DL) (f : O.Mor D D') : O.Nat (PG D) (PG D') (fam D D' f) = \ c d k y ->
+    PL.trans (E.G (D'.G (Ord d))).car
+      ((E.arr (D'.G (Ord c)) (D'.G (Ord d)) (D'.arr (Ord c) (Ord d) k)).1 ((fam D D' f c).1 y))
+      ((E.arr (D.G (Ord c)) (D'.G (Ord d)) (LC.compMap (D.G (Ord c)) (D'.G (Ord c)) (D'.G (Ord d)) (f.1 c) (D'.arr (Ord c) (Ord d) k))).1 y)
+      ((fam D D' f d).1 ((E.arr (D.G (Ord c)) (D.G (Ord d)) (D.arr (Ord c) (Ord d) k)).1 y))
+      (E.arr-comp (D.G (Ord c)) (D'.G (Ord c)) (D'.G (Ord d)) (f.1 c) (D'.arr (Ord c) (Ord d) k) y)
+      (PL.trans (E.G (D'.G (Ord d))).car
+        ((E.arr (D.G (Ord c)) (D'.G (Ord d)) (LC.compMap (D.G (Ord c)) (D'.G (Ord c)) (D'.G (Ord d)) (f.1 c) (D'.arr (Ord c) (Ord d) k))).1 y)
+        ((E.arr (D.G (Ord c)) (D'.G (Ord d)) (LC.compMap (D.G (Ord c)) (D.G (Ord d)) (D'.G (Ord d)) (D.arr (Ord c) (Ord d) k) (f.1 d))).1 y)
+        ((fam D D' f d).1 ((E.arr (D.G (Ord c)) (D.G (Ord d)) (D.arr (Ord c) (Ord d) k)).1 y))
+        (EE.eqArr (D.G (Ord c)) (D'.G (Ord d))
+          (LC.compMap (D.G (Ord c)) (D'.G (Ord c)) (D'.G (Ord d)) (f.1 c) (D'.arr (Ord c) (Ord d) k))
+          (LC.compMap (D.G (Ord c)) (D.G (Ord d)) (D'.G (Ord d)) (D.arr (Ord c) (Ord d) k) (f.1 d))
+          (\ x -> f.2.1 c d k x) y)
+        (PL.sym (E.G (D'.G (Ord d))).car ((fam D D' f d).1 ((E.arr (D.G (Ord c)) (D.G (Ord d)) (D.arr (Ord c) (Ord d) k)).1 y))
+          ((E.arr (D.G (Ord c)) (D'.G (Ord d)) (LC.compMap (D.G (Ord c)) (D.G (Ord d)) (D'.G (Ord d)) (D.arr (Ord c) (Ord d) k) (f.1 d))).1 y)
+          (E.arr-comp (D.G (Ord c)) (D.G (Ord d)) (D'.G (Ord d)) (D.arr (Ord c) (Ord d) k) (f.1 d) y))) ;
+  cart (D D' : DL) (f : O.Mor D D') : O.Cart (PG D) (PG D') (fam D D' f) = \ c d k y r ->
+    PbLift[E,D'.G (Ord d),D.G (Ord d),D'.G (Ord c),f.1 d,D'.arr (Ord c) (Ord d) k,D.G (Ord c),D.arr (Ord c) (Ord d) k,
+      \ q -> f.2.2 c d k q.1 (q.2.1,PL.sym (D'.G (Ord d)).car ((f.1 d).1 q.1) ((D'.arr (Ord c) (Ord d) k).1 q.2.1) q.2.2),
+      y,(fam D D' f d).1 y,refl ((fam D D' f d).1 y),r].result ;
+  Pm (D D' : DL) (f : O.Mor D D') : O.Mor (PG D) (PG D') = (fam D D' f,(nat D D' f,cart D D' f)) ;
+
+  module XJ = XIn.XiInj[PG,Pm] ;
+  pmC : XJ.PmComp = \ D1 D2 D3 f h ->
+    O.mor-eq (PG D1) (PG D3) (Pm D1 D3 (O.compS D1 D2 D3 f h)) (O.compS (PG D1) (PG D2) (PG D3) (Pm D1 D2 f) (Pm D2 D3 h))
+      (\ c y -> PL.trans (E.G (D3.G (Ord c))).car
+        ((E.arr (D1.G (Ord c)) (D3.G (Ord c)) ((O.compS D1 D2 D3 f h).1 c)).1 y)
+        ((E.arr (D1.G (Ord c)) (D3.G (Ord c)) (LC.compMap (D1.G (Ord c)) (D2.G (Ord c)) (D3.G (Ord c)) (f.1 c) (h.1 c))).1 y)
+        ((E.arr (D2.G (Ord c)) (D3.G (Ord c)) (h.1 c)).1 ((E.arr (D1.G (Ord c)) (D2.G (Ord c)) (f.1 c)).1 y))
+        (EE.eqArr (D1.G (Ord c)) (D3.G (Ord c)) ((O.compS D1 D2 D3 f h).1 c)
+          (LC.compMap (D1.G (Ord c)) (D2.G (Ord c)) (D3.G (Ord c)) (f.1 c) (h.1 c)) (\ x -> refl ((h.1 c).1 ((f.1 c).1 x))) y)
+        (PL.sym (E.G (D3.G (Ord c))).car
+          ((E.arr (D2.G (Ord c)) (D3.G (Ord c)) (h.1 c)).1 ((E.arr (D1.G (Ord c)) (D2.G (Ord c)) (f.1 c)).1 y))
+          ((E.arr (D1.G (Ord c)) (D3.G (Ord c)) (LC.compMap (D1.G (Ord c)) (D2.G (Ord c)) (D3.G (Ord c)) (f.1 c) (h.1 c))).1 y)
+          (E.arr-comp (D1.G (Ord c)) (D2.G (Ord c)) (D3.G (Ord c)) (f.1 c) (h.1 c) y))) ;
+} ;

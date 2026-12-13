@@ -1,0 +1,237 @@
+-- Agreement with the source lexicographic comparison on guarded terms.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+import XiPlacementGuard ; import XiPlacementOrder ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ;
+open XiPlacement[l] ; open XiPlacementGuard[l] ; open XiPlacementOrder[l] ;
+
+Fits (n : Nat) (a b : Word) : U l =
+  LeN (suc (add (measure a) (measure b))) n ;
+AgreementAt (target : Nat -> Nat -> Word -> Word) (n : Nat) : U l =
+  (k : Nat) (a b : Word) -> Fits n a b -> Bounds[target].Hereditary a -> Bounds[target].Guarded k a ->
+  Lt a b -> Id Sign (compareFuel n k a b) ltW ;
+
+Agreement : Nat -> U l = AgreementAt unlifted ;
+
+smallerLeft (x y X Y : Nat) (hx : LeN (suc x) X) (hy : LeN y Y) :
+  LeN (suc (add x y)) (add X Y) =
+  leN-trans (add (suc x) y) (add X y) (add X Y)
+    (leAddFirst (suc x) X y hx) (leAddSecond y Y hy X) ;
+smallerRight (x y X Y : Nat) (hx : LeN x X) (hy : LeN (suc y) Y) :
+  LeN (suc (add x y)) (add X Y) =
+  subst Nat (\ n -> LeN n (add X Y)) (add x (suc y)) (suc (add x y)) (addSuc x y)
+    (leN-trans (add x (suc y)) (add X (suc y)) (add X Y)
+      (leAddFirst x X (suc y) hx) (leAddSecond (suc y) Y hy X)) ;
+underHead (v : Nat) (a r : Word) : LeN (suc (measure a)) (measure (finiteW v a r)) =
+  leAddLeft (measure a) (measure r) ;
+underRest (v : Nat) (a r : Word) : LeN (suc (measure r)) (measure (finiteW v a r)) =
+  leAddRight (measure a) (measure r) ;
+strictWeak (a b : Nat) (h : LeN (suc a) b) : LeN a b =
+  leN-trans a (suc a) b (leNext a a (leN-refl a)) h ;
+
+isLtSign : Sign -> U l = split { ltW -> Top ; eqW -> Empty ; gtW -> Empty ; clashW -> Empty } ;
+differentLt (s : Sign) (e : Id Sign s ltW) : isLtSign s =
+  subst Sign isLtSign ltW s (sym Sign s ltW e) tt ;
+ThenLt (s r : Sign) : U l =
+  Plus (Id Sign s ltW) (Id Sign s eqW * Id Sign r ltW) ;
+thenLt : (s r : Sign) -> Id Sign (thenCmp s r) ltW -> ThenLt s r = split {
+  ltW -> \ r e -> inl (refl ltW) ;
+  eqW -> \ r e -> inr (refl eqW,e) ;
+  gtW -> \ r e -> efq (differentLt gtW e) ;
+  clashW -> \ r e -> efq (differentLt clashW e) } ;
+ltFirst (s r : Sign) (h : Id Sign s ltW) : Id Sign (thenCmp s r) ltW =
+  subst Sign (\ q -> Id Sign (thenCmp q r) ltW) ltW s (sym Sign s ltW h) (refl ltW) ;
+eqFirst (s r : Sign) (e : Id Sign s eqW) (h : Id Sign r ltW) : Id Sign (thenCmp s r) ltW =
+  subst Sign (\ q -> Id Sign (thenCmp q r) ltW) eqW s (sym Sign s eqW e) h ;
+
+eqStep (cmp : Nat -> Word -> Word -> Sign) (k : Nat) (a b : Word)
+  (e : Id Sign (sourceCmp a b) eqW) : Id Sign (step cmp k a b) eqW =
+  ap Sign Sign (\ s -> ifB Sign (isEqual s) eqW rest) (sourceCmp a b) eqW e
+  where {
+    rest : Sign = decide
+      (anyVisit k (\ v arg -> isBelow (cmp v (liftWord k v a) arg)) b direct)
+      (anyVisit k (\ v arg -> isBelow (cmp v (liftWord k v b) arg)) a direct)
+      (lex cmp a b) ;
+  } ;
+eqFuel : (n k : Nat) (a b : Word) -> Fits n a b -> Id Sign (sourceCmp a b) eqW ->
+  Id Sign (compareFuel n k a b) eqW = split {
+  zero -> \ k a b h e -> efq h ;
+  suc n -> \ k a b h -> eqStep (compareFuel n) k a b } ;
+
+module RawAt (target : Nat -> Nat -> Word -> Word) (n : Nat) (ih : AgreementAt target n) {
+  module H = Bounds[target] ;
+  EqHead (v u : Nat) (a r b s : Word) : U l =
+    Id Sign (thenCmp (compareFuel n v a b) (lex (compareFuel n) r s)) ltW ;
+  headLt (v u : Nat) (a r b s : Word) (nh : H.Hereditary (finiteW v a r))
+    (h : LeN (add (measure (finiteW v a r)) (measure (finiteW u b s))) n)
+    (tail : Lt r s -> Id Sign (lex (compareFuel n) r s) ltW) (same : Id Nat v u) :
+    ThenLt (sourceCmp a b) (sourceCmp r s) -> EqHead v u a r b s = split {
+    inl less -> ltFirst (compareFuel n v a b) (lex (compareFuel n) r s)
+      (ih v a b
+        (leN-trans (suc (add (measure a) (measure b))) (add (measure (finiteW v a r)) (measure (finiteW u b s))) n
+          (smallerLeft (measure a) (measure b) (measure (finiteW v a r)) (measure (finiteW u b s))
+            (underHead v a r) (strictWeak (measure b) (measure (finiteW u b s)) (underHead u b s))) h)
+        nh.2.1 nh.1 less) ;
+    inr equal -> eqFirst (compareFuel n v a b) (lex (compareFuel n) r s)
+      (eqFuel n v a b
+        (leN-trans (suc (add (measure a) (measure b))) (add (measure (finiteW v a r)) (measure (finiteW u b s))) n
+          (smallerLeft (measure a) (measure b) (measure (finiteW v a r)) (measure (finiteW u b s))
+            (underHead v a r) (strictWeak (measure b) (measure (finiteW u b s)) (underHead u b s))) h)
+        equal.1) (tail equal.2) } ;
+
+  nodeLt (v u : Nat) (a r b s : Word) (nh : H.Hereditary (finiteW v a r))
+    (h : LeN (add (measure (finiteW v a r)) (measure (finiteW u b s))) n)
+    (tail : Lt r s -> Id Sign (lex (compareFuel n) r s) ltW) :
+    ThenLt (indexCmp v u) (thenCmp (sourceCmp a b) (sourceCmp r s)) ->
+    Id Sign (lex (compareFuel n) (finiteW v a r) (finiteW u b s)) ltW = split {
+    inl less -> ltFirst (indexCmp v u) (thenCmp (compareFuel n v a b) (lex (compareFuel n) r s)) less ;
+    inr equal -> eqFirst (indexCmp v u) (thenCmp (compareFuel n v a b) (lex (compareFuel n) r s))
+      equal.1 (headLt v u a r b s nh h tail (indexEqual v u equal.1)
+        (thenLt (sourceCmp a b) (sourceCmp r s) equal.2)) } ;
+
+  rawLt : (a b : Word) -> LeN (add (measure a) (measure b)) n ->
+    H.Hereditary a -> Lt a b -> Id Sign (lex (compareFuel n) a b) ltW = split {
+    emptyW -> split {
+      emptyW -> \ h nh e -> efq (differentLt eqW e) ;
+      topW r -> \ h nh e -> refl ltW ;
+      finiteW v a r -> \ h nh e -> refl ltW } ;
+    topW r | ir -> split {
+      emptyW -> \ h nh e -> efq (differentLt gtW e) ;
+      topW s -> \ h nh e -> ir s
+        (leN-trans (add (measure r) (measure s)) (add (measure (topW r)) (measure (topW s))) n
+          (leN-trans (add (measure r) (measure s)) (suc (add (measure r) (measure s)))
+            (add (measure (topW r)) (measure (topW s)))
+            (leNext (add (measure r) (measure s)) (add (measure r) (measure s))
+              (leN-refl (add (measure r) (measure s))))
+            (smallerLeft (measure r) (measure s) (measure (topW r)) (measure (topW s))
+              (leN-refl (measure (topW r))) (leNext (measure s) (measure s) (leN-refl (measure s))))) h)
+        nh e ;
+      finiteW v a s -> \ h nh e -> efq (differentLt gtW e) } ;
+    finiteW v a r | ia ir -> split {
+      emptyW -> \ h nh e -> efq (differentLt gtW e) ;
+      topW s -> \ h nh e -> refl ltW ;
+      finiteW u b s -> \ h nh e -> nodeLt v u a r b s nh h
+        (ir s
+          (leN-trans (add (measure r) (measure s)) (add (measure (finiteW v a r)) (measure (finiteW u b s))) n
+            (leN-trans (add (measure r) (measure s)) (suc (add (measure r) (measure s)))
+              (add (measure (finiteW v a r)) (measure (finiteW u b s)))
+              (leNext (add (measure r) (measure s)) (add (measure r) (measure s))
+                (leN-refl (add (measure r) (measure s))))
+              (smallerLeft (measure r) (measure s) (measure (finiteW v a r)) (measure (finiteW u b s))
+                (underRest v a r) (strictWeak (measure s) (measure (finiteW u b s)) (underRest u b s)))) h)
+          nh.2.2)
+        (thenLt (indexCmp v u) (thenCmp (sourceCmp a b) (sourceCmp r s)) e) } } ;
+} ;
+
+forwardVeto : (left right : Bool) (raw : Sign) ->
+  IsF right -> Id Sign raw ltW -> Id Sign (decide left right raw) ltW = split {
+  true -> split { true -> \ raw no less -> efq no ; false -> \ raw no less -> refl ltW } ;
+  false -> split { true -> \ raw no less -> efq no ; false -> \ raw no less -> less } } ;
+belowGt (s : Sign) (e : Id Sign s gtW) : IsF (isBelow s) =
+  subst Sign (\ q -> IsF (isBelow q)) gtW s (sym Sign s gtW e) tt ;
+addComm : (a b : Nat) -> Id Nat (add a b) (add b a) = split {
+  zero -> \ b -> sym Nat (add b zero) b (addZero b) ;
+  suc a | ih -> \ b -> trans Nat (suc (add a b)) (suc (add b a)) (add b (suc a))
+    (ap Nat Nat (\ n -> suc n) (add a b) (add b a) (ih b)) (sym Nat (add b (suc a)) (suc (add b a)) (addSuc b a)) } ;
+
+module ProofAt (target : Nat -> Nat -> Word -> Word)
+  (throughLift : (k v : Nat) (x a b : Word) -> Lt x (target k v a) -> Lt a b -> Lt x (liftWord k v b)) {
+  module H = Bounds[target] ;
+  exposedBound (n k v : Nat) (a b child : Word)
+    (bound : LeN (add (measure a) (measure b)) n) (p : Guard k a v child) :
+    Fits n child (liftWord k v b) =
+    subst Nat (\ s -> LeN (suc (add (measure child) s)) n)
+      (measure b) (measure (liftWord k v b))
+      (sym Nat (measure (liftWord k v b)) (measure b) (raiseMeasure k (distance k v) b))
+      (leN-trans (suc (add (measure child) (measure b))) (add (measure a) (measure b)) n
+        (smallerLeft (measure child) (measure b) (measure a) (measure b)
+          (guardSmall k a v child p) (leN-refl (measure b))) bound) ;
+  exclude (n : Nat) (ih : AgreementAt target n) (k : Nat) (a b : Word)
+    (bound : LeN (add (measure a) (measure b)) n)
+    (hn : H.Hereditary a) (guarded : H.Guarded k a) (less : Lt a b)
+    (v : Nat) (child : Word) (p : Guard k a v child) :
+    IsF (isBelow (compareFuel n v (liftWord k v b) child)) =
+    belowGt (compareFuel n v (liftWord k v b) child)
+      (trans Sign (compareFuel n v (liftWord k v b) child)
+        (swap (compareFuel n v child (liftWord k v b))) gtW
+        (fuelSwap n v child (liftWord k v b))
+        (ap Sign Sign swap (compareFuel n v child (liftWord k v b)) ltW
+          (ih v child (liftWord k v b) (exposedBound n k v a b child bound p)
+            normalChild.2.2 normalChild.2.1 (throughLift k v child a b (guarded v child p) less))))
+    where {
+      normalChild : IsT (leb k v) * (H.Guarded v child * H.Hereditary child) = H.guardData k a v child p hn ;
+    } ;
+
+  stepAgree (n : Nat) (ih : AgreementAt target n) (k : Nat) (a b : Word)
+    (bound : LeN (add (measure a) (measure b)) n) (hn : H.Hereditary a)
+    (guarded : H.Guarded k a) (less : Lt a b) :
+    Id Sign (step (compareFuel n) k a b) ltW =
+    trans Sign (step (compareFuel n) k a b) decision ltW
+      (ap Sign Sign (\ s -> ifB Sign (isEqual s) eqW decision) (sourceCmp a b) ltW less)
+      (forwardVeto left right (lex (compareFuel n) a b)
+        (anyVisitNone k (\ v child -> isBelow (compareFuel n v (liftWord k v b) child)) a direct
+          (\ v child p -> exclude n ih k a b bound hn guarded less v child (guardOfVisit k direct a v child p)))
+        (RawAt[target,n,ih].rawLt a b bound hn less))
+    where {
+      left : Bool = anyVisit k (\ v child -> isBelow (compareFuel n v (liftWord k v a) child)) b direct ;
+      right : Bool = anyVisit k (\ v child -> isBelow (compareFuel n v (liftWord k v b) child)) a direct ;
+      decision : Sign = decide left right (lex (compareFuel n) a b) ;
+    } ;
+
+  agrees : (n : Nat) -> AgreementAt target n = split {
+    zero -> \ k a b bound hn guarded less -> efq bound ;
+    suc n | ih -> stepAgree n ih } ;
+
+  preservesLess (k : Nat) (a b : Word) (hn : H.Hereditary a) (guarded : H.Guarded k a)
+    (less : Lt a b) : Id Sign (placementCmp k a b) ltW =
+    agrees (suc (add (measure a) (measure b))) k a b
+      (leN-refl (suc (add (measure a) (measure b)))) hn guarded less ;
+  preservesGreater (k : Nat) (a b : Word) (hn : H.Hereditary a) (guarded : H.Guarded k a)
+    (less : Lt a b) : Id Sign (placementCmp k b a) gtW =
+    trans Sign (placementCmp k b a) (compareFuel (suc (add (measure a) (measure b))) k b a) gtW
+      (ap Nat Sign (\ n -> compareFuel (suc n) k b a)
+        (add (measure b) (measure a)) (add (measure a) (measure b)) (addComm (measure b) (measure a)))
+      (trans Sign (compareFuel (suc (add (measure a) (measure b))) k b a)
+        (swap (placementCmp k a b)) gtW (fuelSwap (suc (add (measure a) (measure b))) k a b)
+        (ap Sign Sign swap (placementCmp k a b) ltW (preservesLess k a b hn guarded less))) ;
+} ;
+-- Specializations retain the original Buchholz API.
+module Raw (n : Nat) (ih : Agreement n) {
+  module Instance = RawAt[unlifted,n,ih] ;
+  EqHead (v u : Nat) (a r b s : Word) : U l = Instance.EqHead v u a r b s ;
+  headLt (v u : Nat) (a r b s : Word) (nh : Hereditary (finiteW v a r))
+    (h : LeN (add (measure (finiteW v a r)) (measure (finiteW u b s))) n)
+    (tail : Lt r s -> Id Sign (lex (compareFuel n) r s) ltW) (same : Id Nat v u) :
+    ThenLt (sourceCmp a b) (sourceCmp r s) -> EqHead v u a r b s = Instance.headLt v u a r b s nh h tail same ;
+  nodeLt (v u : Nat) (a r b s : Word) (nh : Hereditary (finiteW v a r))
+    (h : LeN (add (measure (finiteW v a r)) (measure (finiteW u b s))) n)
+    (tail : Lt r s -> Id Sign (lex (compareFuel n) r s) ltW) :
+    ThenLt (indexCmp v u) (thenCmp (sourceCmp a b) (sourceCmp r s)) ->
+    Id Sign (lex (compareFuel n) (finiteW v a r) (finiteW u b s)) ltW = Instance.nodeLt v u a r b s nh h tail ;
+  rawLt : (a b : Word) -> LeN (add (measure a) (measure b)) n ->
+    Hereditary a -> Lt a b -> Id Sign (lex (compareFuel n) a b) ltW = Instance.rawLt ;
+} ;
+module Proof (throughLift : (k v : Nat) (x a b : Word) -> Lt x a -> Lt a b -> Lt x (liftWord k v b)) {
+  module Instance = ProofAt[unlifted,throughLift] ;
+  exposedBound (n k v : Nat) (a b child : Word)
+    (bound : LeN (add (measure a) (measure b)) n) (p : Guard k a v child) :
+    Fits n child (liftWord k v b) = Instance.exposedBound n k v a b child bound p ;
+  exclude (n : Nat) (ih : Agreement n) (k : Nat) (a b : Word)
+    (bound : LeN (add (measure a) (measure b)) n)
+    (hn : Hereditary a) (guarded : Guarded k a) (less : Lt a b)
+    (v : Nat) (child : Word) (p : Guard k a v child) :
+    IsF (isBelow (compareFuel n v (liftWord k v b) child)) = Instance.exclude n ih k a b bound hn guarded less v child p ;
+  stepAgree (n : Nat) (ih : Agreement n) (k : Nat) (a b : Word)
+    (bound : LeN (add (measure a) (measure b)) n) (hn : Hereditary a)
+    (guarded : Guarded k a) (less : Lt a b) :
+    Id Sign (step (compareFuel n) k a b) ltW = Instance.stepAgree n ih k a b bound hn guarded less ;
+  agrees : (n : Nat) -> Agreement n = Instance.agrees ;
+  preservesLess (k : Nat) (a b : Word) (hn : Hereditary a) (guarded : Guarded k a)
+    (less : Lt a b) : Id Sign (placementCmp k a b) ltW = Instance.preservesLess k a b hn guarded less ;
+  preservesGreater (k : Nat) (a b : Word) (hn : Hereditary a) (guarded : Guarded k a)
+    (less : Lt a b) : Id Sign (placementCmp k b a) gtW = Instance.preservesGreater k a b hn guarded less ;
+} ;
+preservesEqual (k : Nat) (a b : Word) (equal : Id Sign (sourceCmp a b) eqW) :
+  Id Sign (placementCmp k a b) eqW =
+  eqFuel (suc (add (measure a) (measure b))) k a b
+    (leN-refl (suc (add (measure a) (measure b)))) equal ;

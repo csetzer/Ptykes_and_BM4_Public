@@ -1,0 +1,407 @@
+-- Xi is stable in P (PLAN-CEFPROD step 2): the type-3 collapse
+--   Xi : Stab(Stab(LO) x LO) x LO -> LO,   (S, A) |-> Xi(S)(A)
+-- is a stable functor on the product category of embeddings
+-- Q = Stab(PC) x LO (PC = Stab(LO) x LO = Ptyx2Prod.PC; Stab(PC) is the
+-- category of the CEF CatEmbFinProd.stabProdLO).
+--   G (S, A)      = (xiOb S)(A)                         (XiFunctor)
+--   arr (m, g)    = (xiOb S')(g) o Ext(xiMor m)          (Psi extended to A)
+--   arr-id/-comp  from xiId, xiComp and Ext.det.
+-- Xi terms use S only at FINITE objects (Decode K, [c]), so:
+--   * lift (Lft): if every P-component z of a term t of Xi(S) is in the
+--     image of u : Y -> S (InIm), then t = mapT_u (lift t) and the lifted
+--     generator is good of full support (XiFunG.goodR, fsM);
+--   * continuity: A-continuity of Xi(S), then a finite code KK of Stab(PC)
+--     covering the P-components of the term (StabSupp.LS least supports,
+--     StabDir.Ins into one state, StabDir.GenN), then lift;
+--   * stability: at fixed A the components of t lie in Im m1 and Im m2,
+--     hence in Im (pr1 ; m1) for the pull-back (StabPb.Pull points are
+--     pairs); lift along pr1; then Ext.cart-all along the LO maps and the
+--     A-stability of Xi(pull-back).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module PF = PtyxFinite[l] ;
+module CE = CatEmb[l] ;
+module CF = CatEmbFin[l] ;
+module CEP = CatEmbProd[l] ;
+module CFP = CatEmbFinProd[l] ;
+module SF = StabFun[l] ;
+module SC = StabCode[l] ;
+module SDi = StabDir[l] ;
+module SS = StabSupp[l] ;
+module SPb = StabPb[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XU = XiUnion[l] ;
+module XFn = XiFun[l] ;
+module XFS = XiFunS[l] ;
+module P2 = Ptyx2Cat[l] ;
+module PP = Ptyx2Prod[l] ;
+module XFc = XiFunctor[l] ;
+module O = SF.Over[LC.ce] ;
+module OP = SF.Over[PP.PC] ;
+
+DL : U l+ = SF.SF[LC.ce] ;
+SP : U l+ = SF.SF[PP.PC] ;
+F2 : CF.CEF = CFP.prodLO ;
+BT (b : W.Bool) : U l = Id W.Bool b true ;
+
+----------------------------------------------------------------------
+-- extensions of morphisms of SF[LO]: identity, composition, transport
+extPath (X Y : DL) (a a' : O.Mor X Y) (e : Id (O.Mor X Y) a a') (A : DP.LO) (y : (X.G A).car) :
+    Id (Y.G A).car (O.Ext[X,Y,a].f A y) (O.Ext[X,Y,a'].f A y) =
+  PL.ap (O.Mor X Y) (Y.G A).car (\ M -> O.Ext[X,Y,M].f A y) a a' e ;
+extId (X : DL) (A : DP.LO) (y : (X.G A).car) : Id (X.G A).car (O.Ext[X,X,O.idS X].f A y) y =
+  PL.sym (X.G A).car y (O.Ext[X,X,O.idS X].f A y)
+    (O.Ext[X,X,O.idS X].det (\ B z -> z) (\ B B' h z -> refl ((X.arr B B' h).1 z)) (\ c z -> refl z) A y) ;
+module ExtComp (X Y Z : DL) (a : O.Mor X Y) (b : O.Mor Y Z) {
+  module Ea = O.Ext[X,Y,a] ;
+  module Eb = O.Ext[Y,Z,b] ;
+  module Eab = O.Ext[X,Z,O.compS X Y Z a b] ;
+  g (A : DP.LO) (y : (X.G A).car) : (Z.G A).car = Eb.f A (Ea.f A y) ;
+  ng (A B : DP.LO) (h : DP.Map A B) (y : (X.G A).car) : Id (Z.G B).car ((Z.arr A B h).1 (g A y)) (g B ((X.arr A B h).1 y)) =
+    PL.trans (Z.G B).car ((Z.arr A B h).1 (g A y)) (Eb.f B ((Y.arr A B h).1 (Ea.f A y))) (g B ((X.arr A B h).1 y))
+      (Eb.nat-all A B h (Ea.f A y))
+      (PL.ap (Y.G B).car (Z.G B).car (Eb.f B) ((Y.arr A B h).1 (Ea.f A y)) (Ea.f B ((X.arr A B h).1 y)) (Ea.nat-all A B h y)) ;
+  hg (c : W.N) (y : (X.G (LC.ord c)).car) : Id (Z.G (LC.ord c)).car (g (LC.ord c) y) (Eab.a c y) =
+    PL.trans (Z.G (LC.ord c)).car (g (LC.ord c) y) (Eb.f (LC.ord c) (Ea.a c y)) (Eab.a c y)
+      (PL.ap (Y.G (LC.ord c)).car (Z.G (LC.ord c)).car (Eb.f (LC.ord c)) (Ea.f (LC.ord c) y) (Ea.a c y) (Ea.fin-eq c y))
+      (Eb.fin-eq c (Ea.a c y)) ;
+  eq (A : DP.LO) (y : (X.G A).car) : Id (Z.G A).car (Eab.f A y) (g A y) =
+    PL.sym (Z.G A).car (g A y) (Eab.f A y) (Eab.det g ng hg A y) ;
+} ;
+
+----------------------------------------------------------------------
+-- Xi on morphisms, extended to all orders
+xiE (S S' : SP) (m : OP.Mor S S') (A : DP.LO) (y : ((XFc.xiOb S).G A).car) : ((XFc.xiOb S').G A).car =
+  O.Ext[XFc.xiOb S,XFc.xiOb S',XFc.xiMor S S' m].f A y ;
+xiE-id (S : SP) (A : DP.LO) (y : ((XFc.xiOb S).G A).car) : Id ((XFc.xiOb S).G A).car (xiE S S (OP.idS S) A y) y =
+  PL.trans ((XFc.xiOb S).G A).car (xiE S S (OP.idS S) A y) (O.Ext[XFc.xiOb S,XFc.xiOb S,O.idS (XFc.xiOb S)].f A y) y
+    (extPath (XFc.xiOb S) (XFc.xiOb S) (XFc.xiMor S S (OP.idS S)) (O.idS (XFc.xiOb S)) (XFc.xiId S) A y)
+    (extId (XFc.xiOb S) A y) ;
+xiE-comp (S S' S'' : SP) (m : OP.Mor S S') (n : OP.Mor S' S'') (A : DP.LO) (y : ((XFc.xiOb S).G A).car) :
+    Id ((XFc.xiOb S'').G A).car (xiE S S'' (OP.compS S S' S'' m n) A y) (xiE S' S'' n A (xiE S S' m A y)) =
+  PL.trans ((XFc.xiOb S'').G A).car (xiE S S'' (OP.compS S S' S'' m n) A y)
+    (O.Ext[XFc.xiOb S,XFc.xiOb S'',O.compS (XFc.xiOb S) (XFc.xiOb S') (XFc.xiOb S'') (XFc.xiMor S S' m) (XFc.xiMor S' S'' n)].f A y)
+    (xiE S' S'' n A (xiE S S' m A y))
+    (extPath (XFc.xiOb S) (XFc.xiOb S'') (XFc.xiMor S S'' (OP.compS S S' S'' m n))
+      (O.compS (XFc.xiOb S) (XFc.xiOb S') (XFc.xiOb S'') (XFc.xiMor S S' m) (XFc.xiMor S' S'' n)) (XFc.xiComp S S' S'' m n) A y)
+    (ExtComp[XFc.xiOb S,XFc.xiOb S',XFc.xiOb S'',XFc.xiMor S S' m,XFc.xiMor S' S'' n].eq A y) ;
+xiE-path (S S' : SP) (m m' : OP.Mor S S') (e : Id (OP.Mor S S') m m') (A : DP.LO) (y : ((XFc.xiOb S).G A).car) :
+    Id ((XFc.xiOb S').G A).car (xiE S S' m A y) (xiE S S' m' A y) =
+  PL.ap (OP.Mor S S') ((XFc.xiOb S').G A).car (\ M -> xiE S S' M A y) m m' e ;
+
+----------------------------------------------------------------------
+-- a morphism u : Y -> S of Stab(PC): Psi on points, and lifting of terms
+module Lft (Y S : SP) (u : OP.Mor Y S) {
+  module PS = XFS.XiPsi[XFc.pt Y,XFc.pt S,PP.morFromSF Y S u,PP.FromSF[Y].pmStab,PP.FromSF[S].pmStab] ;
+  module F = PS.F ;
+  module FG = PS.FG ;
+  module X = F.X ;
+  module X' = F.X' ;
+  module EU = OP.Ext[Y,S,u] ;
+  TmY : U l = F.Tm ;
+  TmS : U l = F.Tm' ;
+  XY : DL = XFc.xiOb Y ;
+  XS : DL = XFc.xiOb S ;
+  IY : U l = PS.A.I ;
+  IS : U l = PS.B.I ;
+
+  -- Psi extended to all orders, on points: (i, a) |-> (phiI i, a)
+  pt (A : DP.LO) (i : IY) (a : DP.Map (LC.ord i.1) A) : Id (XS.G A).car (xiE Y S u A (i,a)) (PS.phiI i,a) =
+    PL.trans (XS.G A).car (xiE Y S u A (i,a)) (PS.phiI i,LC.compMap (LC.ord i.1) (LC.ord i.1) A (LC.idMap (LC.ord i.1)) a) (PS.phiI i,a)
+      (O.Ext[XY,XS,XFc.xiMor Y S u].spec A (i,a)
+        (i.1,(a,((i,LC.idMap (LC.ord i.1)),
+          PS.A.PP.pt3 A (i,a) (LC.compMap (LC.ord i.1) (LC.ord i.1) A (LC.idMap (LC.ord i.1)) a) (LC.ce.id-l (LC.ord i.1) A a)))))
+      (PS.B.PP.pt3 A (PS.phiI i,a) (LC.compMap (LC.ord i.1) (LC.ord i.1) A (LC.idMap (LC.ord i.1)) a) (LC.ce.id-l (LC.ord i.1) A a)) ;
+
+  -- the P-components of a term of Xi(S) in the image of u
+  ImZ (K : XT.CdS) (c : W.N) (z : (X'.PGK K c).car) : U l = (w : (X.PGK K c).car) * Id (X'.PGK K c).car (F.ev K c w) z ;
+  InIm : TmS -> U l = split {
+    at n -> W.Unit ;
+    th K c z ys ts | rys rts -> ImZ K c z * (rys * rts) ;
+    nl -> W.Unit ;
+    cs t r | rt rr -> rt * rr } ;
+  lift : (t : TmS) -> InIm t -> TmY = split {
+    at n -> \ h -> at n ;
+    th K c z ys ts | rys rts -> \ h -> th K c h.1.1 (rys h.2.1) (rts h.2.2) ;
+    nl -> \ h -> nl ;
+    cs t r | rt rr -> \ h -> cs (rt h.1) (rr h.2) } ;
+  thEq (K : XT.CdS) (c : W.N) (z z' : (X'.PGK K c).car) (ez : Id (X'.PGK K c).car z z') (a a' b b' : TmS)
+      (ea : Id TmS a a') (eb : Id TmS b b') : Id TmS (th K c z a b) (th K c z' a' b') =
+    PL.trans TmS (th K c z a b) (th K c z' a b) (th K c z' a' b')
+      (PL.ap (X'.PGK K c).car TmS (\ v -> th K c v a b) z z' ez)
+      (W.ap2 TmS TmS TmS (\ v v' -> th K c z' v v') a a' b b' ea eb) ;
+  liftEq : (t : TmS) (h : InIm t) -> Id TmS (F.mapT (lift t h)) t = split {
+    at n -> \ h -> refl (at n) ;
+    th K c z ys ts | rys rts -> \ h -> thEq K c (F.ev K c h.1.1) z h.1.2 (F.mapT (lift ys h.2.1)) ys (F.mapT (lift ts h.2.2)) ts
+      (rys h.2.1) (rts h.2.2) ;
+    nl -> \ h -> refl nl ;
+    cs t r | rt rr -> \ h -> W.ap2 TmS TmS TmS (\ v v' -> cs v v') (F.mapT (lift t h.1)) t (F.mapT (lift r h.2)) r (rt h.1) (rr h.2) } ;
+  inImMap : (t : TmY) -> InIm (F.mapT t) = split {
+    at n -> tt ;
+    th K c z ys ts | rys rts -> ((z,refl (F.ev K c z)),(rys,rts)) ;
+    nl -> tt ;
+    cs t r | rt rr -> (rt,rr) } ;
+
+  -- generators
+  gBack (L : TmY) (t : TmS) (e : Id TmS (F.mapT L) t) (g : PS.UB.GoodW t) : PS.UA.GoodW L =
+    FG.goodR (X.size L) L
+      (PL.subst W.N (\ k -> FG.XG'.Good k (F.mapT L)) (X'.size (F.mapT L)) (X.size L) (F.sizeM L)
+        (PL.subst TmS PS.UB.GoodW t (F.mapT L) (PL.sym TmS (F.mapT L) t e) g)) ;
+  fBack (n : W.N) (L : TmY) (t : TmS) (e : Id TmS (F.mapT L) t) (f : BT (FG.XG'.FS n t)) : BT (FG.XG.FS n L) =
+    FG.trR (FG.XG.FS n L) (FG.XG'.FS n (F.mapT L)) (FG.fsM n L)
+      (PL.subst TmS (\ v -> BT (FG.XG'.FS n v)) t (F.mapT L) (PL.sym TmS (F.mapT L) t e) f) ;
+  liftI (i : IS) (h : InIm i.2.1) : IY =
+    (i.1,(lift i.2.1 h,(gBack (lift i.2.1 h) i.2.1 (liftEq i.2.1 h) i.2.2.1,fBack i.1 (lift i.2.1 h) i.2.1 (liftEq i.2.1 h) i.2.2.2))) ;
+  -- equality of generators of Xi(S) with the same arity: equal terms suffice
+  wEq (n : W.N) (t : TmS) (g : PS.UB.GoodW t) (f : BT (FG.XG'.FS n t)) :
+      (t' : TmS) (e : Id TmS t t') (g' : PS.UB.GoodW t') (f' : BT (FG.XG'.FS n t')) -> Id (PS.B.Wn n) (t,(g,f)) (t',(g',f')) =
+    \ t' e -> idJ TmS t (\ t2 e2 -> (g2 : PS.UB.GoodW t2) (f2 : BT (FG.XG'.FS n t2)) -> Id (PS.B.Wn n) (t,(g,f)) (t2,(g2,f2)))
+      (\ g2 f2 -> W.ap2 (PS.UB.GoodW t) (BT (FG.XG'.FS n t)) (PS.B.Wn n) (\ a b -> (t,(a,b))) g g2 f f2
+        (PS.UB.gwP t g g2) (W.HB.uip (FG.XG'.FS n t) true f f2)) t' e ;
+  phiLiftW (i : IS) (h : InIm i.2.1) : Id (PS.B.Wn i.1) (PS.phiI (liftI i h)).2 i.2 =
+    wEq i.1 (F.mapT (lift i.2.1 h)) (PS.phiI (liftI i h)).2.2.1 (PS.phiI (liftI i h)).2.2.2 i.2.1 (liftEq i.2.1 h) i.2.2.1 i.2.2.2 ;
+  -- a point (i, a) of Xi(S)(A) whose term is in the image of u is Psi of a point of Xi(Y)(A)
+  ptLift (A : DP.LO) (i : IS) (h : InIm i.2.1) (a : DP.Map (LC.ord i.1) A) :
+      Id (XS.G A).car (xiE Y S u A (liftI i h,a)) (i,a) =
+    PL.trans (XS.G A).car (xiE Y S u A (liftI i h,a)) (PS.phiI (liftI i h),a) (i,a)
+      (pt A (liftI i h) a)
+      (PL.ap (PS.B.Wn i.1) (XS.G A).car (\ v -> ((i.1,v),a)) (PS.phiI (liftI i h)).2 i.2 (phiLiftW i h)) ;
+  -- the term of an image point
+  imTerm (A : DP.LO) (i : IY) (a : DP.Map (LC.ord i.1) A) (y : (XS.G A).car) (e : Id (XS.G A).car (xiE Y S u A (i,a)) y) :
+      Id TmS (F.mapT i.2.1) y.1.2.1 =
+    PL.ap (XS.G A).car TmS (\ p -> p.1.2.1) (PS.phiI i,a) y
+      (PL.trans (XS.G A).car (PS.phiI i,a) (xiE Y S u A (i,a)) y (PL.sym (XS.G A).car (xiE Y S u A (i,a)) (PS.phiI i,a) (pt A i a)) e) ;
+} ;
+
+----------------------------------------------------------------------
+-- finite covers: the P-components of a term of Xi(S) are covered by one
+-- state (StabDir.St over the product CEF), hence by a finite code KK of
+-- Stab(PC) with u : Decode KK -> S
+module Cov (S : SP) {
+  module Xs = XT.Xi[(XFc.pt S).PG,(XFc.pt S).Pm] ;
+  Tm : U l = Xs.Tm ;
+  St : U l+ = SDi.St[F2,S] ;
+  Cvd (S1 : St) (e : F2.C.Fin) (z : (S.G (F2.C.fin e)).car) : U l = SDi.Covered F2 S S1 e z ;
+  Grw (S0 S1 : St) : U l = SDi.Grows F2 S S0 S1 ;
+  -- inserting the least support of one point
+  module InsZ (S0 : St) (e : F2.C.Fin) (z : (S.G (F2.C.fin e)).car) {
+    module L = SS.LS[F2,S,e,z] ;
+    module I = SDi.Ins[F2,S,S0,F2.subo e L.j0,L.x0,L.minx0] ;
+    S1 : St = I.result.1 ;
+    gr : Grw S0 S1 = I.result.2.1 ;
+    cv0 : Cvd S1 (F2.subo e L.j0) L.x0 = I.result.2.2 ;
+    module GN = SDi.GenN[F2,S,S1] ;
+    cv : Cvd S1 e z =
+      (GN.PP.post (L.e L.j0) (F2.C.fin e) L.s0 cv0.1,
+       PL.trans (S.G (F2.C.fin e)).car (GN.im (F2.C.fin e) (GN.PP.post (L.e L.j0) (F2.C.fin e) L.s0 cv0.1))
+         ((S.arr (L.e L.j0) (F2.C.fin e) L.s0).1 (GN.im (L.e L.j0) cv0.1)) z
+         (GN.pa (L.e L.j0) (F2.C.fin e) cv0.1 L.s0)
+         (PL.trans (S.G (F2.C.fin e)).car ((S.arr (L.e L.j0) (F2.C.fin e) L.s0).1 (GN.im (L.e L.j0) cv0.1))
+           ((S.arr (L.e L.j0) (F2.C.fin e) L.s0).1 L.x0) z
+           (PL.ap (S.G (L.e L.j0)).car (S.G (F2.C.fin e)).car (S.arr (L.e L.j0) (F2.C.fin e) L.s0).1 (GN.im (L.e L.j0) cv0.1) L.x0 cv0.2)
+           L.ex0)) ;
+  } ;
+  -- every P-component covered
+  CovT (S1 : St) : Tm -> U l = split {
+    at n -> W.Unit ;
+    th K c z ys ts | a b -> Cvd S1 (XT.R K,c) z * (a * b) ;
+    nl -> W.Unit ;
+    cs t r | a b -> a * b } ;
+  growT (S0 S1 : St) (gr : Grw S0 S1) : (t : Tm) -> CovT S0 t -> CovT S1 t = split {
+    at n -> \ h -> h ;
+    th K c z ys ts | rys rts -> \ h -> (gr (XT.R K,c) z h.1,(rys h.2.1,rts h.2.2)) ;
+    nl -> \ h -> h ;
+    cs t r | rt rr -> \ h -> (rt h.1,rr h.2) } ;
+  grT (S0 S1 S2 : St) (g1 : Grw S0 S1) (g2 : Grw S1 S2) : Grw S0 S2 = \ e y c -> g2 e y (g1 e y c) ;
+  RT (S0 : St) (t : Tm) : U l+ = (S1 : St) * (Grw S0 S1 * CovT S1 t) ;
+  module ThC (K : XT.CdS) (c : W.N) (z : (Xs.PGK K c).car) (ys ts : Tm) (S0 : St) (ra : RT S0 ys) (rb : RT ra.1 ts) {
+    module N = InsZ[rb.1,(XT.R K,c),z] ;
+    res : RT S0 (th K c z ys ts) =
+      (N.S1,(grT S0 rb.1 N.S1 (grT S0 ra.1 rb.1 ra.2.1 rb.2.1) N.gr,
+        (N.cv,(growT ra.1 N.S1 (grT ra.1 rb.1 N.S1 rb.2.1 N.gr) ys ra.2.2,growT rb.1 N.S1 N.gr ts rb.2.2)))) ;
+  } ;
+  coverT : (t : Tm) (S0 : St) -> RT S0 t = split {
+    at n -> \ S0 -> (S0,(\ e y c -> c,tt)) ;
+    th K c z ys ts | rys rts -> \ S0 -> ThC[K,c,z,ys,ts,S0,rys S0,rts (rys S0).1].res ;
+    nl -> \ S0 -> (S0,(\ e y c -> c,tt)) ;
+    cs t r | rt rr -> \ S0 -> ((rr (rt S0).1).1,(grT S0 (rt S0).1 (rr (rt S0).1).1 (rt S0).2.1 (rr (rt S0).1).2.1,
+      (growT (rt S0).1 (rr (rt S0).1).1 (rr (rt S0).1).2.1 t (rt S0).2.2,(rr (rt S0).1).2.2))) } ;
+  d0 : F2.C.Fin = (LabTree2[l].K0,zero) ;
+  -- the finite code and the morphism covering a term
+  module CovI (t : Tm) {
+    R : RT (SDi.st0 F2 S d0) t = coverT t (SDi.st0 F2 S d0) ;
+    module GN = SDi.GenN[F2,S,R.1] ;
+    KK : SC.Code[F2] = GN.code ;
+    Y : SP = SC.Decode[F2,KK].obj ;
+    u : OP.Mor Y S = GN.mor ;
+    module L = Lft[Y,S,u] ;
+    toIm : (s : Tm) -> CovT R.1 s -> L.InIm s = split {
+      at n -> \ h -> tt ;
+      th K c z ys ts | rys rts -> \ h ->
+        ((h.1.1,PL.trans (S.G (F2.C.fin (XT.R K,c))).car (L.F.ev K c h.1.1) (GN.im (F2.C.fin (XT.R K,c)) h.1.1) z
+           (L.EU.fin-eq (XT.R K,c) h.1.1) h.1.2),(rys h.2.1,rts h.2.2)) ;
+      nl -> \ h -> tt ;
+      cs s r | rs rr -> \ h -> (rs h.1,rr h.2) } ;
+    inIm : L.InIm t = toIm t R.2.2 ;
+  } ;
+} ;
+
+----------------------------------------------------------------------
+-- THE BINARY FUNCTOR  Xi : Stab(PC) x LO -> LO
+SC2 : CE.CE = CFP.stabProdLO.C ;
+Q : CE.CE = CEP.ProdCE[SC2,LC.ce].ce ;
+G (P : Q.Obj) : DP.LO = (XFc.xiOb P.1).G P.2 ;
+arrM (P P' : Q.Obj) (h : Q.Mor P P') : DP.Map (G P) (G P') =
+  LC.compMap (G P) ((XFc.xiOb P'.1).G P.2) (G P')
+    (O.Ext[XFc.xiOb P.1,XFc.xiOb P'.1,XFc.xiMor P.1 P'.1 h.1].map P.2) ((XFc.xiOb P'.1).arr P.2 P'.2 h.2) ;
+arr-id (P : Q.Obj) (y : (G P).car) : Id (G P).car ((arrM P P (Q.idm P)).1 y) y =
+  PL.trans (G P).car ((arrM P P (Q.idm P)).1 y) (((XFc.xiOb P.1).arr P.2 P.2 (LC.idMap P.2)).1 y) y
+    (PL.ap (G P).car (G P).car ((XFc.xiOb P.1).arr P.2 P.2 (LC.idMap P.2)).1 (xiE P.1 P.1 (OP.idS P.1) P.2 y) y (xiE-id P.1 P.2 y))
+    ((XFc.xiOb P.1).arr-id P.2 y) ;
+-- the composition law, proved once over abstract data
+module ArrCompG (X1 X2 X3 : DL) (a : O.Mor X1 X2) (b : O.Mor X2 X3) (ab : O.Mor X1 X3)
+    (e : (A : DP.LO) (y : (X1.G A).car) -> Id (X3.G A).car (O.Ext[X1,X3,ab].f A y) (O.Ext[X2,X3,b].f A (O.Ext[X1,X2,a].f A y)))
+    (A B D : DP.LO) (g : DP.Map A B) (h : DP.Map B D) (y : (X1.G A).car) {
+  Ea (C : DP.LO) (z : (X1.G C).car) : (X2.G C).car = O.Ext[X1,X2,a].f C z ;
+  Eb (C : DP.LO) (z : (X2.G C).car) : (X3.G C).car = O.Ext[X2,X3,b].f C z ;
+  Eab (C : DP.LO) (z : (X1.G C).car) : (X3.G C).car = O.Ext[X1,X3,ab].f C z ;
+  result : Id (X3.G D).car ((X3.arr B D h).1 (Eb B ((X2.arr A B g).1 (Ea A y)))) ((X3.arr A D (LC.compMap A B D g h)).1 (Eab A y)) =
+    PL.trans (X3.G D).car ((X3.arr B D h).1 (Eb B ((X2.arr A B g).1 (Ea A y))))
+      ((X3.arr B D h).1 ((X3.arr A B g).1 (Eb A (Ea A y)))) ((X3.arr A D (LC.compMap A B D g h)).1 (Eab A y))
+      (PL.ap (X3.G B).car (X3.G D).car (X3.arr B D h).1 (Eb B ((X2.arr A B g).1 (Ea A y))) ((X3.arr A B g).1 (Eb A (Ea A y)))
+        (PL.sym (X3.G B).car ((X3.arr A B g).1 (Eb A (Ea A y))) (Eb B ((X2.arr A B g).1 (Ea A y)))
+          (O.Ext[X2,X3,b].nat-all A B g (Ea A y))))
+      (PL.trans (X3.G D).car ((X3.arr B D h).1 ((X3.arr A B g).1 (Eb A (Ea A y))))
+        ((X3.arr A D (LC.compMap A B D g h)).1 (Eb A (Ea A y))) ((X3.arr A D (LC.compMap A B D g h)).1 (Eab A y))
+        (X3.arr-comp A B D g h (Eb A (Ea A y)))
+        (PL.ap (X3.G A).car (X3.G D).car (X3.arr A D (LC.compMap A B D g h)).1 (Eb A (Ea A y)) (Eab A y)
+          (PL.sym (X3.G A).car (Eab A y) (Eb A (Ea A y)) (e A y)))) ;
+} ;
+arr-comp (P1 P2 P3 : Q.Obj) (h : Q.Mor P1 P2) (k : Q.Mor P2 P3) (y : (G P1).car) :
+    Id (G P3).car ((arrM P2 P3 k).1 ((arrM P1 P2 h).1 y)) ((arrM P1 P3 (Q.comp P1 P2 P3 h k)).1 y) =
+  ArrCompG[XFc.xiOb P1.1,XFc.xiOb P2.1,XFc.xiOb P3.1,XFc.xiMor P1.1 P2.1 h.1,XFc.xiMor P2.1 P3.1 k.1,
+    XFc.xiMor P1.1 P3.1 (Q.comp P1 P2 P3 h k).1,\ A0 z -> xiE-comp P1.1 P2.1 P3.1 h.1 k.1 A0 z,
+    P1.2,P2.2,P3.2,h.2,k.2,y].result ;
+
+-- continuity: a point (i, a0) over [c] (A-continuity), then a finite code
+-- covering the term of i, and the lifted point
+WitQ (P : Q.Obj) (y : (G P).car) : U l =
+  (c : Q.Fin) * ((i : Q.Mor (Q.fin c) P) * SF.Im (G (Q.fin c)) (G P) (arrM (Q.fin c) P i) y) ;
+WitA (P : Q.Obj) (y : (G P).car) : U l =
+  (c : W.N) * ((a : DP.Map (LC.ord c) P.2) * SF.Im ((XFc.xiOb P.1).G (LC.ord c)) (G P) ((XFc.xiOb P.1).arr (LC.ord c) P.2 a) y) ;
+module ContW (P : Q.Obj) (y : (G P).car) (w : WitA P y) {
+  S : SP = P.1 ;
+  c : W.N = w.1 ;
+  a : DP.Map (LC.ord c) P.2 = w.2.1 ;
+  y0 : ((XFc.xiOb S).G (LC.ord c)).car = w.2.2.1 ;
+  module CI = Cov[S].CovI[y0.1.2.1] ;
+  pt0 : ((XFc.xiOb CI.Y).G (LC.ord c)).car = (CI.L.liftI y0.1 CI.inIm,y0.2) ;
+  eq : Id (G P).car ((arrM (Q.fin (CI.KK,c)) P (CI.u,a)).1 pt0) y =
+    PL.trans (G P).car ((arrM (Q.fin (CI.KK,c)) P (CI.u,a)).1 pt0) (((XFc.xiOb S).arr (LC.ord c) P.2 a).1 y0) y
+      (PL.ap ((XFc.xiOb S).G (LC.ord c)).car (G P).car ((XFc.xiOb S).arr (LC.ord c) P.2 a).1
+        (xiE CI.Y S CI.u (LC.ord c) pt0) y0 (CI.L.ptLift (LC.ord c) y0.1 CI.inIm y0.2))
+      w.2.2.2 ;
+  result : WitQ P y = ((CI.KK,c),((CI.u,a),(pt0,eq))) ;
+} ;
+cont (P : Q.Obj) (y : (G P).car) : Ex (WitQ P y) =
+  TC.map (WitA P y) (WitQ P y) (\ w -> ContW[P,y,w].result) ((XFc.xiOb P.1).cont P.2 y) ;
+
+-- stability
+module StabW (A B B' : Q.Obj) (f : Q.Mor B A) (f' : Q.Mor B' A) (y : (G A).car)
+    (r : SF.Im (G B) (G A) (arrM B A f) y) (r' : SF.Im (G B') (G A) (arrM B' A f') y) {
+  S : SP = A.1 ;
+  S1 : SP = B.1 ;
+  S2 : SP = B'.1 ;
+  A0 : DP.LO = A.2 ;
+  A1 : DP.LO = B.2 ;
+  A2 : DP.LO = B'.2 ;
+  m1 : OP.Mor S1 S = f.1 ;
+  m2 : OP.Mor S2 S = f'.1 ;
+  f1 : DP.Map A1 A0 = f.2 ;
+  f2 : DP.Map A2 A0 = f'.2 ;
+  XS : DL = XFc.xiOb S ;
+  XS1 : DL = XFc.xiOb S1 ;
+  XS2 : DL = XFc.xiOb S2 ;
+  -- the points over A0
+  u1 : (XS1.G A0).car = (XS1.arr A1 A0 f1).1 r.1 ;
+  u2 : (XS2.G A0).car = (XS2.arr A2 A0 f2).1 r'.1 ;
+  e1 : Id (XS.G A0).car (xiE S1 S m1 A0 u1) y =
+    PL.trans (XS.G A0).car (xiE S1 S m1 A0 u1) ((XS.arr A1 A0 f1).1 (xiE S1 S m1 A1 r.1)) y
+      (PL.sym (XS.G A0).car ((XS.arr A1 A0 f1).1 (xiE S1 S m1 A1 r.1)) (xiE S1 S m1 A0 u1)
+        (O.Ext[XS1,XS,XFc.xiMor S1 S m1].nat-all A1 A0 f1 r.1))
+      r.2 ;
+  e2 : Id (XS.G A0).car (xiE S2 S m2 A0 u2) y =
+    PL.trans (XS.G A0).car (xiE S2 S m2 A0 u2) ((XS.arr A2 A0 f2).1 (xiE S2 S m2 A2 r'.1)) y
+      (PL.sym (XS.G A0).car ((XS.arr A2 A0 f2).1 (xiE S2 S m2 A2 r'.1)) (xiE S2 S m2 A0 u2)
+        (O.Ext[XS2,XS,XFc.xiMor S2 S m2].nat-all A2 A0 f2 r'.1))
+      r'.2 ;
+  -- the term of y is mapT of both terms
+  module L1 = Lft[S1,S,m1] ;
+  module L2 = Lft[S2,S,m2] ;
+  h1 : Id L1.TmS (L1.F.mapT u1.1.2.1) y.1.2.1 = L1.imTerm A0 u1.1 u1.2 y e1 ;
+  h2 : Id L2.TmS (L2.F.mapT u2.1.2.1) y.1.2.1 = L2.imTerm A0 u2.1 u2.2 y e2 ;
+  inS : L2.InIm (L1.F.mapT u1.1.2.1) =
+    PL.subst L2.TmS L2.InIm (L2.F.mapT u2.1.2.1) (L1.F.mapT u1.1.2.1)
+      (PL.trans L2.TmS (L2.F.mapT u2.1.2.1) y.1.2.1 (L1.F.mapT u1.1.2.1) h2 (PL.sym L2.TmS (L1.F.mapT u1.1.2.1) y.1.2.1 h1))
+      (L2.inImMap u2.1.2.1) ;
+  -- the pull-back of m1, m2 in Stab(PC): points are pairs
+  module PB = SPb.Pull[F2.C,S,S1,S2,m1,m2] ;
+  PS : SP = PB.obj ;
+  XP : DL = XFc.xiOb PS ;
+  module LP = Lft[PS,S1,PB.pr1] ;
+  nodeP (K : XT.CdS) (c : W.N) (z : (L1.X.PGK K c).car) (h : L2.ImZ K c (L1.F.ev K c z)) : LP.ImZ K c z =
+    ((z,(h.1,PL.sym (S.G (F2.C.fin (XT.R K,c))).car (L2.F.ev K c h.1) (L1.F.ev K c z) h.2)),
+     LP.EU.fin-eq (XT.R K,c) (z,(h.1,PL.sym (S.G (F2.C.fin (XT.R K,c))).car (L2.F.ev K c h.1) (L1.F.ev K c z) h.2))) ;
+  pbIm : (t : L1.TmY) -> L2.InIm (L1.F.mapT t) -> LP.InIm t = split {
+    at n -> \ h -> tt ;
+    th K c z ys ts | rys rts -> \ h -> (nodeP K c z h.1,(rys h.2.1,rts h.2.2)) ;
+    nl -> \ h -> tt ;
+    cs t r | rt rr -> \ h -> (rt h.1,rr h.2) } ;
+  inP : LP.InIm u1.1.2.1 = pbIm u1.1.2.1 inS ;
+  w : (XP.G A0).car = (LP.liftI u1.1 inP,u1.2) ;
+  ew1 : Id (XS1.G A0).car (xiE PS S1 PB.pr1 A0 w) u1 = LP.ptLift A0 u1.1 inP u1.2 ;
+  M1 : OP.Mor PS S = OP.compS PS S1 S PB.pr1 m1 ;
+  M2 : OP.Mor PS S = OP.compS PS S2 S PB.pr2 m2 ;
+  ey1 : Id (XS.G A0).car (xiE PS S M1 A0 w) y =
+    PL.trans (XS.G A0).car (xiE PS S M1 A0 w) (xiE S1 S m1 A0 (xiE PS S1 PB.pr1 A0 w)) y
+      (xiE-comp PS S1 S PB.pr1 m1 A0 w)
+      (PL.trans (XS.G A0).car (xiE S1 S m1 A0 (xiE PS S1 PB.pr1 A0 w)) (xiE S1 S m1 A0 u1) y
+        (PL.ap (XS1.G A0).car (XS.G A0).car (xiE S1 S m1 A0) (xiE PS S1 PB.pr1 A0 w) u1 ew1) e1) ;
+  ew2 : Id (XS2.G A0).car (xiE PS S2 PB.pr2 A0 w) u2 =
+    DP.map-inj (XS2.G A0) (XS.G A0) (O.Ext[XS2,XS,XFc.xiMor S2 S m2].map A0) (xiE PS S2 PB.pr2 A0 w) u2
+      (PL.trans (XS.G A0).car (xiE S2 S m2 A0 (xiE PS S2 PB.pr2 A0 w)) y (xiE S2 S m2 A0 u2)
+        (PL.trans (XS.G A0).car (xiE S2 S m2 A0 (xiE PS S2 PB.pr2 A0 w)) (xiE PS S M2 A0 w) y
+          (PL.sym (XS.G A0).car (xiE PS S M2 A0 w) (xiE S2 S m2 A0 (xiE PS S2 PB.pr2 A0 w)) (xiE-comp PS S2 S PB.pr2 m2 A0 w))
+          (PL.trans (XS.G A0).car (xiE PS S M2 A0 w) (xiE PS S M1 A0 w) y
+            (xiE-path PS S M2 M1 (PL.sym (OP.Mor PS S) M1 M2 PB.sq) A0 w) ey1))
+        (PL.sym (XS.G A0).car (xiE S2 S m2 A0 u2) y e2)) ;
+  -- w comes from A1 and from A2 (Psi cartesian along LO maps), hence from their pull-back
+  v1 : SF.Im (XP.G A1) (XP.G A0) (XP.arr A1 A0 f1) w =
+    O.Ext[XP,XS1,XFc.xiMor PS S1 PB.pr1].cart-all A0 A1 f1 w (r.1,PL.sym (XS1.G A0).car (xiE PS S1 PB.pr1 A0 w) u1 ew1) ;
+  v2 : SF.Im (XP.G A2) (XP.G A0) (XP.arr A2 A0 f2) w =
+    O.Ext[XP,XS2,XFc.xiMor PS S2 PB.pr2].cart-all A0 A2 f2 w (r'.1,PL.sym (XS2.G A0).car (xiE PS S2 PB.pr2 A0 w) u2 ew2) ;
+  st : SF.Im (XP.G (LC.ce.pb A0 A1 A2 f1 f2)) (XP.G A0)
+      (XP.arr (LC.ce.pb A0 A1 A2 f1 f2) A0 (LC.ce.comp (LC.ce.pb A0 A1 A2 f1 f2) A1 A0 (LC.ce.p1 A0 A1 A2 f1 f2) f1)) w =
+    XP.stab A0 A1 A2 f1 f2 w v1 v2 ;
+  PA : DP.LO = LC.ce.pb A0 A1 A2 f1 f2 ;
+  q : DP.Map PA A0 = LC.ce.comp PA A1 A0 (LC.ce.p1 A0 A1 A2 f1 f2) f1 ;
+  result : SF.Im (G (Q.pb A B B' f f')) (G A) (arrM (Q.pb A B B' f f') A (Q.comp (Q.pb A B B' f f') B A (Q.p1 A B B' f f') f)) y =
+    (st.1,
+     PL.trans (XS.G A0).car ((XS.arr PA A0 q).1 (xiE PS S M1 PA st.1)) (xiE PS S M1 A0 ((XP.arr PA A0 q).1 st.1)) y
+       (O.Ext[XP,XS,XFc.xiMor PS S M1].nat-all PA A0 q st.1)
+       (PL.trans (XS.G A0).car (xiE PS S M1 A0 ((XP.arr PA A0 q).1 st.1)) (xiE PS S M1 A0 w) y
+         (PL.ap (XP.G A0).car (XS.G A0).car (xiE PS S M1 A0) ((XP.arr PA A0 q).1 st.1) w st.2) ey1)) ;
+} ;
+stab (A B B' : Q.Obj) (f : Q.Mor B A) (f' : Q.Mor B' A) (y : (G A).car)
+    (r : SF.Im (G B) (G A) (arrM B A f) y) (r' : SF.Im (G B') (G A) (arrM B' A f') y) :
+    SF.Im (G (Q.pb A B B' f f')) (G A) (arrM (Q.pb A B B' f f') A (Q.comp (Q.pb A B B' f f') B A (Q.p1 A B B' f f') f)) y =
+  StabW[A,B,B',f,f',y,r,r'].result ;
+
+-- THE THEOREM: Xi is a stable functor on Stab(Stab(LO) x LO) x LO
+xiSF : SF.SF[Q] = new SF.SF[Q, G := G, arr := arrM, arr-id := arr-id, arr-comp := arr-comp, cont := cont, stab := stab] ;

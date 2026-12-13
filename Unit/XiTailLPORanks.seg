@@ -1,0 +1,44 @@
+-- Local ranks preserve sequential well-ordering. DC is applied only
+-- to small states carrying one finite placement of the current point.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module TC = TruncationCombinators[l] ;
+module DP = DilPtyx[l] ; module CF = CatEmbFin[l] ; module LC = LOCat[l] ;
+module O = StabFun[l].Over[LC.ce] ;
+module U0 = XiTailLPO[l] ; module R = XiTailReduction[l] ;
+module H = XiTailOmega[l] ; module K = XiTailRanks[l] ;
+module Proof (dc : U0.DC) (D E : R.DL) (rho : K.History[D].Ranks E) (d : U0.Dil E)
+  (Y : DP.LO) (w : U0.WO Y) {
+  module Hist = K.History[D] ;
+  module P = Hist.Placement[E,rho,Y] ;
+  well : U0.WO P.B = d P.Z U0.Sum[dc,Y,H.O,w,U0.omega].well ;
+  module Fall (s : W.N -> P.A.car) (down : U0.Down P.A s) {
+    record State {
+      n : W.N ;
+      u : Hist.Pt n ;
+      a : P.Place (Hist.end n u) ;
+      eqn : Id P.A.car (P.point (Hist.end n u) a) (s n) ;
+    } ;
+    value (x : State) : P.B.car = P.mu x.n x.u x.a ;
+    Next (x : State) : U l = (y : State) * U0.Lt P.B (value y) (value x) ;
+    module At (x : State) {
+      y : P.A.car = s (suc x.n) ;
+      lower : K.Lt P.A y (P.point (Hist.end x.n x.u) x.a) =
+        PL.subst P.A.car (K.Lt P.A y) _ _ (PL.sym _ _ _ x.eqn) (PL.ap _ _ W.isLt _ _ (down x.n)) ;
+      module Merge (p : O.Wit D Y y) {
+        module M = P.Extend[value x,x.n,x.u,x.a,refl (value x),y,lower,p] ;
+        next : State = new State[n := suc x.n,u := (x.u,M.v),a := M.b,eqn := M.right] ;
+        result : Next x = (next,W.isLt-sound _ M.smaller) ;
+      } ;
+      step : Ex (Next x) = TC.map (O.Wit D Y y) (Next x) (\ p -> Merge[p].result) (D.cont Y y) ;
+    } ;
+    start (p : O.Wit D Y (s zero)) : State =
+      new State[n := zero,u := (p.1,p.2.2.1),a := p.2.1,eqn := p.2.2.2] ;
+    impossible : State -> W.Empty = U0.coind dc P.B well State value (\ x -> At[x].step) ;
+    result : W.Empty = TC.rec (O.Wit D Y (s zero)) @l W.Empty CF.empty-prop
+      (\ p -> impossible (start p)) (D.cont Y (s zero)) ;
+  } ;
+  result : U0.WO (D.G Y) = \ s h -> Fall[s,h].result ;
+} ;
+dil (dc : U0.DC) (D E : R.DL) (rho : K.History[D].Ranks E) (d : U0.Dil E) : U0.Dil D =
+  \ Y w -> Proof[dc,D,E,rho,d,Y,w].result ;

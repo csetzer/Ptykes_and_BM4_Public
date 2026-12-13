@@ -1,0 +1,221 @@
+-- The natural embedding D -> theta D. Express a finite point at its least
+-- support, turn the support into atoms, and use the trace point as root.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module TC = TruncationCombinators[l] ;
+module DP = DilPtyx[l] ; module SF = StabFun[l] ; module LC = LOCat[l] ;
+module CF = CatEmbFin[l] ; module LT = LabTree[l] ; module TP = ThetaParam[l] ;
+module TT = ThetaTerm[l] ; module TL = ThetaLO[l] ; module TO = ThetaLO3[l] ;
+module TW = ThetaWF[l] ; module TF = ThetaFun[l] ; module TF2 = ThetaFun2[l] ;
+module O = SF.Over[LC.ce] ;
+Ord : W.N -> DP.LO = LC.ord ;
+shift (n : W.N) : DP.Map (Ord n) (Ord (suc n)) = (\ p -> (suc p.1,p.2),\ p q -> refl (W.cmpN p.1 q.1)) ;
+tailMap (X : DP.LO) (n : W.N) (f : DP.Map (Ord (suc n)) X) : DP.Map (Ord n) X =
+  LC.compMap (Ord n) (Ord (suc n)) X (shift n) f ;
+first (n : W.N) : (Ord (suc n)).car = (zero,refl true) ;
+
+module Flat (D : TP.TDL) (X : DP.LO) {
+  B : TP.TDL = TP.PXo X D ;
+  module T = TT.Th[B] ; module L = TL.ThL[B] ; module V = TO.ThetaOrd[B] ;
+  module S = TW.SQ[B].SemQ[\ _ -> W.Unit,\ _ -> LT.unitEq] ;
+  module Pts = TF2.ThCont[B] ;
+  atom (x : X.car) : T.Tm = th zero (inl x) nl ;
+  atomNF (x : X.car) : L.NF (atom x) = (refl true,(\ M m f g w e p -> W.ltN-zero-abs _ p.1 p.2,tt)) ;
+  atomMap : DP.Map X S.X = (\ x -> (atom x,((atomNF x,refl true),tt)),\ x y -> refl (X.cmp x y)) ;
+  args : (n : W.N) -> DP.Map (Ord n) X -> T.Tm = split {
+    zero -> \ _ -> nl ;
+    suc n | rec -> \ f -> cs (atom (f.1 (first n))) (rec (tailMap X n f)) } ;
+  listOK : (n : W.N) (f : DP.Map (Ord n) X) -> Id W.Bool (L.isList (args n f)) true = split {
+    zero -> \ _ -> refl true ; suc n | rec -> \ f -> rec (tailMap X n f) } ;
+  length : (n : W.N) (f : DP.Map (Ord n) X) -> Id W.N (L.lenT (args n f)) n = split {
+    zero -> \ _ -> refl zero ; suc n | rec -> \ f -> W.sucEq _ _ (rec (tailMap X n f)) } ;
+  headOK : (n : W.N) (f : DP.Map (Ord (suc n)) X) -> Id W.Bool (L.hdLt (atom (f.1 (first n))) (args n (tailMap X n f))) true = split {
+    zero -> \ _ -> refl true ;
+    suc n -> \ f -> PL.ap W.O3 W.Bool W.isLt _ lt (f.2 (first (suc n)) ((shift (suc n)).1 (first n))) } ;
+  sorted : (n : W.N) (f : DP.Map (Ord n) X) -> Id W.Bool (L.srt (args n f)) true = split {
+    zero -> \ _ -> refl true ;
+    suc n | rec -> \ f -> W.andB-intro _ _ (headOK n f) (rec (tailMap X n f)) } ;
+  argsNF : (n : W.N) (f : DP.Map (Ord n) X) -> L.NF (args n f) = split {
+    zero -> \ _ -> (refl true,tt) ;
+    suc n | rec -> \ f -> ((rec (tailMap X n f)).1,((atomNF (f.1 (first n))).2,(rec (tailMap X n f)).2)) } ;
+  term (n : W.N) (f : DP.Map (Ord n) X) (z : (D.G (Ord n)).car) : T.Tm = th n (inr z) (args n f) ;
+  module Node (n : W.N) (f : DP.Map (Ord n) X) (z : (D.G (Ord n)).car) (nz : L.NZ n (inr z)) {
+    a : T.Tm = args n f ;
+    nf : L.NF (term n f z) = (W.andB-intro _ _ (W.andB-intro _ _ (listOK n f)
+      (PL.trans _ _ _ _ (PL.ap _ _ (\ k -> Girard[l].eqN k n) _ _ (length n f)) (Girard2[l].eqN-refl n)))
+      (W.andB-intro _ _ (sorted n f) (argsNF n f).1),(nz,(argsNF n f).2)) ;
+    good : L.NF (term n f z) * Id W.Bool (L.isTh (term n f z)) true = (nf,refl true) ;
+    val : V.Car = (term n f z,good) ;
+    module I = S.Img[n,inr z,a,good,\ _ _ -> tt] ;
+  } ;
+
+  -- The semantic lemma for theta compares the two root labels in B(S.X).
+  -- On these lists, the argument map used by that lemma is f followed by
+  -- atomMap. Proofs of normality and bounds may differ at each occurrence.
+  rawNth : (n : W.N) (f : DP.Map (Ord n) X) (na : L.NF (args n f)) (qa : S.AllQ (args n f))
+    (i : W.N) (h : CF.Lt i (S.LX.lenL (S.liftL (args n f) na qa))) (k : CF.Lt i n) ->
+    Id T.Tm (S.S.nthP (S.liftL (args n f) na qa) i h).1 (atom (f.1 (i,k))) = split {
+    zero -> \ f na qa i h k -> W.ltN-zero-abs _ i k ;
+    suc n | rec -> \ f na qa -> split {
+      zero -> \ h k -> PL.ap _ _ (\ p -> atom (f.1 p)) (first n) (zero,k) (LC.ptEq (suc n) _ _ (refl zero)) ;
+      suc i -> \ h k -> rec (tailMap X n f) (L.nfCs (atom (f.1 (first n))) (args n (tailMap X n f)) na).2.2 (\ u m -> qa u (inr m)) i h k } } ;
+  module Value (n : W.N) (f : DP.Map (Ord n) X) (z : (D.G (Ord n)).car) (nz : L.NZ n (inr z)) {
+    module N = Node[n,f,z,nz] ;
+    m : DP.Map (Ord n) S.X = LC.compMap (Ord n) X S.X f atomMap ;
+    same : Id (DP.Map (Ord n) S.X) N.I.iota m = LC.map-eq _ _ _ _ (\ p -> S.X.ceq _ _
+      (PL.trans _ _ _ _ (PL.ap _ _ (\ t -> T.cmp t (atom (f.1 p))) _ _
+        (rawNth n f N.I.nfa N.I.ha p.1 (PL.subst W.N (CF.Lt p.1) n (S.LX.lenL N.I.A) (PL.sym _ _ _ N.I.eA) p.2) p.2)) (X.crefl (f.1 p)))) ;
+    dx : (D.G X).car = (D.arr (Ord n) X f).1 z ;
+    eval : Id (D.G S.X).car ((D.arr (Ord n) S.X N.I.iota).1 z) ((D.arr X S.X atomMap).1 dx) =
+      PL.trans _ _ _ _ (PL.ap _ _ (\ k -> (D.arr (Ord n) S.X k).1 z) _ _ same)
+        (PL.sym _ _ _ (D.arr-comp (Ord n) X S.X f atomMap z)) ;
+  } ;
+  eachAtom (P : T.Tm -> U l) (pa : (x : X.car) -> P (atom x)) :
+    (n : W.N) (f : DP.Map (Ord n) X) (t : T.Tm) -> LT.memG T.Tm t (T.elems (args n f)) -> P t = split {
+    zero -> \ f t h -> CF.efq (P t) h ;
+    suc n | rec -> \ f t h -> CF.or-elim (Id T.Tm (atom (f.1 (first n))) t) (LT.memG T.Tm t (T.elems (args n (tailMap X n f)))) (P t)
+      (\ e -> PL.subst T.Tm P _ t e (pa (f.1 (first n)))) (rec (tailMap X n f) t) h } ;
+  leftRule : (b : W.Bool) -> Id W.O3 (TT.sel3 b false lt) lt = split { true -> refl lt ; false -> refl lt } ;
+  module Below (n : W.N) (f : DP.Map (Ord n) X) (z : (D.G (Ord n)).car) (nz : L.NZ n (inr z)) (x : X.car) {
+    module N = Node[n,f,z,nz] ;
+    t : T.Tm = N.val.1 ;
+    module E = S.SemL[zero,inl x,nl,(atomNF x,refl true),\ _ _ -> tt,n,inr z,N.a,N.good,\ _ _ -> tt] ;
+    b : W.Bool = TT.anyB TT.leB (W.map T.Tm W.O3 (T.cmpL (atom x)) (T.elems N.a)) ;
+    less : Id W.O3 (T.cmp (atom x) t) lt = PL.trans _ _ _ _ (T.cmpTh zero (inl x) nl n (inr z) N.a)
+      (PL.trans _ _ _ _ (PL.ap _ _ (TT.sel3 b false) _ lt E.result) (leftRule b)) ;
+    greater : Id W.O3 (T.cmp t (atom x)) gt = PL.trans _ _ _ _
+      (V.lo.cflip (atom x,(atomNF x,refl true)) N.val) (PL.ap _ _ W.flip _ _ less) ;
+  } ;
+  module Compare (n : W.N) (f : DP.Map (Ord n) X) (z : (D.G (Ord n)).car) (nz : L.NZ n (inr z))
+    (m : W.N) (g : DP.Map (Ord m) X) (w : (D.G (Ord m)).car) (nw : L.NZ m (inr w)) {
+    module A = Value[n,f,z,nz] ; module B1 = Value[m,g,w,nw] ;
+    a : T.Tm = A.N.a ; b : T.Tm = B1.N.a ; t : T.Tm = A.N.val.1 ; u : T.Tm = B1.N.val.1 ;
+    module Left = TO.Any[T.Tm,TT.leB,T.cmpL t] ;
+    module Right = TO.Any[T.Tm,TT.geB,\ v -> T.cmp v u] ;
+    l0 : Id W.Bool (Left.A (T.elems b)) false = Left.allF (T.elems b)
+      (eachAtom (\ v -> Id W.Bool (TT.leB (T.cmp t v)) false)
+        (\ x -> PL.ap _ _ TT.leB _ gt Below[n,f,z,nz,x].greater) m g) ;
+    r0 : Id W.Bool (Right.A (T.elems a)) false = Right.allF (T.elems a)
+      (eachAtom (\ v -> Id W.Bool (TT.geB (T.cmp v u)) false)
+        (\ x -> PL.ap _ _ TT.geB _ lt Below[m,g,w,nw,x].less) n f) ;
+    module E = S.SemL[n,inr z,a,A.N.good,\ _ _ -> tt,m,inr w,b,B1.N.good,\ _ _ -> tt] ;
+    label : W.O3 = T.cmpAt n m (inr z) (inr w) (T.mW (S.fsOf a) (T.elems b)) ;
+    result : Id W.O3 (T.cmp t u) ((D.G X).cmp A.dx B1.dx) =
+      PL.trans _ _ _ _ (T.cmpTh n (inr z) a m (inr w) b)
+        (PL.trans _ _ _ _ (W.ap2 W.Bool W.Bool W.O3 (\ v v' -> TT.sel3 v v' label) _ false _ false l0 r0)
+          (PL.trans _ _ _ _ E.result
+            (PL.trans _ _ _ _ (W.ap2 _ _ _ (D.G S.X).cmp _ _ _ _ A.eval B1.eval) ((D.arr X S.X atomMap).2 A.dx B1.dx)))) ;
+  } ;
+  member : (n : W.N) (f : DP.Map (Ord n) X) (i : W.N) (h : CF.Lt i n) ->
+    LT.memG Pts.PtC (zero,inl (f.1 (i,h))) (Pts.pts (args n f)) = split {
+    zero -> \ f i h -> W.ltN-zero-abs _ i h ;
+    suc n | rec -> \ f -> split {
+      zero -> \ h -> inl (PL.ap (LC.Pt (suc n)) Pts.PtC (\ p -> (zero,inl (f.1 p))) _ _ (LC.ptEq (suc n) _ _ (refl zero))) ;
+      suc i -> \ h -> inr (rec (tailMap X n f) i h) } } ;
+} ;
+
+F : CF.CEF = LOCEF[l].cef ;
+module SD = StabDir[l] ;
+module Full (B : TP.TDL) (n : W.N) (z : (B.G (Ord n)).car) (minimal : SD.Minimal F B (Ord n) z) {
+  module Test (M m : W.N) (f : DP.Map (Ord n) (Ord M)) (g : DP.Map (Ord m) (Ord M))
+    (w : (B.G (Ord m)).car) (e : Id (B.G (Ord M)).car ((B.arr (Ord n) (Ord M) f).1 z) ((B.arr (Ord m) (Ord M) g).1 w)) (p : LC.Pt n) {
+    module C = SD.Collide[F,B,Ord n,Ord m,Ord M,z,w,minimal,f,g,e] ;
+    hit : SF.Im (Ord m) (Ord M) g (f.1 p) = TC.rec C.Res @l _ (SF.im-prop _ _ g (f.1 p))
+      (\ v -> (v.1.1 p,PL.ap (DP.Map (Ord n) (Ord M)) _ (\ k -> k.1 p) _ _ v.2.1)) C.result ;
+    result : (q : LC.Pt m) * Id (LC.Pt M) (f.1 p) (g.1 q) = (hit.1,PL.sym _ _ _ hit.2) ;
+  } ;
+  nz : TL.ThL[B].NZ n z = \ M m f g w e p -> Test[M,m,f,g,w,e,p].result ;
+} ;
+module Support (D : TP.TDL) (c : W.N) (x : (D.G (Ord c)).car) {
+  module K = StabSupp[l].LS[F,D,c,x] ;
+  n : W.N = F.subo c K.j0 ; f : DP.Map (Ord n) (Ord c) = K.s0 ; z : (D.G (Ord n)).car = K.x0 ;
+  module At (X : DP.LO) {
+    B : TP.TDL = TP.PXo X D ;
+    minR : SD.Minimal F B (Ord n) (inr z) = \ A g r -> K.minx0 A g
+      (TP.imInr X X (D.G A) (D.G (Ord n)) (LC.idMap X) (D.arr A (Ord n) g) z r.1 r.2) ;
+    nz : TL.ThL[B].NZ n (inr z) = Full[B,n,inr z,minR].nz ;
+  } ;
+} ;
+
+module Rename (D : TP.TDL) (X Y : DP.LO) (k : DP.Map X Y) {
+  module A = Flat[D,X] ; module B = Flat[D,Y] ; module R = TF.TF[A.B,B.B,TP.plusL X Y k D] ;
+  commute (n : W.N) (f : DP.Map (Ord (suc n)) X) : Id (DP.Map (Ord n) Y)
+    (LC.compMap (Ord n) X Y (tailMap X n f) k) (tailMap Y n (LC.compMap (Ord (suc n)) X Y f k)) =
+    LC.map-eq (Ord n) Y (LC.compMap (Ord n) X Y (tailMap X n f) k)
+      (tailMap Y n (LC.compMap (Ord (suc n)) X Y f k)) (\ p -> refl (k.1 (f.1 ((shift n).1 p)))) ;
+  args : (n : W.N) (f : DP.Map (Ord n) X) -> Id B.T.Tm (R.rn (A.args n f)) (B.args n (LC.compMap (Ord n) X Y f k)) = split {
+    zero -> \ _ -> refl nl ; suc n | rec -> \ f ->
+      PL.ap B.T.Tm B.T.Tm (\ r -> cs (B.atom (k.1 (f.1 (first n)))) r) _ _
+        (PL.trans B.T.Tm _ _ _ (rec (tailMap X n f))
+          (PL.ap (DP.Map (Ord n) Y) B.T.Tm (B.args n) _ _ (commute n f))) } ;
+} ;
+
+module Seed (D : TP.TDL) {
+  module At (c : W.N) (x : (D.G (Ord c)).car) {
+    module K = Support[D,c,x] ; module A = Flat[D,Ord c] ;
+    module N = A.Node[K.n,K.f,K.z,K.At[Ord c].nz] ;
+  } ;
+  component (c : W.N) (x : (D.G (Ord c)).car) : ((TP.thPar D).G (Ord c)).car = At[c,x].N.val ;
+  module Pair (c : W.N) (x y : (D.G (Ord c)).car) {
+    module A = At[c,x] ; module K = A.K ; module H = At[c,y].K ;
+    same : Id W.O3 (((TP.thPar D).G (Ord c)).cmp (component c x) (component c y)) ((D.G (Ord c)).cmp x y) =
+      PL.trans _ _ _ _ (A.A.Compare[K.n,K.f,K.z,K.At[Ord c].nz,H.n,H.f,H.z,H.At[Ord c].nz].result)
+        (W.ap2 _ _ _ (D.G (Ord c)).cmp _ x _ y K.K.ex0 H.K.ex0) ;
+  } ;
+  fam : O.Fam D (TP.thPar D) = \ c -> (component c,\ x y -> Pair[c,x,y].same) ;
+  module Natural (c d : W.N) (k : DP.Map (Ord c) (Ord d)) (x : (D.G (Ord c)).car) {
+    y : (D.G (Ord d)).car = (D.arr (Ord c) (Ord d) k).1 x ;
+    module A = At[c,x] ; module K = A.K ; module B = At[d,y] ; module H = B.K ;
+    f : DP.Map (Ord K.n) (Ord d) = LC.compMap (Ord K.n) (Ord c) (Ord d) K.f k ;
+    module N = B.A.Node[K.n,f,K.z,K.At[Ord d].nz] ;
+    ren : Id B.A.V.Car (((TP.thPar D).arr (Ord c) (Ord d) k).1 A.N.val) N.val =
+      PL.Sigma-eq B.A.T.Tm (\ t -> B.A.L.NF t * Id W.Bool (B.A.L.isTh t) true) _ _ _ _
+        (PL.ap _ _ (\ r -> th K.n (inr K.z) r) _ _ (Rename[D,Ord c,Ord d,k].args K.n K.f)) (B.A.V.nfP N.val.1) ;
+    represented : Id (D.G (Ord d)).car ((D.arr (Ord K.n) (Ord d) f).1 K.z) y =
+      PL.trans _ _ _ _ (PL.sym _ _ _ (D.arr-comp (Ord K.n) (Ord c) (Ord d) K.f k K.z))
+        (PL.ap _ _ (D.arr (Ord c) (Ord d) k).1 _ x K.K.ex0) ;
+    result : Id B.A.V.Car (((TP.thPar D).arr (Ord c) (Ord d) k).1 A.N.val) B.N.val =
+      PL.trans _ _ _ _ ren (B.A.V.lo.ceq N.val B.N.val (PL.trans _ _ _ _
+        (B.A.Compare[K.n,f,K.z,K.At[Ord d].nz,H.n,H.f,H.z,H.At[Ord d].nz].result)
+        (PL.trans _ _ _ _ (W.ap2 _ _ _ (D.G (Ord d)).cmp _ y _ y represented H.K.ex0) ((D.G (Ord d)).crefl y)))) ;
+  } ;
+  module Cartesian (c d : W.N) (k : DP.Map (Ord c) (Ord d)) (y : (D.G (Ord d)).car)
+    (r : SF.Im ((TP.thPar D).G (Ord c)) ((TP.thPar D).G (Ord d)) ((TP.thPar D).arr (Ord c) (Ord d) k) (component d y)) {
+    module A = At[d,y] ; module K = A.K ;
+    module I = ThetaTrace[l].ImPts[TP.PXo (Ord c) D,TP.PXo (Ord d) D,TP.plusL (Ord c) (Ord d) k D,A.N.val,r] ;
+    hit (p : LC.Pt K.n) : SF.Im (Ord c) (Ord d) k (K.f.1 p) =
+      TP.LeftPre[Ord c,Ord d,k,D,K.f.1 p].result zero
+        (I.result (zero,inl (K.f.1 p)) (inr (A.A.member K.n K.f p.1 p.2))) ;
+    pre : DP.Map (Ord K.n) (Ord c) = (\ p -> (hit p).1,\ p q -> PL.trans _ _ _ _
+      (PL.sym _ _ _ (k.2 (hit p).1 (hit q).1))
+      (PL.trans _ _ _ _ (W.ap2 _ _ _ (Ord d).cmp _ _ _ _ (hit p).2 (hit q).2) (K.f.2 p q))) ;
+    factor : Id (DP.Map (Ord K.n) (Ord d)) (LC.compMap (Ord K.n) (Ord c) (Ord d) pre k) K.f =
+      LC.map-eq _ _ _ _ (\ p -> (hit p).2) ;
+    result : SF.Im (D.G (Ord c)) (D.G (Ord d)) (D.arr (Ord c) (Ord d) k) y =
+      ((D.arr (Ord K.n) (Ord c) pre).1 K.z,PL.trans _ _ _ _ (D.arr-comp (Ord K.n) (Ord c) (Ord d) pre k K.z)
+        (PL.trans _ _ _ _ (PL.ap _ _ (\ g -> (D.arr (Ord K.n) (Ord d) g).1 K.z) _ _ factor) K.K.ex0)) ;
+  } ;
+  mor : O.Mor D (TP.thPar D) = (fam,(\ c d k x -> Natural[c,d,k,x].result,\ c d k y r -> Cartesian[c,d,k,y,r].result)) ;
+} ;
+
+-- Naturality of the flat inclusion in the input praedilator.
+module Change (D E : TP.TDL) (h : O.Mor D E) (c : W.N) (x : (D.G (Ord c)).car) {
+  X : DP.LO = Ord c ; y : (E.G X).car = ((h.1 c).1 x) ;
+  module A = Seed[D].At[c,x] ; module B = Seed[E].At[c,y] ; module K = A.K ; module H = B.K ;
+  module R = TF.TF[A.A.B,B.A.B,TP.plusR X D E h] ;
+  args : (n : W.N) (f : DP.Map (Ord n) X) -> Id B.A.T.Tm (R.rn (A.A.args n f)) (B.A.args n f) = split {
+    zero -> \ _ -> refl nl ; suc n | rec -> \ f ->
+      PL.ap B.A.T.Tm B.A.T.Tm (\ r -> cs (B.A.atom (f.1 (first n))) r) _ _ (rec (tailMap X n f)) } ;
+  z : (E.G (Ord K.n)).car = ((h.1 K.n).1 K.z) ;
+  nz : B.A.L.NZ K.n (inr z) = R.nzS K.n (inr K.z) (K.At[X].nz) ;
+  module N = B.A.Node[K.n,K.f,z,nz] ;
+  ren : Id B.A.V.Car (R.arr.1 A.N.val) N.val = PL.Sigma-eq B.A.T.Tm
+    (\ t -> B.A.L.NF t * Id W.Bool (B.A.L.isTh t) true) _ _ _ _
+    (PL.ap _ _ (\ r -> th K.n (inr z) r) _ _ (args K.n K.f)) (B.A.V.nfP N.val.1) ;
+  represented : Id (E.G X).car ((E.arr (Ord K.n) X K.f).1 z) y = PL.trans _ _ _ _ (h.2.1 K.n c K.f K.z)
+    (PL.ap _ _ (h.1 c).1 _ x K.K.ex0) ;
+  result : Id B.A.V.Car (((TP.thParM D E h).1 c).1 (Seed[D].component c x)) (Seed[E].component c y) =
+    PL.trans _ _ _ _ ren (B.A.V.lo.ceq N.val B.N.val (PL.trans _ _ _ _
+      (B.A.Compare[K.n,K.f,z,nz,H.n,H.f,H.z,H.At[X].nz].result)
+      (PL.trans _ _ _ _ (W.ap2 _ _ _ (E.G X).cmp _ y _ y represented H.K.ex0) ((E.G X).crefl y)))) ;
+} ;

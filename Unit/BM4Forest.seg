@@ -1,0 +1,124 @@
+-- The strict forest domain in the three-row presentation.
+-- The two ancestor searches run from the nearest ancestor outwards.
+import Base ; import Prelude ; import Lib ; import XiPlacement ;
+import BM4View ; import BM4Open ; import BM4Scan ; import BM4Sections ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open BM4View[l] ; open BM4Sections[l] ; module S = BM4Scan[l] ;
+
+first : Forest -> Forest = split {
+  endF -> endF ; tree m t c r -> root m t c } ;
+Sorted (x r : Forest) : U l = IsT (isBelow (native (first r) x)) ;
+-- limit on child level, middle-parent colour bound, first weak minimum
+-- test. A root must have level zero and hence colour zero.
+Env : U l = Nat * ((Nat -> Nat) * (Nat -> Forest -> Sign)) ;
+start : Env = (zero,(\ n -> zero,\ n v -> ltW)) ;
+tie (prior now : Sign) : Sign -> Sign = split {
+  ltW -> ltW ; eqW -> now ; gtW -> prior ; clashW -> clashW } ;
+under (e : Env) (b i : Nat) (c : Forest) : Env =
+  (suc b,(\ n -> ifB Nat (leb (suc b) n) (suc i) (e.2.1 n),
+     \ n v -> tie (e.2.2 n v) (native v (root b i c)) (indexCmp b n))) ;
+Shape (r : Nat) (e : Env) (m t : Nat) (c : Forest) : U l =
+  (LeN m e.1 * LeN t r) * (LeN t m *
+   (LeN t (e.2.1 m) * Id Sign (e.2.2 m (root m t c)) ltW)) ;
+shape (r : Nat) : Forest -> Env -> U l = split {
+  endF -> \ e -> Top ;
+  tree m t c s | ic is0 -> \ e ->
+    (Shape r e m t c * Sorted (root m t c) s) * (ic (under e m t c) * is0 e) } ;
+W (r : Nat) : U l = (f : Forest) * (shape r f start * S.scan f S.emptyQ) ;
+
+-- Sort within one expanded list. Colour bounds on same-level calls
+-- come from the tie test, even when the middle parent is farther away.
+module Target (r : Nat) {
+  Scope : U l+ = Nat -> Nat -> U l ;
+  outer (m t : Nat) : U l = LeN m zero * LeN t zero ;
+  -- A return goes to an older block. The colour bound of the
+  -- immediate node applies only if the child has not left this block.
+  inside (p : Scope) (b i m t : Nat) : U l =
+    LeN m (suc b) * ((LeN (suc b) m -> LeN t (suc i)) *
+      ((Id Nat m b -> LeN t i) * (LeN (suc m) b -> p m t))) ;
+  sorted (x : Route) (t : Nat) (c s : Body) : U l =
+    IsT (isBelow (compare (headB s) (entry x t c doneB))) ;
+  -- Guard evaluation reads actual arguments back at the addressed
+  -- block. It uses the support projection, never the ancestor query.
+  checked (b : Nat) (p : Scope) (x : Route) (t : Nat) (c : Body) : U l =
+    Id Route (route b (levelOf b x)) x *
+    (p (levelOf b x) t * (LeN t r * (LeN t (levelOf b x) *
+      S.Head[levelOf b x,t,decode c (levelOf b x)].guard))) ;
+  legal : Body -> Nat -> Scope -> U l = split {
+    doneB -> \ b p -> Top ;
+    entry x t c s | ic is0 -> \ b p ->
+      (checked b p x t c * sorted x t c s) *
+      (ic (levelOf b x) (inside p (levelOf b x) t) * is0 b p) } ;
+  Closed : U l = (a : Body) * legal a zero outer ;
+} ;
+-- Elementary facts for the three allowed cases of a child entry.
+low : (x y : Sign) -> Id Sign (thenCmp x y) ltW -> IsT (isBelow x) = split {
+  ltW -> \ y h -> tt ; eqW -> \ y h -> tt ;
+  gtW -> \ y h -> subst Sign (\ z -> IsT (isBelow z)) ltW gtW (sym Sign _ _ h) tt ;
+  clashW -> \ y h -> subst Sign (\ z -> IsT (isBelow z)) ltW clashW (sym Sign _ _ h) tt } ;
+idxLe : (i j : Nat) -> IsT (isBelow (indexCmp i j)) -> LeN i j = split {
+  zero -> \ j h -> tt ;
+  suc i | ih -> split { zero -> \ h -> h ; suc j -> ih j } } ;
+toBool : (b m : Nat) -> LeN b m -> IsT (leb b m) = split {
+  zero -> \ m h -> tt ; suc b | ih -> split { zero -> \ h -> h ; suc m -> ih m } } ;
+sameBound (e : Env) (b i : Nat) (c : Forest) (t : Nat) (a : Forest)
+  (z : Id Sign ((under e b i c).2.2 b (root b t a)) ltW) : LeN t i =
+  idxLe t i (low (indexCmp t i) (thenCmp (native a c) eqW) (trans Sign _ _ _ (sym Sign _ _ (trans Sign _ _ _
+    (ap Sign Sign (tie (e.2.2 b (root b t a)) (native (root b t a) (root b i c))) _ _ (S.selfIdx b))
+    (ap Sign Sign (\ x -> chain (thenCmp x (indexCmp t i)) (native a c) eqW) _ _ (S.selfIdx b)))) z)) ;
+descend : (b m : Nat) -> LeN (suc m) b ->
+  (LeN m b * IsF (leb (suc b) m)) * Id Sign (indexCmp b m) gtW = split {
+  zero -> \ m h -> efq h ;
+  suc b | ih -> split {
+    zero -> \ h -> ((tt,tt),refl gtW) ;
+    suc m -> ih m } } ;
+module Build (r : Nat) {
+  module T = Target[r] ;
+  Fits (e : Env) (p : T.Scope) : U l = (m t : Nat) (a : Forest) -> Shape r e m t a -> p m t ;
+  begin : Fits start T.outer = \ m t a h -> (h.1.1,leN-trans t m zero h.2.1 h.1.1) ;
+  -- Re-entering a lower level restores the older scope, including
+  -- comparison with the nearest tie there.
+  drop (e : Env) (b i : Nat) (c : Forest) (old : LeN b e.1) (m t : Nat) (a : Forest)
+    (h : Shape r (under e b i c) m t a) (lt : LeN (suc m) b) : Shape r e m t a =
+    ((leN-trans m b e.1 (descend b m lt).1.1 old,h.1.2),(h.2.1,
+     (subst Nat (LeN t) _ _ (ifB-F Nat (suc i) (e.2.1 m) (leb (suc b) m)
+        (descend b m lt).1.2) h.2.2.1,
+      trans Sign _ _ _ (sym Sign _ _ (ap Sign Sign
+        (tie (e.2.2 m (root m t a)) (native (root m t a) (root b i c))) _ _ (descend b m lt).2))
+        h.2.2.2))) ;
+  child (e : Env) (b i : Nat) (c : Forest) (p : T.Scope) (a0 : Fits e p) (old : LeN b e.1) :
+    Fits (under e b i c) (T.inside p b i) =
+    \ m t a h -> (h.1.1,
+      (\ l0 -> subst Nat (LeN t) _ _ (ifB-T Nat (suc i) (e.2.1 m) (leb (suc b) m)
+        (toBool (suc b) m l0)) h.2.2.1,
+       (\ eq -> sameBound e b i c t a (subst Nat
+          (\ n -> Id Sign ((under e b i c).2.2 n (root n t a)) ltW) m b eq h.2.2.2),
+        \ lt -> a0 m t a (drop e b i c old m t a h lt)))) ;
+  sort (m t : Nat) (c : Forest) (b : Nat) : (s : Forest) -> Sorted (root m t c) s ->
+    T.sorted (route b m) t (encode c m) (encode s b) = split {
+    endF -> \ h -> tt ;
+    tree n j d u -> \ h -> subst Sign (\ z -> IsT (isBelow z)) _ _
+       (sym Sign _ _ (comparison (root n j d) (root m t c) b)) h } ;
+  -- Transport both the child and its guard along decode(encode c)=c.
+  admit : (f : Forest) (b : Nat) (e : Env) (p : T.Scope) -> Fits e p ->
+    shape r f e -> S.Guarded f -> T.legal (encode f b) b p = split {
+    endF -> \ b e p a h g -> tt ;
+    tree m t c s | ic is0 -> \ b e p a h g ->
+      ((subst Nat (\ n -> Id Route (route b n) (route b m) *
+         (p n t * (LeN t r * (LeN t n * S.Head[n,t,decode (encode c m) n].guard))))
+         m (levelOf b (route b m)) (sym Nat _ _ (restore b m))
+         (refl (route b m),(a m t c h.1.1,(h.1.1.1.2,(h.1.1.2.1,
+           subst Forest (\ u -> S.Head[m,t,u].guard) c (decode (encode c m) m)
+             (sym Forest _ _ (roundtrip c m)) g.1)))),
+        sort m t c b s h.1.2),
+       (subst Nat (\ n -> T.legal (encode c m) n (T.inside p n t))
+          m (levelOf b (route b m)) (sym Nat _ _ (restore b m))
+          (ic m (under e m t c) (T.inside p m t) (child e m t c p a h.1.1.1.1) h.2.1 g.2.1),
+        is0 b e p a h.2.2 g.2.2)) } ;
+  map (x : W r) : T.Closed =
+    (encode x.1 zero,admit x.1 zero start T.outer begin x.2.1 (S.allGuards x.1 S.emptyQ x.2.2)) ;
+  sign (x y : W r) : Id Sign (compare (map x).1 (map y).1) (native x.1 y.1) =
+    comparison x.1 y.1 zero ;
+  recover (x : W r) : Id Forest (decode (map x).1 zero) x.1 = roundtrip x.1 zero ;
+} ;

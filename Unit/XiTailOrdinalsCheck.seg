@@ -1,0 +1,75 @@
+-- Entry point for the finite-syntax results, independent of XiTailCheck.
+import Base ; import Prelude ; import Lib ; import Dilator ; import XiPlacement ;
+import XiPlacementGuard ; import XiPlacementOrder ; import XiPlacementSource ; import XiPlacementComparison ;
+import XiBuchholzBoundary ; import XiTailOrdinalRaw ; import XiTailOrdinalCut ; import XiTailOrdinalCode ; import XiTailOrdinalMove ;
+import XiBuchholzWF ; import XiTailNullary ; import XiTailUnary ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ;
+open XiTailOrdinalRaw[l] ;
+module B = XiBuchholzWF[l] ; module W = Dilator[l] ;
+module N = XiTailNullary[l] ; module T = XiTailUnary[l] ;
+
+Maps (A B0 : U l) (a : A -> A -> Sign) (b : B0 -> B0 -> Sign) : U l =
+  (f : A -> B0) * ((x y : A) -> Id Sign (b (f x) (f y)) (a x y)) ;
+Both (A B0 : U l) (a : A -> A -> Sign) (b : B0 -> B0 -> Sign) : U l =
+  Maps A B0 a b * Maps B0 A b a ;
+ord (b : Width) (x y : Order b) : Sign = compare x.1 y.1 ;
+
+nullary : Both N.Term B.CutTerm N.cmp N.buch =
+  ((N.upper,N.upperComparison),(N.lower,N.lowerComparison)) ;
+unary : Both (Order single) (Order omega) (ord single) (ord omega) =
+  ((T.toOmega,T.omegaComparison),(T.toUnary,T.unaryComparison)) ;
+
+less (A : U l) (a : A -> A -> Sign) (x y : A) : W.Bool = B.strict (a x y) ;
+WF (A : U l) (a : A -> A -> Sign) : U l = W.Acc[A,less A a].WF ;
+module Transfer (A B0 : U l) (a : A -> A -> Sign) (b : B0 -> B0 -> Sign)
+  (f : Maps A B0 a b) {
+  strict (x y : A) (h : Id W.Bool (less A a x y) true) :
+     Id W.Bool (less B0 b (f.1 x) (f.1 y)) true =
+     trans W.Bool _ _ _ (ap Sign W.Bool B.strict _ _ (f.2 x y)) h ;
+  pull : WF B0 b -> WF A a = W.Pull[A,less A a,B0,less B0 b,f.1,strict].pullWF ;
+} ;
+nullaryWF : (B.CutAcc.WF -> WF N.Term N.cmp) * (WF N.Term N.cmp -> B.CutAcc.WF) =
+  (Transfer[N.Term,B.CutTerm,N.cmp,N.buch,nullary.1].pull,
+   Transfer[B.CutTerm,N.Term,N.buch,N.cmp,nullary.2].pull) ;
+unaryWF : (WF (Order omega) (ord omega) -> WF (Order single) (ord single)) *
+  (WF (Order single) (ord single) -> WF (Order omega) (ord omega)) =
+  (Transfer[Order single,Order omega,ord single,ord omega,unary.1].pull,
+   Transfer[Order omega,Order single,ord omega,ord single,unary.2].pull) ;
+
+-- The last example of the third note in the full syntax at depth 3.
+-- The old coordinate in q must precede the new one in the shifted p.
+module Test {
+  i : Nat = suc zero ; d : Nat = suc i ;
+  a : Raw = point d zero zero ;
+  w : Raw = cell d a nilR ;
+  q : Raw = node i (cell i (node i (cell d a w)) nilR) ;
+  p : Raw = node i (cell i (node i w) (cell d q nilR)) ;
+  moved : LT q (shift d zero p) = refl ltW ;
+  unmoved : Id Sign (cmp q p) gtW = refl gtW ;
+  t : Closed = main d p ;
+  atomOk : Ok single d a start d i = (tt,(tt,refl zero)) ;
+  bounds : LeN i d * LeN d d = (tt,tt) ;
+  run1 : ListOk single d w (push start d zero p) i =
+    (bounds,(atomOk,(refl ltW,(tt,tt)))) ;
+  outer : Env = push start d zero p ;
+  inner : Env = push outer d i q ;
+  double : ListOk single d (cell d a w) inner i =
+     (bounds,(atomOk,(refl ltW,(tt,(bounds,(atomOk,(refl ltW,(tt,tt)))))))) ;
+  qOk : Ok single d q outer d i =
+     (tt,((tt,tt),((tt,double),(refl ltW,(tt,tt))))) ;
+  ok : valid single t =
+     (tt,((tt,tt),((tt,run1),(refl ltW,(tt,(bounds,(qOk,(moved,(tt,tt))))))))) ;
+} ;
+
+-- A genuinely nonzero position in an omega extension. Compression
+-- replaces position 1 by two occurrences of the sole target atom.
+module Many {
+  i : Nat = suc zero ;
+  w : Raw = node i (cell i (point i zero i) nilR) ;
+  s : Order omega = (main i w,(tt,((tt,tt),((tt,(tt,tt)),(refl ltW,(tt,tt)))))) ;
+  a : Raw = point zero zero zero ;
+  twice : Raw = node zero (cell zero a (cell zero a nilR)) ;
+  example : Id Closed (T.toUnary s).1 (main i (node i (cell i twice nilR))) =
+     refl (main i (node i (cell i twice nilR))) ;
+} ;

@@ -1,0 +1,144 @@
+-- Rank-by-rank accessibility for certified occurrences. F s q means that
+-- q is reached below s with all intervening ranks strictly above rank q.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module CF = CatEmbFin[l] ; module TC = TruncationCombinators[l] ;
+module LW = LOWF[l] ; module Cl = GirardClassical[l] ;
+module ByMeasure (X : U l) (m : X -> W.N) {
+  rel (s t : X) : W.Bool = W.isLt (W.cmpN (m s) (m t)) ;
+  module AC = W.Acc[X,rel] ;
+  wf : AC.WF = W.Pull[X,rel,W.N,W.ltO W.N W.cmpN,m,\ x y h -> h].pullWF W.wfN ;
+  induction (Q : X -> U l) (step : (s : X) -> ((q : X) -> AC.Lt q s -> Q q) -> Q s)
+    (s : X) : Q s = AC.ind Q step s (wf s) ;
+} ;
+
+module Layers (lem : Cl.LEM) (N : U l) (rank : N -> W.N) (A : DP.LO)
+  (arg : N -> A.car) (F : N -> N -> U l) {
+  module B = XiRankClassical[l].OmegaRecursion[lem] ;
+  module K = ByMeasure[N,rank] ;
+  Row : U l = N -> W.Bool ;
+  Hist (n : W.N) : U l = (j : W.N) -> W.AN.Lt j n -> Row ;
+  -- Only a predecessor's membership gates the restricted relation.
+  module Stage (n : W.N) (h : Hist n) {
+    Low (s : N) : U l = (q : N) (e : W.AN.Lt (rank q) n) -> F s q -> Id W.Bool (h (rank q) e q) true ;
+    Member (s : N) : U l = Id W.N (rank s) n * Low s ;
+    flag (s : N) : W.Bool = B.bit (Ex (Member s)) (lem (Ex (Member s)) (prop (Member s))) ;
+    flagI (s : N) (m : Member s) : Id W.Bool (flag s) true =
+      B.intro (Ex (Member s)) (lem (Ex (Member s)) (prop (Member s))) (inc (Member s) m) ;
+    flagE (s : N) : Id W.Bool (flag s) true -> Ex (Member s) =
+      B.yes (Ex (Member s)) (lem (Ex (Member s)) (prop (Member s))) ;
+    rel (s t : N) : W.Bool = W.andB (flag s) (W.isLt (A.cmp (arg s) (arg t))) ;
+    module AC = W.Acc[N,rel] ;
+    Both (s : N) : U l = Id W.Bool (flag s) true * AC.AccP s ;
+    out (s : N) : W.Bool = B.bit (Ex (Both s)) (lem (Ex (Both s)) (prop (Both s))) ;
+    put (s : N) (v : Both s) : Id W.Bool (out s) true =
+      B.intro (Ex (Both s)) (lem (Ex (Both s)) (prop (Both s))) (inc (Both s) v) ;
+    get (s : N) (v : Id W.Bool (out s) true) : AC.AccP s =
+      TC.rec (Both s) @l (AC.AccP s) (ThetaWF[l].AccProp[N,rel].accProp s) (\ m -> m.2)
+        (B.yes (Ex (Both s)) (lem (Ex (Both s)) (prop (Both s))) v) ;
+  } ;
+  step (n : W.N) (h : Hist n) : Row = Stage[n,h].out ;
+  build (n : W.N) (a : W.AN.AccP n) : Row = W.AN.ind (\ _ -> Row) step n a ;
+  row (n : W.N) : Row = build n (W.wfN n) ;
+  before (n : W.N) : Hist n = \ j _ -> row j ;
+  law (n : W.N) : Id Row (row n) (step n (before n)) =
+    PL.ap (W.AN.AccP n) Row (build n) (W.wfN n) (W.AN.acc n (\ j _ -> W.wfN j))
+      (ThetaWF[l].AccProp[W.N,W.ltO W.N W.cmpN].accProp n (W.wfN n) (W.AN.acc n (\ j _ -> W.wfN j))) ;
+  eq (n : W.N) (s : N) : Id W.Bool (row n s) (Stage[n,before n].out s) =
+    PL.ap Row W.Bool (\ r -> r s) _ _ (law n) ;
+  Secure (s : N) : U l = Id W.Bool (row (rank s) s) true ;
+  Eligible (s : N) : U l = Stage[rank s,before (rank s)].Low s ;
+  Ready (s : N) : U l = (q : N) -> F s q -> Secure q ;
+  Less (x y : A.car) : U l = Id W.Bool (W.isLt (A.cmp x y)) true ;
+  module Close (s : N) (e : Eligible s)
+    (under : (q : N) -> Id W.N (rank q) (rank s) -> Eligible q -> Less (arg q) (arg s) -> Secure q) {
+    n : W.N = rank s ; module S = Stage[n,before n] ;
+    module Pred (q : N) (v : S.AC.Lt q s) {
+      mlt : Less (arg q) (arg s) = W.andB-r (S.flag q) (W.isLt (A.cmp (arg q) (arg s))) v ;
+      from (p : S.Member q) : S.AC.AccP q = S.get q (PL.trans _ _ _ _ (PL.sym _ _ _ (eq n q))
+        (PL.subst W.N (\ k -> Id W.Bool (row k q) true) (rank q) n p.1
+          (under q p.1 (PL.subst W.N (\ k -> Stage[k,before k].Low q) n (rank q) (PL.sym _ _ _ p.1) p.2) mlt))) ;
+      acc : S.AC.AccP q = TC.rec (S.Member q) @l (S.AC.AccP q) (ThetaWF[l].AccProp[N,S.rel].accProp q) from
+        (S.flagE q (W.andB-l (S.flag q) (W.isLt (A.cmp (arg q) (arg s))) v)) ;
+    } ;
+    result : Secure s = PL.trans _ _ _ _ (eq n s)
+      (S.put s (S.flagI s (refl n,e),S.AC.acc s (\ q v -> Pred[q,v].acc))) ;
+  } ;
+
+  -- The secured arguments form a well-order within each rank. Occurrences
+  -- presenting the same argument can have different certificates.
+  module Block (n : W.N) {
+    module S = Stage[n,before n] ;
+    Rep (x : A.car) : U l = (s : N) * (Id W.N (rank s) n * (Id W.Bool (row n s) true * Id A.car (arg s) x)) ;
+    Car : U l = (x : A.car) * Ex (Rep x) ;
+    lo : DP.LO = new DP.LO[car := Car, cmp := \ x y -> A.cmp x.1 y.1,
+      ceq := \ x y h -> PL.Sigma-eq A.car (\ z -> Ex (Rep z)) x.1 y.1 x.2 y.2 (A.ceq x.1 y.1 h) (prop (Rep y.1)),
+      crefl := \ x -> A.crefl x.1, cflip := \ x y -> A.cflip x.1 y.1, ctrans := \ x y z -> A.ctrans x.1 y.1 z.1] ;
+    module AC = W.Acc[Car,W.ltO Car lo.cmp] ;
+    Lift (s : N) : U l = (x : Car) -> Id A.car (arg s) x.1 -> AC.AccP x ;
+    module Down (s : N) (ih : (t : N) -> S.AC.Lt t s -> Lift t)
+      (x : Car) (e : Id A.car (arg s) x.1) (y : Car) (lt : AC.Lt y x) (v : Rep y.1) {
+      t : N = v.1 ;
+      bits : Ex (S.Both t) = B.yes (Ex (S.Both t)) (lem (Ex (S.Both t)) (prop (S.Both t)))
+        (PL.trans _ _ _ _ (PL.sym _ _ _ (eq n t)) v.2.2.1) ;
+      flag : Id W.Bool (S.flag t) true = TC.rec (S.Both t) @l (Id W.Bool (S.flag t) true)
+        (W.HB.uip (S.flag t) true) (\ pair -> pair.1) bits ;
+      less : Less (arg t) (arg s) = PL.trans _ _ _ _ (PL.ap W.O3 W.Bool W.isLt _ _
+        (W.ap2 A.car A.car W.O3 A.cmp _ _ _ _ v.2.2.2 e)) lt ;
+      result : AC.AccP y = ih t (W.andB-intro (S.flag t) (W.isLt (A.cmp (arg t) (arg s))) flag less) y v.2.2.2 ;
+    } ;
+    advance (s : N) (ih : (t : N) -> S.AC.Lt t s -> Lift t) : Lift s = \ x e -> AC.acc x (\ y h ->
+      TC.rec (Rep y.1) @l (AC.AccP y) (ThetaWF[l].AccProp[Car,W.ltO Car lo.cmp].accProp y)
+        (\ v -> Down[s,ih,x,e,y,h,v].result) y.2) ;
+    lift (x : Car) (v : Rep x.1) : AC.AccP x = S.AC.ind Lift advance v.1
+      (S.get v.1 (PL.trans _ _ _ _ (PL.sym _ _ _ (eq n v.1)) v.2.2.1)) x v.2.2.2 ;
+    wf (x : Car) : AC.AccP x = TC.rec (Rep x.1) @l (AC.AccP x)
+      (ThetaWF[l].AccProp[Car,W.ltO Car lo.cmp].accProp x) (lift x) x.2 ;
+  } ;
+  module NS = NSumLO[l] ;
+  blocks : DP.LO = NS.NSum[\ n -> Block[n].lo].lo ;
+  blocksWF : LW.WF blocks = NS.nsWF (\ n -> Block[n].lo) (\ n -> Block[n].wf) ;
+  position (s : N) (h : Secure s) : blocks.car = (rank s,(arg s,
+    inc (Block[rank s].Rep (arg s)) (s,(refl (rank s),(h,refl (arg s)))))) ;
+
+  -- M is the order of the arguments of ready occurrences. An embedding into
+  -- a well-order (for Xi, P applied to the selected trace subfunctor) suffices.
+  module Induction (height : N -> W.N)
+    (short : (s q : N) -> F s q -> W.AN.Lt (height q) (height s))
+    (nest : (s q u : N) -> F s q -> F q u -> K.AC.Lt u q -> F s u)
+    (guard : (s q : N) -> F s q -> (K.AC.Lt q s -> W.Empty) -> Less (arg q) (arg s))
+    (M : DP.LO) (wf : LW.WF M) (i : DP.Map M A)
+    (support : (s : N) -> Ready s -> StabFun[l].Im M A i (arg s)) {
+    module H = ByMeasure[N,height] ;
+    module AM = W.Acc[M.car,W.ltO M.car M.cmp] ;
+    module LA = W.LinOrd[A.car,A.cmp,A.ceq,A.cflip,A.ctrans] ;
+    Goal (v : M.car) : U l = (s : N) -> Ready s -> Id A.car (i.1 v) (arg s) -> Secure s ;
+    module Main (v : M.car) (ih : (u : M.car) -> AM.Lt u v -> Goal u) {
+      Small (s : N) : U l = Less (arg s) (i.1 v) ;
+      Side (s : N) : U l = Eligible s -> Small s -> Secure s ;
+      module Candidate (s : N) (lower : (q : N) -> H.AC.Lt q s -> Side q) (e : Eligible s) (b : Small s) {
+        Need (q : N) : U l = F s q -> Secure q ;
+        module Cut (q : N) (earlier : (u : N) -> K.AC.Lt u q -> Need u) (f : F s q) {
+          elig : Eligible q = \ u h g -> earlier u h (nest s q u f g h) ;
+          high (h : K.AC.Lt q s -> W.Empty) : Secure q = lower q (short s q f) elig
+            (LA.ltX-trans (arg q) (arg s) (i.1 v) (guard s q f h) b) ;
+          secured : Secure q = CF.or-elim (K.AC.Lt q s) (K.AC.Lt q s -> W.Empty) (Secure q)
+            (\ h -> e q h f) high (W.decB (K.rel q s) true) ;
+        } ;
+        ready : Ready s = K.induction Need (\ q earlier f -> Cut[q,earlier,f].secured) ;
+        witness : StabFun[l].Im M A i (arg s) = support s ready ;
+        comparison : AM.Lt witness.1 v = PL.trans _ _ _ _
+          (PL.sym _ _ _ (PL.ap W.O3 W.Bool W.isLt _ _ (i.2 witness.1 v)))
+          (PL.subst A.car (\ x -> Less x (i.1 v)) (arg s) (i.1 witness.1) (PL.sym _ _ _ witness.2) b) ;
+        secured : Secure s = ih witness.1 comparison s ready witness.2 ;
+      } ;
+      side (s : N) : Side s = H.induction Side (\ t lower e b -> Candidate[t,lower,e,b].secured) s ;
+      goal : Goal v = \ s ready path -> Close[s,\ q _ -> ready q,
+        \ q _ e h -> side q e (PL.subst A.car (Less (arg q)) (arg s) (i.1 v) (PL.sym _ _ _ path) h)].result ;
+    } ;
+    main (v : M.car) : Goal v = AM.ind Goal (\ u ih -> Main[u,ih].goal) v (wf v) ;
+    finish (s : N) (ready : Ready s) : Secure s = main (support s ready).1 s ready (support s ready).2 ;
+    all (s : N) : Secure s = H.induction Secure (\ t sub -> finish t (\ q h -> sub q (short t q h))) s ;
+  } ;
+} ;

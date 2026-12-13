@@ -1,0 +1,83 @@
+-- A single well-order receiving the successive accessible parts. At level
+-- i+1 an external atom keeps its old rank. A collapse occupies block i+1.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module B = ThetaOmegaWF[l] ; module K = ThetaOmegaBound[l] ; module W = Dilator[l] ;
+module PL = Prelude[l] ; module LC = LOCat[l] ; module DP = DilPtyx[l] ;
+module TP = ThetaParam[l] ; module LW = LOWF[l] ; module NS = NSumLO[l] ;
+module PG = PtyxGerm[l] ; module Flat = ThetaFlat[l] ; module TT = ThetaTerm[l] ;
+
+module Split (E : B.DL) (X : DP.LO) (wx : LW.WF X) {
+  module H = K.Fiber[E,X] ; module A = H.A ; module F = H.F ;
+  Y : DP.LO = A.X ; a : DP.Map X Y = H.atoms wx ;
+  emptyList : (t : F.T.Tm) -> Id W.Bool (F.L.isList t) true -> Id W.N (F.L.lenT t) zero -> Id F.T.Tm t nl = split {
+    th n z r -> \ isL len -> W.absurdB _ isL ; nl -> \ _ _ -> refl nl ;
+    cs x r -> \ _ len -> W.absurdN _ (F.L.lenT r) (PL.sym _ _ _ len) } ;
+  left : (n : W.N) (x : X.car) (t : F.T.Tm) -> F.L.NF (th n (inl x) t) -> Id F.T.Tm (th n (inl x) t) (F.atom x) = split {
+    zero -> \ x t h -> PL.ap F.T.Tm F.T.Tm (\ r -> th zero (inl x) r) t nl
+      (emptyList t F.L.NTh[zero,inl x,t,h].la F.L.NTh[zero,inl x,t,h].len) ;
+    suc n -> \ x t h -> W.ltN-zero-abs _ (h.2.1 (suc n) zero (LC.idMap (LC.ord (suc n))) (TP.PX[X,E].emp (LC.ord (suc n))) (inl x)
+      (refl (inl x)) (Flat.first n)).1.1 (h.2.1 (suc n) zero (LC.idMap (LC.ord (suc n))) (TP.PX[X,E].emp (LC.ord (suc n))) (inl x)
+      (refl (inl x)) (Flat.first n)).1.2 } ;
+  above (n : W.N) (z : (E.G (LC.ord n)).car) (t : F.T.Tm) (h : A.NFT (th n (inr z) t)) (x : X.car) :
+      Id W.O3 (F.T.cmp (F.atom x) (th n (inr z) t)) lt =
+    PL.trans _ _ _ _ (F.T.cmpTh zero (inl x) nl n (inr z) t)
+      (PL.trans _ _ _ _ (PL.ap _ _ (TT.sel3 (TT.anyB TT.leB (W.map F.T.Tm W.O3 (F.T.cmpL (F.atom x)) (F.T.elems t))) false)
+        _ lt F.S.SemL[zero,inl x,nl,(F.atomNF x,refl true),\ _ _ -> tt,n,inr z,t,h,\ _ _ -> tt].result)
+        (F.leftRule (TT.anyB TT.leB (W.map F.T.Tm W.O3 (F.T.cmpL (F.atom x)) (F.T.elems t))))) ;
+  View (t : F.T.Tm) : U l = W.Or ((x : X.car) * Id F.T.Tm t (F.atom x)) ((x : X.car) -> Id W.O3 (F.T.cmp (F.atom x) t) lt) ;
+  node (n : W.N) : (z : (F.B.G (LC.ord n)).car) (t : F.T.Tm) -> A.NFT (th n z t) -> View (th n z t) = split {
+    inl x -> \ t h -> inl (x,left n x t h.1) ;
+    inr z -> \ t h -> inr (above n z t h) } ;
+  view : (t : F.T.Tm) -> A.NFT t -> View t = split {
+    th n z t -> node n z t ; nl -> \ h -> W.absurdB _ h.2 ; cs x r -> \ h -> W.absurdB _ h.2 } ;
+  Z : DP.LO = TP.Sm X Y ;
+  val (s : Y.car) : View s.1 -> Z.car = split { inl p -> inl p.1 ; inr _ -> inr s } ;
+  module Pair (s t : Y.car) {
+    both (p : (x : X.car) * Id F.T.Tm s.1 (F.atom x)) (q : (x : X.car) * Id F.T.Tm t.1 (F.atom x)) :
+      Id W.O3 (X.cmp p.1 q.1) (Y.cmp s t) = PL.sym _ _ _ (W.ap2 _ _ _ F.T.cmp _ _ _ _ p.2 q.2) ;
+    mono : (v : View s.1) (w : View t.1) -> Id W.O3 (Z.cmp (val s v) (val t w)) (Y.cmp s t) = split {
+      inl p -> split { inl q -> both p q ; inr g -> PL.sym _ _ _ (PL.trans _ _ _ _ (PL.ap _ _ (\ a -> F.T.cmp a t.1) _ _ p.2) (g p.1)) } ;
+      inr f -> split {
+        inl q -> PL.sym _ _ _ (PL.trans _ _ _ _ (Y.cflip t s)
+          (PL.ap _ _ W.flip _ _ (PL.trans _ _ _ _ (PL.ap _ _ (\ a -> F.T.cmp a s.1) _ _ q.2) (f q.1)))) ;
+        inr _ -> refl (Y.cmp s t) } } ;
+  } ;
+  map : DP.Map Y Z = (\ s -> val s (view s.1 s.2.1),\ s t -> Pair[s,t].mono (view s.1 s.2.1) (view t.1 t.2.1)) ;
+  atom (x : X.car) : Id Z.car (map.1 (a.1 x)) (inl x) = refl (inl x) ;
+} ;
+
+-- The rank of a point in the telescope is its first block and its value there.
+module Levels (E : B.DL) (X : DP.LO) (wx : LW.WF X) {
+  spaces : W.N -> (Y : DP.LO) * LW.WF Y = split {
+    zero -> (X,wx) ; suc i | prev -> (K.Fiber[E,prev.1].A.X,K.Fiber[E,prev.1].A.wfX) } ;
+  Y (i : W.N) : DP.LO = (spaces i).1 ;
+  step (i : W.N) : DP.Map (Y i) (Y (suc i)) = K.Fiber[E,Y i].atoms (spaces i).2 ;
+  Z : DP.LO = NS.NSum[Y].lo ;
+  wf : LW.WF Z = NS.nsWF Y (\ i -> (spaces i).2) ;
+  same : (i : W.N) (P : NS.NFam) (x y : (P i).car) -> Id W.O3 (NS.nsCmp i P i x y) ((P i).cmp x y) = split {
+    zero -> \ P x y -> refl ((P zero).cmp x y) ; suc i | rec -> \ P -> rec (NS.nsh P) } ;
+  earlier : (i : W.N) (P : NS.NFam) (j : W.N) -> TP.CF.Lt i j -> (x : (P i).car) (y : (P j).car) -> Id W.O3 (NS.nsCmp i P j x y) lt = split {
+    zero -> \ P -> split { zero -> \ h x y -> W.ltN-zero-abs _ zero h ; suc j -> \ h x y -> refl lt } ;
+    suc i | rec -> \ P -> split { zero -> \ h x y -> W.ltN-zero-abs _ (suc i) h ; suc j -> rec (NS.nsh P) j } } ;
+  Rank (i : W.N) : U l = (m : DP.Map (Y i) Z) * ((x : (Y i).car) -> PG.LeN (m.1 x).1 i) ;
+  module Next (i : W.N) (r : Rank i) {
+    V : DP.LO = TP.Sm (Y i) (Y (suc i)) ;
+    val : V.car -> Z.car = split { inl x -> r.1.1 x ; inr y -> (suc i,y) } ;
+    mono : (x y : V.car) -> Id W.O3 (Z.cmp (val x) (val y)) (V.cmp x y) = split {
+      inl x -> split { inl y -> r.1.2 x y ; inr y -> earlier (r.1.1 x).1 Y (suc i) (r.2 x) (r.1.1 x).2 y } ;
+      inr x -> split { inl y -> PL.trans _ _ _ _ (Z.cflip (r.1.1 y) (suc i,x))
+                          (PL.ap _ _ W.flip _ _ (earlier (r.1.1 y).1 Y (suc i) (r.2 y) (r.1.1 y).2 x)) ;
+                       inr y -> same (suc i) Y x y } } ;
+    bound : (v : V.car) -> PG.LeN (val v).1 (suc i) = split {
+      inl x -> W.ltN-sucR (r.1.1 x).1 (suc i) (r.2 x) ; inr y -> PG.le-refl (suc i) } ;
+    module S = Split[E,Y i,(spaces i).2] ;
+    next : Rank (suc i) = (LC.compMap (Y (suc i)) V Z S.map (val,mono),\ s -> bound (S.map.1 s)) ;
+  } ;
+  ranks : (i : W.N) -> Rank i = split {
+    zero -> ((\ x -> (zero,x),\ x y -> refl (X.cmp x y)),\ _ -> PG.le-refl zero) ;
+    suc i | r -> Next[i,r].next } ;
+  leg (i : W.N) : DP.Map (Y i) Z = (ranks i).1 ;
+  coherent (i : W.N) : Id (DP.Map (Y i) Z) (LC.compMap (Y i) (Y (suc i)) Z (step i) (leg (suc i))) (leg i) =
+    LC.map-eq _ _ _ _ (\ x -> refl ((leg i).1 x)) ;
+} ;

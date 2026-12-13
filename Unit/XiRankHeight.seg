@@ -1,0 +1,92 @@
+-- Coherent height inclusions. Moving an atom directly to level j always
+-- gives an atom. Moving a node one level down the recursion applies P.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module SF = StabFun[l] ;
+module LC = LOCat[l] ; module LW = LOWF[l] ; module PL = Prelude[l] ; module PG = PtyxGerm[l] ;
+module I = XiRankIteration[l] ; module R = XiRankStages[l] ; module XC = XiCurry[l] ;
+module CC = XiCurryC[l] ; module CM = XiCurryM[l] ; module O = SF.Over[LC.ce] ;
+C : CatEmb[l].CE = I.C ; D : CatEmb[l].CE = LW.C2 ; DL : U l+ = R.DL ;
+Ord : W.N -> DP.LO = LC.ord ;
+V (n : W.N) (P : C.Obj) : DL = (I.stage n).G P ;
+A (P : C.Obj) (X : DL) : DL = R.Raw[P].arg X ;
+F (P : C.Obj) (X : DL) : DL = R.layer (A P X) ;
+v (P : C.Obj) (X Y : DL) (f : D.Mor X Y) : D.Mor (F P X) (F P Y) =
+  R.layerMap (A P X) (A P Y) (R.Raw[P].K.Pm X Y f) ;
+layerEq (X Y Z : DL) (a : D.Mor X Y) (b : D.Mor Y Z) (c : D.Mor X Z)
+  (eq : (n : W.N) (x : (X.G (Ord n)).car) -> Id (Z.G (Ord n)).car ((b.1 n).1 ((a.1 n).1 x)) ((c.1 n).1 x))
+  (n : W.N) : (x : ((R.layer X).G (Ord n)).car) ->
+  Id ((R.layer Z).G (Ord n)).car (((R.layerMap Y Z b).1 n).1 (((R.layerMap X Y a).1 n).1 x)) (((R.layerMap X Z c).1 n).1 x) = split {
+  inl y -> refl (inl y) ; inr q -> PL.ap _ _ (\ t -> inr (q.1,t)) _ _ (eq n q.2) } ;
+module VL (P : C.Obj) {
+  module K = R.Raw[P].K ;
+  comp (X Y Z : DL) (f : D.Mor X Y) (g : D.Mor Y Z) (z : D.Mor X Z)
+    (e : Id (D.Mor X Z) (D.comp X Y Z f g) z) :
+    Id (D.Mor (F P X) (F P Z)) (D.comp (F P X) (F P Y) (F P Z) (v P X Y f) (v P Y Z g)) (v P X Z z) =
+    O.mor-eq (F P X) (F P Z) (D.comp (F P X) (F P Y) (F P Z) (v P X Y f) (v P Y Z g)) (v P X Z z) (layerEq (A P X) (A P Y) (A P Z) (K.Pm X Y f) (K.Pm Y Z g) (K.Pm X Z z)
+      (\ n x -> PL.trans _ _ _ _ (K.sfs.arr-comp X Y Z f g n x)
+        (PL.ap (D.Mor X Z) _ (\ h -> ((K.Pm X Z h).1 n).1 x) _ _ e))) ;
+  id (X : DL) (n : W.N) : (x : ((F P X).G (Ord n)).car) ->
+    Id ((F P X).G (Ord n)).car (((v P X X (D.idm X)).1 n).1 x) x = split {
+    inl a -> refl (inl a) ; inr q -> PL.ap _ _ (\ t -> inr (q.1,t)) _ _ (K.sfs.arr-id X n q.2) } ;
+} ;
+module Heights (P : C.Obj) {
+  X (n : W.N) : DL = V n P ;
+  atoms : (n : W.N) -> D.Mor LW.idD (X n) = split {
+    zero -> D.idm LW.idD ; suc j -> R.Atoms[A P (X j)].mor } ;
+  up : (i j : W.N) -> PG.LeN i j -> D.Mor (X i) (X j) = split {
+    zero -> \ j _ -> atoms j ; suc i | rec -> split {
+      zero -> \ e -> W.ltN-zero-abs (D.Mor (X (suc i)) (X zero)) i e ;
+      suc j -> \ e -> v P (X i) (X j) (rec j e) } } ;
+  uid : (i : W.N) (e : PG.LeN i i) -> Id (D.Mor (X i) (X i)) (up i i e) (D.idm (X i)) = split {
+    zero -> \ e -> refl (D.idm LW.idD) ;
+    suc i | rec -> \ e -> PL.trans _ _ _ _
+      (PL.ap _ _ (v P (X i) (X i)) _ _ (rec e)) (O.mor-eq (X (suc i)) (X (suc i)) (v P (X i) (X i) (D.idm (X i))) (D.idm (X (suc i))) (VL[P].id (X i))) } ;
+  fromZero : (j k : W.N) (h : PG.LeN j k) -> Id (D.Mor LW.idD (X k))
+    (D.comp LW.idD (X j) (X k) (atoms j) (up j k h)) (atoms k) = split {
+    zero -> \ k h -> D.id-l LW.idD (X k) (atoms k) ;
+    suc j -> split {
+      zero -> \ h -> W.ltN-zero-abs _ j h ;
+      suc k -> \ h -> O.mor-eq LW.idD (X (suc k)) (D.comp LW.idD (X (suc j)) (X (suc k)) (atoms (suc j)) (up (suc j) (suc k) h)) (atoms (suc k)) (\ n x -> refl (inl x)) } } ;
+  ucomp : (i j k : W.N) (e : PG.LeN i j) (h : PG.LeN j k) -> Id (D.Mor (X i) (X k))
+    (D.comp (X i) (X j) (X k) (up i j e) (up j k h)) (up i k (PG.le-trans i j k e h)) = split {
+    zero -> \ j k _ h -> fromZero j k h ;
+    suc i | rec -> split {
+      zero -> \ k e h -> W.ltN-zero-abs _ i e ;
+      suc j -> split {
+        zero -> \ e h -> W.ltN-zero-abs _ j h ;
+        suc k -> \ e h -> VL[P].comp (X i) (X j) (X k) (up i j e) (up j k h) (up i k (PG.le-trans (suc i) (suc j) (suc k) e h))
+          (PL.trans _ _ _ _ (rec j k e h) (PL.ap _ _ (up i k) _ _ (PG.le-irr i k _ _))) } } } ;
+} ;
+
+module Along (P Q : C.Obj) (m : C.Mor P Q) {
+  module HP = Heights[P] ; module HQ = Heights[Q] ; module Ch = R.Change[P,Q,m] ;
+  module M = CM.MorC[LW.C2,P,Q,m] ; module K = R.Raw[Q].K ;
+  a (n : W.N) : D.Mor (V n P) (V n Q) = (I.stage n).arr P Q m ;
+  module Square (X Y T U0 : DL) (f : D.Mor X T) (g : D.Mor Y U0) (j : D.Mor X Y) (k : D.Mor T U0)
+    (e : Id (D.Mor X U0) (D.comp X T U0 f k) (D.comp X Y U0 j g)) {
+    val (B : DL) (n : W.N) : U l = ((A Q B).G (Ord n)).car ;
+    on (B B' : DL) (t : D.Mor B B') (n : W.N) : val B n -> val B' n = ((K.Pm B B' t).1 n).1 ;
+    argEq (n : W.N) (x : ((A P X).G (Ord n)).car) : Id (val U0 n)
+      (on T U0 k n (((Ch.argMap X T f).1 n).1 x)) (((Ch.argMap Y U0 g).1 n).1 (((R.Raw[P].K.Pm X Y j).1 n).1 x)) =
+      PL.trans _ _ _ _ (K.sfs.arr-comp X T U0 f k n (((M.fam X).1 n).1 x))
+        (PL.trans _ _ _ _ (PL.ap _ _ (\ t -> on X U0 t n (((M.fam X).1 n).1 x)) _ _ e)
+          (PL.trans _ _ _ _ (PL.sym _ _ _ (K.sfs.arr-comp X Y U0 j g n (((M.fam X).1 n).1 x)))
+            (PL.ap _ _ (on Y U0 g n) _ _ (M.mor.2.1 X Y j n x)))) ;
+    eqAt (n : W.N) : (x : ((F P X).G (Ord n)).car) ->
+      Id ((F Q U0).G (Ord n)).car
+        (((v Q T U0 k).1 n).1 (((R.layerMap (A P X) (A Q T) (Ch.argMap X T f)).1 n).1 x))
+        (((R.layerMap (A P Y) (A Q U0) (Ch.argMap Y U0 g)).1 n).1 (((v P X Y j).1 n).1 x)) = split {
+      inl y -> refl (inl y) ; inr q -> PL.ap _ _ (\ t -> inr (q.1,t)) _ _ (argEq n q.2) } ;
+  } ;
+  atZero : (j : W.N) -> Id (D.Mor (V zero P) (V j Q))
+    (D.comp (V zero P) (V zero Q) (V j Q) (a zero) (HQ.atoms j))
+    (D.comp (V zero P) (V j P) (V j Q) (HP.atoms j) (a j)) = split {
+    zero -> refl (D.idm LW.idD) ; suc j -> O.mor-eq LW.idD (V (suc j) Q) (D.comp LW.idD LW.idD (V (suc j) Q) (a zero) (HQ.atoms (suc j))) (D.comp LW.idD (V (suc j) P) (V (suc j) Q) (HP.atoms (suc j)) (a (suc j))) (\ n x -> refl (inl x)) } ;
+  square : (i j : W.N) (h : PG.LeN i j) -> Id (D.Mor (V i P) (V j Q))
+    (D.comp (V i P) (V i Q) (V j Q) (a i) (HQ.up i j h))
+    (D.comp (V i P) (V j P) (V j Q) (HP.up i j h) (a j)) = split {
+    zero -> \ j _ -> atZero j ; suc i | rec -> split {
+      zero -> \ h -> W.ltN-zero-abs _ i h ;
+      suc j -> \ h -> O.mor-eq (V (suc i) P) (V (suc j) Q) (D.comp (V (suc i) P) (V (suc i) Q) (V (suc j) Q) (a (suc i)) (HQ.up (suc i) (suc j) h)) (D.comp (V (suc i) P) (V (suc j) P) (V (suc j) Q) (HP.up (suc i) (suc j) h) (a (suc j))) (Square[V i P,V j P,V i Q,V j Q,a i,a j,HP.up i j h,HQ.up i j h,rec j h].eqAt) } } ;
+} ;

@@ -1,0 +1,112 @@
+-- The actual input at colour bound 0. No extra colour table at this bound.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module LW = LOWF[l] ; module PL = Prelude[l] ; module TC = TruncationCombinators[l] ;
+module SF = StabFun[l] ; module O = SF.Over[LC.ce] ;
+module RS = XiRankStages[l] ; module C = XiRankClosed[l] ;
+module P2 = Ptyx2Cat[l] ; module To = Ptyx2ToSF[l] ; module XT = XiTerm[l] ;
+module TP = ThetaParam[l] ; module R = XiRankChecks[l] ;
+module Tail = XiTail[l] ; module UP = XiTailUpper[l] ;
+module SM = XiSum[l] ;
+
+-- Keep precisely the normal forms built from zT and eT. Their
+-- normality condition permits repetitions and their order is lexicographic.
+module Words {
+  module EPS = EpsWF[l] ;
+  D : RS.DL = EPS.epsD ;
+  module Letters (A : DP.LO) {
+    module E = EpsTerm[l].Eps[A] ;
+    plain : E.T -> W.Bool = split {
+      zT -> true ; eT x r | h -> h ; wT a r -> false } ;
+  } ;
+  module Rename (A B : DP.LO) (f : DP.Map A B) {
+    module N = EpsFun[l].Rn[A,B,f] ;
+    law : (t : N.EX.T) -> Id W.Bool (Letters[B].plain (N.rn t)) (Letters[A].plain t) = split {
+      zT -> refl true ; eT x r | h -> h ; wT a r -> refl false } ;
+  } ;
+  good (A : DP.LO) (x : (D.G A).car) : U l = Id W.Bool (Letters[A].plain x.1) true ;
+  module Cut = XiRankRestriction[l].Restrict[LC.ce,D,good,
+    \ A x -> W.HB.uip (Letters[A].plain x.1) true,
+    \ A B f x h -> PL.trans W.Bool _ _ _ (Rename[A,B,f].law x.1) h,
+    \ A B f x h -> PL.trans W.Bool _ (Letters[B].plain (Rename[A,B,f].N.rn x.1)) _ (PL.sym W.Bool _ _ (Rename[A,B,f].law x.1)) h] ;
+  power : RS.DL = Cut.obj ;
+  dil : LW.IsDil power = \ A h ->
+    W.Pull[(power.G A).car,W.ltO (power.G A).car (power.G A).cmp,
+           (D.G A).car,W.ltO (D.G A).car (D.G A).cmp,\ x -> x.1,\ x y u -> u].pullWF
+      (EPS.epsD-dil A h) ;
+} ;
+
+-- As in XiRankLocalInputs, package the available finite presentations
+-- without importing the classical ranked upper bound.
+module Cover (P : P2.Pt2) (E : RS.DL) (n : W.N) (x : ((P.PG E).G (LC.ord n)).car) {
+  module N = XiNF[l].XiNF[P.PG,P.Pm] ;
+  module X = N.X ;
+  Full : U l = (K : XT.CdS) * ((f : O.Mor (X.Dec K) E) * ((z : (X.PGK K n).car) *
+    (Id ((P.PG E).G (LC.ord n)).car (((P.Pm (X.Dec K) E f).1 n).1 z) x * N.XJ.Dfull K n z))) ;
+  Witness : U l = (K : To.T3.Cd3) * ((f : O.Mor (To.DecR K) E) * ((z : ((P.PG (To.DecR K)).G (LC.ord n)).car) *
+    Id ((P.PG E).G (LC.ord n)).car (((P.Pm (To.DecR K) E f).1 n).1 z) x)) ;
+  forget (w : Full) : Witness = (XT.R w.1,(w.2.1,(w.2.2.1,w.2.2.2.1))) ;
+  result : Ex Full -> Ex Witness = TC.map Full Witness forget ;
+} ;
+coverage (P : P2.Pt2) (nf : XiNF[l].XiNF[P.PG,P.Pm].PmNF) : To.CtD P =
+  \ E n x -> Cover[P,E,n,x].result (nf E n x) ;
+
+module Post (D : RS.DL) {
+  module PI = XiInstPost[l].PostInst[D] ;
+  module Input = To.ToSF[P2.postP D,coverage (P2.postP D) PI.pmNF,PI.pmStab] ;
+  P : RS.Input = Input.obj ;
+} ;
+module Twice {
+  module S = XiPWStab[l].DoD ;
+  identity (E : RS.DL) (n : W.N) (x : ((S.PG E).G (LC.ord n)).car) :
+    Id ((S.PG E).G (LC.ord n)).car (((S.Pm E E (O.idS E)).1 n).1 x) x =
+    PL.trans _ _ _ _ (XiCurry[l].extIdF E (O.idS E) (\ c z -> refl z)
+      (E.G (LC.ord n)) ((E.arr (E.G (LC.ord n)) (E.G (LC.ord n)) (LC.idMap (E.G (LC.ord n)))).1 x))
+      (E.arr-id (E.G (LC.ord n)) x) ;
+  operator : P2.Pt2 = new P2.Pt2[PG := S.PG, Pm := S.Pm, pmId := identity, pmC := S.pmC] ;
+  module Input = To.ToSF[operator,coverage operator S.pmNF,S.pmStab] ;
+  P : RS.Input = Input.obj ;
+  ptyx : C.Ptyx P = \ E d Y w -> d (E.G Y) (d Y w) ;
+
+} ;
+Q : CatEmb[l].CE = C.C ;
+atoms : SF.SF[Q] = new SF.SF[Q,G := \ A -> A.2, arr := \ A B f -> f.2,
+  arr-id := \ A x -> refl x, arr-comp := \ A B Z f g x -> refl (g.2.1 (f.2.1 x)),
+  cont := \ A x -> inc ((c : Q.Fin) * ((i : Q.Mor (Q.fin c) A) * SF.Im (Q.fin c).2 A.2 i.2 x))
+    ((R.E0.code,suc zero),((R.E0.M[A.1].mor,LW.pick A.2 x),((zero,refl true),refl x))),
+  stab := \ A B Z f g -> LW.idD.stab A.2 B.2 Z.2 f.2 g.2] ;
+
+module Sub (F G : RS.Input) {
+  curried : XiCurry[l].SFS[LW.C2] =
+    XiCurryComp[l].subst2 RS.Raw[F].K.sfs RS.Raw[G].K.sfs ;
+  obj : RS.Input = XiCurry[l].Unc[LW.C2,curried].sf ;
+  law (p : C.Ptyx F) (q : C.Ptyx G) : C.Ptyx obj =
+    \ E d -> p (RS.Raw[G].arg E) (q E d) ;
+} ;
+module Add (F G : RS.Input) {
+  obj : RS.Input = XiTailCandidate[l].SumSF[Q,F,G].obj ;
+  law (p : C.Ptyx F) (q : C.Ptyx G) : C.Ptyx obj =
+    \ E d Y w -> TP.wfSm (F.G (E,Y)) (G.G (E,Y)) (p E d Y w) (q E d Y w) ;
+} ;
+
+module L = C.Family[LW.idD] ;
+module H = Sub[L.P,Twice.P] ;
+module BL = Add[atoms,L.P] ;
+module Alphabet = Add[BL.obj,H.obj] ;
+module Body = Sub[Post[Words.power].P,Alphabet.obj] ;
+module Roots = C.Family[Words.power] ;
+module All = Add[Body.obj,Roots.P] ;
+P : RS.Input = All.obj ;
+formula (E : RS.DL) (Y : DP.LO) :
+  Id DP.LO (P.G (E,Y))
+    (SM.Sm (Words.power.G (SM.Sm (SM.Sm Y (E.G C.Z)) (E.G (E.G C.Z))))
+           (Words.power.G (E.G C.Z))) = refl (P.G (E,Y)) ;
+first : C.Ptyx L.P = L.ptyx LW.idD-dil ;
+alphabet : C.Ptyx Alphabet.obj =
+  Alphabet.law (BL.law (\ E d Y w -> w) first) (H.law first Twice.ptyx) ;
+ptyx : C.Ptyx P = All.law (Body.law (\ E d Y w -> Words.dil (E.G Y) (d Y w)) alphabet)
+  (Roots.ptyx Words.dil) ;
+U0 : RS.DL = Tail.xiPlus.G P ;
+dil (lem : UP.LEM2) (dc : UP.DC2) : LW.IsDil U0 = UP.Classical[lem,dc].ptyx P ptyx ;
+closed (lem : UP.LEM2) (dc : UP.DC2) : LW.WF (U0.G C.Z) = dil lem dc C.Z C.wfZ ;

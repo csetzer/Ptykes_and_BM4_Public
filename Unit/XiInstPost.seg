@@ -1,0 +1,364 @@
+-- PmStab and PmNF for post-composition P(D) = E o D (LOComp.Post[E]),
+-- for an arbitrary stable functor E on linear orders (PLAN-XI.md,
+-- instances, item (a)).
+--
+--   * FoldP: StabDir.Fold with the points indexed by proofs (es n h) and the
+--     extra invariant Src: every generator of the final state is a
+--     duplicate (DupY) of one of the inserted points.
+--   * FinCov[X,c,n,i]: for i : [n] -> X([c]), the state code of the least
+--     supports of the points i(x), its cartesian morphism mor into X, and
+--     the lift i' : [n] -> Decode K([c]) with mor_c o i' = i.
+--   * pmStab: E.stab puts (z1, z2) in E(LO pull-back of f1_c, f2_c), which
+--     maps into E(Pull[f1,f2]([c])); FinCov over the E-support of that point
+--     gives K3, h, and g_i = h ; pr_i.
+--   * pmNF: the least E-support x0 in E([n0]) of x and i0 : [n0] -> D([c]);
+--     FinCov[D,c,n0,i0] gives K1, f, z1 = E(i') x0.  Dfull: if
+--     z1 = E(g_c) z3, E.stab and the minimality of x0 give a section of the
+--     pull-back of i' and g_c, so every i'(m) is in the image of g_c; by Src
+--     every generator j has a duplicate among the i'(m), and cartesianness
+--     of g gives the hit (as in XiInst.Ident).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module SC = StabCode[l] ;
+module SP = StabPb[l] ;
+module SS = StabSupp[l] ;
+module SDi = StabDir[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XIn = XiInj[l] ;
+module XNF = XiNF[l] ;
+module LCo = LOComp[l] ;
+module O = SF.Over[LC.ce] ;
+module TC = TruncationCombinators[l] ;
+
+DL : U l+ = SF.SF[LC.ce] ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+F3 : CF.CEF = T3.F3 ;
+
+----------------------------------------------------------------------
+-- inserting finitely many minimal points, keeping track of the sources
+module FoldP (X : DL) (N0 : W.N) (es : (n : W.N) -> CF.Lt n N0 -> W.N)
+  (ys : (n : W.N) (h : CF.Lt n N0) -> (X.G (Ord (es n h))).car)
+  (mys : (n : W.N) (h : CF.Lt n N0) -> SDi.Minimal F3 X (Ord (es n h)) (ys n h)) {
+  St : U l+ = SDi.St[F3,X] ;
+  CovAll (t : W.N) (S' : St) : U l = (n : W.N) -> CF.Lt n t -> (h : CF.Lt n N0) -> SDi.Covered F3 X S' (es n h) (ys n h) ;
+  Src (S' : St) : U l = (i : W.N) (hi : CF.Lt i S'.M) ->
+    (n : W.N) * ((h : CF.Lt n N0) * SDi.DupY F3 X S'.M S'.gen S'.xs i hi (Ord (es n h)) (ys n h)) ;
+  Inv (t : W.N) : U l+ = (S' : St) * (CovAll t S' * Src S') ;
+  cov-tr (S' : St) (t : W.N) (ht : CF.Lt t N0) (c : SDi.Covered F3 X S' (es t ht) (ys t ht)) (n : W.N) (q : Id W.N t n) :
+      (h : CF.Lt n N0) -> SDi.Covered F3 X S' (es n h) (ys n h) =
+    idJ W.N t (\ n0 q0 -> (h : CF.Lt n0 N0) -> SDi.Covered F3 X S' (es n0 h) (ys n0 h))
+      (\ h -> PL.subst (CF.Lt t N0) (\ u -> SDi.Covered F3 X S' (es t u) (ys t u)) ht h (W.HB.uip (W.ltN t N0) true ht h) c) n q ;
+  module SrcIns (S : St) (src : Src S) (t : W.N) (ht : CF.Lt t N0) {
+    module I = SDi.Ins[F3,X,S,es t ht,ys t ht,mys t ht] ;
+    srcNew (no : CF.None S.M I.Q) : Src I.New[no].S' = split {
+      zero -> \ hi -> (t,(ht,(T3.F3.C.idm (Ord (es t ht)),X.arr-id (Ord (es t ht)) (ys t ht)))) ;
+      suc i -> \ hi -> src i hi } ;
+    srcO : (o : W.Or (CF.Bnd S.M I.Q) (CF.None S.M I.Q)) ->
+        Src (SDi.or-elimL (CF.Bnd S.M I.Q) (CF.None S.M I.Q) I.Res I.found (\ no -> I.New[no].res) o).1 = split {
+      inl b -> src ;
+      inr no -> srcNew no } ;
+    res : Src I.result.1 = srcO (CF.search S.M I.Q I.decQ) ;
+  } ;
+  module Yes (t : W.N) (r : Inv t) (ht : CF.Lt t N0) {
+    module I = SDi.Ins[F3,X,r.1,es t ht,ys t ht,mys t ht] ;
+    res : Inv (suc t) = (I.result.1,(\ n hn h -> CF.or-elim (CF.Lt n t) (Id W.N n t) (SDi.Covered F3 X I.result.1 (es n h) (ys n h))
+        (\ a -> I.result.2.1 (es n h) (ys n h) (r.2.1 n a h))
+        (\ q -> cov-tr I.result.1 t ht I.result.2.2 n (PL.sym W.N n t q) h)
+        (CF.lt-split n t hn),
+      SrcIns[r.1,r.2.2,t,ht].res)) ;
+  } ;
+  skip (t : W.N) (r : Inv t) (nht : CF.Lt t N0 -> W.Empty) : Inv (suc t) =
+    (r.1,(\ n hn h -> CF.or-elim (CF.Lt n t) (Id W.N n t) (SDi.Covered F3 X r.1 (es n h) (ys n h))
+      (\ a -> r.2.1 n a h)
+      (\ q -> CF.efq (SDi.Covered F3 X r.1 (es n h) (ys n h)) (nht (PL.subst W.N (\ k -> CF.Lt k N0) n t q h)))
+      (CF.lt-split n t hn),r.2.2)) ;
+  step (t : W.N) (r : Inv t) : Inv (suc t) =
+    SDi.or-elimL (CF.Lt t N0) (CF.Lt t N0 -> W.Empty) (Inv (suc t)) (\ ht -> Yes[t,r,ht].res) (\ nht -> skip t r nht)
+      (W.decB (W.ltN t N0) true) ;
+  S0 : St = SDi.st0 F3 X zero ;
+  proc : (t : W.N) -> Inv t = split {
+    zero -> (S0,(\ n hn h -> W.ltN-zero-abs (SDi.Covered F3 X S0 (es n h) (ys n h)) n hn,
+      \ i hi -> W.ltN-zero-abs ((n : W.N) * ((h : CF.Lt n N0) * SDi.DupY F3 X S0.M S0.gen S0.xs i hi (Ord (es n h)) (ys n h))) i hi)) ;
+    suc t | ih -> step t ih } ;
+} ;
+
+----------------------------------------------------------------------
+-- a code covering finitely many points of X([c])
+module FinCov (X : DL) (c n : W.N) (i : DP.Map (Ord n) (X.G (Ord c))) {
+  module Lx (x : W.N) (hx : CF.Lt x n) {
+    module L = SS.LS[F3,X,c,i.1 (x,hx)] ;
+  } ;
+  es (x : W.N) (hx : CF.Lt x n) : W.N = T3.F3.subo c Lx[x,hx].L.j0 ;
+  ys (x : W.N) (hx : CF.Lt x n) : (X.G (Ord (es x hx))).car = Lx[x,hx].L.x0 ;
+  mys (x : W.N) (hx : CF.Lt x n) : SDi.Minimal F3 X (Ord (es x hx)) (ys x hx) = Lx[x,hx].L.minx0 ;
+  s0 (x : W.N) (hx : CF.Lt x n) : DP.Map (Ord (es x hx)) (Ord c) = Lx[x,hx].L.s0 ;
+  module FP = FoldP[X,n,es,ys,mys] ;
+  R : FP.Inv n = FP.proc n ;
+  S : SDi.St[F3,X] = R.1 ;
+  module GN = SDi.GenN[F3,X,S] ;
+  K : T3.Cd3 = GN.code ;
+  Y : DL = SC.Decode[F3,K].obj ;
+  mor : O.Mor Y X = GN.mor ;
+  cv (p : (Ord n).car) : SDi.Covered F3 X S (es p.1 p.2) (ys p.1 p.2) = R.2.1 p.1 p.2 p.2 ;
+  lft (p : (Ord n).car) : (Y.G (Ord c)).car = GN.PP.post (Ord (es p.1 p.2)) (Ord c) (s0 p.1 p.2) (cv p).1 ;
+  ei (p : (Ord n).car) : Id (X.G (Ord c)).car ((mor.1 c).1 (lft p)) (i.1 p) =
+    PL.trans (X.G (Ord c)).car ((mor.1 c).1 (lft p)) ((X.arr (Ord (es p.1 p.2)) (Ord c) (s0 p.1 p.2)).1 (GN.im (Ord (es p.1 p.2)) (cv p).1)) (i.1 p)
+      (GN.pa (Ord (es p.1 p.2)) (Ord c) (cv p).1 (s0 p.1 p.2))
+      (PL.trans (X.G (Ord c)).car ((X.arr (Ord (es p.1 p.2)) (Ord c) (s0 p.1 p.2)).1 (GN.im (Ord (es p.1 p.2)) (cv p).1))
+        ((X.arr (Ord (es p.1 p.2)) (Ord c) (s0 p.1 p.2)).1 (ys p.1 p.2)) (i.1 p)
+        (PL.ap (X.G (Ord (es p.1 p.2))).car (X.G (Ord c)).car (X.arr (Ord (es p.1 p.2)) (Ord c) (s0 p.1 p.2)).1
+          (GN.im (Ord (es p.1 p.2)) (cv p).1) (ys p.1 p.2) (cv p).2)
+        Lx[p.1,p.2].L.ex0) ;
+  i' : DP.Map (Ord n) (Y.G (Ord c)) =
+    (lft,
+     \ p q -> PL.trans W.O3 ((Y.G (Ord c)).cmp (lft p) (lft q)) ((X.G (Ord c)).cmp (i.1 p) (i.1 q)) ((Ord n).cmp p q)
+       (PL.trans W.O3 ((Y.G (Ord c)).cmp (lft p) (lft q))
+         ((X.G (Ord c)).cmp ((mor.1 c).1 (lft p)) ((mor.1 c).1 (lft q))) ((X.G (Ord c)).cmp (i.1 p) (i.1 q))
+         (PL.sym W.O3 ((X.G (Ord c)).cmp ((mor.1 c).1 (lft p)) ((mor.1 c).1 (lft q))) ((Y.G (Ord c)).cmp (lft p) (lft q))
+           ((mor.1 c).2 (lft p) (lft q)))
+         (W.ap2 (X.G (Ord c)).car (X.G (Ord c)).car W.O3 (X.G (Ord c)).cmp ((mor.1 c).1 (lft p)) (i.1 p)
+           ((mor.1 c).1 (lft q)) (i.1 q) (ei p) (ei q)))
+       (i.2 p q)) ;
+} ;
+
+----------------------------------------------------------------------
+module PostInst (E : DL) {
+  module PO = LCo.Post[E] ;
+  module EE = LCo.EA[E] ;
+  PG (D : DL) : DL = PO.PG D ;
+  Pm (D D' : DL) (f : O.Mor D D') : O.Mor (PG D) (PG D') = PO.Pm D D' f ;
+  module XJ = XIn.XiInj[PG,Pm] ;
+  module XN = XNF.XiNF[PG,Pm] ;
+  pmC : XJ.PmComp = PO.pmC ;
+
+  -- E applied to a composite, read back
+  ecomp (A B C : DP.LO) (f : DP.Map A B) (g : DP.Map B C) (y : (E.G A).car) :
+      Id (E.G C).car ((E.arr B C g).1 ((E.arr A B f).1 y)) ((E.arr A C (LC.compMap A B C f g)).1 y) =
+    E.arr-comp A B C f g y ;
+
+  ----------------------------------------------------------------
+  -- PmStab
+  module St (D : DL) (K1 K2 : T3.Cd3) (f1 : O.Mor (XJ.X.DecR K1) D) (f2 : O.Mor (XJ.X.DecR K2) D) (c : W.N)
+    (z1 : (E.G ((XJ.X.DecR K1).G (Ord c))).car) (z2 : (E.G ((XJ.X.DecR K2).G (Ord c))).car)
+    (e : Id (E.G (D.G (Ord c))).car ((E.arr ((XJ.X.DecR K1).G (Ord c)) (D.G (Ord c)) (f1.1 c)).1 z1)
+          ((E.arr ((XJ.X.DecR K2).G (Ord c)) (D.G (Ord c)) (f2.1 c)).1 z2)) {
+    Y1 : DL = XJ.X.DecR K1 ;
+    Y2 : DL = XJ.X.DecR K2 ;
+    Dc : DP.LO = D.G (Ord c) ;
+    Y1c : DP.LO = Y1.G (Ord c) ;
+    Y2c : DP.LO = Y2.G (Ord c) ;
+    f1c : DP.Map Y1c Dc = f1.1 c ;
+    f2c : DP.Map Y2c Dc = f2.1 c ;
+    module Q = LC.PB[Dc,Y1c,Y2c,f1c,f2c] ;
+    st : SF.Im (E.G Q.P) (E.G Dc) (E.arr Q.P Dc (LC.compMap Q.P Y1c Dc Q.p1 f1c)) ((E.arr Y1c Dc f1c).1 z1) =
+      E.stab Dc Y1c Y2c f1c f2c ((E.arr Y1c Dc f1c).1 z1) (z1,refl ((E.arr Y1c Dc f1c).1 z1))
+        (z2,PL.sym (E.G Dc).car ((E.arr Y1c Dc f1c).1 z1) ((E.arr Y2c Dc f2c).1 z2) e) ;
+    w : (E.G Q.P).car = st.1 ;
+    ew1 : Id (E.G Y1c).car ((E.arr Q.P Y1c Q.p1).1 w) z1 =
+      DP.map-inj (E.G Y1c) (E.G Dc) (E.arr Y1c Dc f1c) ((E.arr Q.P Y1c Q.p1).1 w) z1
+        (PL.trans (E.G Dc).car ((E.arr Y1c Dc f1c).1 ((E.arr Q.P Y1c Q.p1).1 w)) ((E.arr Q.P Dc (LC.compMap Q.P Y1c Dc Q.p1 f1c)).1 w)
+          ((E.arr Y1c Dc f1c).1 z1) (E.arr-comp Q.P Y1c Dc Q.p1 f1c w) st.2) ;
+    ew2 : Id (E.G Y2c).car ((E.arr Q.P Y2c Q.p2).1 w) z2 =
+      DP.map-inj (E.G Y2c) (E.G Dc) (E.arr Y2c Dc f2c) ((E.arr Q.P Y2c Q.p2).1 w) z2
+        (PL.trans (E.G Dc).car ((E.arr Y2c Dc f2c).1 ((E.arr Q.P Y2c Q.p2).1 w)) ((E.arr Q.P Dc (LC.compMap Q.P Y2c Dc Q.p2 f2c)).1 w)
+          ((E.arr Y2c Dc f2c).1 z2) (E.arr-comp Q.P Y2c Dc Q.p2 f2c w)
+          (PL.trans (E.G Dc).car ((E.arr Q.P Dc (LC.compMap Q.P Y2c Dc Q.p2 f2c)).1 w) ((E.arr Q.P Dc (LC.compMap Q.P Y1c Dc Q.p1 f1c)).1 w)
+            ((E.arr Y2c Dc f2c).1 z2)
+            (EE.eqArr Q.P Dc (LC.compMap Q.P Y2c Dc Q.p2 f2c) (LC.compMap Q.P Y1c Dc Q.p1 f1c)
+              (\ q -> PL.sym Dc.car (f1c.1 q.1) (f2c.1 q.2.1) q.2.2) w)
+            (PL.trans (E.G Dc).car ((E.arr Q.P Dc (LC.compMap Q.P Y1c Dc Q.p1 f1c)).1 w) ((E.arr Y1c Dc f1c).1 z1)
+              ((E.arr Y2c Dc f2c).1 z2) st.2 e))) ;
+    module PB = SP.Pull[LC.ce,D,Y1,Y2,f1,f2] ;
+    PBc : DP.LO = PB.G (Ord c) ;
+    iota : DP.Map Q.P PBc =
+      (\ q -> (q.1,(q.2.1,PL.trans Dc.car (PB.s (Ord c) q.1) (f1c.1 q.1) (PB.s' (Ord c) q.2.1) (PB.E.fin-eq c q.1)
+          (PL.trans Dc.car (f1c.1 q.1) (f2c.1 q.2.1) (PB.s' (Ord c) q.2.1) q.2.2
+            (PL.sym Dc.car (PB.s' (Ord c) q.2.1) (f2c.1 q.2.1) (PB.E'.fin-eq c q.2.1))))),
+       \ q q' -> refl (Y1c.cmp q.1 q'.1)) ;
+    w' : (E.G PBc).car = (E.arr Q.P PBc iota).1 w ;
+    pr1c : DP.Map PBc Y1c = PB.pr1.1 c ;
+    pr2c : DP.Map PBc Y2c = PB.pr2.1 c ;
+    ep1 : Id (E.G Y1c).car ((E.arr PBc Y1c pr1c).1 w') z1 =
+      PL.trans (E.G Y1c).car ((E.arr PBc Y1c pr1c).1 w') ((E.arr Q.P Y1c Q.p1).1 w) z1
+        (PL.trans (E.G Y1c).car ((E.arr PBc Y1c pr1c).1 w') ((E.arr Q.P Y1c (LC.compMap Q.P PBc Y1c iota pr1c)).1 w) ((E.arr Q.P Y1c Q.p1).1 w)
+          (E.arr-comp Q.P PBc Y1c iota pr1c w)
+          (EE.eqArr Q.P Y1c (LC.compMap Q.P PBc Y1c iota pr1c) Q.p1 (\ q -> refl q.1) w))
+        ew1 ;
+    ep2 : Id (E.G Y2c).car ((E.arr PBc Y2c pr2c).1 w') z2 =
+      PL.trans (E.G Y2c).car ((E.arr PBc Y2c pr2c).1 w') ((E.arr Q.P Y2c Q.p2).1 w) z2
+        (PL.trans (E.G Y2c).car ((E.arr PBc Y2c pr2c).1 w') ((E.arr Q.P Y2c (LC.compMap Q.P PBc Y2c iota pr2c)).1 w) ((E.arr Q.P Y2c Q.p2).1 w)
+          (E.arr-comp Q.P PBc Y2c iota pr2c w)
+          (EE.eqArr Q.P Y2c (LC.compMap Q.P PBc Y2c iota pr2c) Q.p2 (\ q -> refl q.2.1) w))
+        ew2 ;
+    -- the E-support of w'
+    module Wt (we : O.Wit E PBc w') {
+      n : W.N = we.1 ;
+      i : DP.Map (Ord n) PBc = we.2.1 ;
+      v : (E.G (Ord n)).car = we.2.2.1 ;
+      module FC = FinCov[PB.obj,c,n,i] ;
+      K3 : T3.Cd3 = FC.K ;
+      Y3 : DL = XJ.X.DecR K3 ;
+      h : O.Mor Y3 PB.obj = FC.mor ;
+      g1 : O.Mor Y3 Y1 = O.compS Y3 PB.obj Y1 h PB.pr1 ;
+      g2 : O.Mor Y3 Y2 = O.compS Y3 PB.obj Y2 h PB.pr2 ;
+      sq : Id (O.Mor Y3 D) (O.compS Y3 Y1 D g1 f1) (O.compS Y3 Y2 D g2 f2) =
+        PL.trans (O.Mor Y3 D) (O.compS Y3 Y1 D g1 f1) (O.compS Y3 PB.obj D h (O.compS PB.obj Y1 D PB.pr1 f1))
+          (O.compS Y3 Y2 D g2 f2)
+          (O.assoc Y3 PB.obj Y1 D h PB.pr1 f1)
+          (PL.trans (O.Mor Y3 D) (O.compS Y3 PB.obj D h (O.compS PB.obj Y1 D PB.pr1 f1))
+            (O.compS Y3 PB.obj D h (O.compS PB.obj Y2 D PB.pr2 f2)) (O.compS Y3 Y2 D g2 f2)
+            (PL.ap (O.Mor PB.obj D) (O.Mor Y3 D) (O.compS Y3 PB.obj D h)
+              (O.compS PB.obj Y1 D PB.pr1 f1) (O.compS PB.obj Y2 D PB.pr2 f2) PB.sq)
+            (PL.sym (O.Mor Y3 D) (O.compS Y3 Y2 D g2 f2) (O.compS Y3 PB.obj D h (O.compS PB.obj Y2 D PB.pr2 f2))
+              (O.assoc Y3 PB.obj Y2 D h PB.pr2 f2))) ;
+      Y3c : DP.LO = Y3.G (Ord c) ;
+      hc : DP.Map Y3c PBc = h.1 c ;
+      z3 : (E.G Y3c).car = (E.arr (Ord n) Y3c FC.i').1 v ;
+      ez3 : Id (E.G PBc).car ((E.arr Y3c PBc hc).1 z3) w' =
+        PL.trans (E.G PBc).car ((E.arr Y3c PBc hc).1 z3) ((E.arr (Ord n) PBc (LC.compMap (Ord n) Y3c PBc FC.i' hc)).1 v) w'
+          (E.arr-comp (Ord n) Y3c PBc FC.i' hc v)
+          (PL.trans (E.G PBc).car ((E.arr (Ord n) PBc (LC.compMap (Ord n) Y3c PBc FC.i' hc)).1 v) ((E.arr (Ord n) PBc i).1 v) w'
+            (EE.eqArr (Ord n) PBc (LC.compMap (Ord n) Y3c PBc FC.i' hc) i FC.ei v) we.2.2.2) ;
+      -- E(g_c) z3 = E(pr_c) (E(h_c) z3)
+      eg (Yk : DL) (pr : O.Mor PB.obj Yk) (zk : (E.G (Yk.G (Ord c))).car)
+        (ek : Id (E.G (Yk.G (Ord c))).car ((E.arr PBc (Yk.G (Ord c)) (pr.1 c)).1 w') zk) :
+          Id (E.G (Yk.G (Ord c))).car zk ((E.arr Y3c (Yk.G (Ord c)) ((O.compS Y3 PB.obj Yk h pr).1 c)).1 z3) =
+        PL.sym (E.G (Yk.G (Ord c))).car ((E.arr Y3c (Yk.G (Ord c)) ((O.compS Y3 PB.obj Yk h pr).1 c)).1 z3) zk
+          (PL.trans (E.G (Yk.G (Ord c))).car ((E.arr Y3c (Yk.G (Ord c)) ((O.compS Y3 PB.obj Yk h pr).1 c)).1 z3)
+            ((E.arr Y3c (Yk.G (Ord c)) (LC.compMap Y3c PBc (Yk.G (Ord c)) hc (pr.1 c))).1 z3) zk
+            (EE.eqArr Y3c (Yk.G (Ord c)) ((O.compS Y3 PB.obj Yk h pr).1 c) (LC.compMap Y3c PBc (Yk.G (Ord c)) hc (pr.1 c))
+              (\ x -> refl ((pr.1 c).1 (hc.1 x))) z3)
+            (PL.trans (E.G (Yk.G (Ord c))).car ((E.arr Y3c (Yk.G (Ord c)) (LC.compMap Y3c PBc (Yk.G (Ord c)) hc (pr.1 c))).1 z3)
+              ((E.arr PBc (Yk.G (Ord c)) (pr.1 c)).1 ((E.arr Y3c PBc hc).1 z3)) zk
+              (PL.sym (E.G (Yk.G (Ord c))).car ((E.arr PBc (Yk.G (Ord c)) (pr.1 c)).1 ((E.arr Y3c PBc hc).1 z3))
+                ((E.arr Y3c (Yk.G (Ord c)) (LC.compMap Y3c PBc (Yk.G (Ord c)) hc (pr.1 c))).1 z3)
+                (E.arr-comp Y3c PBc (Yk.G (Ord c)) hc (pr.1 c) z3))
+              (PL.trans (E.G (Yk.G (Ord c))).car ((E.arr PBc (Yk.G (Ord c)) (pr.1 c)).1 ((E.arr Y3c PBc hc).1 z3))
+                ((E.arr PBc (Yk.G (Ord c)) (pr.1 c)).1 w') zk
+                (PL.ap (E.G PBc).car (E.G (Yk.G (Ord c))).car (E.arr PBc (Yk.G (Ord c)) (pr.1 c)).1 ((E.arr Y3c PBc hc).1 z3) w' ez3)
+                ek))) ;
+      result : XJ.Pb3 D K1 K2 f1 f2 c z1 z2 =
+        (K3,(g1,(g2,(z3,(sq,(eg Y1 PB.pr1 z1 ep1,eg Y2 PB.pr2 z2 ep2)))))) ;
+    } ;
+    result : Ex (XJ.Pb3 D K1 K2 f1 f2 c z1 z2) =
+      TC.map (O.Wit E PBc w') (XJ.Pb3 D K1 K2 f1 f2 c z1 z2) (\ we -> Wt[we].result) (E.cont PBc w') ;
+  } ;
+  pmStab : XJ.PmStab = \ D K1 K2 f1 f2 c z1 z2 e -> St[D,K1,K2,f1,f2,c,z1,z2,e].result ;
+  ----------------------------------------------------------------
+  -- PmNF
+  NFT (D : DL) (c : W.N) (x : (E.G (D.G (Ord c))).car) : U l =
+    (K1 : XT.CdS) * ((f : O.Mor (XJ.X.Dec K1) D) * ((z1 : (XJ.X.PGK K1 c).car) *
+      (Id (E.G (D.G (Ord c))).car (((Pm (XJ.X.Dec K1) D f).1 c).1 z1) x * XN.XJ.Dfull K1 c z1))) ;
+  module NF (D : DL) (c : W.N) (x : (E.G (D.G (Ord c))).car) (we : O.Wit E (D.G (Ord c)) x) {
+    Dc : DP.LO = D.G (Ord c) ;
+    n : W.N = we.1 ;
+    i : DP.Map (Ord n) Dc = we.2.1 ;
+    v : (E.G (Ord n)).car = we.2.2.1 ;
+    module L = SS.LS[F3,E,n,v] ;
+    n0 : W.N = T3.F3.subo n L.j0 ;
+    x0 : (E.G (Ord n0)).car = L.x0 ;
+    i0 : DP.Map (Ord n0) Dc = LC.compMap (Ord n0) (Ord n) Dc L.s0 i ;
+    module FC = FinCov[D,c,n0,i0] ;
+    K1 : XT.CdS = XT.fromR FC.K ;
+    Y1 : DL = XJ.X.Dec K1 ;
+    f : O.Mor Y1 D = FC.mor ;
+    Y1c : DP.LO = Y1.G (Ord c) ;
+    fc : DP.Map Y1c Dc = f.1 c ;
+    z1 : (E.G Y1c).car = (E.arr (Ord n0) Y1c FC.i').1 x0 ;
+    ez1 : Id (E.G Dc).car ((E.arr Y1c Dc fc).1 z1) x =
+      PL.trans (E.G Dc).car ((E.arr Y1c Dc fc).1 z1) ((E.arr (Ord n0) Dc (LC.compMap (Ord n0) Y1c Dc FC.i' fc)).1 x0) x
+        (E.arr-comp (Ord n0) Y1c Dc FC.i' fc x0)
+        (PL.trans (E.G Dc).car ((E.arr (Ord n0) Dc (LC.compMap (Ord n0) Y1c Dc FC.i' fc)).1 x0) ((E.arr (Ord n0) Dc i0).1 x0) x
+          (EE.eqArr (Ord n0) Dc (LC.compMap (Ord n0) Y1c Dc FC.i' fc) i0 FC.ei x0)
+          (PL.trans (E.G Dc).car ((E.arr (Ord n0) Dc i0).1 x0) ((E.arr (Ord n) Dc i).1 ((E.arr (Ord n0) (Ord n) L.s0).1 x0)) x
+            (PL.sym (E.G Dc).car ((E.arr (Ord n) Dc i).1 ((E.arr (Ord n0) (Ord n) L.s0).1 x0)) ((E.arr (Ord n0) Dc i0).1 x0)
+              (E.arr-comp (Ord n0) (Ord n) Dc L.s0 i x0))
+            (PL.trans (E.G Dc).car ((E.arr (Ord n) Dc i).1 ((E.arr (Ord n0) (Ord n) L.s0).1 x0)) ((E.arr (Ord n) Dc i).1 v) x
+              (PL.ap (E.G (Ord n)).car (E.G Dc).car (E.arr (Ord n) Dc i).1 ((E.arr (Ord n0) (Ord n) L.s0).1 x0) v L.ex0)
+              we.2.2.2))) ;
+    module Full (K3 : T3.Cd3) (g : O.Mor (XJ.X.DecR K3) Y1) (z3 : (E.G ((XJ.X.DecR K3).G (Ord c))).car)
+      (e : Id (E.G Y1c).car z1 ((E.arr ((XJ.X.DecR K3).G (Ord c)) Y1c (g.1 c)).1 z3)) (j : W.N) (hj : CF.Lt j K1.1) {
+      Y3 : DL = XJ.X.DecR K3 ;
+      Y3c : DP.LO = Y3.G (Ord c) ;
+      gc : DP.Map Y3c Y1c = g.1 c ;
+      module Q = LC.PB[Y1c,Ord n0,Y3c,FC.i',gc] ;
+      st : SF.Im (E.G Q.P) (E.G Y1c) (E.arr Q.P Y1c (LC.compMap Q.P (Ord n0) Y1c Q.p1 FC.i')) z1 =
+        E.stab Y1c (Ord n0) Y3c FC.i' gc z1 (x0,refl z1) (z3,PL.sym (E.G Y1c).car z1 ((E.arr Y3c Y1c gc).1 z3) e) ;
+      ew : Id (E.G (Ord n0)).car ((E.arr Q.P (Ord n0) Q.p1).1 st.1) x0 =
+        DP.map-inj (E.G (Ord n0)) (E.G Y1c) (E.arr (Ord n0) Y1c FC.i') ((E.arr Q.P (Ord n0) Q.p1).1 st.1) x0
+          (PL.trans (E.G Y1c).car ((E.arr (Ord n0) Y1c FC.i').1 ((E.arr Q.P (Ord n0) Q.p1).1 st.1))
+            ((E.arr Q.P Y1c (LC.compMap Q.P (Ord n0) Y1c Q.p1 FC.i')).1 st.1) z1
+            (E.arr-comp Q.P (Ord n0) Y1c Q.p1 FC.i' st.1) st.2) ;
+      src : (m : W.N) * ((hm : CF.Lt m n0) * SDi.DupY F3 D FC.S.M FC.S.gen FC.S.xs j hj (Ord (FC.es m hm)) (FC.ys m hm)) =
+        FC.R.2.2 j hj ;
+      m : W.N = src.1 ;
+      hm : CF.Lt m n0 = src.2.1 ;
+      hh : DP.Map (Ord (FC.S.gen j)) (Ord (FC.es m hm)) = src.2.2.1 ;
+      gj : W.N = FC.S.gen j ;
+      k : DP.Map (Ord gj) (Ord c) = LC.compMap (Ord gj) (Ord (FC.es m hm)) (Ord c) hh (FC.s0 m hm) ;
+      pm : (Ord n0).car = (m,hm) ;
+      pj : Y1c.car = (j,(hj,k)) ;
+      epj : Id Y1c.car pj (FC.i'.1 pm) =
+        DP.map-inj Y1c Dc fc pj (FC.i'.1 pm)
+          (PL.trans Dc.car (fc.1 pj) ((D.arr (Ord (FC.es m hm)) (Ord c) (FC.s0 m hm)).1 ((D.arr (Ord gj) (Ord (FC.es m hm)) hh).1 (FC.S.xs j hj)))
+            (fc.1 (FC.i'.1 pm))
+            (PL.sym Dc.car ((D.arr (Ord (FC.es m hm)) (Ord c) (FC.s0 m hm)).1 ((D.arr (Ord gj) (Ord (FC.es m hm)) hh).1 (FC.S.xs j hj))) (fc.1 pj)
+              (D.arr-comp (Ord gj) (Ord (FC.es m hm)) (Ord c) hh (FC.s0 m hm) (FC.S.xs j hj)))
+            (PL.trans Dc.car ((D.arr (Ord (FC.es m hm)) (Ord c) (FC.s0 m hm)).1 ((D.arr (Ord gj) (Ord (FC.es m hm)) hh).1 (FC.S.xs j hj)))
+              ((D.arr (Ord (FC.es m hm)) (Ord c) (FC.s0 m hm)).1 (FC.ys m hm)) (fc.1 (FC.i'.1 pm))
+              (PL.ap (D.G (Ord (FC.es m hm))).car Dc.car (D.arr (Ord (FC.es m hm)) (Ord c) (FC.s0 m hm)).1
+                ((D.arr (Ord gj) (Ord (FC.es m hm)) hh).1 (FC.S.xs j hj)) (FC.ys m hm) src.2.2.2)
+              (PL.trans Dc.car ((D.arr (Ord (FC.es m hm)) (Ord c) (FC.s0 m hm)).1 (FC.ys m hm)) (i0.1 pm) (fc.1 (FC.i'.1 pm))
+                FC.Lx[m,hm].L.ex0
+                (PL.sym Dc.car (fc.1 (FC.i'.1 pm)) (i0.1 pm) (FC.ei pm))))) ;
+      module Sec (sc : (s : DP.Map (Ord n0) Q.P) * Id (DP.Map (Ord n0) (Ord n0)) (LC.compMap (Ord n0) Q.P (Ord n0) s Q.p1) (LC.idMap (Ord n0))) {
+        q0 : Q.Car = sc.1.1 pm ;
+        eq0 : Id (Ord n0).car q0.1 pm =
+          PL.ap (DP.Map (Ord n0) (Ord n0)) (Ord n0).car (\ M -> M.1 pm) (LC.compMap (Ord n0) Q.P (Ord n0) sc.1 Q.p1) (LC.idMap (Ord n0)) sc.2 ;
+        y : Y3c.car = q0.2.1 ;
+        ipm : Id Y1c.car (FC.i'.1 pm) (gc.1 y) =
+          PL.trans Y1c.car (FC.i'.1 pm) (FC.i'.1 q0.1) (gc.1 y)
+            (PL.ap (Ord n0).car Y1c.car FC.i'.1 pm q0.1 (PL.sym (Ord n0).car q0.1 pm eq0)) q0.2.2 ;
+        gp : (Y1.G (Ord gj)).car = (j,(hj,LC.idMap (Ord gj))) ;
+        egp : Id Y1c.car ((Y1.arr (Ord gj) (Ord c) k).1 gp) (gc.1 y) =
+          PL.trans Y1c.car ((Y1.arr (Ord gj) (Ord c) k).1 gp) pj (gc.1 y)
+            (PL.ap (DP.Map (Ord gj) (Ord c)) Y1c.car (\ u -> (j,(hj,u))) (LC.compMap (Ord gj) (Ord gj) (Ord c) (LC.idMap (Ord gj)) k) k
+              (LC.ce.id-l (Ord gj) (Ord c) k))
+            (PL.trans Y1c.car pj (FC.i'.1 pm) (gc.1 y) epj ipm) ;
+        qq : SF.Im (Y3.G (Ord gj)) Y3c (Y3.arr (Ord gj) (Ord c) k) y = g.2.2 gj c k y (gp,egp) ;
+        egq : Id (Y1.G (Ord gj)).car ((g.1 gj).1 qq.1) gp =
+          DP.map-inj (Y1.G (Ord gj)) Y1c (Y1.arr (Ord gj) (Ord c) k) ((g.1 gj).1 qq.1) gp
+            (PL.trans Y1c.car ((Y1.arr (Ord gj) (Ord c) k).1 ((g.1 gj).1 qq.1)) (gc.1 ((Y3.arr (Ord gj) (Ord c) k).1 qq.1))
+              ((Y1.arr (Ord gj) (Ord c) k).1 gp)
+              (g.2.1 gj c k qq.1)
+              (PL.trans Y1c.car (gc.1 ((Y3.arr (Ord gj) (Ord c) k).1 qq.1)) (gc.1 y) ((Y1.arr (Ord gj) (Ord c) k).1 gp)
+                (PL.ap Y3c.car Y1c.car gc.1 ((Y3.arr (Ord gj) (Ord c) k).1 qq.1) y qq.2)
+                (PL.sym Y1c.car ((Y1.arr (Ord gj) (Ord c) k).1 gp) (gc.1 y) egp))) ;
+        result : XN.XJ.GHit K3 K1 g j hj = (qq.1,egq) ;
+      } ;
+      result : Ex (XN.XJ.GHit K3 K1 g j hj) =
+        TC.map ((s : DP.Map (Ord n0) Q.P) * Id (DP.Map (Ord n0) (Ord n0)) (LC.compMap (Ord n0) Q.P (Ord n0) s Q.p1) (LC.idMap (Ord n0)))
+          (XN.XJ.GHit K3 K1 g j hj) (\ sc -> Sec[sc].result) (L.minx0 Q.P Q.p1 (st.1,ew)) ;
+    } ;
+    full : XN.XJ.Dfull K1 c z1 = \ K3 g z3 e j hj -> Full[K3,g,z3,e,j,hj].result ;
+    res : NFT D c x = (K1,(f,(z1,(ez1,full)))) ;
+  } ;
+  pmNF : XN.PmNF = \ D c x ->
+    TC.map (O.Wit E (D.G (Ord c)) x) (NFT D c x) (\ we -> NF[D,c,x,we].res) (E.cont (D.G (Ord c)) x) ;
+} ;
+
+----------------------------------------------------------------------
+-- the instance P(D) = 2^D (DilLO.twoD, the constructive stand-in for omega^D)
+module TwoD {
+  module PI = PostInst[DilLO[l].twoD] ;
+  pmC : PI.XJ.PmComp = PI.pmC ;
+  pmStab : PI.XJ.PmStab = PI.pmStab ;
+  pmNF : PI.XN.PmNF = PI.pmNF ;
+} ;
