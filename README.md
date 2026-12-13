@@ -27,8 +27,8 @@ by the corresponding finite iteration of Ξ⁺.
 The paper proves
 
 $$
-\operatorname{otp}\left(\sum_{r\geq 1} W_r\right)
-= \operatorname{otp}\left(\sum_{r\geq 1} C_r\right)
+\mathrm{otp}\left(\sum_{r\geq 1} W_r\right)
+= \mathrm{otp}\left(\sum_{r\geq 1} C_r\right)
 = |\Pi^1_2\text{-}\mathsf{CA}_0|.
 $$
 
