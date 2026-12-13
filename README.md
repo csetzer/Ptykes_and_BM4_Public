@@ -12,6 +12,20 @@ Formal verification is in progress.
 [Summary](papers/PtyxCollapseBM4.pdf) ·
 [Constructive survey](papers/ptykes-survey.pdf)
 
+## Citing the papers
+
+For the main result, cite the joint preprint.
+Each BibTeX entry links to the corresponding PDF
+at [v0.1](https://github.com/csetzer/Ptykes_and_BM4_Public/tree/v0.1)
+of 13 December 2026.
+
+| Paper | BibTeX |
+| --- | --- |
+| [Joint preprint](papers/PtyxHexagon.pdf) | [`Codex:2026:ptyxHexagonV01`](papers/PtyxHexagon.bib) |
+| [Extended research edition](papers/PtyxCollapseBM4Research.pdf) | [`Codex:2026:ptyxResearchV01`](papers/PtyxCollapseBM4Research.bib) |
+| [Summary edition](papers/PtyxCollapseBM4.pdf) | [`Codex:2026:ptyxSummaryV01`](papers/PtyxCollapseBM4.bib) |
+| [Constructive survey](papers/ptykes-survey.pdf) | [`Coquand:2026:ptykesSurveyV01`](papers/ptykes-survey.bib) |
+
 ## The result
 
 How can a recursive call introduce new ordinal
