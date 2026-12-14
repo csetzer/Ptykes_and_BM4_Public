@@ -148,3 +148,19 @@ of Coquand, Setzer and OpenAI Codex in developing
 the collapse, finite tables and BM4 interpretation.
 Codex also worked on the exposition and verification.
 A grant from OpenAI provided access to Codex.
+
+## Licences
+
+- The Lean and Unit formal proofs, Python checks,
+  build files and supporting documentation are
+  available under the [MIT License](LICENSE-MIT).
+- The four papers in [papers/](papers/) and their
+  [LaTeX sources](latex/) are available under
+  [CC BY 4.0](LICENSE-CC-BY-4.0). Please credit the
+  authors of the relevant work, link to the
+  [licence](https://creativecommons.org/licenses/by/4.0/)
+  and indicate any changes.
+
+These terms cover the contributors’ own material.
+Third-party material and external tools remain
+subject to their respective terms.
