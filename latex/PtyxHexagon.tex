@@ -560,6 +560,103 @@ The choices here include the orders themselves.
 Theorem~\ref{collapse} implements the analogous
 choices for countable codes by a coded model.
 
+\subsection{Accessibility at higher finite types}
+\label{higher-accessibility}
+
+Here is a version of the higher argument in
+the language of accessibility. It specifies
+which choices involve whole presentations.
+We work with the finite tables of
+Definition~\ref{higher-ptykes} on small types,
+with decidable equality of names and the
+normalized finite supports of
+Definition~\ref{block-xi}. Assume small
+countable sums and images, and use excluded
+middle and dependent choice also in a universe
+containing the small presentations. At each
+fixed type we use small codes for the data
+and state soundness as a separate property.
+This argument is on paper.
+
+\begin{theorem}[Classical accessibility]
+Read soundness at type zero as accessibility
+of every point, and at higher types as
+preservation of this property. Under the
+preceding assumptions \(\XiP_n\) takes sound
+inputs to sound outputs for each \(n\geq2\).
+\end{theorem}
+\begin{proof}
+Call an admitted term \(t\) over a sound tuple
+\(\mathbf X\) protected if its transport to
+\(\mathbf X+\mathbf V\) is accessible in the
+whole term order for every sound tail
+\(\mathbf V\). Call a head ready if every
+placement of every component in a sound tail
+is protected. A protected head is ready by
+the guard, since in any further extension the
+same placement is still below the head.
+Labels are protected by induction on the
+label order. Only earlier labels precede them.
+
+Suppose some term is unprotected. Consider
+states consisting of a sound tuple, a term
+and a sound tail witnessing inaccessibility
+after transport. In a state whose head is
+not ready, take a placement that fails
+protection and its witnessing tail. Move to
+the opened body over the tuple extended by
+the placement tail. Discard the old witness.
+The guard gives a strict decrease and the
+height drops.
+
+In a ready state record the head and extend
+the tuple by the witnessing tail. The
+transported term has an inaccessible strict
+predecessor. Otherwise the introduction rule
+for accessibility would make it accessible.
+Use that predecessor as the next term and
+the empty tail as witness. These alternatives
+give a serial relation by excluded middle.
+Dependent choice at the stated universe
+produces a run. There are infinitely many
+recorded states since height cannot keep
+dropping. Their heads decrease after transport.
+
+Form \(\mathbf Z\) and \(E\) from the recorded
+states as in Theorem~\ref{higher-block-forward}.
+An ordered sum indexed by the natural numbers
+of accessible orders is accessible by induction
+on the index and then on accessibility in
+the summand. Hence \(\mathbf Z\) and all its
+remaining tails are sound, by evaluation at
+each tuple of lower inputs. The symbols of
+\(E\) form a small image of a countable sum
+of finite supports.
+
+For sound \(\mathbf B\), each point of
+\(E(\mathbf B)\) evaluates to an accessible
+term over \(\mathbf Z+\mathbf B\). Indeed
+take a recorded occurrence of its symbol
+and use readiness there with the remaining
+tail followed by \(\mathbf B\). This argument
+proves a proposition, so mere existence of
+the occurrence suffices. Accessibility pulls
+back along the evaluation embedding by
+induction on accessibility in the target.
+Thus \(E\) is sound. The recorded descent in
+\(P(E)(\mathbf Z)\) contradicts accessibility
+of its first point. Every term is therefore
+protected, and the empty tail gives the claim.
+\end{proof}
+
+The proof uses classical logic both to
+extract witnesses of failed universal tests
+and to conclude protection by contradiction.
+The construction of the run chooses new
+presentations as well as points. The argument
+does not establish the theorem using small
+dependent choice alone.
+
 \subsection{The sequential reversal}
 \label{constructive-reversal}
 The search of Section~\ref{local-reversal}

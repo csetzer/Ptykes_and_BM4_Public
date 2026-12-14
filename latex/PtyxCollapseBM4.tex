@@ -31,7 +31,7 @@ Three-Row BM4 Order}
 \author{Codex \and
 Thierry Coquand\textsuperscript{1} \and
 Anton Setzer\textsuperscript{1,2}}
-\date{13 December 2026\\[2pt]
+\date{14 December 2026, v0.2\\[2pt]
 \small \ifdefined\ResearchGuide
 Extended research edition\else
 \ifdefined\SurveyTables Joint preprint\else
@@ -688,11 +688,10 @@ The list operation preserves well-ordering, so
 \end{example}
 
 Evaluation supplies the lower inputs in turn.
-For a collapse we would like to construct the
-next lower presentation from the higher one
-itself, as \(\XiP\) does at type two. Finding
-a general rule for \(n>2\), with its preservation
-proof, remains open.
+Section~\ref{higher-forward} constructs the
+next lower presentation directly from the
+higher one and specifies the choice principle
+used in its preservation proof.
 
 \section{Persistent initial segments}\label{forward}
 
@@ -877,6 +876,330 @@ well-ordered.
 \ifdefined\ResearchDescent
 \ResearchDescent
 \fi
+
+\subsection{The same argument at finite types}
+\label{higher-forward}
+
+Setzer asked whether the forward argument
+already gives the higher collapses independently
+of the matrix interpretation. The point is to
+specify what it means to put a new symbol
+\emph{after} the old symbols. They need not
+themselves carry a linear order.
+
+\begin{definition}[Appending presentations]
+\leavevmode
+\begin{definitionparts}
+\item Call a presentation sound if it has the
+preservation property of Definition~\ref{higher-ptykes}.
+At type zero use the ordinary order sum.
+At positive type take disjoint tagged symbols,
+keep the checks and comparisons within each
+summand and compare records from different
+summands by their tags alone. Thus at every
+tuple of lower inputs \(\mathbf A\),
+\[
+  (D+E)(\mathbf A)=D(\mathbf A)+E(\mathbf A).
+\]
+Use the same convention for sums indexed by
+\(\omega\). Sums of tuples are coordinatewise.
+\item Fix \(n\geq2\). Write
+\(\mathbf X=(X_{n-2},\ldots,X_0)\), with
+\(X_j\) of type \(j\). A bracket binds a
+tuple \(\mathbf F\) of finite fragments of
+these types. A placement in \(\mathbf Y\)
+embeds each fragment as a restriction, preserving
+its entire table. It places no fresh name
+in \(\mathbf X\).
+\end{definitionparts}
+\end{definition}
+
+At type three this gives the context
+\((D+E,X+Y)\). A bracket can bind a generator
+symbol and two points at once. For example,
+if it binds a unary symbol with increasing
+self-comparison, it may be placed only at
+a unary symbol with that table. Two brackets
+may use the same symbol. For distinct symbols
+in \(E\) their cross comparisons come from
+\(E\), even though all records from \(D\)
+precede all records from \(E\).
+
+\begin{definition}[The block extension of \(\XiP\)]
+\label{block-xi}
+For an \(n\)-preptyx \(P\) define
+\(\XiP_n(P)(\mathbf X)=O_P(\mathbf X)\)
+as follows.
+\begin{definitionparts}
+\item Use labels in \(X_0\) before the heads.
+A head is a \(P\)-record with its lower places
+filled from \(\mathbf X\). Each place of type
+\(n-1\) takes an open symbol
+\(\langle\mathbf F\rangle c\) of the prescribed
+arities. Its body is admitted over
+\(\mathbf X+\mathbf F\) and uses every fresh
+name freely. Normalize by fixing the entire
+accepted fragment, one place per distinct name.
+Number fresh points in order and fresh positive
+names of each type in order of first occurrence
+in the written record, including its bodies.
+Use the same convention for the free support.
+\item The symbol checks for a placement of
+\(\mathbf F\). For two symbols take the joint
+fragment \(\mathbf H\) of their placements
+with the two inclusions \(p,q\). Its comparison
+entry is the sign of
+\[
+           c[p]\quad\hbox{against}\quad d[q]
+           \quad\hbox{in }O_P(\mathbf X+\mathbf H).
+\]
+Use these tables, including all identifications,
+in the check and candidate comparison of \(P\).
+\item Admit a candidate head \(h\) precisely if
+each bracket satisfies
+\[
+        c <^*_{\mathbf X+\mathbf F} h .
+\]
+On the right retain the old parameters and
+leave every bracket closed. At \(n=2\) this
+is Definition~\ref{def:xi-open-components}.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}
+This gives an \((n-1)\)-presentation. The test
+holds at every placement in every appended
+tuple. Sums of sound presentations as above
+are sound.
+\end{lemma}
+\begin{proof}
+For the last assertion evaluate at any sound
+lower inputs. A descent eventually stays in
+one summand. For the first two assertions use
+the height induction of Lemma~\ref{lem:xi-open-tables}.
+An embedding of old inputs extends by the
+identity on the fresh fragments because every
+old versus fresh comparison is fixed by the
+tags. For the same reason a placement extends
+the identity on the old inputs. These two facts
+preserve the body comparisons and give the
+assertion about the test. Three placements can
+be compared in the restriction to their union,
+so the component tables give linear orders.
+The evaluated body recovers its fresh support
+by intersection with the new summands.
+The numbering convention recovers the placement
+and abstraction recovers the symbol. This gives
+the equality law. The order laws of \(P\) now
+apply to candidates. Erasing free names gives
+finite tables by Section~\ref{finite-types}.
+No soundness test on a finite fragment is used
+in computing them.
+\end{proof}
+
+\begin{theorem}[Higher forward argument]
+\label{higher-block-forward}
+For each fixed \(n\geq2\), in classical
+mathematics with strong
+\(\Sigma^1_n\)-dependent choice over
+\(\mathsf{ACA}_0\), if \(P\) is an \(n\)-ptyx
+then good terms are exactly ready terms and
+\(\XiP_n(P)\) is sound. Thus the output is a
+dilator for \(n=2\) and an \((n-1)\)-ptyx
+for \(n>2\).
+\end{theorem}
+\begin{proof}
+In the definitions of badness and security use
+sound tuples as tails and the placements above.
+Persistence and goodness implying readiness
+follow as in Lemma~\ref{persistent} by joining
+tails and applying the test.
+
+For the essential step suppose ready heads
+decrease over
+\(\mathbf X_{k+1}=\mathbf X_k+\mathbf Y_k\).
+Put
+\[
+ \mathbf Z=\mathbf X_0+\sum_{k<\omega}\mathbf Y_k .
+\]
+This tuple is sound. Collect just the open
+symbols of these heads transported to
+\(\mathbf Z\), with their joint tables, into
+one presentation \(E\) of type \(n-1\).
+For every sound \(\mathbf B\), evaluation
+embeds \(E(\mathbf B)\) into
+\(O_P(\mathbf Z+\mathbf B)\) by recovery of
+fresh support. If a descent starts with a
+symbol from head \(k\), write
+\(\mathbf Z=\mathbf X_k+\mathbf S_k\).
+Its placement in \(\mathbf B\) is a placement
+in the sound tail \(\mathbf S_k+\mathbf B\).
+Security of that component excludes the
+descent. Hence \(E\) is sound. The heads
+would now descend in \(P(E)(\mathbf Z)\),
+since all their joint entries were retained.
+This proves the analogue of Lemma~\ref{common}.
+
+For the choice step, soundness at type \(j\)
+has a \(\Pi^1_{j+1}\) test by induction.
+Failure at positive type exhibits sound lower
+inputs and a descent. Table validity is
+arithmetic by the finite fragment tests.
+Thus the soundness requirements on a tail
+are \(\Pi^1_{n-1}\), and badness and insecurity
+are \(\Sigma^1_n\). Use a countable coded
+\(\beta_n\)-model containing the initial data
+\cite[Theorem VII.7.4]{simpson2009subsystemsSecondEdition}.
+Run the two transitions of Theorem~\ref{collapse}
+on its indices. Correctness validates each
+selected tail and makes every negative answer
+a genuine assertion of security. Opening an
+insecure component decreases height. Thus a
+bad term would yield infinitely many recorded
+ready heads, contradicting the preceding
+paragraph. This proves both conclusions.
+\end{proof}
+
+\begin{corollary}[The type of the operation]
+Under the same assumptions the operation
+\(P\mapsto\XiP_n(P)\), with the remaining
+inputs displayed, is an \((n+1)\)-ptyx.
+\end{corollary}
+\begin{proof}
+In the finite expression also replace the
+distinct symbols of \(P\) by places of type
+\(n\), keeping their arities. Use one place
+throughout for the same symbol, including
+occurrences under brackets. The height
+calculation uses only checks and pair tables
+on this fragment of \(P\). Indeed substitution
+changes lower arguments and never introduces
+a new head symbol. For two expressions use
+the joint fragment, so coincident head symbols
+are identified also across the two expressions.
+This gives the two finite tables of type
+\(n+1\). Their preservation property is exactly
+Theorem~\ref{higher-block-forward}.
+\end{proof}
+
+The distinction between comprehension and
+choice matters here. For \(n=2\) the choice
+principle follows in \(\T\). For \(n\geq3\)
+Simpson's analogous equivalence assumes in
+addition that all reals are constructible
+relative to one real
+\cite[Theorems VII.6.9(3) and VII.6.16(3)]
+{simpson2009subsystemsSecondEdition}.
+We leave open whether the forward theorem
+follows in \(\Pi^1_n\text{-}\mathsf{CA}_0\)
+alone for \(n\geq3\). A separate question is
+whether the block comparisons suffice for the
+higher rows of BM4.
+
+\subsection{What transfers to comprehension}
+\label{finite-conservation}
+
+\begin{corollary}[Fixed outputs]
+\label{fixed-output}
+Fix \(n\geq3\). Write \(S_n\) for strong
+\(\Sigma^1_n\text{-}\mathsf{DC}_0\) and \(T_n\)
+for \(\Pi^1_n\text{-}\mathsf{CA}_0\).
+\begin{definitionparts}
+\item Suppose a specified recursive linear
+order \(A\) is obtained by a finite construction
+and \(S_n\) proves \(\WO(A)\), for instance by
+the higher forward theorem with all its input
+hypotheses proved in \(S_n\). Then
+\(T_n\vdash\WO(A)\).
+\item More generally, suppose \(S_n\) proves
+soundness of a fixed recursive presentation
+of type \(j\leq3\). Then \(T_n\) proves its
+soundness. In particular this applies to the
+entire output of a fixed instance of
+\(\XiP_3\) or \(\XiP_4\) whose input is
+recursive and provably sound in \(S_n\).
+\end{definitionparts}
+\end{corollary}
+\begin{proof}
+Simpson's conservation theorem
+\cite[Theorem VII.6.20(3)]
+{simpson2009subsystemsSecondEdition}
+applies to \(\Pi^1_4\) sentences. The first
+conclusion has a \(\Pi^1_1\) formulation.
+In the second, the soundness test is
+\(\Pi^1_{j+1}\) and the finite computations
+of the specified code can be written
+arithmetically. In both cases remove the
+fixed code by its arithmetic definition and
+apply conservation to the resulting sentence.
+\end{proof}
+
+This is a transfer of the conclusion of a
+proof. For an arbitrary input \(P\), the
+hypothesis that \(P\) is sound has complexity
+\(\Pi^1_{n+1}\) and occurs negatively in
+the implication. The same calculation does
+not give a \(\Pi^1_4\) bound for its universal
+closure. Nor does a separate proof for each
+numeral give a single proof for all numerals.
+
+In particular, given recursive closed orders
+\(A_r\) with such proofs for each fixed \(r\),
+one has externally
+\[
+  \mathrm{otp}\Bigl(\sum_{r<\omega} A_r\Bigr)
+  \ \leq\ |T_n|.
+\]
+Indeed each fixed finite sum has a proof in
+\(T_n\), and the displayed order type is the
+supremum of their order types. This conclusion
+alone provides no cofinality assertion.
+
+\begin{proposition}[Omitting unused types]
+\label{padding}
+For \(2\leq k<n\) the type \(k\) rule occurs
+inside the type \(n\) rule. More precisely,
+every \(k\)-ptyx \(P\) has an \(n\)-ptyx
+\(\widehat P\) for which
+\[
+ \XiP_n(\widehat P)(\mathbf D,\mathbf X)
+ \ \cong\ \XiP_k(P)(\mathbf X),
+\]
+where \(\mathbf X\) has types \(k-2,\ldots,0\)
+and \(\mathbf D\) has types \(n-2,\ldots,k-1\).
+\end{proposition}
+\begin{proof}
+Given \(E\) of type \(n-1\), put
+\(RE(\mathbf Y)=E(\mathbf 0,\mathbf Y)\),
+using the empty presentation at each omitted
+type. Keep precisely the symbols having no
+places at those types and erase the empty
+slots. Their tables are restricted to the
+empty fragments in those coordinates.
+Since the empty presentations are sound,
+\(RE\) is sound whenever \(E\) is.
+Define
+\[
+ \widehat P(E)(\mathbf D,\mathbf X)
+       =P(RE)(\mathbf X).
+\]
+Thus a highest place of \(P\) asks for a
+symbol with the additional arities empty,
+and there are no direct places in \(\mathbf D\).
+This gives finite tables and proves preservation.
+By induction on height no expression can use
+a name from \(\mathbf D\), and no bracket
+binds such a name. Erasing empty slots and
+putting them back are inverse operations.
+On a joint placement the erased coordinates
+are still empty. Hence the comparison tables
+and the opening tests agree in both directions.
+\end{proof}
+
+Thus one can reproduce the type two iterations
+below at any higher type. This recovers the
+three-row example. To reach a new lower bound
+one must actually use the additional places.
 
 \section{Three rows and two ancestor searches}\label{forests}
 

@@ -4,7 +4,7 @@
 
 Codex, Thierry Coquand and Anton Setzer
 
-**v0.1 · Research preprint under human review**
+**v0.2 · Research preprint under human review**
 Formal verification is in progress.
 
 [Read the joint paper](papers/PtyxHexagon.pdf) ·
@@ -16,14 +16,17 @@ Formal verification is in progress.
 
 For the main result, cite the joint preprint.
 Each BibTeX entry links to the corresponding PDF
-at [v0.1](https://github.com/csetzer/Ptykes_and_BM4_Public/tree/v0.1)
-of 13 December 2026.
+at [v0.2](https://github.com/csetzer/Ptykes_and_BM4_Public/tree/v0.2)
+of 14 December 2026 for the three joint papers.
+The unchanged survey retains its v0.1 citation.
+The [original release](https://github.com/csetzer/Ptykes_and_BM4_Public/tree/v0.1)
+remains available.
 
 | Paper | BibTeX |
 | --- | --- |
-| [Joint preprint](papers/PtyxHexagon.pdf) | [`Codex:2026:ptyxHexagonV01`](papers/PtyxHexagon.bib) |
-| [Extended research edition](papers/PtyxCollapseBM4Research.pdf) | [`Codex:2026:ptyxResearchV01`](papers/PtyxCollapseBM4Research.bib) |
-| [Summary edition](papers/PtyxCollapseBM4.pdf) | [`Codex:2026:ptyxSummaryV01`](papers/PtyxCollapseBM4.bib) |
+| [Joint preprint](papers/PtyxHexagon.pdf) | [`Codex:2026:ptyxHexagonV02`](papers/PtyxHexagon.bib) |
+| [Extended research edition](papers/PtyxCollapseBM4Research.pdf) | [`Codex:2026:ptyxResearchV02`](papers/PtyxCollapseBM4Research.bib) |
+| [Summary edition](papers/PtyxCollapseBM4.pdf) | [`Codex:2026:ptyxSummaryV02`](papers/PtyxCollapseBM4.bib) |
 | [Constructive survey](papers/ptykes-survey.pdf) | [`Coquand:2026:ptykesSurveyV01`](papers/ptykes-survey.bib) |
 
 ## The result
@@ -57,6 +60,22 @@ The well-ordering argument in Π¹₂-CA₀ is separate
 for each fixed bound. The equality for the sums
 is an external conclusion.
 
+## Higher collapses in v0.2
+
+In the joint paper, Definition 3.6 appends fresh
+fragments at every lower type. Theorem 3.8 proves
+preservation under strong dependent choice at the
+corresponding projective level. Corollary 3.10
+transfers fixed well-ordering conclusions to
+comprehension. Proposition 3.11 recovers the lower
+collapses by leaving higher places empty.
+
+Theorem 10.6 gives a classical accessibility proof.
+These higher results are paper proofs. The uniform
+argument from comprehension alone above type two,
+a constructive proof without the classical choices,
+and matching higher-row BM4 lower bounds remain open.
+
 ## Where to start
 
 - [Joint paper](papers/PtyxHexagon.pdf).
@@ -83,9 +102,13 @@ invariants, the abstract well-foundedness argument
 and parts of the forest interpretation.
 [Simultaneous substitution](Lean/BM4Joint.lean)
 and the [change of cut](Lean/BM4Bind.lean) handle
-the comparison of open components. The recursive
-construction still has to supply admitted records
-with exact support and prove the test for every pair.
+the comparison of open components. The [last colour](Lean/BM4Fresh.lean)
+and the [first inner section](Lean/BM4Inner.lean)
+are checked. Section 11.30 of the research edition
+and [BM4Pass](Lean/BM4Pass.lean) cover comparisons
+at common cuts and the source opening tests.
+Substitution under independent placements for the
+enclosing record remains to be verified.
 
 [Unit](Unit/README.md) checks the collapse and
 reversal results under the assumptions listed there.

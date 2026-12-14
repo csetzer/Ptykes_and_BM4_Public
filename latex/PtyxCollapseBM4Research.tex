@@ -1054,8 +1054,9 @@ and level \(0,1,\ldots\) at the same colour,
 the scan excludes a longer such path on the
 left when the suffixes stop below the next
 node. Matching these paths to the section
-bodies and resolving ties in general remain
-open (\texttt{Flat.scan}, \texttt{Flat.transfer}).
+bodies is treated at the last colour in
+Section~\ref{fresh-stage}. The scan is
+\texttt{Flat.scan}, \texttt{Flat.transfer}.
 
 \item[\texttt{BM4Tie.lean}]
 For unary returns followed by exit lists,
@@ -1095,6 +1096,46 @@ at arbitrary joint placements of the local tables
 Abstraction of free points under binders and
 one finite comparison test for all pairs of cuts
 (Section~\ref{bind-all-cuts}).
+\item[\texttt{BM4Open.lean}]
+Opening against a closed caller and conditional
+admission of the proposed records
+(Section~\ref{opening-closed}).
+\item[\texttt{BM4Record.lean}]
+Construction of the last-colour records,
+instruction recovery and current support
+(Section~\ref{complete-records}).
+\item[\texttt{BM4Balance.lean}]
+The row condition at every last colour,
+exact current support and fullness of the
+recursive blocks (Section~\ref{row-balance}).
+\item[\texttt{BM4Expand.lean}]
+Transfer of legal applications and row order
+to the compiled table, conditional on the
+smaller comparisons (Section~\ref{expanded-row}).
+\item[\texttt{BM4Floor.lean}]
+One placement test with earlier parameters
+fixed (Section~\ref{floor-test}).
+\item[\texttt{BM4Exits.lean}]
+Comparison of exit rows and reduction to
+matching first applications
+(Section~\ref{exit-pairs}).
+\item[\texttt{BM4Stored.lean}]
+Comparison when one component list is empty
+and admission through stage two
+(Section~\ref{stored-stage}).
+\item[\texttt{BM4Merge.lean}]
+Combining retained and fresh placements
+in the actual recursive table
+(Section~\ref{fresh-stage}).
+\item[\texttt{BM4Fresh.lean}]
+Last-colour comparison and admission at
+all finite stages (Section~\ref{fresh-stage}).
+\item[\texttt{BM4Inner.lean}]
+The first inner section, its admission and
+row comparison (Section~\ref{first-inner}).
+\item[\texttt{BM4Pass.lean}]
+The source opening tests for names passed
+through the section (Section~\ref{first-inner}).
 \item[\texttt{BM4Segment.lean}]
 The minimum arguments are parameterized by
 the available predicates. They use closure
@@ -4323,8 +4364,9 @@ The corollary handles advanced cuts on local
 symbols. For section records one must still
 show that abstraction through the nested
 binders implements this same recut operation.
-The inner collapses \(J_i\) also remain to be
-interpreted in Lean.
+Section~\ref{fresh-stage} completes the
+last colour. Section~\ref{first-inner}
+handles the first inner section at common cuts.
 
 \subsection{One comparison test for all cuts}
 \label{bind-all-cuts}
@@ -4467,10 +4509,1707 @@ finite for a given pair. A uniform proof for
 the recursively generated family is still
 needed, as is the interpretation of \(J_i\).
 
+\subsection{Opening a child against a closed caller}
+\label{opening-closed}
+
+For admission we need much less than comparison
+at arbitrary pairs of placements. The child
+opens above the caller. If no free point of the
+caller moves, we can compare the original two
+records before opening either of them.
+
+\begin{definition}[Closure at a cut]
+With the notation of Section~\ref{bind-all-cuts},
+a body \(T\) is closed at \(a\) if \(N_a(T)\)
+is empty. It may have free keys below \(a\).
+Write \(\iota\) for the left inclusion into
+\(K+\mathbb N\), also acting on records.
+\end{definition}
+
+\begin{lemma}[Opening and original comparison]
+Let \(x,y\) have exact supports for \(R,T\).
+If \(T\) is closed at \(a\), then
+\[
+  \operatorname{cmp}(x_a,\iota y)
+  =\operatorname{cmp}(x,y).
+\]
+In particular, when \(y\) is a head one stage
+above \(x\), for every increasing placement
+\(u\) of the slots of \(x_a\) the opening
+condition for \(x_a[u]\) against \(y\) holds
+if and only if \(x<y\) in the original context.
+\end{lemma}
+
+\begin{proof}
+Apply the abstraction map for \(R\) to the
+union of the two supports. It agrees with
+\(\iota\) everywhere on the support of \(y\).
+Each key that moves therefore belongs to
+\(N_a(R)\), where ranking preserves order.
+Every key that stays precedes every key that
+moves. Comparison invariance on the restricted
+domain gives the equality. The finite placement
+lemma for opening gives the last assertion
+(\texttt{BM4Open.original}, \texttt{openingIff}).
+\end{proof}
+
+\begin{example}[Why closure matters]
+Take two one-letter records with keys
+\([[0]]\) and \([[1]]\) respectively, ordered
+by their labels. Both are admitted. At cut
+zero, abstract the first and include the
+second unchanged. The first now has a fresh
+point above the second, reversing the sign.
+Here the second body fails closure. This is
+a counterexample to dropping that hypothesis
+in the comparison equality. It is not a BM4
+caller edge
+(\texttt{BM4Open.Boundary.failsWithoutClosure}).
+\end{example}
+
+\begin{definition}[Conditions on a proposed record]
+\leavevmode
+\begin{definitionparts}
+\item At a source occurrence \(p\) write
+\(R_p\) for its raw body, \(a\) for its level
+and \(D_p\) for the corresponding normalized
+word with the initial mask. Fix the current
+colour and a section environment. Require a
+head \(y\) of positive stage, passing the
+candidate check, and a list built at \(p\)
+as in Section~\ref{last-supply}.
+\item List the point labels of \(y\) and
+recursively append those of its components,
+discarding the right summand and removing
+the left injection at each binder. Check
+mutual inclusion of the resulting list
+and \(N_0(R_p)\).
+\item Each recursive component must correspond
+to a current-colour name used by the built list.
+Supply an occurrence \(q\) in the same word whose
+symbol at \(a\) is that name's symbol. Supply
+a record \(x\) one stage lower satisfying these
+conditions at \(q\). The component must be
+\(x_a\) with arity \(|N_a(R_q)|\). Require
+\[
+  \operatorname{cmp}(x,y)
+  =\operatorname{compare}(D_q,D_p).
+\]
+This is an ordinary comparison on the original
+keys. Section~\ref{bind-all-cuts} gives one
+sufficient test for it.
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[Conditional admission]
+Every proposed record satisfying these conditions
+has exact support and is admitted.
+\end{theorem}
+
+\begin{proof}
+Induct on the stage. Recursion on the tree
+shows that the list in (b) satisfies a predicate
+pointwise exactly when the free points satisfy
+it. Thus the finite test is equivalent to exact
+support (\texttt{BM4Open.matchesIff}).
+For a component as in (c), induction gives
+exact support and admission of \(x\).
+Section~\ref{bind-all-cuts} gives admission of
+\(x_a\) and fullness of its block.
+
+By \texttt{BM4Names.noRight}, the caller is
+closed at its own level. The guard from
+Section~\ref{joint-substitution} gives the
+less sign for the used symbol against the
+caller. The comparison with a nullary caller
+is independent of the joint table. Hence it
+gives \(D_q<D_p\) for any occurrence with the
+specified symbol, even when the name is used
+more than once. Part (c) now gives \(x<y\).
+The lemma gives the required opening. Together
+with the candidate check these are the clauses
+of admission (\texttt{BM4Open.verify}).
+\end{proof}
+
+The theorem does not construct the head or
+prove that its instructions represent the
+whole built list. In particular (c) checks each
+component supplied, without asserting that every
+required name has been supplied. Construction
+of a complete representation and comparison of
+arbitrary pairs remain necessary for the embedding.
+
+\subsection{Constructing the records at the last colour}
+\label{complete-records}
+
+The previous admission argument starts with
+a proposed record. We now construct the raw
+record, including the list of instructions.
+An example explains why its point support must
+be taken relative to the earlier systems.
+
+\begin{definition}[Places in a row]
+\leavevmode
+\begin{definitionparts}
+\item Fix the last colour \(r\), an occurrence
+\(p\) of that colour, and cuts
+\(c_0\le\cdots\le c_r=b\), where \(b\) is the
+level of \(p\). Take an argument list \(E\)
+built as in Section~\ref{last-supply}.
+A name is a pair consisting of a colour and
+a normalized symbol. Traverse the entries of
+\(E\) in order. Record the name of each
+application before traversing its arguments.
+Visit also applications inside arguments of
+an \(H_r\)-entry. Record a point whenever an
+ordinal key occurs as an argument or entry.
+\item Form three lists, suppressing duplicates
+by keeping the last occurrence in each list.
+The component list contains the names of
+colour \(r\). The label list contains the
+points in block \(r\). The parameter list
+contains the remaining names followed by
+the remaining points, tagged by their sorts.
+Use syntactic equality here.
+\item Replace a name by its parameter or
+component position, and a point by its
+parameter or label position. Retain the
+application structure, order and multiplicity
+in \(E\). The resulting list of instructions
+is the head tag, coded by a natural number.
+The proof works for every coding equipped
+with a left inverse. One such coding in
+\texttt{BM4Record.Coding} uses parity for
+sums and \((x+y)^2+x\) for pairs. Taking the
+integer square root recovers \(x+y\), and the
+remainder gives \(x\). The code of the empty
+list is zero. For a nonempty list add one
+to the pair code of its head and tail.
+This suffices for existence but can give
+very large numerical tags.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Recovery and use of places]
+With these three lists as dictionaries, the
+instructions recover \(E\) exactly. A position
+in each list is referenced if and only if it
+is within the length of that list.
+\end{lemma}
+
+\begin{proof}
+Lookup at the index of an occurring object
+returns that object. Apply this first to
+ordinal entries, then to the names and
+arguments of low applications, and finally
+to both sorts of arguments of high applications.
+Conversely an index within a list is the index
+of the object found there, by absence of
+duplicates. That object came from an occurrence
+visited in (a). Its reference survives (c)
+(\texttt{roundTrip}, \texttt{usedExactly},
+\texttt{labelsExactly}, \texttt{priorExactly}).
+This proves syntactic recovery. It does not
+assert that two distinct symbols already have
+distinct comparison behaviour in a record.
+\end{proof}
+
+\begin{theorem}[Existence of complete raw records]
+For an accepted word \(w\) with colours at most
+\(r\), let \(p\) be an occurrence of colour
+\(r\) and let \(n\ge |w|-p\), numbering from
+zero. At every such system of cuts there is a
+section tree of stage \(n\) with the indicated
+head. Its children are in one-to-one
+correspondence with the distinct current names
+in the instructions. Each is the abstraction
+at \(b\) of a recursively constructed tree at
+stage \(n-1\).
+\end{theorem}
+
+\begin{proof}
+Induct on \(n\). Stage zero is impossible.
+Build \(E\) by Section~\ref{last-supply}.
+For each distinct current name, the guard
+witness supplies a source occurrence \(q>p\)
+with caller \(p\) and level \(b'\ge b\).
+The symbol at cut \(b\) is the required symbol.
+Keep all earlier cuts fixed and replace the
+last cut by \(b'\). Since \(|w|-q\le n-1\),
+the induction hypothesis supplies the tree.
+Abstract it at \(b\) and give it arity
+\(|N_b(R_q)|\). Gather the children in
+component order. The lemma gives the claim
+even for names used only in nested arguments
+(\texttt{BM4Record.construct} and
+\texttt{complete}). This is an existence
+argument. No canonical choice of source
+occurrence is needed.
+\end{proof}
+
+\begin{example}[An earlier point is not a current variable]
+\label{earlier-point}
+From the three-row diagonal ending in
+\((2,2,2)\), the expansion parameters
+\[
+                 1,1,0,1,1,0,1,0
+\]
+give \((0,0,0)(1,1,1)(2,0,0)\).
+Take the middle column as caller. Its only
+entry is the exit with key \(k=[[0],[0]]\).
+At cuts \((0,1)\) this is a label in \(X_1\).
+At cuts \((1,1)\) it belongs to \(X_0\) and
+is a parameter of the record. Both records
+are admitted. Their sets of free current points
+are respectively \(\{k\}\) and \(\varnothing\).
+
+Thus the test of Section~\ref{opening-closed}
+against \emph{all} raw exit keys fails for the
+second record. The key is still present in the
+parameter list. The example concerns the use of
+a single support test across several input sorts.
+It respects the separate inputs of
+Definition~\ref{ops} and Lemma~\ref{support}
+(\texttt{BM4Record.Trial.generated},
+\texttt{boundary}, \texttt{acceptedBoth}).
+\end{example}
+
+\begin{definition}[Current support and the row condition]
+\leavevmode
+\begin{definitionparts}
+\item Put \(d=0\) if \(r=0\), and
+\(d=c_{r-1}\) otherwise. Write \(R|_d\)
+for the raw body with exits of level below
+\(d\) removed, solely for computing support.
+The original body is used for comparison.
+Require exact free point support
+\(N_0(R_p|_d)\) in the current variable.
+\item For each built row take the union of
+its labels and the old keys of level at least
+\(d\) in the codes of its current names.
+The \emph{row condition} says that this union
+is precisely \(N_0(R_p|_d)\), as a set.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Abstraction with earlier parameters]
+The lower endpoint \(d\) stays fixed on a
+recursive edge. At any cut \(a\ge d\) the
+lists \(N_a(R|_d)\) and \(N_a(R)\) agree.
+Consequently the section maps for abstraction
+agree. With current support as in (a), the
+opening comparison of Section~\ref{opening-closed}
+and the fullness and admission equivalence of
+Section~\ref{bind-all-cuts} still hold.
+\end{lemma}
+
+\begin{proof}
+Only the final cut changes. An exit at level
+at least \(a\) survives the restriction. Thus
+the increasing lists coincide, and the ranks
+defining abstraction are unchanged. Apply the
+earlier results to the restricted supports,
+holding the environment of old parameters fixed.
+The caller stays closed at its own cut
+(\texttt{sameNames}, \texttt{sameBody},
+\texttt{localOpening}, \texttt{raisedBlock}).
+Both records of Example~\ref{earlier-point}
+have the required current support
+(\texttt{Trial.repaired}).
+\end{proof}
+
+\begin{theorem}[Reduction to local conditions]
+Fix the coding and the environment of earlier
+parameters. Assume the row condition for every
+built row at colour \(r\). Then every constructed
+record has exact current support. Assume further
+that each head passes the candidate check and
+that on caller edges between constructed records
+at consecutive stages the original comparison
+agrees with the normalized word comparison,
+with cuts related as in the construction.
+Then every constructed record is admitted.
+\end{theorem}
+
+\begin{proof}
+Induct on the stage. A child abstracted at
+\(b\) contributes exactly the keys with levels
+in \([d,b)\) in its raw body, by induction and
+the definition of abstraction. These are exactly
+the old keys of level at least \(d\) in its
+symbol at \(b\). Every component has such a
+symbol and every current name has a component.
+Adding the labels therefore gives the union
+in (b). This proves the support assertion.
+For admission, use the preceding lemma on each
+child and the guard argument of
+Section~\ref{opening-closed}. The assumed
+candidate check supplies the remaining clause
+(\texttt{BM4Record.balanced} and
+\texttt{BM4Record.admission}).
+\end{proof}
+
+
+\subsection{Exact current support for every last colour}
+\label{row-balance}
+
+We prove the row condition of
+Section~\ref{complete-records}. The difficulty
+is that the caller can see a point inside a
+return which the child treats as a single
+argument. We first give a calculation independent
+of the placement of that argument.
+
+\begin{definition}[First exits]
+\leavevmode
+\begin{definitionparts}
+\item For a finite forest \(F\) let \(S_b(F)\)
+collect the subtrees rooted at the first nodes
+of level strictly below \(b\) along each branch.
+At a node below \(b\) take the whole subtree
+and stop. Otherwise continue with its children.
+In either case continue with its siblings.
+\item For a subtree key \(z\), let \(V_b(z)\)
+be the set of keys obtained by this operation
+on the tree encoded by \(z\), starting at its
+root. Thus the level and colour in the first
+two rows of the key are used together with
+the rebased word of its children. We only use
+this notation on keys of actual subtrees.
+Write \(z_p\) for the key at \(p\) and \(R_p\)
+for its raw body.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Two successive searches]
+If \(b\le a\), then, as sets of subtrees,
+\[
+  S_b(F)=\bigcup_{U\in S_a(F)} S_b(U).
+\]
+In particular, at a node \(p\) of level
+\(a\ge b\),
+\[
+ V_b(z_p)=\bigcup_{z\in N_0(R_p)} V_b(z).
+\]
+\end{lemma}
+
+\begin{proof}
+A branch reaching a level below \(b\) first
+reaches a level below \(a\), possibly at the
+very same node. Resume the second search at
+that node, including its root. Conversely,
+before the first stop at \(a\) every level is
+at least \(a\), so this search misses no earlier
+stop at \(b\). The formal proof uses induction
+on the forest. At its own level \(a\), the root
+of \(p\) is passed over. The raw body cuts off
+exactly the subtrees in \(S_a\), preserving
+their keys. Decoding the key of such a subtree
+recovers its preorder word with depth starting
+at zero. This proves the second equation
+(\texttt{BM4Balance.refineStops},
+\texttt{seeLabel}, \texttt{atSpot},
+\texttt{through}).
+\end{proof}
+
+\begin{lemma}[Support of an application]
+Fix the cuts of Section~\ref{complete-records}
+and the lower endpoint \(d\) of the current
+block. Suppose an application represents
+a node \(q\) of colour \(j\le r\) and level
+\(b\) or \(b+1\). Write \(s\) for its symbol
+at \(c_j\) and \(A\) for its list of argument
+keys. For a key \(k\) of level at least \(d\),
+\[
+ k\in V_b(z_q)
+ \quad\Longleftrightarrow\quad
+ \bigl(j=r\ \land\ k\text{ occurs as an old key in }s\bigr)
+ \ \lor\ \exists z\in A\ (k\in V_b(z)).
+\]
+\end{lemma}
+
+\begin{proof}
+The local call identity gives
+\(s=S_{c_j}(R_q)\) and \(A=N_{c_j}(R_q)\),
+where the symbol notation is that of
+Section~\ref{bind-all-cuts}. In the union of
+the preceding lemma, keys at or above \(c_j\)
+give exactly the argument contribution.
+A remaining exit has level below \(c_j\le b\).
+The second search therefore stops immediately
+and contributes just this key. If \(j<r\),
+then \(c_j\le d\), so none of these remaining
+keys can be \(k\). If \(j=r\), they are exactly
+the old keys in the symbol
+(\texttt{BM4Balance.application}).
+\end{proof}
+
+\begin{theorem}[The row condition at every finite bound]
+For each natural number \(r\) the row condition
+holds at the last colour \(r\). Every raw record
+constructed in Section~\ref{complete-records}
+therefore has exact current support. Every
+recursive component uses precisely the slots
+of its declared block.
+\end{theorem}
+
+\begin{proof}
+Fix \(k\) of level at least \(d\). Consider the
+three types of entries in a built row.
+\begin{definitionparts}
+\item A point in \(B_r\) represents a subtree
+below \(b\). Its only contribution is its own
+key. The block calculation places that key in
+the current label list exactly when its level
+is at least \(d\).
+\item In \(L_r\) all arguments are points below
+\(b\). The application lemma therefore leaves
+the keys of those arguments and, for a current
+name, the old keys in its symbol.
+\item In \(H_r\) an argument is either a point
+as in (a) or an application as in (b). Apply
+the lemma first to the outer application and
+then use (b) for every inner application.
+This is where names occurring only inside an
+argument contribute to the answer.
+\end{definitionparts}
+In each case membership of \(k\) is equivalent
+to its occurrence as a point or as an old key
+of a current name. Taking the union over the row
+preserves this equivalence. By the definition
+of a built row the represented subtrees have
+exactly the original words of the children,
+in order. The first-exit computation on each
+word is independent of the chosen representative.
+Their union is \(N_0(R_p)\), since the caller
+itself has level \(b\). Restricting to levels at
+least \(d\) proves the row condition.
+
+Apply the reduction of
+Section~\ref{complete-records} to obtain exact
+support. The lower endpoint stays fixed along
+each current edge. Abstraction therefore uses
+the full declared block, including in the case
+of arity zero (\texttt{BM4Balance.balance},
+\texttt{exactSupport}, \texttt{blocks}).
+\end{proof}
+
+\begin{lemma}[Checking the shape of the head]
+Use the descriptors of the earlier parameters
+at the given cuts. Suppose that for each pair
+of distinct child positions of equal arity,
+with the earlier position on the right, the
+comparison at the identity placements agrees
+with the symbol table. Then the Boolean shape
+check of the constructed head succeeds.
+\end{lemma}
+
+\begin{proof}
+The legality of the source row bounds the
+colour of every name, including those used
+inside arguments. An earlier descriptor thus
+has block below \(r\), and its parity identifies
+the correct sort. The recovery lemma gives
+the remaining index bounds and occurrence of
+every allocated place. Each child has the arity
+of its symbol by construction.
+
+For equal arities, an equality sign at the
+identity placements forces equality of the
+codes. Indeed a cell comparison gives equality
+exactly for equal cells, and the same follows
+lexicographically for lists. The two symbols
+would therefore coincide. Both have colour
+\(r\), contradicting the removal of duplicate
+names (\texttt{BM4Balance.actualShape}).
+\end{proof}
+
+The admission theorem now requires only the
+candidate check and the original comparison on
+caller edges (\texttt{admitFromTwo}). The shape
+lemma handles the index and distinctness part
+of the candidate check under its stated
+hypothesis. The expanded list must also pass
+the application and ordering tests. See
+Sections~\ref{fresh-stage} and~\ref{first-inner}
+for the subsequent comparison proofs.
+
+\subsection{Checking the expanded row}
+\label{expanded-row}
+
+The compiler assigns places only to the names
+and keys used by the row. We explain why the
+comparison of smaller bodies suffices even for
+an application inside another application.
+
+\begin{definition}[Comparison of the children]
+\leavevmode
+\begin{definitionparts}
+\item Fix a constructed head at colour \(r\)
+with cuts \(c_0,\ldots,c_r=b\). Write \(s_i\)
+for its \(i\)-th current symbol, \(a_i\) for
+its arity and \(t_i\) for its abstracted body.
+A placement of \(s_i\) is a strictly increasing
+map from \(\{0,\ldots,a_i-1\}\) to \(\mathbb N\).
+Values beyond this segment are immaterial.
+\item Require for all \(i,j\), including \(i=j\),
+and all placements \(f,g\) of the respective
+symbols that
+\[
+  \operatorname{cmp}(t_i[f],t_j[g])
+       = \operatorname{reads}(s_i,s_j,M_{f,g}),
+ \qquad
+ M_{f,g}(u,v)=
+ \operatorname{cmp}_{\mathbb N}
+  ([f,g](u),[f,g](v)).
+\]
+Here \([f,g]\) acts on the disjoint sum of
+the two slot sets. Its two images may overlap.
+On the left, the fresh places lie above the
+retained keys, with earlier parameters read
+in the environment determined by the cuts.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Earlier parameters remain fixed]
+Increasing only \(c_r\) leaves the environment
+of earlier parameters unchanged.
+\end{lemma}
+\begin{proof}
+The block of a key of level \(k\) is found by
+testing \(c_{r-1}\leq k\), then, if necessary,
+\(c_{r-2}\leq k\), and so on. The default is
+block zero. This uses only cuts strictly below
+index \(r\), even when two cuts coincide.
+The other fields of the environment do not
+depend on the cuts
+(\texttt{BM4Expand.fixedPrior}).
+\end{proof}
+
+\begin{theorem}[Acceptance from smaller comparisons]
+Assume the comparison of the children at a
+constructed head. The expanded row represents
+the same list of subtrees as the source row.
+All its applications are legal and the row is
+nonincreasing. The head therefore passes the
+candidate check.
+\end{theorem}
+
+\begin{proof}
+Decode each used place by its index in the
+corresponding list. Recovery gives the original
+key or name. The descriptors give its block
+and, for a name, its arity. For two keys in
+different blocks, monotonicity of the block
+search forces the same strict order of their
+levels. In a common block the earlier table or
+the current label table gives their original
+comparison.
+
+For names of different colours the colour
+comparison suffices. For equal earlier colours
+we read the stored table directly. For two
+current names take the joint comparison table
+of their actual argument lists. Assign to each
+argument the number of occurrences strictly
+below it in the two lists together. This gives
+strictly increasing placements on each side,
+since the lists are individually increasing.
+Equal arguments receive equal numbers. Thus
+the hypothesis supplies the comparison at
+these placements. The numbered table agrees
+with the original table on the two slot sets,
+which contain every slot read by the symbols
+(\texttt{BM4Expand.Children.sign}).
+
+Now follow the source row entry by entry.
+For an application at level \(b\) the arguments
+are keys. Their block inequalities, length and
+strict order survive compilation. For an
+application at \(b+1\) each argument is either
+a key below \(b\) or an application at \(b\).
+Apply the preceding calculation to the latter.
+In a mixed pair the key precedes the application
+by level. Consequently the entire argument list
+still has the order of the represented keys.
+The arity and block tests hold as before.
+This proves legality also for the nested
+applications.
+
+Each expanded entry therefore represents the
+same subtree as before. Comparing two entries
+on either side of compilation gives the same
+native comparison, so the nonincreasing order
+of the source row transfers
+(\texttt{BM4Expand.Layout.row}).
+Taking both placements to be the identity
+gives the hypothesis of the shape lemma in
+Section~\ref{row-balance}. Together these are
+exactly the two conjuncts of the candidate
+check (\texttt{candidateFromBodies}).
+\end{proof}
+
+\begin{corollary}[Two comparison obligations]
+Assume the comparison of the children at every
+constructed head. Assume also agreement with
+the normalized word comparison on the caller
+edges of Section~\ref{complete-records} in the
+environment of the caller. Then every constructed
+record is admitted in its own environment.
+\end{corollary}
+\begin{proof}
+Repeat the induction of
+Section~\ref{complete-records}, using exact
+support from Section~\ref{row-balance} and the
+preceding theorem. At each recursive call the
+environment of the child equals that of the
+caller by the lemma. Thus the induction
+hypothesis applies in the required environment
+(\texttt{BM4Expand.admission}).
+\end{proof}
+
+The two comparisons remain hypotheses. In
+particular, comparison at the original keys
+alone does not supply the assertion for two
+independent placements of a single body.
+
+\subsection{One comparison test with earlier parameters fixed}
+\label{floor-test}
+
+At which cut should we compare two records?
+The answer depends on the sorts of the inputs.
+At the last colour the first available cut is
+\(d=c_{r-1}\) if \(r>0\), and \(d=0\) otherwise.
+
+\begin{example}[Failure of the comparison test at zero]
+Return to Example~\ref{earlier-point}. Compare
+the second record, with cuts \((1,1)\), to
+itself. The record always compares its earlier
+parameter \(k\) with that same parameter.
+But the symbol at zero gives \(k\) a slot.
+The two placements can send this slot to
+different positions. The symbol comparison
+then gives a strict sign where the record
+gives equality. At cut one there are no slots
+and the comparison succeeds. Lean evaluates
+both Boolean tests on this generated example
+(\texttt{BM4Floor.Example.boundary}).
+\end{example}
+
+\begin{definition}[Test at the lowest active cut]
+\leavevmode
+\begin{definitionparts}
+\item Fix the rules and earlier environment.
+For raw bodies \(R,S\) take records \(x,y\)
+of possibly different stages with exact current
+supports \(N_d(R),N_d(S)\), respectively.
+Use the abstractions \(x_a,y_b\) of
+Section~\ref{bind-all-cuts}.
+\item Write \(T_d(x,R;y,S)\) for the finite
+test of Section~\ref{bind-all-cuts} applied to
+\(x_d,y_d\) and \(S_d(R),S_d(S)\). It checks
+slot bounds and compares the signs for every
+joint interleaving, including ties. Use the
+full bodies in both symbols. In particular,
+an exit below \(d\) retains its key.
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[One test for all higher cuts]
+The test \(T_d(x,R;y,S)\) succeeds if and only
+if for every \(a,b\geq d\) and every pair of
+increasing placements \(u,v\) of the respective
+slot lists,
+\[
+ \operatorname{cmp}(x_a[u],y_b[v])
+ =
+ \operatorname{reads}(S_a(R),S_b(S),M_{u,v}).
+\]
+The two cuts may differ.
+\end{theorem}
+
+\begin{proof}
+For support alone delete the exits below \(d\).
+Then \(N_0(R|_d)=N_d(R)\) and, for \(a\geq d\),
+\(N_a(R|_d)=N_a(R)\). By exactness the two
+abstractions of \(x\) at zero using \(R|_d\)
+and at \(d\) using \(R\) coincide. The same
+holds on the right. This proves the slot bounds
+and gives the converse by taking \(a=b=d\).
+
+For the forward implication let \(L\) be the
+increasing enumeration without repetitions of
+all exit keys of both bodies. In the placed
+record at cut \(a\), send each retained current
+key to its index in \(L\) and each fresh position
+\(i\) to \(|L|+i\). Use this same map on the
+other side at cut \(b\). The placement induced
+on \(N_d(R)\) is increasing. Indeed the keys
+below \(a\) form an initial segment and the
+remaining slots are placed by \(u\). Similarly
+for \(S\). By the simultaneous substitution
+argument of Section~\ref{bind-all-cuts} on the
+two restricted supports, the record comparison
+is unchanged.
+
+For the symbols we must also check the exits
+deleted in the support calculation. Two such
+exits keep their keys at both cuts. In a mixed
+pair the key below \(d\) precedes every current
+key by level, and precedes every fresh position
+by the ordered sum. Two active exits compare
+as in the preceding paragraph. Node comparisons
+and the depth tests are unchanged. Hence the
+cell comparisons and therefore the lexicographic
+sign are preserved. Apply the finite test at
+\(d\) to the induced placements, using its
+equivalence with agreement for all increasing
+placements (\texttt{BM4Floor.readAtFloor},
+\texttt{oneFloor}).
+\end{proof}
+
+\begin{corollary}[Original comparison]
+If \(T_d\) succeeds, the original records at
+their unaltered keys compare as the two raw
+bodies in the original order.
+\end{corollary}
+\begin{proof}
+Choose both cuts above \(d\) and every exit
+level. All current points are retained and
+both slot lists are empty. The inclusion of
+the keys into the left summand preserves
+comparison. On the symbol side apply invariance
+under a common cut
+(\texttt{BM4Floor.original}).
+\end{proof}
+
+\begin{corollary}[Admission from one kind of test]
+Suppose that at every constructed head the
+test at its lowest active cut succeeds for
+every ordered pair of current children,
+including a child paired with itself, and
+for each current child paired with its caller
+in that order. Then all the constructed
+records are admitted.
+\end{corollary}
+\begin{proof}
+Raising the last cut preserves \(d\) and the
+earlier environment. Section~\ref{row-balance}
+supplies exact current support. For children
+take both cuts equal to the level of the
+caller in the theorem. For a child and its
+caller use the preceding corollary and the
+decoding of the normalized words. These give
+the two hypotheses of the admission result
+of Section~\ref{expanded-row}
+(\texttt{BM4Floor.bodies}, \texttt{admit}).
+\end{proof}
+
+The test is finite for a given pair. Its
+success for all required pairs is still a
+mathematical obligation. On caller edges the
+test is sufficient. The admission argument
+uses only its consequence for the original
+keys.
+
+\subsection{Exit rows and the first application}
+\label{exit-pairs}
+
+Consider two constructed records of last colour
+\(r\). They may have different stages and come
+from different accepted words. We require the
+same environment of earlier parameters.
+In particular, the last cuts may differ.
+
+\begin{definition}[First entries]
+\leavevmode
+\begin{definitionparts}
+\item An \emph{exit row} has only key entries.
+This includes the empty row. A key may occur
+several times. The subtree it denotes may have
+arbitrary descendants.
+\item An application at the level of the
+record has relative level zero. One at the
+next level has relative level one. Its colour
+is the colour of the generator applied.
+We compare these two numbers in lexicographic
+order, relative level first.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Reading the current cut]
+The earlier environment determines the lowest
+active cut \(d\).
+\end{lemma}
+\begin{proof}
+The descriptor of an earlier point of block
+\(j\) carries the number \(2j+1\). The environment
+is a function on all keys, including those
+absent from the record. Equal environments
+therefore give the same block for each key.
+The key \([[i]]\) has block \(r\) precisely
+when \(d\leq i\). Thus the two cuts agree
+(\texttt{BM4Exits.sameFloor}).
+\end{proof}
+
+\begin{theorem}[Comparison of exit rows]
+For two exit rows the test \(T_d\) succeeds.
+Both records are admitted. Their comparison
+at the original keys agrees with the comparison
+of their normalized words. At equal root levels
+it agrees with the native subtree comparison.
+\end{theorem}
+
+\begin{proof}
+At a root of colour \(r\) the raw body begins
+with a node of depth zero, relative level zero
+and colour \(r\). In an exit row each immediate
+child lies below the root level. Reading the
+normalized word stops at that child. It gives
+one exit at depth one whose key consists of
+the child's level and colour followed by the
+word of its descendants in relative depths.
+This recovers precisely the supplied row,
+with its order and multiplicities
+(\texttt{BM4Exits.rawBody}).
+
+Fix independent placements of the two slot
+lists at \(d\). For each key \(k\) let its
+value be \(k\) in the left summand if its level
+is below \(d\), and otherwise the placed
+position of its slot in the right summand.
+We check the compiled comparison of any two
+occurrences.
+\begin{enumerate}
+\item If both are current, the grid of labels
+compares their placed positions. Repeated
+occurrences use the same label index on their
+own side.
+\item If exactly one is current, its block
+\(r\) is strictly greater than the other block.
+This gives the order of the two summands.
+\item In a common earlier block the stored
+comparison is the original comparison of keys.
+For distinct earlier blocks, monotonicity of
+the block search implies the same strict order
+of the levels, hence of the keys.
+\end{enumerate}
+Thus the compiled comparison is lexicographic
+on the two lists of values. On the symbol side
+the initial nodes agree, and each exit has
+depth one. The cell comparison therefore
+gives exactly this same lexicographic order
+(\texttt{Data.compareAt}, \texttt{symbolSign}).
+The argument even works for arbitrary maps
+on the slots at \(d\). Exact current support
+gives the bounds required by the finite test.
+
+There are no recursive components. The
+candidate test follows from
+Section~\ref{expanded-row} with an empty list
+of children. For the original keys apply
+Section~\ref{floor-test}. A common root level
+makes normalization order preserving on the
+two subtrees (\texttt{BM4Exits.nativeOrder}).
+\end{proof}
+
+\begin{corollary}[A condition on the original words]
+Take two roots of colour \(r\) in accepted
+words. Suppose that every immediate child in
+the bottom forest has level strictly below
+its own parent at these two roots. Then the
+preceding theorem applies to the records
+obtained by listing their exit keys.
+\end{corollary}
+\begin{proof}
+Each child supplies a legal point entry by
+the level inequality. The nonincreasing order
+of the children in the accepted word gives
+the required order of the entries. This
+constructs the two rows without assuming a
+comparison law for recursive applications
+(\texttt{BM4Exits.built}, \texttt{fromWords}).
+\end{proof}
+
+\begin{theorem}[Reduction to matching first applications]
+The test \(T_d\) succeeds if either row is an
+exit row. It also succeeds if both rows begin
+with applications and their relative levels
+or colours differ.
+\end{theorem}
+\begin{proof}
+A key is strictly smaller than every application.
+Since the rows are nonincreasing, a row starting
+with a key is an exit row. Thus every other
+row starts with an application. Against such
+a row the empty row is smaller by length after
+the common root. A nonempty exit row is smaller
+because its first exit, whether fixed or placed,
+precedes a displayed node at depth one.
+The compiled comparison uses the same order
+of the summands. This works in both directions
+(\texttt{BM4Exits.reducePair}).
+
+For two applications the first child appears
+in the raw body as a node at depth one. Its
+relative level and colour are those of the
+first application. Indeed, the source row
+represents the immediate children in order,
+and its two application forms require exactly
+these levels. The compiled table compares the
+forms first. Within a form it compares the
+blocks of the generators. The stored descriptor
+recovers the earlier colour, while a current
+generator has block \(r\). Hence a difference
+in either number gives the same strict sign
+on both sides, independently of the arguments
+and of the rest of the rows
+(\texttt{firstOrder}, \texttt{reduceTie}).
+\end{proof}
+
+\begin{corollary}[Remaining comparison hypothesis]
+Suppose \(T_d\) succeeds for every pair of
+constructed records in a common earlier
+environment whose first applications agree
+in relative level and colour. Then all
+constructed records are admitted and their
+pairwise comparisons in such an environment
+agree with the normalized word comparisons.
+\end{corollary}
+\begin{proof}
+The reduction covers the other pairs.
+The environment is unchanged on passing to
+a current child. Thus the pairs required in
+Section~\ref{floor-test} are included
+(\texttt{BM4Exits.transfer}).
+\end{proof}
+
+The remaining hypothesis includes comparing
+one application with itself at two placements.
+Even when the first applications compare
+equally, the comparison must still continue
+with the remaining entries.
+
+\subsection{Stored generators and admission through stage two}
+\label{stored-stage}
+
+An application can have many arguments even
+when its generator is an earlier parameter.
+In this case its stored comparison table is
+available. We use this observation to compare
+a record with no current components against
+a record of arbitrary stage.
+
+\begin{definition}[Rows with stored generators]
+\leavevmode
+\begin{definitionparts}
+\item Fix the last colour \(r\). A source row
+is \emph{stored} if every generator name used
+in it has colour strictly below \(r\).
+This includes names inside the argument lists
+of higher applications. The row can still have
+free points in block \(r\).
+\item Stages count the available depth of
+recursive records as in
+Section~\ref{complete-records}. Stage zero has
+no constructed record. A record at stage
+\(n+1\) has a record at stage \(n\) for each
+current component. Thus a stored row is
+represented at any positive stage by a head
+with empty component list.
+\item Compare two records in the same earlier
+environment, with root levels \(b,b'\) and
+cuts \(c,c'\). Write \(d\) for their common
+lowest active cut. For placements \(u,v\) at
+\(d\), compare two subtree keys by expanding
+each key in its own root context as in
+Section~\ref{joint-substitution}. An exit
+below \(d\) keeps its key. A remaining exit
+uses its position in the corresponding root
+slot list and the placement on that side.
+Denote this comparison by \(A_{u,v}\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Recovery of earlier cuts]
+For \(j<r\) one has \(c_j=c'_j\).
+\end{lemma}
+\begin{proof}
+The block of a key of level \(i\) is at most
+\(j\) exactly when \(i<c_j\). Indeed the
+search tests the cuts downwards, and by
+monotonicity a cut with index at least \(j\)
+succeeds precisely when \(c_j\leq i\).
+This argument also covers repeated cuts.
+Read the block of \([[i]]\) in each environment
+as in Section~\ref{exit-pairs}
+(\texttt{BM4Stored.boundary}, \texttt{priorCut}).
+\end{proof}
+
+\begin{lemma}[Comparison of applications]
+Suppose at least one of the two source rows is
+stored. Compare applications of the same
+relative level, one from each row, allowing
+also lower applications inside arguments.
+If their argument comparisons agree with
+\(A_{u,v}\) on the represented argument keys,
+then the comparison of the compiled applications
+agrees with \(A_{u,v}\) on their subtree keys.
+\end{lemma}
+\begin{proof}
+The block numbers in the table give the two
+colours. Unequal colours already decide the
+comparison. If the colours agree, their common
+value \(j\) is strictly less than \(r\).
+Both names are therefore earlier parameters.
+Their table is read at the same cut
+\(c_j=c'_j\leq d\).
+
+The two argument lists enumerate the slots of
+the corresponding symbols at that cut. For
+each occurrence of a slot on the left and a
+slot on the right, the indicated entry of the
+joint argument table gives \(A_{u,v}\) by
+hypothesis. These cross comparisons are the
+only entries read in comparing the two symbol
+codes. The simultaneous substitution result of
+Section~\ref{joint-substitution} now gives the
+comparison of the expanded subtrees in the
+original root contexts. Here the local
+normalization is at the level of the application,
+whereas the positions of free keys still come
+from the enclosing record
+(\texttt{applyTable}, \texttt{Link.application}).
+\end{proof}
+
+\begin{theorem}[One stored row suffices]
+Let two records of last colour \(r\) be
+constructed in the same earlier environment.
+If at least one source row is stored, the
+finite test \(T_d\) succeeds. In particular
+the original comparison agrees with that of
+the normalized words. Neither admission nor
+a comparison law for recursive components is
+assumed.
+\end{theorem}
+\begin{proof}
+First compare point arguments. The proof of
+Section~\ref{exit-pairs} applies with their
+actual indices in the parameter list, where
+the generator names precede the points.
+All point arguments are exits below the
+respective root levels. Thus the resulting
+sign is \(A_{u,v}\).
+
+For two lower applications all arguments are
+points, so the lemma applies. For two higher
+applications an argument may itself be a
+lower application. Use the preceding comparison
+for two such arguments. In a mixed pair the
+point precedes the lower application by level.
+This proves the hypothesis of the lemma for
+the higher applications. In particular, even
+a current generator on the unrestricted side
+can occur inside an argument. Opposite it on
+the stored side a generator of the same
+current colour cannot occur.
+
+The three possible forms of an entry are
+ordered by relative level. Hence every pair
+of entries compares as the represented
+subtrees. If the signs agree with equality,
+both comparisons continue with the respective
+tails. More explicitly, splitting each forest
+after its first tree gives the sign of that
+tree followed, in case of equality, by the
+sign of the two remaining forests. Induction
+on the lists gives the required lexicographic
+comparison. The two outer root cells agree
+since their relative levels are zero and
+their colours coincide. This proves agreement
+of the bodies at \(d\). Exact current support
+gives the slot bounds. Apply
+Section~\ref{floor-test} for the original
+comparison (\texttt{Link.row}, \texttt{rowRead},
+\texttt{comparison}, \texttt{oneSide}).
+\end{proof}
+
+\begin{theorem}[Admission through stage two]
+For every finite last colour, all constructed
+records of stages one and two are admitted.
+Every stage-one record passes the comparison
+test against any constructed record in the
+same earlier environment, in either order.
+\end{theorem}
+\begin{proof}
+At stage one a current name would require a
+record of stage zero. Hence the row is stored.
+There are no opening obligations, and the
+candidate check follows from
+Section~\ref{expanded-row} with an empty list
+of children. The preceding theorem proves the
+comparison assertion.
+
+At stage two all children have stage one.
+Their environments coincide with that of the
+caller. For the candidate check, compare
+every ordered pair of children at the lowest
+active cut and then use the single-cut theorem
+at the caller's level. For each opening compare
+the child with the caller. The child alone
+supplies the stored row needed by the preceding
+theorem. The original comparison therefore
+gives the strict sign from the source guard.
+Exact support supplies the full block and
+transports the child's admission through
+abstraction. These are all the admission
+conditions (\texttt{firstStage},
+\texttt{candidateTwo}, \texttt{secondStage}).
+\end{proof}
+
+\begin{corollary}[A sufficient condition on a word]
+In an accepted word of colours at most \(r\)
+put \(i\to j\) if \(i<j\), column \(j\) has
+colour \(r\) and its caller is \(i\).
+A root of colour \(r\) with no chain of two
+such edges starting there has an admitted
+record at stage two.
+\end{corollary}
+\begin{proof}
+More generally, absence of a chain of \(n\)
+edges suffices for construction at stage \(n\).
+The case zero has an impossible hypothesis.
+At a successor stage each current name has an
+occurrence giving one such edge by the supply
+lemma. Apply induction at that occurrence.
+For \(n=2\) use the admission theorem
+(\texttt{construct}, \texttt{fromWord}).
+\end{proof}
+
+\begin{example}[A recursive component inside an argument]
+Take Example~\ref{mixed-slots} with cuts
+\((0,1)\). The word is
+\[
+ (0,0,0)(1,1,1)(2,2,0)(3,1,1)(3,0,0).
+\]
+The row of column \(1\) has one higher
+application, of colour zero. Its arguments
+are the key at \(4\) and a lower application
+at \(3\), in that order. The latter has
+colour one and supplies the unique recursive
+component of the head. It has no arguments.
+Lean checks this specific row, the stage-two
+record and its admission for any coding with
+a left inverse
+(\texttt{BM4Stored.Example.nested}).
+\end{example}
+
+\subsection{Comparison and admission at the last colour}
+\label{fresh-stage}
+
+We now allow recursive applications on both
+sides, of arbitrary arities and at arbitrary
+finite stages. The essential point is that
+when we open a child, its retained parameters
+have \emph{already moved} with the caller.
+We describe the placement at which to apply
+the induction hypothesis to the two children.
+
+\begin{definition}[Combined placement]
+\leavevmode
+\begin{definitionparts}
+\item Keep the notation \(b,b',d,u,v\) of
+Section~\ref{stored-stage}. Let the roots be
+\(p,q\). Write \([k]_{a,R}\) for the position
+of \(k\) in the increasing list \(N_a(R)\)
+of distinct keys, starting at zero.
+Choose \(B\) strictly above all values used
+by \(u,v\) on their respective slot lists.
+The same \(B\) is used on both sides.
+\item Let \(z\) represent a current name of
+the left head, with symbol \(S_b(R_z)\).
+Let \(f\) be an increasing placement of its
+arguments. Place \(N_d(R_z)\) by the rule
+\[
+ h([k]_{d,R_z})=
+ \begin{cases}
+ u([k]_{d,R_p}) & \text{if the level of } k<b,\\
+ B+f([k]_{b,R_z}) & \text{otherwise}.
+ \end{cases}
+\]
+For \(w\) on the right define \(h'\) using
+\(q,b',v,g\) in place of \(p,b,u,f\).
+Keys below \(d\) stay in the earlier environment.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Opening under a placement]
+The combined placements are defined and strictly
+increasing. Suppose the two child records pass
+\(T_d\). The entry for their opened bodies,
+after moving the callers by \(u,v\) and placing
+the fresh blocks by \(f,g\), equals the comparison
+of \(S_d(R_z),S_d(R_w)\) at \(h,h'\).
+\end{lemma}
+\begin{proof}
+A retained key of level at least \(d\) occurs
+free in the current name. By exact current
+support it belongs to \(N_d(R_p)\). The other
+keys of \(N_d(R_z)\) are precisely the fresh
+ones in \(N_b(R_z)\). The two parts occur in
+this order since a key starts with its level.
+Each part is ordered by its own placement and
+\(B\) separates them. This proves the first
+assertion, also for an empty part.
+
+In the actual opening the two blocks are
+ordered as a sum. On their joint finite support
+leave each retained position \(j\) at \(j\)
+and send each fresh position \(i\) to \(B+i\).
+This preserves all signs, including equality
+across the two sides. The action on either
+body is now its abstraction at \(d\) followed
+by the combined placement. Indeed the two
+actions agree on each key by the displayed
+rule, and exact support suffices for equality
+of the actions on the body. Apply invariance
+of comparison on this support and then the
+child test
+(\texttt{BM4Merge.PlanAt.transport},
+\texttt{inherits}, \texttt{valid}).
+\end{proof}
+
+There is a useful consequence for repeated
+names. Read the stored symbol \(S_b(R_z)\)
+directly. Keep nodes and keys below \(d\),
+replace each other free key by its placed
+position in the caller, and replace slot
+\(i\) by \(B+f(i)\). By inspection of a
+single cell this gives exactly the preceding
+reading at \(h\). Thus the representative
+selected by the component list can be used
+at \emph{every} occurrence of its name.
+The choice of representative disappears
+before comparison with the source occurrence
+(\texttt{readBack}, \texttt{gridRead},
+\texttt{recursiveEntry}).
+
+\begin{lemma}[Current applications]
+\label{fresh-app}
+Consider two occurrences of current names
+at the same relative level, zero or one.
+Assume the child test for the representatives.
+Suppose the joint argument table is realized
+by two strictly increasing lists in a common
+linear order, and its left-to-right entries
+are \(A_{u,v}\) on the corresponding argument
+keys. Then the applications compare by
+\(A_{u,v}\) on the two subtree keys.
+\end{lemma}
+\begin{proof}
+Number each argument by the number of places
+strictly below it in the joint table, counting
+both lists. Equal arguments have the same
+rank. A strict increase adds at least the
+smaller argument to the places counted.
+Hence the two rank maps \(f,g\) are increasing
+and realize every cross comparison, even if
+the ranks have gaps.
+
+Use the preceding lemma and read the names
+at the actual occurrences. Compare two exits
+of the symbols at \(d\). Two retained exits
+use the caller placements. A retained exit
+precedes a fresh one by the choice of \(B\),
+exactly as an exit below the caller level
+precedes a subtree at or above that level.
+Two fresh exits compare by the joint ranks
+since adding \(B\) on both sides cancels.
+These are exactly the exit comparisons needed
+in the simultaneous substitution lemma of
+Section~\ref{joint-substitution} at cut \(d\).
+It gives the required comparison of the
+applications (\texttt{BM4Fresh.ranked},
+\texttt{pointSign}, \texttt{sign},
+\texttt{freshEntry}).
+\end{proof}
+
+\begin{theorem}[Last-colour comparison and admission]
+\label{last-all-stages}
+Fix \(r\) and a coding of the finite rows
+with a left inverse.
+\begin{definitionparts}
+\item Any two constructed records of colour
+\(r\) in the same earlier environment pass
+\(T_d\), independently of their finite stages.
+Their comparison agrees with that of the
+normalized subtree words.
+\item Every such record is admitted in its
+own earlier environment.
+\end{definitionparts}
+\end{theorem}
+\begin{proof}
+Induct on the maximum of the two stages.
+There is no record at stage zero. For stages
+\(n+1,m+1\) use the induction hypothesis
+at the four pairs
+\[
+ (n,n),\quad(n,m),\quad(m,n),\quad(m,m).
+\]
+Raising the last cut of a child preserves
+the earlier environment. We may therefore
+use all four comparisons. Induction only at
+\((n,m)\) would leave the two internal tables
+and the reverse comparison unjustified.
+
+Fix increasing placements of the two heads.
+For points and for applications with unequal
+colours or a common earlier colour use
+Section~\ref{stored-stage}. A current lower
+application has no fresh slots since every
+exit is strictly below its own level, which
+is the caller level. Lemma~\ref{fresh-app}
+applies with the empty argument table.
+We now know the comparison of any two
+arguments of higher applications, since
+each is a point or a lower application.
+
+To verify the table hypothesis for a current
+higher application, expand each argument key
+in its caller context, using the placed
+positions. Encode each cell by its depth,
+kind and contents as in
+Section~\ref{joint-substitution}. These lists
+of cell codes give a common lexicographic
+order. Within one side every active point
+seen by such an expansion occurs either as
+a point of the row or free in one of its
+current names. Exact support puts it among
+the caller slots. The caller placement
+therefore preserves comparisons within the
+argument list, which was strictly increasing
+by the source construction.
+
+For each of the four pairs of sides, select
+the corresponding two views and comparison
+tables. Changing the side labels back to the
+original ones preserves the point and generator
+entries, including the two internal tables.
+The argument calculation just proved thus
+computes all four parts of the actual matrix
+as comparisons of the displayed lists of
+cell codes (\texttt{FrameAt.subEmb},
+\texttt{compareArgs}, \texttt{scope},
+\texttt{internal}, \texttt{highLaw}).
+This verifies both hypotheses on the table
+in Lemma~\ref{fresh-app}. It proves the
+higher application case without using the
+comparison of the heads being constructed.
+
+Compare the rows in order, resuming after
+each equality. As in Section~\ref{stored-stage}
+this gives the comparison of the source
+bodies. Exact support supplies the slot
+bounds. This proves \(T_d\)
+(\texttt{advance}, \texttt{allStages}).
+The single-cut theorem gives the normalized
+comparison. Apply the result to siblings
+and to each child and its caller. The former
+give the candidate check, the latter the
+strict opening inequality by the source
+guard. The admission argument of
+Section~\ref{floor-test} now applies
+(\texttt{tied}, \texttt{admission},
+\texttt{comparison}).
+\end{proof}
+
+\begin{corollary}[Starting with two accepted words]
+Choose a column of colour \(r\) in each of two
+accepted words of colours at most \(r\), and
+cuts giving the same earlier environment.
+For each side take any stage at least the
+length of the suffix starting at its column.
+There exist admitted records at those stages
+which pass the joint test and compare as the
+normalized words.
+\end{corollary}
+\begin{proof}
+Apply the construction of
+Section~\ref{complete-records} independently
+to the two words, then the theorem.
+The Lean statement uses the explicit row
+coding (\texttt{BM4Fresh.pairOfWords}).
+\end{proof}
+
+\begin{example}[Two different uses of recursion]
+Take cuts \((0,1)\) at column \(1\), counting
+from zero, in each of the following words:
+\[
+\begin{array}{ccccc}
+ (0,0,0)&(1,1,1)&(2,1,1)&(3,1,1)&(4,0,0)\\
+ (0,0,0)&(1,1,1)&(2,2,1)&(3,1,1)&(4,0,0).
+\end{array}
+\]
+In the first word column \(1\) calls \(2\)
+and \(2\) calls \(3\). In the second, both
+\(2\) and \(3\) have caller \(1\). Their
+arities are one and zero. The caller has
+one slot at cut zero and none at cut one.
+Lean checks strict acceptance, these calls
+and admission at stage four
+(\texttt{Example}, \texttt{FreshExample}
+in \texttt{BM4Fresh}). With the explicit coding,
+the first record at stage four compares
+strictly below the second at stage five.
+The proof also checks the joint test at
+cut zero (\texttt{exampleOrder}).
+\end{example}
+
+\subsection{The first inner section and its return to the caller}
+\label{first-inner}
+
+Fix \(i\geq0\) and put \(r=i+1\). At colour
+\(i\) we meet the fourth kind of entry in
+Definition~\ref{ops}. A rising child of colour
+\(i+1\) contributes an element of
+\[
+  J_i=U_{i+1}(p_i,(X_i,E_i))(L_i).
+\]
+We construct this section and compare whole
+rows at a common system of cuts. The problem
+of opening the enclosing colour-\(i\) record
+under independent placements is separate.
+
+\begin{definition}[A section at a rise]
+\leavevmode
+\begin{definitionparts}
+\item Let \(u\) be a column of colour \(i\)
+and level \(b\). Take cuts
+\(c_0\leq\cdots\leq c_i=b\).
+For a child \(p\) of level \(b+1\) and colour
+\(r\), append the cut \(c_r=b+1\). The
+lowest active cut of the child is \(b\).
+\item In the child's record distinguish
+the earlier parameters from the free points.
+The earlier parameters are generator names of
+colours \(j<r\) and point keys of level below
+\(b\). A free point is represented by a pair
+consisting of a return subtree and a legal
+application in \(L_i\) denoting that subtree.
+The pair has two readings, its subtree key and
+its application. Bound points are left alone.
+\item Require that the key reading be a
+constructed record at the appended cuts.
+For the application reading use the earlier
+environment at the original cuts and order the
+points by the comparison in \(L_i\). This
+reading is the proposed entry in \(J_i\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Change of the point order]
+\label{inner-point-order}
+The section can be constructed at every stage
+at least the length of the suffix starting
+at \(p\). Its application reading is admitted.
+Two such readings at the same original cuts,
+possibly from different words and stages,
+compare as the original subtrees.
+\end{lemma}
+\begin{proof}
+By Theorem~\ref{last-all-stages} and exact
+support, the free keys are precisely
+\(N_b(R_p)\). The first-return calculation
+identifies this list with the distinct keys
+of the first returns to level \(b\).
+A drop below \(b\) contributes no free point.
+Every first return has colour at most \(i\)
+and supplies a legal application in \(L_i\)
+with its own argument list. Its current
+generator, if present, satisfies the guard
+at \(u\) by the return lemma. Lift the
+record to the pairs of (b) using exact
+support under the binders.
+
+There is a subtlety concerning the earlier
+environment. Appending a cut can change the
+block of a key at or above \(b\). Restrict
+the earlier parameters on both sides to
+the domain in (b). The restriction suffices
+by induction on the record. The earlier
+list of a head excludes the current block,
+and recursion raises only the last cut.
+For a key below \(b\) the additional block
+test fails, so the two block numbers agree.
+The tables of the earlier names agree as well
+(\texttt{BM4Inner.earlier}, \texttt{blocks},
+\texttt{inner}, \texttt{outer}).
+
+On pairs, compare the keys. The application
+reading preserves every sign by the comparison
+of lower applications. The two changes of
+parameters thus preserve comparison and
+reflect admission. Apply the last-colour
+theorem to the key reading. The two child
+levels are both \(b+1\), so comparison of
+the normalized words gives the original
+subtree order (\texttt{liftBody},
+\texttt{certified}, \texttt{compareJ}).
+\end{proof}
+
+\begin{example}[An empty argument list with two earlier names]
+\label{inner-two-names}
+Take the strictly accepted word
+\[
+ (0,0,0)(1,1,1)(2,2,0)(3,1,0).
+\]
+Number the columns from zero. At \(u=0\),
+column \(1\) gives a \(J_0\)-entry. There
+is no return to level zero, so the section
+uses no free point of \(L_0\). Its earlier
+list nevertheless contains exactly two names,
+\(\nu(0,2)\) of arity one and \(\nu(0,3)\)
+of arity zero. The first is a higher
+application in the inner row. The second
+supplies its argument.
+
+Both columns have caller zero and pass its
+opening test. Column \(2\) is two levels
+above the caller. Even allowing another
+representative of the same symbol, the
+one-step condition of the last-colour
+construction fails here. Lean checks the
+support on the admitted section itself
+(\texttt{BM4Inner.Example.hidden},
+\texttt{directCalls}, \texttt{beyondOne}).
+The failed condition is an attempted extension
+of the local construction. The BM4 guard
+holds for both names.
+\end{example}
+
+\begin{definition}[Names passed to the enclosing row]
+\leavevmode
+\begin{definitionparts}
+\item Let \(D(v)\) be the list of successive
+level minima, including ties, in the ancestor
+search from \(v\). Write \(F_i(v)\) for the
+first member of \(D(v)\) of colour at most
+\(i\), when it exists.
+\item At a \(J_i\)-entry inspect the generator
+names in the earlier lists throughout the
+section, and the symbols of the applications
+used as free points of \(L_i\). Continue under
+binders, omitting bound points. In each other
+entry inspect the application symbols, including
+those in the arguments of higher applications.
+\item For each inspected name of colour \(i\)
+require a column \(v>u\) of that colour with
+caller \(u\), giving the symbol \(\nu(u,v)\)
+and satisfying the source opening test against
+\(\nu(u,u)\). There is no upper bound of
+\(b+1\) on the level of \(v\) in this condition.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Passing through colour \(i+1\)]
+The inner section can be chosen to satisfy (c).
+\end{lemma}
+\begin{proof}
+For the rising child \(p\) we have
+\(F_i(p)=u\). Strengthen the construction
+of the row at \(p\) by retaining, for every
+used symbol, an occurrence \(v\) with
+\[
+             D(v)=p::D(p).
+\]
+For an adjacent equal or rising child this
+is the first step of the search. For a first
+equal return all intervening levels are
+strictly higher, so the search skips them.
+This proves the assertion also for symbols
+in the arguments of higher applications.
+Retain these witnesses before choosing one
+representative per name
+(\texttt{BM4Pass.nearChild}, \texttt{nearTail},
+\texttt{supply}).
+
+Since \(p\) has colour \(i+1\), the displayed
+equation implies \(F_i(v)=F_i(p)=u\).
+If \(v\) has colour \(i+1\), it has caller
+\(p\) and we repeat the construction at \(v\).
+The cut \(c_i=b\) is unchanged. If \(v\)
+has colour \(i\), the very same search
+\(F_i(v)\) gives its caller. The cut used
+to name \(v\) is still \(b\), hence its
+symbol is \(\nu(u,v)\). Ordinary acceptance
+gives the strict comparison at \(u\).
+This induction is on the stage of the inner
+record. It covers every earlier list
+(\texttt{carry}, \texttt{construct}).
+
+The passage to the application reading
+preserves every predicate on the earlier
+parameters. For the free points use the
+return guard in Lemma~\ref{inner-point-order}.
+This proves (c) for both sources of names
+(\texttt{BM4Inner.trace},
+\texttt{BM4Pass.makeInner}).
+\end{proof}
+
+\begin{theorem}[Four kinds of entries at a common cut]
+\label{inner-rows}
+Take two accepted words of colours at most
+\(i+1\), each with a specified column of
+level \(b\) and colour \(i\). Use common cuts
+ending at \(c_i=b\) and take a stage on each
+side at least the length of its word.
+\begin{definitionparts}
+\item The two child lists have representations
+as nonincreasing rows over \(B_i+L_i+H_i+J_i\).
+The applications are legal and all inner
+sections are admitted.
+\item The rows compare as the two specified
+subtrees. Every inspected symbol of colour
+\(i\) has the witness of (c) above and reads
+strictly below the caller symbol at every
+comparison table.
+\end{definitionparts}
+\end{theorem}
+\begin{proof}
+For a child below \(b\) take its point key
+regardless of colour. At \(b\) the tie test
+bounds the colour by \(i\). At \(b+1\) the
+colour is at most \(i+1\). Use the earlier
+three cases for colours at most \(i\) and the
+two preceding lemmas for the remaining case.
+
+An inner section follows the first three
+kinds of entry, by level for the first two
+and by colour for the third. Two sections
+compare by Lemma~\ref{inner-point-order}.
+Induction down the lists transfers their
+order and their sorting test. The common
+root level and colour give the subtree
+comparison. For the strict sign use the
+witness and the fact that the caller symbol
+has arity zero
+(\texttt{BM4Inner.compareRows},
+\texttt{BM4Pass.guardedRow}, \texttt{opens},
+\texttt{twoRows}).
+\end{proof}
+
+Here \(E_i\) is still read by its source
+table. To admit the enclosing record we
+must replace its names by recursive bodies
+and compare the resulting sections when
+the two callers are placed independently.
+Theorem~\ref{inner-rows} verifies the source
+sign needed for this step.
+
 \paragraph{Reproduction.}
 The standalone source bundle includes the
 three editions of this paper, their PDFs and
-the nineteen files just described. In the unpacked
+the thirty files just described. In the unpacked
 directory \texttt{make} typesets all editions.
 The target \texttt{make check} there uses
 Lean 4.36 and Python 3. The Lean files use the
@@ -4487,8 +6226,8 @@ The embedding controls the forest suborder.
 It does not provide a normal form for every
 closed term of the ambient collapse. Third,
 a formal proof of the interpretation would
-need to derive the component table hypotheses
-at the last colour, handle the earlier colours,
+need to verify the enclosing records at the
+earlier colours under independent placements,
 identify the admitted nested sections with the
 expanded records and establish the transport argument
 for arbitrary copied intervals. The finite
