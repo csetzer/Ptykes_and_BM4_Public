@@ -1,0 +1,98 @@
+-- A realised stack of pairs.  The index i is the current colour,
+-- s counts the colours above it. A change of names is blockwise.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ;
+module BL = BM4BiLift[l] ;
+
+module O = BM4Open[l] ; module Scan = BM4Scan[l] ; module F = BM4Forest[l] ;
+module J = BM4ToXi[l] ; module Cut = BM4Cut[l] ; module Rows = BM4Rows[l] ;
+module Bld = BM4Build[l] ;
+-- Forest indices use Base.Nat and the stable tables use Dilator.N.
+num : Nat -> W.N = split { zero -> zero ; suc n | ih -> suc ih } ;
+table : Nat -> T.Table = split {
+  zero -> T.Start.tab ; suc i | ih -> T.Extend[ih].tab } ;
+record Stack (t : T.Table) {
+  St : U l+ ;
+  key : St -> t.C.Obj ;
+  at : St -> Q.Obj ;
+  base : St -> Nat ;
+  name : (a : St) -> Bi.Names (t.names.G (key a)) ;
+  goal : St -> Nat -> O.V -> U l ;
+  Map : St -> St -> U l ;
+  move : (a d : St) -> Map a d -> t.C.Mor (key a) (key d) ;
+  id : (a : St) -> Map a a ;
+  unit : (a : St) -> Id (t.C.Mor (key a) (key a)) (move a a (id a)) (t.C.idm (key a)) ;
+} ;
+module Start (s : Nat) {
+  module M = BM4Outer[l].Bound[num s] ;
+  obj : Stack[table zero] = new Stack[table zero,
+    St := Bi.Env,key := \ a -> M.A a.A,at := \ a -> M.at a.A,base := \ a -> a.b,name := \ a -> a.name,
+    goal := \ a j v -> Top,Map := \ a d -> DP.Map a.A d.A,
+    move := \ a d f -> M.Move[a.A,d.A,f].j,id := \ a -> LC.idMap a.A,
+    unit := \ a -> S.unit (M.at a.A)] ;
+} ;
+module View0 (t : T.Table) (K : Stack[t]) (a : K.St) {
+  A : DP.LO = t.names.G (K.key a) ;
+  env : Bi.Env = new Bi.Env[A := A,b := K.base a,name := K.name a] ;
+} ;
+-- Store the candidate tree, not an admission of its head.
+module Push (i s : Nat) (K : Stack[table i]) {
+  t : T.Table = table i ; t' : T.Table = table (suc i) ;
+  module H = Higher[t,T.next (num s) t'] ;
+  record State {
+    prev : K.St ;
+    parent : Forest ;
+    Y : DP.LO ;
+    b : Nat ;
+    part : Bi.Names Y ;
+    bound : LeN (suc (K.base prev)) b ;
+  } ;
+  frame (d : State) : Bi.Frame = BL.frame View0[t,K,d.prev].env d.parent d.Y d.b d.bound d.part ;
+  goal (d : State) (j : Nat) (v : O.V) : U l =
+    (LeN (suc j) i -> K.goal d.prev j v) * (Id Nat j i -> O.LT v (O.opened (K.base d.prev) i d.parent)) ;
+  at (d : State) : Q.Obj = H.at (K.key d.prev) d.Y ;
+  key (d : State) : t'.C.Obj = H.key (K.key d.prev) d.Y ;
+  Map (d e : State) : U l = K.Map d.prev e.prev * DP.Map d.Y e.Y ;
+  move (d e : State) (f : Map d e) : t'.C.Mor (key d) (key e) =
+    H.Move[K.key d.prev,K.key e.prev,K.move d.prev e.prev f.1,d.Y,e.Y,f.2].j ;
+  id (d : State) : Map d d = (K.id d.prev,LC.idMap d.Y) ;
+  module Self (d : State) {
+    A : t.C.Obj = K.key d.prev ;
+    f : t.C.Mor A A = K.move d.prev d.prev (K.id d.prev) ;
+    fixed : Id (X.B.Mor (H.P.input A) (H.P.input A)) (H.P.change A A f) (X.B.idm (H.P.input A)) =
+      trans _ _ _ _ (ap _ _ (H.P.change A A) _ _ (K.unit d.prev)) (H.P.obj.unit A) ;
+    law (Y V : DP.LO) (g : DP.Map Y V) :
+      Id (Q.Mor (H.at A Y) (H.at A V)) (H.P.change A A f,g) (X.B.idm (H.P.input A),g) =
+      ap _ (Q.Mor (H.at A Y) (H.at A V)) (\ k -> (k,g)) _ _ fixed ;
+    module CP = CatEmbProd[l].ProdCE[t.C,D] ;
+    unit : Id (t'.C.Mor (key d) (key d)) (move d d (id d)) (t'.C.idm (key d)) =
+      CP.peq (key d) (key d) _ _ (K.unit d.prev) (trans _ _ _ _
+        (ap _ _ (S.a (at d) (at d)) _ _ (law d.Y d.Y (LC.idMap d.Y))) (S.unit (at d))) ;
+  } ;
+  obj : Stack[t'] = new Stack[t',St := State,key := key,at := at,base := \ d -> d.b,
+    name := \ d -> Bi.At[frame d].env.name,goal := goal,Map := Map,move := move,id := id,unit := \ d -> Self[d].unit] ;
+} ;
+stack : (i s : Nat) -> Stack[table i] = split {
+  zero -> \ s -> Start[s].obj ;
+  suc i | ih -> \ s -> Push[i,s,ih (suc s)].obj } ;
+module Level (i s : Nat) {
+  t : T.Table = table i ; K : Stack[t] = stack i s ;
+  env (a : K.St) : Bi.Env = View0[t,K,a].env ;
+  B (a : K.St) : DP.LO = t.names.G (K.key a) ;
+  L (a : K.St) : DP.LO = t.low.G (K.key a) ;
+  C (a : K.St) (Y : DP.LO) : DP.LO = t.calls.G (K.key a,Y) ;
+  module A = T.Letters[t] ;
+  alph : SF.SF[t.C] = A.alphabet (T.next (num s) t) ;
+  H (a : K.St) : DP.LO = alph.G (K.key a) ;
+  Pt (a : K.St) : DP.LO = X.G (K.at a) ;
+  module Move (a d : K.St) (f : K.Map a d) {
+    h : t.C.Mor (K.key a) (K.key d) = K.move a d f ;
+    names : DP.Map (B a) (B d) = t.names.arr (K.key a) (K.key d) h ;
+    low : DP.Map (L a) (L d) = t.low.arr (K.key a) (K.key d) h ;
+    call (Y V : DP.LO) (u : DP.Map Y V) : DP.Map (C a Y) (C d V) =
+      t.calls.arr (K.key a,Y) (K.key d,V) (h,u) ;
+    letters : DP.Map (H a) (H d) = alph.arr (K.key a) (K.key d) h ;
+  } ;
+} ;

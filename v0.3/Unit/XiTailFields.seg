@@ -1,0 +1,60 @@
+-- Admission by a cartesian subfunctor of the section. The argument
+-- works at every fresh order and does not ask for full support.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module CE = CatEmb[l] ;
+module TC = TruncationCombinators[l] ; module TS = XiTailSection[l] ;
+module H = XiTailArrow[l] ; module T = XiTailStages[l] ;
+Q : CE.CE = TS.Q ; D : CE.CE = H.D ;
+module O = SF.Over[LC.ce] ; module OP = SF.Over[D] ;
+module Fields (s : T.State) (A : Q.Obj) (p : T.Step[s].L.Val A) {
+  module J = T.Step[s] ; module L = J.L ;
+  X : D.Obj = L.F.F A ;
+  E : SF.SF[LC.ce] = X.1 ;
+  C : H.Stage = L.R.obj ;
+  B (Y : DP.LO) : Q.Obj = TS.F (A,Y) ;
+  left (Y : DP.LO) : Q.Mor A (B Y) = (TS.B.idm A.1,(\ x -> inl x,\ x y -> refl (A.2.cmp x y))) ;
+  par (Y : DP.LO) : (C.G (B Y)).car = (C.arr A (B Y) (left Y)).1 (inr p) ;
+  sign (Y : DP.LO) (x : (E.G Y).car) : W.O3 = (C.G (B Y)).cmp ((s.e.m (B Y)).1 x) (par Y) ;
+  Below (Y : DP.LO) (x : (E.G Y).car) : U l = Id W.O3 (sign Y x) lt ;
+  module Move (Y Z : DP.LO) (f : DP.Map Y Z) {
+    k : Q.Mor (B Y) (B Z) = TS.a (A,Y) (A,Z) (Q.idm A,f) ;
+    h : DP.Map (C.G (B Y)) (C.G (B Z)) = C.arr (B Y) (B Z) k ;
+    eqn : Id (Q.Mor A (B Z)) (Q.comp A (B Y) (B Z) (left Y) k) (left Z) =
+      TS.BX.peq A (B Z) _ _ (TS.B.id-l A.1 A.1 (TS.B.idm A.1))
+        (LC.map-eq A.2 (B Z).2 _ _ (\ x -> refl (inl x))) ;
+    parent : Id (C.G (B Z)).car (h.1 (par Y)) (par Z) =
+      PL.trans _ _ _ _ (C.arr-comp A (B Y) (B Z) (left Y) k (inr p))
+        (PL.ap (Q.Mor A (B Z)) _ (\ i -> (C.arr A (B Z) i).1 (inr p)) _ _ eqn) ;
+    same (x : (E.G Y).car) : Id W.O3 (sign Z ((E.arr Y Z f).1 x)) (sign Y x) =
+      PL.trans _ _ _ _ (PL.sym _ _ _ (W.ap2 (C.G (B Z)).car (C.G (B Z)).car W.O3
+        (C.G (B Z)).cmp _ _ _ _ (s.e.nat (B Y) (B Z) k x) parent))
+        (h.2 ((s.e.m (B Y)).1 x) (par Y)) ;
+  } ;
+  module V = XiRankRestriction[l].Restrict[LC.ce,E,Below,
+    \ Y x -> PtyxFinite[l].o3-set (sign Y x) lt,
+    \ Y Z f x u -> PL.trans _ _ _ _ (Move[Y,Z,f].same x) u,
+    \ Y Z f x u -> PL.trans _ _ _ _ (PL.sym _ _ _ (Move[Y,Z,f].same x)) u] ;
+  Z0 : D.Obj = (V.obj,A.2) ;
+  forget : O.Mor V.obj E =
+    (\ n -> (\ x -> x.1,\ x y -> refl ((E.G (TS.Ord n)).cmp x.1 y.1)),
+     (\ n m f x -> refl ((E.arr (TS.Ord n) (TS.Ord m) f).1 x.1),
+      \ n m f -> V.lift (TS.Ord n) (TS.Ord m) f)) ;
+  j : D.Mor Z0 X = (forget,LC.idMap A.2) ;
+  proj (Y : DP.LO) (x : V.Car Y) : Id (E.G Y).car x.1 (O.Ext[V.obj,E,forget].f Y x) =
+    O.Ext[V.obj,E,forget].det (\ Z t -> t.1)
+      (\ Z B0 g t -> refl ((E.arr Z B0 g).1 t.1)) (\ n t -> refl t.1) Y x ;
+  Hit : U l = SF.Im (A.1.G Z0) (A.1.G X) (A.1.arr Z0 X j) p ;
+  module Fin (r : Hit) (w : OP.Wit A.1 Z0 r.1) {
+    M : D.Obj = D.fin w.1 ;
+    i : D.Mor M X = D.comp M Z0 X w.2.1 j ;
+    y : (A.1.G M).car = w.2.2.1 ;
+    hit : SF.Im (A.1.G M) (A.1.G X) (A.1.arr M X i) p =
+      (y,PL.trans _ _ _ _ (PL.sym _ _ _ (A.1.arr-comp M Z0 X w.2.1 j y))
+        (PL.trans _ _ _ _ (PL.ap _ _ (A.1.arr Z0 X j).1 _ _ w.2.2.2) r.2)) ;
+    result : L.Witness A p = ((w.1,(i,hit)),\ n x -> ((w.2.1.1.1 n).1 x).2) ;
+  } ;
+  admit (r : Hit) : L.Good A (inr p) =
+    TC.map (OP.Wit A.1 Z0 r.1) (L.Witness A p) (\ w -> Fin[r,w].result) (A.1.cont Z0 r.1) ;
+} ;

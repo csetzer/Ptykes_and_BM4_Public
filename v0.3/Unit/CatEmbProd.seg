@@ -1,0 +1,73 @@
+-- The product of two categories of embeddings (CatEmb.CE): objects,
+-- morphisms, pull-backs and finite objects componentwise; directedness
+-- from directedness in each factor.
+--   ProdCE[C,C'].ce : CE.CE,  Obj = C.Obj * C'.Obj,  Fin = C.Fin * C'.Fin.
+-- Use: a 2-ptyx Dil -> Dil is a stable functor on Stab(LO) x LO
+-- (StabFun.SF[ProdCE[C2,LC.ce].ce]), see Ptyx2Prod.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module CE = CatEmb[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+
+module ProdCE (C C' : CE.CE) {
+  Obj : U l+ = C.Obj * C'.Obj ;
+  Mor (A B : Obj) : U l = C.Mor A.1 B.1 * C'.Mor A.2 B.2 ;
+  -- equality of pairs of morphisms
+  peq (A B : Obj) (f g : Mor A B) (e1 : Id (C.Mor A.1 B.1) f.1 g.1) (e2 : Id (C'.Mor A.2 B.2) f.2 g.2) : Id (Mor A B) f g =
+    W.ap2 (C.Mor A.1 B.1) (C'.Mor A.2 B.2) (Mor A B) (\ u v -> (u,v)) f.1 g.1 f.2 g.2 e1 e2 ;
+  pr1e (A B : Obj) (f g : Mor A B) (e : Id (Mor A B) f g) : Id (C.Mor A.1 B.1) f.1 g.1 = PL.ap (Mor A B) (C.Mor A.1 B.1) (\ p -> p.1) f g e ;
+  pr2e (A B : Obj) (f g : Mor A B) (e : Id (Mor A B) f g) : Id (C'.Mor A.2 B.2) f.2 g.2 = PL.ap (Mor A B) (C'.Mor A.2 B.2) (\ p -> p.2) f g e ;
+  idm (A : Obj) : Mor A A = (C.idm A.1,C'.idm A.2) ;
+  comp (A B D : Obj) (f : Mor A B) (g : Mor B D) : Mor A D = (C.comp A.1 B.1 D.1 f.1 g.1,C'.comp A.2 B.2 D.2 f.2 g.2) ;
+  pb (A B B' : Obj) (f : Mor B A) (f' : Mor B' A) : Obj = (C.pb A.1 B.1 B'.1 f.1 f'.1,C'.pb A.2 B.2 B'.2 f.2 f'.2) ;
+  p1 (A B B' : Obj) (f : Mor B A) (f' : Mor B' A) : Mor (pb A B B' f f') B = (C.p1 A.1 B.1 B'.1 f.1 f'.1,C'.p1 A.2 B.2 B'.2 f.2 f'.2) ;
+  p2 (A B B' : Obj) (f : Mor B A) (f' : Mor B' A) : Mor (pb A B B' f f') B' = (C.p2 A.1 B.1 B'.1 f.1 f'.1,C'.p2 A.2 B.2 B'.2 f.2 f'.2) ;
+  module PU (A B B' : Obj) (f : Mor B A) (f' : Mor B' A) (E : Obj) (g : Mor E B) (g' : Mor E B')
+      (e : Id (Mor E A) (comp E B A g f) (comp E B' A g' f')) {
+    u : (h : C.Mor E.1 (C.pb A.1 B.1 B'.1 f.1 f'.1)) * (Id (C.Mor E.1 B.1) (C.comp E.1 (C.pb A.1 B.1 B'.1 f.1 f'.1) B.1 h (C.p1 A.1 B.1 B'.1 f.1 f'.1)) g.1 *
+          Id (C.Mor E.1 B'.1) (C.comp E.1 (C.pb A.1 B.1 B'.1 f.1 f'.1) B'.1 h (C.p2 A.1 B.1 B'.1 f.1 f'.1)) g'.1) =
+      C.pb-univ A.1 B.1 B'.1 f.1 f'.1 E.1 g.1 g'.1 (pr1e E A (comp E B A g f) (comp E B' A g' f') e) ;
+    u' : (h : C'.Mor E.2 (C'.pb A.2 B.2 B'.2 f.2 f'.2)) * (Id (C'.Mor E.2 B.2) (C'.comp E.2 (C'.pb A.2 B.2 B'.2 f.2 f'.2) B.2 h (C'.p1 A.2 B.2 B'.2 f.2 f'.2)) g.2 *
+          Id (C'.Mor E.2 B'.2) (C'.comp E.2 (C'.pb A.2 B.2 B'.2 f.2 f'.2) B'.2 h (C'.p2 A.2 B.2 B'.2 f.2 f'.2)) g'.2) =
+      C'.pb-univ A.2 B.2 B'.2 f.2 f'.2 E.2 g.2 g'.2 (pr2e E A (comp E B A g f) (comp E B' A g' f') e) ;
+    h : Mor E (pb A B B' f f') = (u.1,u'.1) ;
+    result : (h : Mor E (pb A B B' f f')) * (Id (Mor E B) (comp E (pb A B B' f f') B h (p1 A B B' f f')) g *
+        Id (Mor E B') (comp E (pb A B B' f f') B' h (p2 A B B' f f')) g') =
+      (h,(peq E B (comp E (pb A B B' f f') B h (p1 A B B' f f')) g u.2.1 u'.2.1,
+          peq E B' (comp E (pb A B B' f f') B' h (p2 A B B' f f')) g' u.2.2 u'.2.2)) ;
+  } ;
+  Fin : U l = C.Fin * C'.Fin ;
+  fin (c : Fin) : Obj = (C.fin c.1,C'.fin c.2) ;
+  DirT (A : Obj) (c c' : Fin) (i : Mor (fin c) A) (i' : Mor (fin c') A) : U l =
+    (d : Fin) * ((j : Mor (fin d) A) * ((k : Mor (fin c) (fin d)) * ((k' : Mor (fin c') (fin d)) *
+      (Id (Mor (fin c) A) (comp (fin c) (fin d) A k j) i * Id (Mor (fin c') A) (comp (fin c') (fin d) A k' j) i')))) ;
+  Dir1 (A : Obj) (c c' : Fin) (i : Mor (fin c) A) (i' : Mor (fin c') A) : U l =
+    (d : C.Fin) * ((j : C.Mor (C.fin d) A.1) * ((k : C.Mor (C.fin c.1) (C.fin d)) * ((k' : C.Mor (C.fin c'.1) (C.fin d)) *
+      (Id (C.Mor (C.fin c.1) A.1) (C.comp (C.fin c.1) (C.fin d) A.1 k j) i.1 * Id (C.Mor (C.fin c'.1) A.1) (C.comp (C.fin c'.1) (C.fin d) A.1 k' j) i'.1)))) ;
+  Dir2 (A : Obj) (c c' : Fin) (i : Mor (fin c) A) (i' : Mor (fin c') A) : U l =
+    (d : C'.Fin) * ((j : C'.Mor (C'.fin d) A.2) * ((k : C'.Mor (C'.fin c.2) (C'.fin d)) * ((k' : C'.Mor (C'.fin c'.2) (C'.fin d)) *
+      (Id (C'.Mor (C'.fin c.2) A.2) (C'.comp (C'.fin c.2) (C'.fin d) A.2 k j) i.2 * Id (C'.Mor (C'.fin c'.2) A.2) (C'.comp (C'.fin c'.2) (C'.fin d) A.2 k' j) i'.2)))) ;
+  dirPair (A : Obj) (c c' : Fin) (i : Mor (fin c) A) (i' : Mor (fin c') A) (t : Dir1 A c c' i i') (t' : Dir2 A c c' i i') : DirT A c c' i i' =
+    ((t.1,t'.1),((t.2.1,t'.2.1),((t.2.2.1,t'.2.2.1),((t.2.2.2.1,t'.2.2.2.1),
+      (peq (fin c) A (comp (fin c) (fin (t.1,t'.1)) A (t.2.2.1,t'.2.2.1) (t.2.1,t'.2.1)) i t.2.2.2.2.1 t'.2.2.2.2.1,
+       peq (fin c') A (comp (fin c') (fin (t.1,t'.1)) A (t.2.2.2.1,t'.2.2.2.1) (t.2.1,t'.2.1)) i' t.2.2.2.2.2 t'.2.2.2.2.2))))) ;
+  dir (A : Obj) (c c' : Fin) (i : Mor (fin c) A) (i' : Mor (fin c') A) : Ex (DirT A c c' i i') =
+    TC.bind2 (Dir1 A c c' i i') (Dir2 A c c' i i') (DirT A c c' i i')
+      (\ t t' -> inc (DirT A c c' i i') (dirPair A c c' i i' t t'))
+      (C.dir A.1 c.1 c'.1 i.1 i'.1) (C'.dir A.2 c.2 c'.2 i.2 i'.2) ;
+  ce : CE.CE = new CE.CE[Obj := Obj, Mor := Mor, idm := idm, comp := comp,
+    id-l := \ A B f -> peq A B (comp A A B (idm A) f) f (C.id-l A.1 B.1 f.1) (C'.id-l A.2 B.2 f.2),
+    id-r := \ A B f -> peq A B (comp A B B f (idm B)) f (C.id-r A.1 B.1 f.1) (C'.id-r A.2 B.2 f.2),
+    assoc := \ A B D E f g h -> peq A E (comp A D E (comp A B D f g) h) (comp A B E f (comp B D E g h))
+      (C.assoc A.1 B.1 D.1 E.1 f.1 g.1 h.1) (C'.assoc A.2 B.2 D.2 E.2 f.2 g.2 h.2),
+    mono := \ A B D g g' f e -> peq A B g g'
+      (C.mono A.1 B.1 D.1 g.1 g'.1 f.1 (pr1e A D (comp A B D g f) (comp A B D g' f) e))
+      (C'.mono A.2 B.2 D.2 g.2 g'.2 f.2 (pr2e A D (comp A B D g f) (comp A B D g' f) e)),
+    pb := pb, p1 := p1, p2 := p2,
+    pb-sq := \ A B B' f f' -> peq (pb A B B' f f') A (comp (pb A B B' f f') B A (p1 A B B' f f') f) (comp (pb A B B' f f') B' A (p2 A B B' f f') f')
+      (C.pb-sq A.1 B.1 B'.1 f.1 f'.1) (C'.pb-sq A.2 B.2 B'.2 f.2 f'.2),
+    pb-univ := \ A B B' f f' E g g' e -> PU[A,B,B',f,f',E,g,g',e].result,
+    Fin := Fin, fin := fin, dir := dir] ;
+} ;

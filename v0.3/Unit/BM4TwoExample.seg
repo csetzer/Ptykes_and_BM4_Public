@@ -1,0 +1,131 @@
+-- Two successive J letters followed by a drop through both blocks.
+-- The call v is opaque at x, but its argument a must pass x's test.
+-- At u the call a is transparent and exposes the return z.
+level l ;
+open Base ; open Prelude[l] ; open BM4Relative[l] ;
+module B = BM4View[l] ; module F = BM4Forest[l] ;
+module A = BM4Admission[l] ; module Sup = BM4Support[l] ;
+module Higher = BM4Higher[l] ;
+module LW = LOWF[l] ;
+n1 : W.N = suc zero ; n2 : W.N = suc n1 ;
+--             u     x     y     v     a     z
+-- level       0     1     2     3     1     0
+-- colour      0     1     2     0     1     0
+i : Nat = suc zero ; j : Nat = suc i ;
+branch : B.Forest = B.root zero zero (B.root i i (B.root j j
+  (B.root (suc j) zero (B.root i i (B.root zero zero endF))))) ;
+source : F.W j = (branch,
+  ((((tt,tt),(tt,(tt,refl ltW))),tt),
+    (((((tt,tt),(tt,(tt,refl ltW))),tt),
+      (((((tt,tt),(tt,(tt,refl ltW))),tt),
+        (((((tt,tt),(tt,(tt,refl ltW))),tt),
+          (((((tt,tt),(tt,(tt,refl ltW))),tt),
+            (((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)),tt)),tt)),tt)),tt)),tt)),
+  (refl ltW,((refl ltW,((refl ltW,((refl ltW,((refl ltW,((refl ltW,(tt,tt)),tt)),tt)),tt)),tt)),tt))) ;
+module O = BM4Outer[l].Bound[n2] ;
+t0 : T.Table = T.Start.tab ;
+t1 : T.Table = T.Extend[t0].tab ;
+t2 : T.Table = T.Extend[t1].tab ;
+X0 : DP.LO = O.base ;
+p0 : D.Obj = O.A X0 ;
+E0 : T.K.Obj = p0.1 ;
+X1 : DP.LO = E0.G Z ;
+module L1 = A.AtPositive[t0,n1,n1,p0,X1] ;
+p1 : t1.C.Obj = (p0,L1.b) ;
+X2 : DP.LO = t1.low.G p1 ;
+module L2 = A.AtPositive[t1,zero,zero,p1,X2] ;
+p2 : t2.C.Obj = (p1,L2.b) ;
+L : DP.LO = t2.low.G p2 ;
+V : DP.LO = SM.Sm X2 L ;
+Y : DP.LO = SM.Sm X1 V ;
+
+-- First construct the stops z and a. The only letter in a is an
+-- exit to X1, still present after weakening X1 to X1 + 0.
+z : X1.car = (O.leaf (SM.Sm X0 Z)).1 ;
+module Return {
+  module At = A.AtPositive[t0,n1,zero,p0,SM.Sm X1 Z] ;
+  w : (pow.G At.M).car = one At.M (inl (inl (inl (inr (inl z))))) ;
+  image : G.Image At.A (inr w) = At.Parent[w].admit (tt,tt) ;
+} ;
+a : (L1.b.1.G Z).car = Return.image.1 ;
+arg : X2.car = inr a ;
+module Drop = O.Exit[SM.Sm X0 Y,inr (inr (inl arg))] ;
+v : (E0.G Y).car = Drop.result.1 ;
+vLetter : L2.M.car = inl (inr (inl (inl v))) ;
+yw : (pow.G L2.M).car = one L2.M vLetter ;
+unit : DP.LO = LC.ord n1 ;
+pick : DP.Map unit V = LW.pick V (inl arg) ;
+small : DP.LO = SM.Sm X1 unit ;
+k : DP.Map small Y = SM.smap X1 unit X1 V (LC.idMap X1) pick ;
+hit : SF.Im (E0.G small) (E0.G Y) (E0.arr small Y k) v =
+  Drop.lift (SM.Sm X0 small) (SM.smap X0 small X0 Y (LC.idMap X0) k)
+    (inr (inr (zero,refl true)),refl (inr (inr (inl arg)))) ;
+module AtY {
+  module C = L2.Parent[yw] ;
+  E : T.K.Obj = L2.Old.K.PG p1 ;
+  module R = Fixed[E0,small,Y,k] ;
+  old : SF.Im (E.G unit) (E.G V) (E.arr unit V pick) (inl v) =
+    (inl (R.hit v hit).1,ap (E0.G Y).car (E.G V).car (\ t -> inl t) _ _ (R.hit v hit).2) ;
+  q : Sup.Pred V = Sup.join X2 L (Sup.all X2) C.p.low ;
+  test : C.Cases.letter vLetter = Sup.Args[V,q].From[E,unit,pick,\ t -> tt,inl v,old].result ;
+  image : G.Image L2.A (inr yw) = C.admit (test,tt) ;
+} ;
+y : (X.G L2.A).car = AtY.image.1 ;
+module J1 = Higher.AsJ[t1,zero,p1] ;
+jy : ((T.next n1 t1).G p1).car = J1.value y ;
+xw : (pow.G L1.M).car = one L1.M (inr jy) ;
+
+module AtX {
+  module C = L1.Parent[xw] ;
+  module F0 = C.F ;
+  -- Weakening the entire J letter of x keeps it above the exit in a.
+  h : Q.Mor L1.A Return.At.A = F0.left Z ;
+  m : D.Mor L1.b Return.At.b = S.a L1.A Return.At.A h ;
+  act : DP.Map (pow.G L1.M) (pow.G Return.At.M) = L1.A.1.arr L1.b Return.At.b m ;
+  parent : Id (G.C.obj.G Return.At.A).car (F0.par Z) (inr (act.1 xw)) =
+    ap (pow.G L1.M).car (G.C.obj.G Return.At.A).car (\ w -> inr (act.1 w)) _ _
+      (XiRankApply[l].Fixed[L1.b].id L1.A.1 xw) ;
+  below : F0.Below Z a = W.ap2 (G.C.obj.G Return.At.A).car (G.C.obj.G Return.At.A).car W.O3
+    (G.C.obj.G Return.At.A).cmp _ _ _ _ Return.image.2 parent ;
+  check : C.p.low arg = (below,\ t e -> W.ltN-zero-abs _ t.1 t.2) ;
+  module R = Higher.Step[t1,zero,Higher.Above[t1,zero].none,
+    Higher.jump (Higher.rules zero) zero t2].At[p1,C.p,X2,C.p.low] ;
+  E : T.K.Obj = L1.Old.K.PG p0 ;
+  q : Sup.Pred Y = Sup.join X1 V (Sup.all X1) (Sup.join X2 L C.p.low R.Push.low) ;
+  -- Use just a single place, the actual argument in X2.
+  pick0 : DP.Map unit Y = LW.pick Y (inr (inl arg)) ;
+  arg0 : SF.Im (E0.G unit) (E0.G Y) (E0.arr unit Y pick0) v =
+    Drop.lift (SM.Sm X0 unit) (SM.smap X0 unit X0 Y (LC.idMap X0) pick0)
+      (inr (zero,refl true),refl (inr (inr (inl arg)))) ;
+  test : R.W0.letter vLetter =
+    Sup.Args[Y,q].From[E,unit,pick0,\ t -> check,v,Fixed[E0,unit,Y,pick0].hit v arg0].result ;
+  image : G.Image L1.A (inr xw) = C.admit ((yw,(AtY.image.2,(test,tt))),tt) ;
+} ;
+x : (X.G L1.A).car = AtX.image.1 ;
+module J0 = Higher.AsJ[t0,n1,p0] ;
+jx : ((T.next n2 t0).G p0).car = J0.value x ;
+uw : (pow.G (O.H X0)).car = one (O.H X0) (inr jx) ;
+module AtU {
+  module C = A.AtZero[n2,n2,X0].Parent[uw] ;
+  zSmall : C.F.Below Z z = W.ap2 (O.K (SM.Sm X0 Z)).car (O.K (SM.Sm X0 Z)).car W.O3
+    (O.K (SM.Sm X0 Z)).cmp _ _ _ _ (O.leaf (SM.Sm X0 Z)).2
+    (O.Move[X0,SM.Sm X0 Z,XiTailChain[l].left X0 Z].payload (inl uw)) ;
+  vSmall : C.F.Below Y v = W.ap2 (O.K (SM.Sm X0 Y)).car (O.K (SM.Sm X0 Y)).car W.O3
+    (O.K (SM.Sm X0 Y)).cmp _ _ _ _ Drop.result.2
+    (O.Move[X0,SM.Sm X0 Y,XiTailChain[l].left X0 Y].payload (inl uw)) ;
+  module R = Higher.Step[t0,n1,Higher.rules n1 n1 t0,
+    Higher.jump (Higher.rules n1) n1 t1].At[p0,C.p,X1,C.p.low] ;
+  module N = Higher.Step[t1,zero,Higher.Above[t1,zero].none,
+    Higher.jump (Higher.rules zero) zero t2].At[p1,R.Push.tests,X2,R.Push.low] ;
+  q : Sup.Pred Y = Sup.join X1 V C.p.low (Sup.join X2 L R.Push.low N.Push.low) ;
+  testZ : C.p.low z = (zSmall,\ t e -> W.ltN-zero-abs _ t.1 t.2) ;
+  testA : R.Push.low arg = (Return.w,(Return.image.2,(testZ,tt))) ;
+  testV : N.W0.letter vLetter =
+    (vSmall,Sup.Args[Y,q].From[E0,unit,AtX.pick0,\ t -> testA,v,AtX.arg0].result) ;
+  testY : R.W0.letter (inr jy) = (yw,(AtY.image.2,(testV,tt))) ;
+  valid : C.valid = ((xw,(AtX.image.2,(testY,tt))),tt) ;
+  factor : C.F.Hit = C.factor valid ;
+  image : G.Image (O.at X0) (O.body X0 uw) = C.admit valid ;
+} ;
+module Wrap = O.Root[uw,AtU.image] ;
+image : O.M.closed.car = Wrap.result.1 ;

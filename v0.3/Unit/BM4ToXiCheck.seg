@@ -1,0 +1,14 @@
+import XiTailUpperCheck ; open XiTailUpperCheck.XiRankCheck.XiCurryDev ;
+import XiPlacement ; import BM4View ; import BM4Open ; import BM4Scan ;
+import BM4Placement ; import BM4Names ; import BM4Sections ; import BM4Forest ;
+module Theory
+ (ua : [l] Axioms[l].Univalence)
+ (images : [l] [k] Replacement[l,k].Images)
+ (surjections : [l] [k] [j] (Replacement[l,k].Surjectivity (images @l @k)) @j) {
+ open XiTailUpperCheck.XiRankCheck.XiCurryDev.Theory[ua,images,surjections] ;
+ open XiTailUpperCheck.XiRankCheck.Theory[ua,images,surjections] ;
+ open XiTailUpperCheck.Theory[ua,images,surjections] ;
+ import BM4ToXi ;
+ import XiPW ; import XiPWLem ; import XiPWNF ; import XiPWStab ; import BM4Input ;
+ import BM4Roots ; import BM4Flat ; import BM4Stars ; import BM4StarForest ;
+} ;

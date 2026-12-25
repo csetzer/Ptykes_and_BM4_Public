@@ -1,0 +1,99 @@
+-- The free tables of the joint paper. A table includes the simultaneous
+-- evaluation H(-) on an arbitrary fresh order, before substituting L.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+open CatEmb[l] ; open BM4Subst[l] ;
+module LW = LOWF[l] ; module XC = XiCurry[l] ; module I = BM4Input[l] ;
+module R = XiRankChecks[l] ; module X = XiTail[l] ; module J = BM4Family[l] ;
+module SM = XiSum[l] ; module Sum = XiTailCandidate[l] ;
+K : CE = LW.C2 ; D : CE = J.D ; O : CE = LC.ce ;
+k0 : BasePt[K] = new BasePt[K,code := R.E0.code,init := \ A -> R.E0.M[A].mor] ;
+o0 : BasePt[O] = new BasePt[O,code := zero,init := XiTailSection[l].emp] ;
+d0 : BasePt[D] = both K O k0 o0 ;
+sum (C : CE) (s t : SF.SF[C]) : SF.SF[C] = Sum.SumSF[C,s,t].obj ;
+module Eval {
+  module At (A B H : K.Obj) (f : K.Mor B A) (g : K.Mor H A) (n : W.N)
+    (x : (A.G (LC.ord n)).car) (p : SF.Im (B.G (LC.ord n)) (A.G (LC.ord n)) (f.1 n) x)
+    (q : SF.Im (H.G (LC.ord n)) (A.G (LC.ord n)) (g.1 n) x) {
+    module V = StabPb[l].Pull[O,A,B,H,f,g] ;
+    w : V.Car (LC.ord n) = (p.1,(q.1,PL.trans _ _ _ _ (V.E.fin-eq n p.1)
+      (PL.trans _ _ _ _ p.2 (PL.sym _ _ _ (PL.trans _ _ _ _ (V.E'.fin-eq n q.1) q.2))))) ;
+  } ;
+  module Fin (A : K.Obj) (n : W.N) (x : (A.G (LC.ord n)).car) {
+    module G = StabCover[l].Gen1[LOCEF[l].cef,A,n,x] ;
+    witness : SF.Im ((K.fin G.code).G (LC.ord n)) (A.G (LC.ord n)) (G.mor.1 n) x =
+      ((zero,(refl true,G.L.s0)),G.L.ex0) ;
+  } ;
+  identity : XC.SFS[K] = new XC.SFS[K,G := \ A -> A,arr := \ A B f -> f,
+    arr-id := \ A n x -> refl x,arr-comp := \ A B H f g n x -> refl ((g.1 n).1 ((f.1 n).1 x)),
+    cont := \ A n x -> inc ((c : K.Fin) * ((i : K.Mor (K.fin c) A) *
+        SF.Im ((K.fin c).G (LC.ord n)) (A.G (LC.ord n)) (i.1 n) x))
+      (Fin[A,n,x].G.code,(Fin[A,n,x].G.mor,Fin[A,n,x].witness)),
+    stab := \ A B H f g n x p q -> (At[A,B,H,f,g,n,x,p,q].w,p.2)] ;
+  obj : SF.SF[D] = XC.Unc[K,identity].sf ;
+} ;
+record Table {
+  C : CE ;
+  c : BasePt[C] ;
+  names : SF.SF[C] ;
+  low : SF.SF[C] ;
+  calls : SF.SF[prod C O] ;
+} ;
+module Start {
+  module R0 = BM4Subst[l].Proj[D,O,d0,o0] ;
+  symb : Sub[prod D O,K] = Compose[prod D O,D,K,R0.fst,BM4Subst[l].Proj[K,O,k0,o0].fst].obj ;
+  calls : SF.SF[prod D O] = pre (prod D O) D (Pair[prod D O,K,O,symb,R0.snd].obj) Eval.obj ;
+  tab : Table = new Table[C := D,c := d0,names := I.atoms,low := I.L.P,calls := calls] ;
+} ;
+-- Append (E_i,X_i). The older symbols receive X_i for a low
+-- call and X_i + A for a call with a new argument block A.
+module Extend (t : Table) {
+  C : CE = prod t.C D ; c : BasePt[C] = both t.C D t.c d0 ;
+  module P = BM4Subst[l].Proj[t.C,D,t.c,d0] ;
+  names : SF.SF[C] = sum C (pre C t.C P.fst t.names) (pre C D P.snd I.atoms) ;
+  arg : Sub[C,O] = Compose[C,D,O,P.snd,BM4Subst[l].Proj[K,O,k0,o0].snd].obj ;
+  old : SF.SF[C] = pre C (prod t.C O) (Pair[C,t.C,O,P.fst,arg].obj) t.calls ;
+  low : SF.SF[C] = sum C old (pre C D P.snd I.L.P) ;
+  H : CE = prod C O ; h : BasePt[H] = both C O c o0 ;
+  module Q = BM4Subst[l].Proj[C,O,c,o0] ;
+  earlier : Sub[H,t.C] = Compose[H,C,t.C,Q.fst,P.fst].obj ;
+  extra : SF.SF[H] = sum H (pre H C Q.fst (pre C D P.snd I.atoms)) (pre H O Q.snd LW.idD) ;
+  older : SF.SF[H] = pre H (prod t.C O) (Pair[H,t.C,O,earlier,BM4Subst[l].Order[H,h,extra].obj].obj) t.calls ;
+  latest : Sub[H,D] = Compose[H,C,D,Q.fst,P.snd].obj ;
+  current : SF.SF[H] = pre H (prod D O) (Pair[H,D,O,latest,Q.snd].obj) Start.calls ;
+  tab : Table = new Table[C := C,c := c,names := names,low := low,calls := sum H older current] ;
+} ;
+module Letters (t : Table) {
+  C : CE = t.C ;
+  block : Sub[C,O] = BM4Subst[l].Order[C,t.c,t.low].obj ;
+  self : Sub[C,C] = new Sub[C,C,F := \ A -> A,a := \ A B f -> f,
+    unit := \ A -> refl (C.idm A),comp := \ A B H f g -> refl (C.comp A B H f g),
+    cover := \ A k i -> inc (S.Change[C,C,\ Y -> Y,\ Y Z f -> f].Cover A k i)
+      (k,(i,(C.idm (C.fin k),C.id-l _ _ i))),
+    pull := \ A B H f g -> (C.idm (C.pb A B H f g),C.id-l _ _ _)] ;
+  high : SF.SF[C] = pre C (prod C O) (Pair[C,C,O,self,block].obj) t.calls ;
+  ABC : SF.SF[C] = sum C (sum C t.names t.low) high ;
+  alphabet (next : SF.SF[C]) : SF.SF[C] = sum C ABC next ;
+  body (next : SF.SF[C]) : SF.SF[C] = pre C O (BM4Subst[l].Order[C,t.c,alphabet next].obj) I.Words.power ;
+} ;
+module Inner (t : Table) (rest : SF.SF[prod t.C D]) {
+  module A = Letters[Extend[t].tab] ;
+  module P = J.Curry[t.C,t.c,A.body rest] ;
+  -- The action is the joint action of Xi+, including the change P.change.
+  params : Sub[t.C,X.C] = Pair[t.C,J.B,O,P.obj,Letters[t].block].obj ;
+  obj : SF.SF[t.C] = pre t.C X.C params X.joint ;
+} ;
+empty (C : CE) : SF.SF[C] = new SF.SF[C,G := \ A -> LC.ord zero,arr := \ A B f -> LC.idMap (LC.ord zero),
+  arr-id := \ A x -> refl x,arr-comp := \ A B H f g x -> refl x,
+  cont := \ A x -> W.ltN-zero-abs _ x.1 x.2,stab := \ A B H f g x r q -> (x,refl x)] ;
+-- The index counts remaining new colours. Only the outside has roots.
+next : W.N -> (t : Table) -> SF.SF[t.C] = split {
+  zero -> \ t -> empty t.C ;
+  suc n | ih -> \ t -> Inner[t,ih Extend[t].tab].obj } ;
+module Outer (r : W.N) {
+  module A = Letters[Start.tab] ;
+  J0 : SF.SF[D] = next r Start.tab ;
+  P : J.B.Obj = sum D (A.body J0) I.Roots.P ;
+  U0 : K.Obj = X.xiPlus.G P ;
+  closed : DP.LO = U0.G (LC.ord zero) ;
+} ;

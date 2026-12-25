@@ -1,0 +1,128 @@
+-- Relate represented letters to the large-side tests of BM4Higher.
+-- A call returning to an older section can come from any smaller
+-- depth, while its names may have been built at the caller's depth.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+module Sup = BM4Support[l] ; module Blocks = BM4Blocks[l] ; module High = BM4Higher[l] ;
+
+Has (Y : DP.LO) (q : Bi.Names Y) (r : Sup.Pred Y) : U l =
+  (m t : Nat) (c : Forest) (x : Y.car) -> q m t c x -> r x ;
+module At (i s : Nat) (a : (stack i s).St) (p : Forest) {
+  open Level[i,s] ;
+  Tests : U l+ = Blocks.Tests[t,K.key a] ;
+  record Pass (n : Nat) (r : Tests) {
+    names : Has (B a) Append[env a,empty (env a)].old r.names ;
+    low : (k : Nat) -> LeN k n -> (j : Nat) (c : Forest) (x : (L a).car) ->
+      (slots (rep k) i s a p).low j c x -> r.low x ;
+    calls : (k : Nat) -> LeN k n -> (w : Extra[env a]) (q : Sup.Pred w.Y) -> Has w.Y w.part q ->
+      (j : Nat) (c : Forest) (x : (C a w.Y).car) -> (slots (rep k) i s a p).calls w j c x -> r.calls w.Y q x ;
+  } ;
+  limit (n m : Nat) (r : Tests) (h : LeN n m) (v : Pass[m,r]) : Pass[n,r] =
+    new Pass[n,r,names := v.names,low := \ k l0 -> v.low k (leN-trans k n m l0 h),
+      calls := \ k l0 -> v.calls k (leN-trans k n m l0 h)] ;
+} ;
+module Below (i s : Nat) (a : (stack (suc i) s).St) {
+  open Pos[i,s] ;
+  A : L.t.C.Obj = L.K.key a.prev ; b : Q.Obj = P.at a ;
+  module Old = At[i,suc s,a.prev,a.parent] ;
+  module Extend (n : Nat) (r : Old.Tests) (prior : Old.Pass[n,r])
+      (q : Sup.Pred a.Y) (h : Has a.Y a.part q) (p : Forest) (e : Sup.Calls (S.F b).1) {
+    module Now = At[suc i,s,a,p] ;
+    module More0 = Blocks.More[L.t,A,r,S.F b,e,q] ;
+    Local : U l+ = (k : Nat) -> LeN k n -> (w : Extra[R.env a]) (u : Sup.Pred w.Y) -> Has w.Y w.part u ->
+      (c : Forest) (x : ((S.F b).1.G w.Y).car) -> rep k (suc i) s Grow[a,w].up c x ->
+      Bi.Test a.b (suc i) p w.b c -> e w.Y u x ;
+    names : Has (R.B a) Append[R.env a,empty (R.env a)].old More0.names = \ m t c -> split {
+      inl x -> \ z -> prior.names m t c x z.2 ;
+      inr y -> \ z -> h m t c y z.2.2 } ;
+    part (w : Extra[R.env a]) (u : Sup.Pred w.Y) (g : Has w.Y w.part u) :
+        Has (SM.Sm a.Y w.Y) Grow[a,w].up.part (Sup.join a.Y w.Y q u) = \ m t c -> split {
+      inl x -> \ z -> h m t c x z.2 ; inr y -> \ z -> g m t c y z.2 } ;
+    low (local : Local) (k : Nat) (l0 : LeN k n) (j : Nat) (c : Forest) :
+        (x : (R.L a).car) -> (slots (rep k) (suc i) s a p).low j c x -> More0.low x = split {
+        inl x -> \ z -> prior.calls k l0 (arg a) q h j c x z.2 ;
+        inr y -> \ z -> local k l0 (empty (R.env a)) (Sup.all Z) (\ m t0 d x u -> efq u) c y z.2.1 z.2.2 } ;
+    calls (local : Local) (k : Nat) (l0 : LeN k n) (w : Extra[R.env a]) (u : Sup.Pred w.Y)
+        (g : Has w.Y w.part u) (j : Nat) (c : Forest) :
+        (x : (R.C a w.Y).car) -> (slots (rep k) (suc i) s a p).calls w j c x -> More0.calls w.Y u x = split {
+        inl x -> \ z -> prior.calls k l0 Grow[a,w].join0 (Sup.join a.Y w.Y q u) (part w u g) j c x z.2 ;
+        inr y -> \ z -> local k l0 w u g c y z.2.1 z.2.2 } ;
+    result (local : Local) : Now.Pass[n,More0.tests] = new Now.Pass[n,More0.tests,
+      names := names,low := low local,calls := calls local] ;
+  } ;
+} ;
+module Base0 (s : Nat) (a : Bi.Env) (p : Forest) (n : Nat)
+    (q : Sup.Pred a.A) (h : Has a.A Append[Level[zero,s].env a,empty (Level[zero,s].env a)].old q)
+    (e : Sup.Calls (Start[s].M.A a.A).1) {
+  module M = Start[s].M ; module L = Level[zero,s] ;
+  module Init = Blocks.First[M.A a.A,e,q] ; module A = At[zero,s,a,p] ;
+  Local : U l+ = (k : Nat) -> LeN k n -> (w : Extra[L.env a]) (u : Sup.Pred w.Y) -> Has w.Y w.part u ->
+    (c : Forest) (x : (L.C a w.Y).car) -> rep k zero s Append[L.env a,w].env c x ->
+    Bi.Test a.b zero p w.b c -> e w.Y u x ;
+  result (local : Local) : A.Pass[n,Init.tests] = new A.Pass[n,Init.tests,
+    names := h,low := \ k l0 j c x z -> local k l0 (empty (L.env a)) (Sup.all Z)
+      (\ m t d y u -> efq u) c x z.2.1 z.2.2,
+    calls := \ k l0 w u g j c x z -> local k l0 w u g c x z.2.1 z.2.2] ;
+} ;
+Expose (n : Nat) : U l+ = (i s : Nat) (a : (stack (suc i) s).St)
+  (r : At[i,suc s,a.prev,a.parent].Tests) -> At[i,suc s,a.prev,a.parent].Pass[n,r] ->
+  (q : Sup.Pred a.Y) -> Has a.Y a.part q ->
+  (k : Nat) -> LeN k n -> (p : Forest) (x : (Level[suc i,s].Pt a).car) -> rep k (suc i) s a p x ->
+  (High.rules (num n) (num s) (table i)).test ((stack i (suc s)).key a.prev) r a.Y q x ;
+module Check (n k i s : Nat) (a : (stack i s).St) (p : Forest) (r : At[i,s,a,p].Tests) {
+  open Level[i,s] ; module M = Body[rep k,i,s,a,p] ;
+  j : High.Jump[t,num s] = High.jump (High.rules (num n)) (num s) t ;
+  module D0 = High.Body[t,num s,j,K.key a,r] ;
+  JLaw : U l = Has M.V M.fresh r.low -> (c : Forest) (x : M.N.car) ->
+    jump (rep k) i s a p M.fresh c x -> j.test (K.key a) r x ;
+} ;
+up (n : Nat) (ih : Expose n) (k : Nat) (l0 : LeN k n) (i : Nat) :
+    (s : Nat) (a : (stack i s).St) (p : Forest) (r : At[i,s,a,p].Tests) -> At[i,s,a,p].Pass[n,r] ->
+    Check[n,k,i,s,a,p,r].JLaw = split {
+  zero -> \ a p r v h c x u -> efq u ;
+  suc s -> \ a p r v h c x u -> High.AsJ[table i,num s,(stack i (suc s)).key a].test (High.rules (num n)) r x
+    (ih i s Jump[i,s,a,p,Body[rep k,i,suc s,a,p].fresh].up r v r.low h k l0 c x u) } ;
+module Word (n : Nat) (ih : Expose n) (k : Nat) (l0 : LeN k n)
+    (i s : Nat) (a : (stack i s).St) (p : Forest) (r : At[i,s,a,p].Tests) (v : At[i,s,a,p].Pass[n,r]) {
+  open Level[i,s] ; open Check[n,k,i,s,a,p,r] ;
+  low : Has M.V M.fresh r.low = \ m t0 c x z -> v.low k l0 t0 c x z.2 ;
+  letter : Has (H a) M.letter D0.letter = \ m t0 c ->
+    BM4Letters[l].Cases[rep k,i,s,a,p].At[m,t0,c,D0.letter,
+      v.names m t0 c,low m t0 c,\ x z -> v.calls k l0 M.w r.low low t0 c x z.2.2,
+      \ x z -> up n ih k l0 i s a p r v low c x z.2.2].result ;
+  result : (f : Forest) (u : M.M.Rows f) -> D0.Words.each (M.M.raw f u) = split {
+    endF -> \ u -> tt ;
+    tree m t0 c z | ic ir -> \ u -> (letter m t0 c u.1.1 u.1.2,ir u.2) } ;
+} ;
+module Step (n : Nat) (ih : Expose n) (i s : Nat) (a : (stack (suc i) s).St)
+    (r : At[i,suc s,a.prev,a.parent].Tests) (v : At[i,suc s,a.prev,a.parent].Pass[suc n,r])
+    (q : Sup.Pred a.Y) (h : Has a.Y a.part q) (p : Forest) {
+  open Below[i,s,a] ; open Pos[i,s] ;
+  previous : Old.Pass[n,r] = Old.limit n (suc n) r (Bld.more n) v ;
+  module H = High.Step[L.t,num s,High.rules (num n) (num s) L.t,
+    High.jump (High.rules (num n)) (num s) R.t].At[A,r,a.Y,q] ;
+  module E = Extend[n,r,previous,q,h,p,H.rec] ;
+  local : E.Local = \ k g w u z c x y test ->
+    ih i s Grow[a,w].up r previous (Sup.join a.Y w.Y q u) (E.part w u z) k g c x y ;
+  module At0 (k : Nat) (g : LeN k n) {
+    module M = Body[rep k,suc i,s,a,p] ;
+    module Word0 = Word[n,ih,k,g,suc i,s,a,p,E.More0.tests,E.result local] ;
+    result (x : (R.Pt a).car) (z : M.Sem x) : H.test x =
+      (M.M.word p z.1 z.2.1,(z.2.2,Word0.result p z.1)) ;
+  } ;
+} ;
+step0 (n : Nat) (ih : Expose n) (i s : Nat) (a : (stack (suc i) s).St)
+    (r : At[i,suc s,a.prev,a.parent].Tests) (v : At[i,suc s,a.prev,a.parent].Pass[suc n,r])
+    (q : Sup.Pred a.Y) (h : Has a.Y a.part q) :
+    (k : Nat) -> LeN k (suc n) -> (p : Forest) (x : (Level[suc i,s].Pt a).car) -> rep k (suc i) s a p x ->
+    (High.rules (suc (num n)) (num s) (table i)).test ((stack i (suc s)).key a.prev) r a.Y q x = split {
+  zero -> \ g p x z -> efq z ;
+  suc k -> \ g p -> Step[n,ih,i,s,a,r,v,q,h,p].At0[k,g].result } ;
+expose : (n : Nat) -> Expose n = split {
+  zero -> \ i s a r v q h k g p x y -> efq (subst Nat (\ m -> rep m (suc i) s a p x) k zero (Bld.colour k g) y) ;
+  suc n | ih -> step0 n ih } ;

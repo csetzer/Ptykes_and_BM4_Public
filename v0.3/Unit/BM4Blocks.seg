@@ -1,0 +1,73 @@
+-- Relate the tests in a stack of pairs to a simultaneous embedding.
+level l ;
+open Base ; open Prelude[l] ; open BM4Relative[l] ; open BM4Support[l] ;
+record Tests (t : T.Table) (B : t.C.Obj) {
+  names : Pred (t.names.G B) ;
+  low : Pred (t.low.G B) ;
+  calls : (Y : DP.LO) -> Pred Y -> Pred (t.calls.G (B,Y)) ;
+} ;
+record Covered (t : T.Table) (A B : t.C.Obj) (f : t.C.Mor A B) (p : Tests[t,B]) {
+  names : Cover (t.names.G A) (t.names.G B) (t.names.arr A B f) p.names ;
+  low : Cover (t.low.G A) (t.low.G B) (t.low.arr A B f) p.low ;
+  calls : (V Y : DP.LO) (i : DP.Map V Y) (q : Pred Y) -> Cover V Y i q ->
+    Cover (t.calls.G (A,V)) (t.calls.G (B,Y)) (t.calls.arr (A,V) (B,Y) (f,i)) (p.calls Y q) ;
+} ;
+-- If the previous generators are fixed, a single argument restriction
+-- on their ordered sum suffices. The intervening blocks stay fixed.
+module Earlier (t : T.Table) (B : t.C.Obj) {
+  module K = XiCurryC[l].Cur[t.C,t.calls] ;
+  f : t.C.Mor B B = t.C.idm B ;
+  p : Tests[t,B] = new Tests[t,B,names := all (t.names.G B),low := all (t.low.G B),
+    calls := \ Y q -> Args[Y,q].use (K.PG B)] ;
+  sound : Covered[t,B,B,f,p] = new Covered[t,B,B,f,p,
+    names := \ x h -> (x,t.names.arr-id B x),low := \ x h -> (x,t.low.arr-id B x),
+    calls := \ V Y i q h -> Args[Y,q].Move[V,i,h].lift (K.PG B)] ;
+} ;
+-- The nullary evaluation in L is the finite component, whereas H
+-- uses the extension. These agree up to the action of the identity.
+module Nullary (R E : T.K.Obj) (j : T.K.Mor R E) (p : Calls E) (h : CallLift R E j p) {
+  module M = SF.Over[LC.ce].Ext[R,E,j] ;
+  law (x : (R.G Z).car) : Id (E.G Z).car
+    ((T.Eval.obj.arr (R,Z) (E,Z) (j,LC.idMap Z)).1 x) ((j.1 zero).1 x) =
+    trans _ _ _ _ (E.arr-id Z (M.f Z x)) (M.fin-eq zero x) ;
+  v : Cover (R.G Z) (E.G Z) (T.Eval.obj.arr (R,Z) (E,Z) (j,LC.idMap Z)) (p Z (all Z)) =
+    h Z Z (LC.idMap Z) (all Z) (\ x r -> (x,refl x)) ;
+  result : Cover (R.G Z) (E.G Z) (j.1 zero) (p Z (all Z)) =
+    \ x r -> ((v x r).1,trans _ _ _ _ (sym _ _ _ (law (v x r).1)) (v x r).2) ;
+} ;
+module First (B : D.Obj) (e : Calls B.1) (q : Pred B.2) {
+  t : T.Table = T.Start.tab ;
+  tests : Tests[t,B] = new Tests[t,B,names := q,low := e Z (all Z),calls := e] ;
+  sound (A : D.Obj) (f : D.Mor A B) (h : CallLift A.1 B.1 f.1 e) (u : Cover A.2 B.2 f.2 q) :
+    Covered[t,A,B,f,tests] = new Covered[t,A,B,f,tests,names := u,
+      low := Nullary[A.1,B.1,f.1,e,h].result,calls := h] ;
+} ;
+module More (t : T.Table) (B : t.C.Obj) (p : Tests[t,B]) (b : D.Obj) (e : Calls b.1) (q : Pred b.2) {
+  t' : T.Table = T.Extend[t].tab ;
+  -- On a drop the older symbol sees the *whole* intervening block.
+  names : Pred (t'.names.G (B,b)) = join (t.names.G B) b.2 p.names q ;
+  low : Pred (t'.low.G (B,b)) = join (t.calls.G (B,b.2)) (b.1.G Z) (p.calls b.2 q) (e Z (all Z)) ;
+  calls (Y : DP.LO) (r : Pred Y) : Pred (t'.calls.G ((B,b),Y)) =
+    join (t.calls.G (B,SM.Sm b.2 Y)) (b.1.G Y) (p.calls (SM.Sm b.2 Y) (join b.2 Y q r)) (e Y r) ;
+  tests : Tests[t',(B,b)] = new Tests[t',(B,b),names := names,low := low,calls := calls] ;
+  module Move (A : t.C.Obj) (f : t.C.Mor A B) (c : Covered[t,A,B,f,p])
+    (a : D.Obj) (j : D.Mor a b) (h : CallLift a.1 b.1 j.1 e) (u : Cover a.2 b.2 j.2 q) {
+    module At (V Y : DP.LO) (i : DP.Map V Y) (r : Pred Y) (s : Cover V Y i r) {
+      L : DP.LO = SM.Sm a.2 V ; M : DP.LO = SM.Sm b.2 Y ;
+      k : DP.Map L M = SM.smap a.2 V b.2 Y j.2 i ;
+      joint : Cover L M k (join b.2 Y q r) = pair a.2 V b.2 Y j.2 i q r u s ;
+      result : Cover (t'.calls.G ((A,a),V)) (t'.calls.G ((B,b),Y))
+        (t'.calls.arr ((A,a),V) ((B,b),Y) ((f,j),i)) (calls Y r) =
+        pair (t.calls.G (A,L)) (a.1.G V) (t.calls.G (B,M)) (b.1.G Y)
+          (t.calls.arr (A,L) (B,M) (f,k)) (T.Eval.obj.arr (a.1,V) (b.1,Y) (j.1,i))
+          (p.calls M (join b.2 Y q r)) (e Y r)
+          (c.calls L M k (join b.2 Y q r) joint) (h V Y i r s) ;
+    } ;
+    result : Covered[t',(A,a),(B,b),(f,j),tests] = new Covered[t',(A,a),(B,b),(f,j),tests,
+      names := pair (t.names.G A) a.2 (t.names.G B) b.2 (t.names.arr A B f) j.2 p.names q c.names u,
+      low := pair (t.calls.G (A,a.2)) (a.1.G Z) (t.calls.G (B,b.2)) (b.1.G Z)
+        (t.calls.arr (A,a.2) (B,b.2) (f,j.2)) (j.1.1 zero) (p.calls b.2 q) (e Z (all Z))
+        (c.calls a.2 b.2 j.2 q u) Nullary[a.1,b.1,j.1,e,h].result,
+      calls := \ V Y i r s -> At[V,Y,i,r,s].result] ;
+  } ;
+} ;

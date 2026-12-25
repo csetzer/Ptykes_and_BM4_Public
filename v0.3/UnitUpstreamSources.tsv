@@ -1,0 +1,14 @@
+Selected file	Exact upstream example at 400bb64469fd4f6d3336e751963d2f29d6ead4b8	Number of exact upstream paths
+Unit/Axioms.seg	core/Axioms.seg	153
+Unit/Base.seg	core/Base.seg	158
+Unit/Category.seg	cocan/Category.seg	6
+Unit/CategoryArrows.seg	sag/qcqs/Arrows.seg	3
+Unit/Dilator.seg	dilators/dilator.seg	1
+Unit/EquivalenceLemmas.seg	cocan/EquivalenceLemmas.seg	8
+Unit/FunExtUA.seg	core/FunExtUA.seg	150
+Unit/Lib.seg	cocan/Lib.seg	7
+Unit/Paths.seg	core/Paths.seg	151
+Unit/Prelude.seg	core/Prelude.seg	154
+Unit/Replacement.seg	cocan/Replacement.seg	148
+Unit/Truncation.seg	cocan/Truncation.seg	148
+Unit/TruncationCombinators.seg	cocan/TruncationCombinators.seg	127

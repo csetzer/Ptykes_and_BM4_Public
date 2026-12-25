@@ -1,0 +1,75 @@
+-- Equality in the forest order and uniqueness of the validity
+-- witnesses. This part is independent of the collapse.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+module O = BM4Open[l] ; module S = BM4Scan[l] ; module F = BM4Forest[l] ;
+product (X Y : U l) (x : isProp X) (y : isProp Y) : isProp (X * Y) =
+  isProp-Sigma X (\ u -> Y) x (\ u -> y) ;
+boolean : (b : Bool) -> isProp (IsT b) = split { true -> isTop ; false -> isProp-Empty } ;
+le : (m n : Nat) -> isProp (LeN m n) = split {
+  zero -> \ n -> isTop ;
+  suc m | ih -> split { zero -> isProp-Empty ; suc n -> ih n } } ;
+code : Sign -> Nat = split {
+  ltW -> zero ; eqW -> suc zero ; gtW -> suc (suc zero) ; clashW -> suc (suc (suc zero)) } ;
+last : Nat -> Sign = split { zero -> gtW ; suc n -> clashW } ;
+middle : Nat -> Sign = split { zero -> eqW ; suc n -> last n } ;
+decode : Nat -> Sign = split {
+  zero -> ltW ; suc n -> middle n } ;
+law : (x : Sign) -> Id Sign (decode (code x)) x = split {
+  ltW -> refl ltW ; eqW -> refl eqW ; gtW -> refl gtW ; clashW -> refl clashW } ;
+natSet : isSet Nat = \ m -> Hedberg[Nat,m,\ n -> IsT (eqN m n),
+  \ n -> boolean (eqN m n),eqN-refl m,eqN-sound m].hedberg ;
+signSet : isSet Sign = isSet-retract Sign Nat code decode law natSet ;
+scansFor (pick : Nat -> Nat -> Bool) : (x : Forest) (s : S.Query) -> isProp (S.Mode[pick].scan x s) = split {
+  endF -> \ s -> isTop ;
+  tree m t c r | ic ir -> \ s -> product _ _ (signSet (s m t m (O.opened m t c)) ltW)
+    (product _ _ (ic (S.Mode[pick].push s m t c)) (ir s)) } ;
+scans : (x : Forest) (s : S.Query) -> isProp (S.scan x s) = scansFor eqN ;
+bad (x : Sign) (h : IsF (isEqual x)) (e : Id Sign x eqW) : Empty =
+  IsT-IsF (isEqual x) (subst Sign (\ t -> IsT (isEqual t)) eqW x (sym _ _ _ e) tt) h ;
+both : (x y : Sign) -> Id Sign (thenCmp x y) eqW -> Id Sign x eqW * Id Sign y eqW = split {
+  ltW -> \ y h -> efq (bad ltW tt h) ; gtW -> \ y h -> efq (bad gtW tt h) ;
+  eqW -> \ y h -> (refl eqW,h) ; clashW -> \ y h -> efq (bad clashW tt h) } ;
+module Node (m t n v : Nat) (c r d s : Forest)
+  (h : Id Sign (native (tree m t c r) (tree n v d s)) eqW) {
+  parts : Id Sign (tag m t n v) eqW * Id Sign (thenCmp (native c d) (native r s)) eqW =
+    both (tag m t n v) (thenCmp (native c d) (native r s)) h ;
+  labels : Id Sign (indexCmp m n) eqW * Id Sign (indexCmp t v) eqW =
+    both (indexCmp m n) (indexCmp t v) parts.1 ;
+  sub : Id Sign (native c d) eqW * Id Sign (native r s) eqW = both (native c d) (native r s) parts.2 ;
+  result (ic : Id Sign (native c d) eqW -> Id Forest c d)
+    (ir : Id Sign (native r s) eqW -> Id Forest r s) : Id Forest (tree m t c r) (tree n v d s) =
+    trans _ _ _ _ (ap Nat Forest (\ i -> tree i t c r) _ _ (S.equalIdx m n labels.1))
+      (trans _ _ _ _ (ap Nat Forest (\ i -> tree n i c r) _ _ (S.equalIdx t v labels.2))
+        (trans _ _ _ _ (ap Forest Forest (\ a -> tree n v a r) _ _ (ic sub.1))
+          (ap Forest Forest (\ a -> tree n v d a) _ _ (ir sub.2)))) ;
+} ;
+equal : (x y : Forest) -> Id Sign (native x y) eqW -> Id Forest x y = split {
+  endF -> split { endF -> \ h -> refl endF ; tree n v d s -> \ h -> efq (bad ltW tt h) } ;
+  tree m t c r | ic ir -> split {
+    endF -> \ h -> efq (bad gtW tt h) ;
+    tree n v d s -> \ h -> Node[m,t,n,v,c,r,d,s,h].result (ic d) (ir s) } } ;
+same : (x : Forest) -> Id Sign (native x x) eqW = split {
+  endF -> refl eqW ;
+  tree m t c r | ic ir -> join _ _ _ _ (join _ _ _ _ (S.selfIdx m) (S.selfIdx t)) (join _ _ _ _ ic ir) } ;
+-- The colour bound affects only one numerical inequality.
+module Bound (k : Nat) {
+  shape (e : F.Env) (m t : Nat) (c : Forest) : isProp (F.Shape k e m t c) =
+    product _ _ (product _ _ (le m e.1) (le t k))
+      (product _ _ (le t m) (product _ _ (le t (e.2.1 m)) (signSet _ ltW))) ;
+  shapes : (x : Forest) (e : F.Env) -> isProp (F.shape k x e) = split {
+    endF -> \ e -> isTop ;
+    tree m t c r | ic ir -> \ e -> product _ _
+      (product _ _ (shape e m t c) (boolean (isBelow (native (F.first r) (root m t c)))))
+      (product _ _ (ic (F.under e m t c)) (ir e)) } ;
+  valid (x : Forest) : U l = F.shape k x F.start * S.scan x S.emptyQ ;
+  unique (x : Forest) : isProp (valid x) = product _ _ (shapes x F.start) (scans x S.emptyQ) ;
+
+  ceq (x y : F.W k) (h : Id Sign (native x.1 y.1) eqW) : Id (F.W k) x y =
+    Sigma-eq Forest valid x.1 y.1 x.2 y.2 (equal x.1 y.1 h) (unique y.1) ;
+} ;
+shape (e : F.Env) (m t : Nat) (c : Forest) : isProp (F.Shape zero e m t c) = Bound[zero].shape e m t c ;
+shapes (x : Forest) (e : F.Env) : isProp (F.shape zero x e) = Bound[zero].shapes x e ;
+valid (x : Forest) : U l = Bound[zero].valid x ;
+unique (x : Forest) : isProp (valid x) = Bound[zero].unique x ;
+ceq (x y : F.W zero) : Id Sign (native x.1 y.1) eqW -> Id (F.W zero) x y = Bound[zero].ceq x y ;

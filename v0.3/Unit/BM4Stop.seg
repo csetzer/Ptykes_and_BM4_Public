@@ -1,0 +1,120 @@
+-- Compare the exposed component with the whole weakened candidate.
+-- The old names agree. All newly supplied names have level at least
+-- the parent base, even after passing through a sequence of J calls.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ; module Joint = BM4BiJoint[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+module Sup = BM4Support[l] ;
+open BM4Expose[l] ;
+module Args = BM4Arguments[l] ;
+module Opaque = BM4Opaque[l] ; module Order = BM4Order[l] ;
+module Prev = BM4BiGuard[l] ; module Admit = BM4Admission[l] ;
+
+module Parent (n i s : Nat) (a : (stack i s).St) (p : Forest)
+    (u : Body[rep n,i,s,a,p].M.Rows p) (e : Body[rep n,i,s,a,p].M.NF p u) {
+  open Level[i,s] ; module M = Body[rep n,i,s,a,p] ;
+  w : (pow.G (H a)).car = M.M.word p u e ;
+  module R = Restrict[K.at a,val i s a w] ; module H0 = R.F ;
+  module Against (d : K.St) (f : K.Map a d)
+      (cross : BM4Across[l].Span[i,s,d,a,d,K.id d,f].Cross native) {
+    module L0 = Order.Map[i,s,d,d,K.id d] ; module R0 = Order.Map[i,s,a,d,f] ;
+    V : DP.LO = G.C.obj.G (K.at d) ;
+    module Partial (self : (x : V.car) -> Id V.car (L0.head.1 x) x) {
+      law : (k : Nat) (c : Forest) (x : (Pt d).car) -> rep k i s d c x ->
+        Id W.O3 (V.cmp ((G.head (K.at d)).1 x) (R0.head.1 (M.Head u e))) (J.sign (Cut.ord native (K.base d) M.b c p)) = split {
+        zero -> \ c x v -> efq v ;
+        suc k -> \ c x v -> trans _ _ _ _
+          (sym _ _ _ (ap _ _ (\ y -> V.cmp y (R0.head.1 (M.Head u e))) _ _ (self ((G.head (K.at d)).1 x))))
+          (Order.Compare[rep k,rep n,Order.both k n,i,s,d,a,d,K.id d,f,native,cross,c,p].partial x v u e) } ;
+      below (k : Nat) (c : Forest) (x : (Pt d).car) (z : rep k i s d c x) (t0 : Bi.Test M.b i p (K.base d) c) :
+        Id W.O3 (V.cmp ((G.head (K.at d)).1 x) (R0.head.1 (M.Head u e))) lt =
+        trans _ _ _ _ (law k c x z) (ap _ _ J.sign _ _
+          (trans _ _ _ _ (sym _ _ _ (suffix (Cut.ord native (K.base d) M.b c p)))
+            (trans _ _ _ _ (sym _ _ _ (ap _ _ (\ j -> chain j (Cut.ord native (K.base d) M.b c p) eqW)
+              _ _ (Scan.selfIdx i))) t0))) ;
+    } ;
+  } ;
+} ;
+module Zero (n s : Nat) (a : Bi.Env) (o : Joint.Ordered (Level[zero,s].env a)) (p : Forest)
+    (u : Body[rep n,zero,s,a,p].M.Rows p) (e : Body[rep n,zero,s,a,p].M.NF p u) {
+  module M = Body[rep n,zero,s,a,p] ; module L = Level[zero,s] ;
+  module D0 = Parent[n,zero,s,a,p,u,e] ;
+  module A = Admit.AtZero[num s,num n,a.A].Parent[D0.w] ;
+  module E = Base0[s,a,p,n,Sup.all a.A,\ m t c x z -> tt,A.Test.calls] ;
+  module Check0 (w : Extra[L.env a]) {
+    d : Bi.Env = Append[L.env a,w].env ;
+    f : DP.Map a.A d.A = Prev.left a.A w.Y ;
+    cross : BM4Across[l].Span[zero,s,d,a,d,L.K.id d,f].Cross native = \ m t c -> split {
+      inl x -> \ h v -> o m t c x v.1 v.2 ;
+      inr y -> \ h v j k d0 x z r -> Prev.larger m t c j k d0 (leN-trans _ _ _ z v.1) } ;
+    module C = D0.Against[d,f,cross].Partial[G.C.obj.arr-id (L.K.at d)] ;
+  } ;
+  local : E.Local = \ k l0 w q h c x z t ->
+    (Check0[w].C.below k c x z t,Args.Zero[k,s,a,w,q,h].result c x z) ;
+  module B = BM4Expose[l].Word[n,expose n,n,leN-refl n,zero,s,a,p,A.p,E.result local] ;
+  result : G.Image (L.K.at a) (M.Head u e) = A.admit (B.result p u) ;
+} ;
+module Positive (n i s : Nat) (a : (stack (suc i) s).St) (o : Joint.Ordered (Level[suc i,s].env a)) (p : Forest)
+    (u : Body[rep n,suc i,s,a,p].M.Rows p) (e : Body[rep n,suc i,s,a,p].M.NF p u) {
+  open Pos[i,s] ;
+  module M = Body[rep n,suc i,s,a,p] ;
+  module D0 = Parent[n,suc i,s,a,p,u,e] ;
+  module A0 = Admit.AtPositive[L.t,num s,num n,L.K.key a.prev,a.Y] ;
+  module A = A0.Parent[D0.w] ;
+  module E = Below[i,s,a].Extend[n,A0.Old.p,Opaque.earlier i (suc s) a.prev a.parent n,
+    Sup.all a.Y,\ m t c x z -> tt,p,A.Test.calls] ;
+  module Check0 (w : Extra[R.env a]) {
+    module C = Grow[a,w].Ext ;
+    d : P.State = Grow[a,w].up ;
+    g : DP.Map a.Y d.Y = Prev.left a.Y w.Y ;
+    f : R.K.Map a d = (L.K.id a.prev,g) ;
+    module M0 = BM4Across[l].Span[suc i,s,d,a,d,R.K.id d,f] ;
+    B : DP.LO = R.B a ; V : DP.LO = R.B d ;
+    l0 : DP.Map V V = M0.M.names ; r0 : DP.Map B V = M0.N.names ;
+    same : (x : B.car) -> Id V.car (l0.1 (C.old x)) (r0.1 x) = split {
+      inl x -> refl (r0.1 (inl x)) ; inr y -> refl (inr (inl y)) } ;
+    later (x : w.Y.car) : (y : B.car) -> Id W.O3 (V.cmp (l0.1 (C.fresh x)) (r0.1 y)) gt = split {
+      inl y -> refl gt ; inr y -> refl gt } ;
+    module Side (m t : Nat) (c : Forest) {
+      Law (x : V.car) : U l =
+        (k v : Nat) (z : Forest) (y : B.car) -> LeN (suc k) a.b -> (R.env a).name k v z y ->
+        Id W.O3 (V.cmp (l0.1 x) (r0.1 y)) (J.sign (native (root m t c) (root k v z))) ;
+      old (x : B.car) (h : LeN (suc m) a.b) (v0 : (R.env a).name m t c x) : Law (C.old x) =
+        \ k v z y l1 r -> trans _ _ _ _ (ap _ _ (\ b -> V.cmp b (r0.1 y)) _ _ (same x))
+          (trans _ _ _ _ (r0.2 x y) (o m t c x h v0 k v z y l1 r)) ;
+      part : (y : d.Y.car) -> C.N.later m t c y -> Law (inr y) = split {
+        inl y -> \ z -> old (inr y) z.2.1 (z.1,z.2.2) ;
+        inr y -> \ z k v r x l1 h -> trans _ _ _ _ (later y x)
+          (Prev.larger m t c k v r (leN-trans _ _ _ l1 z.2.1)) } ;
+      result : (x : V.car) -> (R.env d).name m t c x -> Law x = split {
+        inl x -> \ z -> old (inl x) (leN-trans _ _ _ z.1 (arg a).bound) z ;
+        inr y -> part y } ;
+    } ;
+    cross : M0.Cross native = \ m t c x h -> Side[m,t,c].result x ;
+    module Compare = D0.Against[d,f,cross] ;
+    module Id0 = P.Self[a] ;
+    self (x : Compare.V.car) : Id Compare.V.car (Compare.L0.head.1 x) x = trans _ _ _ _
+      (ap _ _ (\ j -> (G.C.obj.arr (P.at d) (P.at d) j).1 x) _ _ (Id0.law d.Y d.Y (LC.idMap d.Y)))
+      (G.C.obj.arr-id (P.at d) x) ;
+    parent : Id Compare.V.car (Compare.R0.head.1 (M.Head u e)) (D0.H0.par w.Y) =
+      ap _ _ (\ j -> (G.C.obj.arr (P.at a) (P.at d) j).1 (M.Head u e)) _ _ (Id0.law a.Y d.Y g) ;
+    below (k : Nat) (c : Forest) (x : (R.Pt d).car) (z : rep k (suc i) s d c x) (t : Bi.Test a.b (suc i) p w.b c) :
+      D0.H0.Below w.Y x = trans _ _ _ _
+        (sym _ _ _ (ap _ _ (Compare.V.cmp ((G.head (P.at d)).1 x)) _ _ parent))
+        (Compare.Partial[self].below k c x z t) ;
+  } ;
+  module Fixed0 = Opaque.Positive[i,s,Opaque.earlier i,a] ;
+  local : E.Local = \ k l0 w q h c x z t ->
+    (Check0[w].below k c x z t,Fixed0.Move[w,q,h].Point[k,c,x,z].result) ;
+  module B = BM4Expose[l].Word[n,expose n,n,leN-refl n,suc i,s,a,p,A.p,E.result local] ;
+  result : G.Image (P.at a) (M.Head u e) = A.admit (B.result p u) ;
+} ;
+admit (n : Nat) : (i s : Nat) (a : (stack i s).St) -> Joint.Ordered (Level[i,s].env a) ->
+    (p : Forest) (u : Body[rep n,i,s,a,p].M.Rows p) (e : Body[rep n,i,s,a,p].M.NF p u) ->
+    G.Image ((stack i s).at a) (Body[rep n,i,s,a,p].Head u e) = split {
+  zero -> \ s a o p u e -> Zero[n,s,a,o,p,u,e].result ;
+  suc i -> \ s a o p u e -> Positive[n,i,s,a,o,p,u,e].result } ;

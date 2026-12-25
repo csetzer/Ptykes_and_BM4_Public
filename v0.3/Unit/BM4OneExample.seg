@@ -1,0 +1,90 @@
+-- Section 5 of BM4-Informal. u -> x -> v -> a. The last column
+-- names a return to u, and v is a colour-zero rise from x.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module F = BM4Forest[l] ;
+r : Nat = suc zero ;
+branch : Forest = root zero zero (root r r (root (suc r) zero (root zero zero endF))) ;
+source : F.W r = (branch,
+  ((((tt,tt),(tt,(tt,refl ltW))),tt),
+    (((((tt,tt),(tt,(tt,refl ltW))),tt),
+      (((((tt,tt),(tt,(tt,refl ltW))),tt),
+        (((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)),tt)),tt)),tt)),
+  (refl ltW,((refl ltW,((refl ltW,((refl ltW,(tt,tt)),tt)),tt)),tt))) ;
+guards : BM4Scan[l].Guarded branch = BM4Scan[l].allGuards branch BM4Scan[l].emptyQ source.2.2 ;
+module O = BM4Outer[l].Bound[suc zero] ;
+module H = Higher[T.Start.tab,T.empty T.Extend[T.Start.tab].C] ;
+module C = T.Extend[T.Start.tab] ;
+X0 : DP.LO = O.base ;
+A : D.Obj = O.A X0 ;
+E : T.K.Obj = A.1 ;
+X1 : DP.LO = E.G Z ;
+b : Q.Obj = H.at A X1 ;
+B : C.C.Obj = H.key A X1 ;
+L1 : DP.LO = C.low.G B ;
+Y : DP.LO = SM.Sm X1 L1 ;
+M : DP.LO = H.letters.G B ;
+-- Check the table itself, including both summands of H1.
+formula (A0 A1 : D.Obj) : Id DP.LO (H.letters.G (A0,A1))
+  (SM.Sm (SM.Sm (SM.Sm (SM.Sm A0.2 A1.2) (SM.Sm (A0.1.G A1.2) (A1.1.G Z)))
+    (SM.Sm (A0.1.G (SM.Sm A1.2 (C.low.G (A0,A1)))) (A1.1.G (C.low.G (A0,A1))))) Z) =
+  refl (H.letters.G (A0,A1)) ;
+a : X1.car = (O.leaf (SM.Sm X0 Z)).1 ;
+module V = O.Exit[SM.Sm X0 Y,inr (inl a)] ;
+v : (E.G Y).car = V.result.1 ;
+drop : M.car = inl (inr (inl v)) ;
+xWord : (pow.G M).car = one M drop ;
+-- At x the symbol v is opaque. Its only argument is the old exit a,
+-- so there is no comparison of v against x.
+module AtX {
+  module J = G.Union[b,xWord] ;
+  B' : C.C.Obj = (A,J.F.Z0) ;
+  f : C.C.Mor B' B = (D.idm A,J.F.j) ;
+  L' : DP.LO = C.low.G B' ;
+  Y' : DP.LO = SM.Sm X1 L' ;
+  m : DP.Map Y' Y = SM.smap X1 L' X1 L1 (LC.idMap X1) (C.low.arr B' B f) ;
+  args : SF.Im (E.G Y') (E.G Y) (E.arr Y' Y m) v =
+    V.lift (SM.Sm X0 Y') (SM.smap X0 Y' X0 Y (LC.idMap X0) m)
+      (inr (inl a),refl (inr (inl a))) ;
+  module R = Fixed[E,Y',Y,m] ;
+  hit : SF.Im (H.letters.G B') M (H.letters.arr B' B f) drop =
+    (inl (inr (inl (R.hit v args).1)),ap (E.G Y).car M.car (\ z -> inl (inr (inl z))) _ _ (R.hit v args).2) ;
+  admit : G.Image b (inr xWord) =
+    J.admit (singleton (H.letters.G B') M (H.letters.arr B' B f) drop hit) ;
+} ;
+x : (X.G b).car = AtX.admit.1 ;
+uWord : (pow.G (O.H X0)).car = one (O.H X0) (inr x) ;
+module AtU {
+  module U0 = O.Parent[X0,uWord] ;
+  module R = U0.R ; module Test = R.F ;
+  X' : DP.LO = R.R.G Z ;
+  j : DP.Map X' X1 = Test.forget.1 zero ;
+  module N = H.Move[Test.Z0,A,Test.j,X',X1,j] ;
+  L' : DP.LO = C.low.G N.u ;
+  Y' : DP.LO = SM.Sm X' L' ;
+  m : DP.Map Y' Y = SM.smap X' L' X1 L1 j (C.low.arr N.u B N.j) ;
+  -- Both inequalities use the entire weakened parent, before admission.
+  aSmall : Test.Below Z a = W.ap2 (O.K (SM.Sm X0 Z)).car (O.K (SM.Sm X0 Z)).car W.O3
+    (O.K (SM.Sm X0 Z)).cmp _ _ _ _ (O.leaf (SM.Sm X0 Z)).2 (O.Move[X0,SM.Sm X0 Z,XiTailChain[l].left X0 Z].payload (inl uWord)) ;
+  a' : X'.car = (a,aSmall) ;
+  args : SF.Im (E.G Y') (E.G Y) (E.arr Y' Y m) v =
+    V.lift (SM.Sm X0 Y') (SM.smap X0 Y' X0 Y (LC.idMap X0) m)
+      (inr (inl a'),refl (inr (inl a))) ;
+  vSmall : Test.Below Y v = W.ap2 (O.K (SM.Sm X0 Y)).car (O.K (SM.Sm X0 Y)).car W.O3
+    (O.K (SM.Sm X0 Y)).cmp _ _ _ _ V.result.2 (O.Move[X0,SM.Sm X0 Y,XiTailChain[l].left X0 Y].payload (inl uWord)) ;
+  module LiftV = R.Call[Y',Y,m].At[v,vSmall,args] ;
+  letter : SF.Im N.L M N.h drop = (inl (inr (inl LiftV.y)),
+    ap (E.G Y).car M.car (\ z -> inl (inr (inl z))) _ _ LiftV.hit.2) ;
+  -- This square changes the input of Xi+ as well as X1.
+  liftX : SF.Im (X.G N.a) (X.G b) (X.arr N.a b N.k) x =
+    N.lift x xWord AtX.admit.2 (singleton N.L M N.h drop letter) ;
+  higher : SF.Im U0.B (O.H X0) U0.i (inr x) =
+    (inr liftX.1,ap (X.G b).car (O.H X0).car (\ z -> inr z) _ _ liftX.2) ;
+  admit : G.Image (O.at X0) (O.body X0 uWord) =
+    U0.admit (singleton U0.B (O.H X0) U0.i (inr x) higher) ;
+} ;
+u : (O.L Z).car = AtU.admit.1 ;
+module Wrap = O.Root[uWord,AtU.admit] ;
+image : O.M.closed.car = Wrap.result.1 ;
+read : Id (O.K Z).car ((G.head (O.at Z)).1 image) (inr (inr (one (O.L Z) u))) = Wrap.result.2 ;

@@ -1,0 +1,112 @@
+-- Countable chains of end extensions. No choice or classical logic.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module LW = LOWF[l] ;
+module PG = PtyxGerm[l] ;
+
+Lt (A : DP.LO) (x y : A.car) : U l = Id W.O3 (A.cmp x y) lt ;
+Acc (A : DP.LO) : A.car -> U l = W.Acc[A.car,W.ltO A.car A.cmp].AccP ;
+accProp (A : DP.LO) : (x : A.car) -> PL.isProp (Acc A x) =
+  ThetaWF[l].AccProp[A.car,W.ltO A.car A.cmp].accProp ;
+lower (A B : DP.LO) (f : DP.Map A B) (x y : A.car) (e : Lt A x y) : Lt B (f.1 x) (f.1 y) =
+  PL.trans _ _ _ _ (f.2 x y) e ;
+Initial (A B : DP.LO) (f : DP.Map A B) : U l =
+  (x : A.car) (y : B.car) -> Lt B y (f.1 x) -> SF.Im A B f y ;
+ident (A : DP.LO) : Initial A A (LC.idMap A) = \ x y h -> (y,refl y) ;
+compose (A B C : DP.LO) (f : DP.Map A B) (g : DP.Map B C)
+  (u : Initial A B f) (v : Initial B C g) : Initial A C (LC.compMap A B C f g) =
+  \ x y h -> letStep x y h (v (f.1 x) y h)
+  where {
+    letStep (x : A.car) (y : C.car) (h : Lt C y (g.1 (f.1 x))) (p : SF.Im B C g y) :
+      SF.Im A C (LC.compMap A B C f g) y =
+      (r.1,PL.trans _ _ _ _ (PL.ap _ _ g.1 _ _ r.2) p.2)
+      where { r : SF.Im A B f p.1 = u x p.1 (PL.trans _ _ _ _ (PL.sym _ _ _ (g.2 p.1 (f.1 x)))
+        (PL.trans _ _ _ _ (PL.ap C.car W.O3 (\ t -> C.cmp t (g.1 (f.1 x))) _ _ p.2) h)) ; } ;
+  } ;
+left (A B : DP.LO) : DP.Map A (XiSum[l].Sm A B) = (\ x -> inl x,\ x y -> refl (A.cmp x y)) ;
+leftInit (A B : DP.LO) : Initial A (XiSum[l].Sm A B) (left A B) = \ x -> split {
+  inl y -> \ h -> (y,refl (inl y)) ;
+  inr y -> \ h -> W.absurdB _ (PL.ap W.O3 W.Bool W.isLt gt lt h) } ;
+module Into (A B : DP.LO) (f : DP.Map A B) (p : Initial A B f) {
+  module M = W.Acc[A.car,W.ltO A.car A.cmp] ;
+  module N = W.Acc[B.car,W.ltO B.car B.cmp] ;
+  step (x : A.car) (ih : (z : A.car) -> M.Lt z x -> Acc B (f.1 z)) (y : B.car)
+    (h : N.Lt y (f.1 x)) (r : SF.Im A B f y) : Acc B y =
+    PL.subst B.car (Acc B) _ _ r.2 (ih r.1
+      (PL.trans _ _ _ _ (PL.ap W.O3 W.Bool W.isLt _ _ (PL.sym _ _ _ (f.2 r.1 x)))
+        (PL.trans _ _ _ _ (PL.ap B.car W.Bool (\ t -> W.isLt (B.cmp t (f.1 x))) _ _ r.2) h))) ;
+  move : (x : A.car) -> Acc A x -> Acc B (f.1 x) =
+    M.ind (\ x -> Acc B (f.1 x)) (\ x ih -> N.acc (f.1 x)
+      (\ y h -> step x ih y h (p x y (W.isLt-sound _ h)))) ;
+} ;
+record Seq {
+  F : W.N -> DP.LO ;
+  a : (n : W.N) -> DP.Map (F n) (F (suc n)) ;
+  init : (n : W.N) -> Initial (F n) (F (suc n)) (a n) ;
+} ;
+next (s : Seq) : Seq = new Seq[F := \ n -> s.F (suc n),a := \ n -> s.a (suc n),init := \ n -> s.init (suc n)] ;
+first : (j : W.N) (s : Seq) -> DP.Map (s.F zero) (s.F j) = split {
+  zero -> \ s -> LC.idMap (s.F zero) ;
+  suc j | rec -> \ s -> LC.compMap (s.F zero) (s.F (suc zero)) (s.F (suc j)) (s.a zero) (rec (next s)) } ;
+up : (i j : W.N) -> PG.LeN i j -> (s : Seq) -> DP.Map (s.F i) (s.F j) = split {
+  zero -> \ j h s -> first j s ;
+  suc i | rec -> split {
+    zero -> \ h s -> W.ltN-zero-abs _ i h ;
+    suc j -> \ h s -> rec j h (next s) } } ;
+uid : (i : W.N) (h : PG.LeN i i) (s : Seq) (x : (s.F i).car) -> Id (s.F i).car ((up i i h s).1 x) x = split {
+  zero -> \ h s x -> refl x ;
+  suc i | rec -> \ h s -> rec h (next s) } ;
+base : (j k : W.N) (h : PG.LeN j k) (s : Seq) (x : (s.F zero).car) ->
+  Id (s.F k).car ((up j k h s).1 ((first j s).1 x)) ((first k s).1 x) = split {
+  zero -> \ k h s x -> refl ((first k s).1 x) ;
+  suc j | rec -> split {
+    zero -> \ h s x -> W.ltN-zero-abs _ j h ;
+    suc k -> \ h s x -> rec k h (next s) ((s.a zero).1 x) } } ;
+comp : (i j k : W.N) (e : PG.LeN i j) (h : PG.LeN j k) (s : Seq) (x : (s.F i).car) ->
+  Id (s.F k).car ((up j k h s).1 ((up i j e s).1 x)) ((up i k (PG.le-trans i j k e h) s).1 x) = split {
+  zero -> \ j k e h -> base j k h ;
+  suc i | rec -> split {
+    zero -> \ k e h s x -> W.ltN-zero-abs _ i e ;
+    suc j -> split {
+      zero -> \ e h s x -> W.ltN-zero-abs _ j h ;
+      suc k -> \ e h s x -> PL.trans _ _ _ _ (rec j k e h (next s) x)
+        (PL.ap (PG.LeN i k) _ (\ u -> (up i k u (next s)).1 x) _ _ (PG.le-irr i k _ _)) } } } ;
+firstInit : (j : W.N) (s : Seq) -> Initial (s.F zero) (s.F j) (first j s) = split {
+  zero -> \ s -> ident (s.F zero) ;
+  suc j | rec -> \ s -> compose (s.F zero) (s.F (suc zero)) (s.F (suc j)) (s.a zero)
+    (first j (next s)) (s.init zero) (rec (next s)) } ;
+upInit : (i j : W.N) (h : PG.LeN i j) (s : Seq) -> Initial (s.F i) (s.F j) (up i j h s) = split {
+  zero -> \ j h -> firstInit j ;
+  suc i | rec -> split {
+    zero -> \ h s -> W.ltN-zero-abs _ i h ;
+    suc j -> \ h s -> rec j h (next s) } } ;
+single : (i : W.N) (h : PG.LeN i (suc i)) (s : Seq) (x : (s.F i).car) ->
+  Id (s.F (suc i)).car ((up i (suc i) h s).1 x) ((s.a i).1 x) = split {
+  zero -> \ h s x -> refl ((s.a zero).1 x) ;
+  suc i | rec -> \ h s -> rec h (next s) } ;
+
+module Union (s : Seq) {
+  module L = LOColim[l].Colim[s.F,\ i j h -> up i j h s,\ i h -> uid i h s,\ i j k e h -> comp i j k e h s] ;
+  Z : DP.LO = L.lo ;
+  f : (n : W.N) -> DP.Map (s.F n) Z = L.iota ;
+  module At (i : W.N) (x : (s.F i).car) {
+    h : PG.LeN i (suc i) = W.ltN-sucR i (suc i) (PG.le-refl i) ;
+    eq : Id Z.car ((f i).1 x) ((f (suc i)).1 ((s.a i).1 x)) =
+      PL.trans _ _ _ _ (L.cl-push (i,x) (suc i) h) (PL.ap _ _ (f (suc i)).1 _ _ (single i h s x)) ;
+    module Before (u : L.G) (b : Lt Z (L.cl u) ((f i).1 x)) {
+      n : W.N = W.plus u.1 i ; r : PG.LeN u.1 n = PG.leL u.1 i ; t : PG.LeN i n = PG.leR u.1 i ;
+      p : SF.Im (s.F i) (s.F n) (up i n t s) (L.push u n r) =
+        upInit i n t s x (L.push u n r) (PL.trans _ _ _ _ (PL.sym _ _ _ (L.cmp-cl u (i,x))) b) ;
+      result : SF.Im (s.F i) Z (f i) (L.cl u) = (p.1,PL.trans _ _ _ _ (L.cl-push (i,p.1) n t)
+        (PL.trans _ _ _ _ (PL.ap _ _ (f n).1 _ _ p.2) (PL.sym _ _ _ (L.cl-push u n r)))) ;
+    } ;
+  } ;
+  init (i : W.N) : Initial (s.F i) Z (f i) = \ x ->
+    L.ind (\ y -> Lt Z y ((f i).1 x) -> SF.Im (s.F i) Z (f i) y)
+      (\ y -> Axioms[l].FunExtLemmas[fe @l].isProp-Pi (Lt Z y ((f i).1 x))
+        (\ _ -> SF.Im (s.F i) Z (f i) y) (\ _ -> SF.im-prop (s.F i) Z (f i) y))
+      (\ u b -> At[i,x].Before[u,b].result) ;
+  wf (w : (i : W.N) -> LW.WF (s.F i)) : LW.WF Z =
+    L.ind (Acc Z) (accProp Z) (\ u -> Into[s.F u.1,Z,f u.1,init u.1].move u.2 (w u.1 u.2)) ;
+} ;

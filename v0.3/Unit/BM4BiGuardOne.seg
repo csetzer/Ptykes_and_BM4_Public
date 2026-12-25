@@ -1,0 +1,113 @@
+-- At one the earlier section stays fixed. Its arguments can still
+-- be restricted by a return to the current level.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Cases = BM4BiCases[l] ;
+module Ord = BM4BiTop[l] ;
+module Lift = BM4BiLift[l] ;
+module Support = BM4BiSupport[l] ;
+module Prev = BM4BiGuard[l] ;
+module Identity (A : DP.LO) {
+  B : D.Obj = U0.A A ; E : X.B.Obj = U1.P.input B ;
+  f : D.Mor B B = U0.Move[A,A,LC.idMap A].j ;
+  unit : Id (X.B.Mor E E) (U1.P.change B B f) (X.B.idm E) =
+    trans _ _ _ _ (ap _ _ (U1.P.change B B) _ _ (S.unit (U0.at A))) (U1.P.obj.unit B) ;
+  law (V Y : DP.LO) (i : DP.Map V Y) : Id (Q.Mor (U1.at B V) (U1.at B Y))
+    (U1.Move[B,B,f,V,Y,i].k) (X.B.idm E,i) =
+    ap (X.B.Mor E E) (Q.Mor (U1.at B V) (U1.at B Y)) (\ g -> (g,i)) _ _ unit ;
+} ;
+module FixedOld (a : Env) (p : Forest) {
+  B : D.Obj = U0.A a.A ; f : D.Mor B B = D.idm B ;
+  keep : Lift.Cov a B.2 f.2 = \ m t c x z v -> (x,refl x) ;
+  module Call (n : Nat) (Y : DP.LO) (b : Nat) (h : LeN (suc a.b) b) (q : Names Y)
+      (V : DP.LO) (i : DP.Map V Y) (s : Lift.Block V Y i q) {
+    d : Frame = Lift.frame a p Y b h q ;
+    result (c : Forest) (x : (B.1.G Y).car) (z : (rep n).bot At[d].env c x) :
+      SF.Im (B.1.G V) (B.1.G Y) (Fixed[B.1,V,Y,i].h) x =
+      Fixed[B.1,V,Y,i].hit x (Support.supports n n (leN-refl n) At[d].env (SM.Sm a.A V)
+        (SM.smap a.A V a.A Y (LC.idMap a.A) i) Lift.Cover[d,a.A,V,LC.idMap a.A,i,keep,s].result c x z) ;
+  } ;
+  lower (n : Nat) : Lift.Down[a,p,B,f].Law n = \ Y b h q V i s c x z t -> Call[n,Y,b,h,q,V,i,s].result c x z ;
+  all (n : Nat) : Lift.Down[a,p,B,f].All n = \ k h -> lower k ;
+} ;
+module Stop (n : Nat) (d : Frame) (o : Ordered At[d].env) (p : Forest)
+    (u : Top1[rep n,d,p].M.Rows p) (e : Top1[rep n,d,p].M.NF p u) {
+  module M = Top1[rep n,d,p] ; module D0 = At[d] ; open D0 ;
+  w : (pow.G H).car = M.M.word p u e ;
+  module R = Restrict[b,w] ; module H0 = R.F ;
+  module Old = FixedOld[a,d.parent] ; module Id0 = Identity[A] ;
+  f : DP.Map A A = LC.idMap A ;
+  module Compare (V : DP.LO) (m : Nat) (h : LeN (suc a.b) m) (q : Names V)
+      (base : (j t : Nat) (c : Forest) (x : V.car) -> q j t c x -> Id Nat j d.b) {
+    module C = Cases.Extend[d,V,m,h,q] ;
+    d' : Frame = C.e ; Y' : DP.LO = d'.Y ; i : DP.Map Y Y' = Prev.left Y V ;
+    module J0 = Joint[d',d,A,Y',f,f,LC.idMap Y',i,native] ;
+    same : (x : B.car) -> Id J0.B.car (J0.u.1 (C.old x)) (J0.v.1 x) = split {
+      inl x -> refl (inl x) ; inr y -> refl (inr (inl y)) } ;
+    module Side (j t : Nat) (c : Forest) {
+      Law (x : J0.B.car) : U l =
+        (k v : Nat) (z : Forest) (y : B.car) -> LeN (suc k) d.b -> env.name k v z y ->
+        Id W.O3 (J0.B.cmp (J0.u.1 x) (J0.v.1 y)) (J.sign (native (root j t c) (root k v z))) ;
+      old (x : B.car) (l0 : LeN (suc j) d.b) (v0 : env.name j t c x) : Law (C.old x) =
+        \ k v z y l1 g -> trans _ _ _ _ (ap _ _ (\ s -> J0.B.cmp s (J0.v.1 y)) _ _ (same x))
+          (trans _ _ _ _ (J0.v.2 x y) (o j t c x l0 v0 k v z y l1 g)) ;
+      later (x : V.car) : (y : B.car) -> Id W.O3 (J0.B.cmp (J0.u.1 (C.fresh x)) (J0.v.1 y)) gt = split {
+        inl y -> refl gt ; inr y -> refl gt } ;
+      fresh (x : V.car) (g : q j t c x) : Law (C.fresh x) = \ k v z y l1 g0 -> trans _ _ _ _
+        (later x y) (Prev.larger j t c k v z (subst Nat (LeN (suc k)) d.b j (sym _ _ _ (base j t c x g)) l1)) ;
+      part : (y : Y'.car) -> C.N.later j t c y -> Law (inr y) = split {
+        inl y -> \ z -> old (inr y) z.2.1 (z.1,z.2.2) ;
+        inr y -> \ z -> fresh y z.2 } ;
+      result : (x : J0.B.car) -> C.N.env.name j t c x -> Law x = split {
+        inl x -> \ z -> old (inl x) (leN-trans (suc j) (suc a.b) d.b (leN-trans _ _ _ z.1 (Bld.more a.b)) d.bound) z ;
+        inr y -> part y } ;
+    } ;
+    cross : J0.ok = \ j t c x l0 -> Side[j,t,c].result x ;
+    K : DP.LO = G.C.obj.G C.N.b ;
+    lhs : DP.Map K K = G.C.obj.arr C.N.b C.N.b (Move[d',A,Y',f,LC.idMap Y'].N.k) ;
+    rhs : DP.Map (G.C.obj.G b) K = Move[d,A,Y',f,i].c ;
+    self (x : K.car) : Id K.car (lhs.1 x) x = trans _ _ _ _
+      (ap _ _ (\ j -> (G.C.obj.arr C.N.b C.N.b j).1 x) _ _ (Id0.law Y' Y' (LC.idMap Y'))) (G.C.obj.arr-id C.N.b x) ;
+    parent : Id K.car (rhs.1 (inr w)) (H0.par V) =
+      ap _ _ (\ j -> (G.C.obj.arr b C.N.b j).1 (inr w)) _ _ (Id0.law Y Y' i) ;
+    Law (c : Forest) (x : (H0.E.G V).car) : U l =
+      Id W.O3 (H0.sign V x) (J.sign (Cut.ord native m d.b c p)) ;
+    module At0 (k : Nat) (c : Forest) {
+      module C0 = Ord.Compare[rep k,rep n,Ord.both k n,d',d,A,Y',f,f,LC.idMap Y',i,native,cross,c,p] ;
+      result (x : (H0.E.G V).car) (z : C0.L.Sem x) : Law c x =
+        trans _ _ _ _ (sym _ _ _ (W.ap2 K.car K.car W.O3 K.cmp _ _ _ _
+          (self ((G.head C.N.b).1 x)) parent)) (C0.partial x z u e) ;
+    } ;
+    law : (k : Nat) (c : Forest) (x : (H0.E.G V).car) -> (rep k).top d' c x -> Law c x = split {
+      zero -> \ c x v -> efq v ; suc k -> \ c -> At0[k,c].result } ;
+    below (c : Forest) (x : (H0.E.G V).car) (v : (rep n).top d' c x) (t : Test d.b r p m c) :
+      H0.Below V x = trans _ _ _ _ (law n c x v) (ap _ _ J.sign _ _
+        (trans _ _ _ _ (sym _ _ _ (suffix (Cut.ord native m d.b c p))) t)) ;
+  } ;
+  keep : Lift.Block Y Y (LC.idMap Y) d.part = \ m t c x z -> (x,refl x) ;
+  module G0 = Lift.Body[n,d,p,Old.B,Old.f,Old.keep,Old.lower n,H0.Z0,H0.j,keep] ;
+  module Lo = Compare[Z,d.b,d.bound,none,\ j t c x z -> efq z] ;
+  low : G0.Low = \ c x v t -> ((x,Lo.below c x v t),refl x) ;
+  base : (j t : Nat) (c : Forest) (x : L.car) -> M.fresh j t c x -> Id Nat j d.b =
+    \ j t c -> split { inl x -> \ z -> z.1 ; inr x -> \ z -> z.1 } ;
+  module Hi = Compare[L,suc d.b,M.higher.bound,M.fresh,base] ;
+  module Call = R.Call[G0.L,L,G0.k] ;
+  module Args (s : Lift.Block G0.L L G0.k M.fresh) (c : Forest) (x : (H0.E.G L).car)
+      (v : (rep n).top M.higher c x) {
+    V : DP.LO = SM.Sm Y G0.L ; i : DP.Map V M.higher.Y = SM.smap Y G0.L Y L (LC.idMap Y) G0.k ;
+    module N = U1.Move[Old.B,Old.B,Old.f,V,M.higher.Y,i] ;
+    back : SF.Im (X.G N.a) (X.G N.b) (X.arr N.a N.b N.k) x =
+      Lift.relative n M.higher Old.B Old.f Old.keep (Old.all n) V i
+        Lift.More[d,Y,LC.idMap Y,keep].Grow[L,M.fresh,G0.L,G0.k,s].result c x v ;
+    result : SF.Im (H0.E.G G0.L) (H0.E.G L) Call.b x =
+      (back.1,trans _ _ _ _ (sym _ _ _ (ap (X.B.Mor Id0.E Id0.E) (X.G N.b).car
+        (\ g -> (X.arr N.a N.b (g,i)).1 back.1) _ _ (U1.P.obj.unit Old.B))) back.2) ;
+  } ;
+  high : G0.High = \ s c x v t -> Call.At[x,Hi.below c x v t,Args[s,c,x,v].result].hit ;
+  module R0 = G0.Lift[low,high] ;
+  image : G.Image b (inr w) = R.J.admit R0.Back.Back[p,u,e,R0.all p u].result ;
+  result : (x : (X.G b).car) * (rep (suc n)).top d p x = (image.1,(u,(e,image.2))) ;
+} ;

@@ -1,0 +1,123 @@
+-- The full two-colour forest order, interpreted in the actual
+-- closed order of the two successive retained-parameter collapses.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Ord = BM4BiTop[l] ;
+module Stop0 = BM4BiGuard[l] ;
+module B = BM4BiScan[l] ; module Build = BM4BiBuild[l] ;
+module LW = LOWF[l] ; module Base0 = BM4Zero[l] ; module Domain = BM4Domain[l] ;
+Source : U l = F.W r ;
+C1 : DP.LO = U0.M.closed ;
+L (A : DP.LO) : DP.LO = U0.L A ;
+start : Env = new Env[A := U0.base,b := zero,name := \ m t c x -> Empty] ;
+ordered : Ordered start = \ m t c x h -> efq h ;
+ready (n : Nat) : B.Ready n start B.start = \ m t c h -> efq h ;
+module Roots (n : Nat) {
+  letter (m t : Nat) (c : Forest) (x : (L Z).car) : U l =
+    Id Nat m zero * (Id Nat t zero * (rep n).bot start c x) ;
+  module M = Rows.List[L Z,letter] ;
+  here (c : Forest) (f : Bld.Fits n c) (h : B.Valid zero zero c B.start) : B.Built0 n start c =
+    (Build.build n).bot start ordered c f B.start h (ready n) ;
+  rootItem (m t : Nat) (c : Forest) (f : Bld.Fits n c) (u : LeN m zero) (v : LeN t zero) :
+    B.Valid m t c B.start -> M.Item m t c =
+    subst Nat (\ i -> B.Valid i t c B.start -> M.Item i t c) zero m (sym _ _ _ (Bld.colour m u))
+      (subst Nat (\ j -> B.Valid zero j c B.start -> M.Item zero j c) zero t (sym _ _ _ (Bld.colour t v))
+        (\ h -> ((here c f h).1,(refl zero,(refl zero,(here c f h).2))))) ;
+  rows : (x : Forest) -> LeN (Bld.height x) n -> F.shape r x F.start -> Scan.scan x Scan.emptyQ ->
+    M.Rows x * M.Sorted x = split {
+    endF -> \ h v z -> (tt,tt) ;
+    tree m t c s | ic ir -> \ h v z ->
+      ((rootItem m t c (Bld.child n c s h) v.1.1.1.1 v.1.1.2.2.1 (v.1.1,(v.2.1,z.2.1)),
+        (ir (Bld.rest n c s h) v.2.2 z.2.2).1),(v.1.2,(ir (Bld.rest n c s h) v.2.2 z.2.2).2)) } ;
+  eqRoot (m t : Nat) (c : Forest) (x : M.Item m t c) :
+    Id Forest (root m t c) (root zero zero c) =
+    W.ap2 Nat Nat Forest (\ i j -> root i j c) _ _ _ _ x.2.1 x.2.2.1 ;
+} ;
+module Pair0 (n k : Nat) {
+  module M = Roots[n] ; module N = Roots[k] ;
+  sign (c d : Forest) (x y : (L Z).car) (h : (rep n).bot start c x) (u : (rep k).bot start d y) :
+    Id W.O3 ((L Z).cmp x y) (J.sign (native c d)) =
+    trans _ _ _ _ (sym _ _ _ ((U0.M.U0.arr start.A start.A (LC.idMap start.A)).2 x y))
+      (trans _ _ _ _ ((Ord.both n k).bot start start start.A (LC.idMap start.A) (LC.idMap start.A)
+        native ordered c d x y h u) (ap _ _ J.sign _ _ (O.sameBase zero c d))) ;
+  letter (m t : Nat) (c : Forest) (x : M.M.Item m t c)
+    (i j : Nat) (d : Forest) (y : N.M.Item i j d) :
+    Id W.O3 ((L Z).cmp x.1 y.1) (J.sign (native (root m t c) (root i j d))) =
+    trans _ _ _ _ (sign c d x.1 y.1 x.2.2.2 y.2.2.2)
+      (sym _ _ _ (ap _ _ J.sign _ _
+        (trans _ _ _ _ (W.ap2 Forest Forest Sign native _ _ _ _ (M.eqRoot m t c x) (N.eqRoot i j d y))
+          (suffix (native c d))))) ;
+  id : DP.Map (L Z) (L Z) = LC.idMap (L Z) ;
+  module Cmp = Rows.Compare[L Z,L Z,L Z,id,id,M.letter,N.letter,native,zero,zero] ;
+  law : Cmp.Law = \ m t c x i j d y -> trans _ _ _ _ (letter m t c x i j d y)
+    (sym _ _ _ (ap _ _ J.sign _ _ (O.sameBase zero (root m t c) (root i j d)))) ;
+  words (f g : Forest) (u : M.M.Rows f) (v : N.M.Rows g) (h : M.M.NF f u) (e : N.M.NF g v) :
+    Id W.O3 ((pow.G (L Z)).cmp (M.M.word f u h) (N.M.word g v e)) (J.sign (native f g)) =
+    trans _ _ _ _ (sym _ _ _ ((pow.arr (L Z) (L Z) id).2 (M.M.word f u h) (N.M.word g v e)))
+      (trans _ _ _ _ (Cmp.rows law f g u v) (ap _ _ J.sign _ _ (O.sameBase zero f g))) ;
+} ;
+
+-- Every root is in the left summand, strictly below the wrapper.
+isBody : (n : Nat) (c : Forest) (x : (L Z).car) -> (rep n).bot start c x ->
+  (w : (pow.G (U0.H U0.base)).car) *
+    Id (U0.K U0.base).car ((G.head (U0.at U0.base)).1 x) (U0.body U0.base w) = split {
+  zero -> \ c x h -> efq h ;
+  suc n -> \ c x h -> (Bot[rep n,start,c].M.word c h.1 h.2.1,h.2.2) } ;
+module Into (f : Source) {
+  n : Nat = Bld.height f.1 ;
+  module R0 = Roots[n] ; module M = R0.M ;
+  module Sort = M.Sort[Pair0[n,n].letter] ;
+  u : M.Rows f.1 * M.Sorted f.1 = R0.rows f.1 (leN-refl n) f.2.1 f.2.2 ;
+  h : M.NF f.1 u.1 = Sort.sorted f.1 u.1 u.2 ;
+  w : (pow.G (L Z)).car = M.word f.1 u.1 h ;
+  module H = G.Union[U0.at Z,inr w] ; module D0 = H.F ;
+  module M0 = U0.Move[Z,U0.base,Stop0.left Z Z] ;
+  V : DP.LO = D0.V.obj.G Z ; j : DP.Map V (L Z) = D0.forget.1 zero ;
+  module Back = M.Lift[V,j] ;
+  small (c : Forest) (x : (L Z).car) (p : (rep n).bot start c x) : D0.Below Z x =
+    W.ap2 (U0.K U0.base).car (U0.K U0.base).car W.O3 (U0.K U0.base).cmp _ _ _ _
+      (isBody n c x p).2 (M0.payload (inr w)) ;
+  all : (s : Forest) (v : M.Rows s) -> Back.All s v = split {
+    endF -> \ v -> tt ;
+    tree m t c r | ic ir -> \ v -> (((v.1.1,small c v.1.1 v.1.2.2.2),refl v.1.1),ir v.2) } ;
+  r : SF.Im (pow.G V) (pow.G (L Z)) (pow.arr V (L Z) j) w =
+    Back.Back[f.1,u.1,h,all f.1 u.1].result ;
+  image : G.Image (U0.at Z) (inr (inr w)) = H.admit (inr r.1,ap (pow.G (L Z)).car
+    (U0.P.G (U0.A Z)).car (\ z -> inr z) _ _ r.2) ;
+} ;
+image (f : Source) : C1.car = Into[f].image.1 ;
+comparison (f g : Source) : Id W.O3 (C1.cmp (image f) (image g)) (J.sign (native f.1 g.1)) =
+  trans _ _ _ _ (sym _ _ _ ((G.head (U0.at Z)).2 (image f) (image g)))
+    (trans _ _ _ _ (W.ap2 (U0.K Z).car (U0.K Z).car W.O3 (U0.K Z).cmp _ _ _ _
+      Into[f].image.2 Into[g].image.2)
+      (Pair0[Into[f].n,Into[g].n].words f.1 g.1 Into[f].u.1 Into[g].u.1 Into[f].h Into[g].h)) ;
+less (f g : Source) : W.Bool = W.isLt (J.sign (native f.1 g.1)) ;
+mono (f g : Source) (h : Id W.Bool (less f g) true) :
+  Id W.Bool (W.ltO C1.car C1.cmp (image f) (image g)) true =
+  trans _ _ _ _ (ap _ _ W.isLt _ _ (comparison f g)) h ;
+WF : U l = W.Acc[Source,less].WF ;
+transfer : LW.WF C1 -> WF =
+  W.Pull[Source,less,C1.car,W.ltO C1.car C1.cmp,image,mono].pullWF ;
+
+fromLaw (h : XiTailDescent[l].Ptyx3) : WF = transfer (BM4Tower[l].Bound[suc zero].closed h) ;
+module UP = XiTailUpper[l] ;
+classical (lem : UP.LEM2) (dc : UP.DC2) : WF = transfer (BM4Tower[l].Bound[suc zero].classical lem dc) ;
+cmp0 (x y : Source) : W.O3 = J.sign (native x.1 y.1) ;
+exact (x y : Source) : Id Sign (Base0.decode (C1.cmp (image x) (image y))) (native x.1 y.1) =
+  trans _ _ _ _ (ap _ _ Base0.decode _ _ (comparison x y)) (Base0.real x.1 y.1) ;
+flip (x y : Source) : Id W.O3 (cmp0 y x) (W.flip (cmp0 x y)) =
+  trans _ _ _ _ (sym _ _ _ (comparison y x))
+    (trans _ _ _ _ (C1.cflip (image x) (image y)) (ap _ _ W.flip _ _ (comparison x y))) ;
+chain0 (x y z : Source) (h : Id W.O3 (cmp0 x y) lt) (k : Id W.O3 (cmp0 y z) lt) :
+  Id W.O3 (cmp0 x z) lt =
+  trans _ _ _ _ (sym _ _ _ (comparison x z)) (C1.ctrans (image x) (image y) (image z)
+    (trans _ _ _ _ (comparison x y) h) (trans _ _ _ _ (comparison y z) k)) ;
+W1 : DP.LO = new DP.LO[car := Source,cmp := cmp0,
+  ceq := \ x y h -> Domain.Bound[r].ceq x y (trans _ _ _ _ (sym _ _ _ (Base0.real x.1 y.1)) (ap _ _ Base0.decode _ _ h)),
+  crefl := \ x -> ap _ _ J.sign _ _ (Domain.same x.1),cflip := flip,ctrans := chain0] ;
+embedding : DP.Map W1 C1 = (image,comparison) ;
+injective : (x y : Source) -> Id C1.car (image x) (image y) -> Id Source x y =
+  DP.map-inj W1 C1 embedding ;

@@ -1,0 +1,79 @@
+-- Construct local Xi evidence over an arbitrary Q -> P_D for the image
+-- of an ordinary guarded term. Each recursive call uses one full D-trace.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ; module LC = LOCat[l] ;
+module RS = XiRankStages[l] ; module R = XiRanked[l] ; module C0 = XiRankClosed[l] ;
+module TC = TruncationCombinators[l] ; module CF = CatEmbFin[l] ; module I = XiRankIteration[l] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module At (D : RS.DL) (Q : RS.Input) (m : I.C.Mor Q C0.Family[D].P) {
+  module A = XiPsiInterpret[l].At[D,Q,m] ; module S = A.S ; module T = A.T ;
+  module B = A.B ; module C = A.C ; module F = A.F ;
+  Proof (n : W.N) (x : (A.X n).car) : U l =
+    (w : (T.evidence n zero x).1) * (A.Meaning[n].Read.Good ((T.evidence n zero x).2 w) *
+    ((r : W.N) (p : S.H.car) -> S.Below r p ((A.j n).1 x) -> A.Meaning[n].Read.Bound r p ((T.evidence n zero x).2 w))) ;
+  Claim (n : W.N) : U l = (x : (A.X n).car) -> S.Hered ((A.j n).1 x) -> Ex (Proof n x) ;
+  module Node (n r : W.N) (z : ((T.D n).G C0.Z).car) (g : S.Hered ((A.j (suc n)).1 (inr (r,z))))
+    (w : S.Normal (A.X n) ((A.image n zero).1 z)) {
+    k : W.N = w.1 ; e : DP.Map (Ord k) (A.X n) = w.2.1 ; s : (D.G (Ord k)).car = w.2.2.1 ;
+    a : (D.G (A.X n)).car = (A.image n zero).1 z ;
+    ec : DP.Map (Ord k) (B.V n) = LC.compMap (Ord k) (A.X n) (B.V n) e (A.coord n) ;
+    view : S.View = (n,(r,(k,(ec,(s,w.2.2.2.1))))) ;
+    argEq : Id (D.G (B.V n)).car (S.arg view) ((D.arr (A.X n) (B.V n) (A.coord n)).1 a) =
+      PL.trans _ _ _ _ (PL.sym _ _ _ (D.arr-comp (Ord k) (A.X n) (B.V n) e (A.coord n) s))
+        (PL.ap _ _ (D.arr (A.X n) (B.V n) (A.coord n)).1 _ _ w.2.2.2.2) ;
+    root : Id S.A.car (S.root view) ((A.j (suc n)).1 (inr (r,z))) =
+      PL.ap (D.G (B.V n)).car S.A.car (\ y -> (B.Union.iota (suc n)).1 (r,y)) _ _
+        (PL.trans _ _ _ _ argEq (PL.sym _ _ _ (D.arr-comp (A.X n) (F.X n) (B.V n) (A.ch n) (C.dec n) a))) ;
+    parent : S.H.car = A.value n (zero,z) ;
+    payload : Id S.H.car (S.payload view) parent =
+      PL.trans _ _ _ _ (PL.ap _ _ (D.arr (B.V n) S.A (B.Union.iota n)).1 _ _ argEq)
+        (D.arr-comp (A.X n) (B.V n) S.A (A.coord n) (B.Union.iota n) a) ;
+    module K = C0.Constants[k] ; module J = K.Tuple[T.X n,e] ;
+    module N = A.Step[n].N ; module Root = N.Node[zero,r,z] ; module Code = Root.Code[K.code,J.mor] ;
+    pre : Code.Pre = A.E.cart-all (T.X n,C0.Z) (K.K.obj,C0.Z) (J.mor,LC.idMap C0.Z) z
+      ((D.arr (Ord k) (K.K.Gt C0.Z) K.enumerate).1 s,PL.trans _ _ _ _
+        (D.arr-comp (Ord k) (K.K.Gt C0.Z) (A.X n) K.enumerate (J.mor.1 zero) s)
+        (PL.trans _ _ _ _ (B.EA.eqArr (Ord k) (A.X n) (LC.compMap (Ord k) (K.K.Gt C0.Z) (A.X n) K.enumerate (J.mor.1 zero)) e
+          (\ i -> J.atZero (K.point C0.Z i)) s) w.2.2.2.2)) ;
+    child (i : W.N) (h : CF.Lt i k) : Id S.A.car (S.kid view (i,h)) ((A.j n).1 (Code.child i h)) =
+      PL.ap _ _ (A.j n).1 _ _ (PL.sym _ _ _ (J.atZero (i,(h,LC.idMap C0.Z)))) ;
+    cgood (i : W.N) (h : CF.Lt i k) : S.Hered ((A.j n).1 (Code.child i h)) =
+      PL.subst S.A.car S.Hered _ _ (child i h) (S.childGood _ g view root (i,h)) ;
+    cbound (i : W.N) (h : CF.Lt i k) : S.Below r parent ((A.j n).1 (Code.child i h)) =
+      PL.subst S.A.car (S.Below r parent) _ _ (child i h)
+        (PL.subst S.H.car (\ p -> S.Below r p (S.kid view (i,h))) _ _ payload (S.childBound _ g view root (i,h))) ;
+    module Build (p : (i : W.N) (h : CF.Lt i k) -> Proof n (Code.child i h)) {
+      module Read = A.Meaning[n].Read ; module Move = A.Raise[n].Move ;
+      parts : Code.Parts = \ i h -> (p i h).1 ;
+      forest (i : W.N) (h : CF.Lt i k) : T.For n = (T.evidence n zero (Code.child i h)).2 (parts i h) ;
+      ch : T.For n = Code.forest parts ;
+      tree : T.For n = node r (zero,z) ch empty ;
+      good : Read.Good tree =
+        (Read.boundList r parent k forest (\ i h -> (p i h).2.2 r parent (cbound i h)),
+         (Read.goodList k forest (\ i h -> (p i h).2.1),tt)) ;
+      module Cut (cut : W.N) (b : S.H.car) (al : S.Below cut b ((A.j (suc n)).1 (inr (r,z))))
+        (ge : Id W.Bool (W.ltN r cut) false) {
+        sign : Id W.O3 (S.H.cmp parent b) lt = PL.trans _ _ _ _
+          (PL.ap _ _ (\ a0 -> S.H.cmp a0 b) _ _ (PL.sym _ _ _ payload)) ((al (suc zero) view root ge).1) ;
+        kids (i : W.N) (h : CF.Lt i k) : S.Below cut b ((A.j n).1 (Code.child i h)) =
+          PL.subst S.A.car (S.Below cut b) _ _ (child i h) (\ d -> (al (suc d) view root ge).2 (i,h)) ;
+        desc : Read.Bound cut b ch = Read.boundList cut b k forest (\ i h -> (p i h).2.2 cut b (kids i h)) ;
+      } ;
+      bound (cut : W.N) (b : S.H.car) (al : S.Below cut b ((A.j (suc n)).1 (inr (r,z)))) : Read.Bound cut b tree =
+        (\ ge -> (Cut[cut,b,al,ge].sign,Cut[cut,b,al,ge].desc),tt) ;
+      witness : Root.Wit = (K.code,(J.mor,(pre,parts))) ;
+      result : Proof (suc n) (inr (r,z)) = (witness,(Move.good tree good,\ cut b al -> Move.bound cut b tree (bound cut b al))) ;
+    } ;
+    result (ih : Claim n) : Ex (Proof (suc n) (inr (r,z))) =
+      TC.map ((i : W.N) (h : CF.Lt i k) -> Proof n (Code.child i h)) (Proof (suc n) (inr (r,z)))
+        (\ p -> Build[p].result) (XiPsiGuard[l].choice k (\ i h -> Proof n (Code.child i h)) (\ i h -> ih (Code.child i h) (cgood i h))) ;
+  } ;
+  build : (n : W.N) -> Claim n = split {
+    zero -> \ x g -> W.ltN-zero-abs _ x.1 x.2 ;
+    suc n | rec -> split { inl a -> \ g -> W.ltN-zero-abs _ a.1 a.2 ;
+      inr q -> \ g -> TC.bind (S.Normal (A.X n) ((A.image n zero).1 q.2)) (Proof (suc n) (inr q))
+        (\ w -> Node[n,q.1,q.2,g,w].result rec) (S.trace (A.X n) ((A.image n zero).1 q.2)) } } ;
+  admitted (n : W.N) (x : (A.X n).car) (g : S.Hered ((A.j n).1 x)) : Ex (T.admitted n zero x) =
+    TC.map (Proof n x) (T.admitted n zero x) (\ p -> (p.1,A.Meaning[n].Back.good ((T.evidence n zero x).2 p.1) p.2.1)) (build n x g) ;
+} ;

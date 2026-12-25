@@ -1,0 +1,116 @@
+-- Build from the original scan, with depth for the recursive calls
+-- and structural recursion on the sibling spine. The query below a
+-- return is independent of every intervening higher frame.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+module O = BM4Open[l] ; module S = BM4Scan[l] ; module F = BM4Forest[l] ;
+module DP = DilPtyx[l] ;
+
+module C = BM4Cut[l] ;
+open BM4Action[l] ;
+open BM4Terms[l] ;
+module Ord = BM4Compare[l] ;
+module Admit = BM4Guard[l] ;
+height : Forest -> Nat = split {
+  endF -> zero ; tree m t c r | ic ir -> max (suc ic) ir } ;
+Fits (n : Nat) (c : Forest) : U l = LeN (suc (height c)) n ;
+child (n : Nat) (c r : Forest) (h : LeN (max (suc (height c)) (height r)) n) : Fits n c =
+  leN-trans _ _ _ (leN-max-l (suc (height c)) (height r)) h ;
+rest (n : Nat) (c r : Forest) (h : LeN (max (suc (height c)) (height r)) n) : LeN (height r) n =
+  leN-trans _ _ _ (leN-max-r (suc (height c)) (height r)) h ;
+more : (n : Nat) -> LeN n (suc n) = split { zero -> tt ; suc n | ih -> ih } ;
+colour : (t : Nat) -> LeN t zero -> Id Nat t zero = split {
+  zero -> \ h -> refl zero ; suc t -> \ h -> efq h } ;
+cases : (m b : Nat) -> LeN m b -> Plus (LeN (suc m) b) (Id Nat m b) = split {
+  zero -> split { zero -> \ h -> inr (refl zero) ; suc b -> \ h -> inl tt } ;
+  suc m | ih -> split { zero -> \ h -> efq h ;
+    suc b -> \ h -> S.either _ _ _ (\ k -> inl k) (\ k -> inr (ap Nat Nat (\ i -> suc i) _ _ k)) (ih b h) } } ;
+
+Ask (q : S.Query) (m : Nat) (c : Forest) : Sign = q m zero m (O.opened m zero c) ;
+-- Two scans agree up to m when they give the same answer for all
+-- possible returns at these levels. This suffices even after a drop
+-- to m whose own descendants later return to an older level.
+Match (s q : S.Query) (m : Nat) : U l =
+  (i : Nat) -> LeN i m -> (c : Forest) -> Id Sign (Ask s i c) (Ask q i c) ;
+same (q : S.Query) (m : Nat) : Match q q m = \ i h c -> refl (Ask q i c) ;
+Valid (m : Nat) (p : Forest) (e : F.Env) (q : S.Query) : U l =
+  F.shape zero p (F.under e m zero p) * S.scan p (S.push q m zero p) ;
+Named (a : Env) (m : Nat) (c : Forest) : U l = (x : a.X.car) * a.name m c x ;
+-- The names available at a are sufficient for every valid exit
+-- with the stated depth bound and the same prior scan.
+Ready (n : Nat) (a : Env) (q : S.Query) : U l =
+  (m : Nat) (c : Forest) -> LeN (suc m) a.b -> Fits n c ->
+  (e : F.Env) (s : S.Query) -> Valid m c e s -> Id Sign (Ask s m c) ltW -> Match s q m -> Named a m c ;
+Built (n : Nat) (a : Env) (p : Forest) : U l = (x : (T a.X).car) * rep n a p x ;
+Build (n : Nat) : U l+ =
+  (a : Env) -> Ordered a -> (p : Forest) -> Fits n p ->
+  (e : F.Env) (q : S.Query) -> Valid a.b p e q -> Ready n a q -> Built n a p ;
+
+module Step (n : Nat) (ih : Build n) (a : Env) (o : Ordered a)
+  (p : Forest) (e : F.Env) (q : S.Query) (avail : Ready (suc n) a q) {
+  b : Nat = a.b ; X : DP.LO = a.X ;
+  r : S.Query = S.push q b zero p ; d : F.Env = F.under e b zero p ;
+  module M = Layer[rep n,a,p] ;
+  module Sort = Ord.Same[rep n,Ord.both n n,a,o,p] ;
+  module Head = S.Head[b,zero,p] ;
+  below (i : Nat) (h : LeN (suc i) b) (c : Forest) : Id Sign (Ask r i c) (Ask q i c) =
+    ifB-F Sign (O.order (O.opened i zero c) (S.rhs b zero p i)) (Ask q i c) (leb b i) (C.low b i h) ;
+  prior (m : Nat) (s : S.Query) (h : LeN (suc m) b) (g : Match s r m) : Match s q m =
+    \ i u c -> trans _ _ _ _ (g i u c) (below i (leN-trans (suc i) (suc m) b u h) c) ;
+  older (m : Nat) (c : Forest) (h : LeN (suc m) b) (f : Fits n c)
+    (env : F.Env) (s : S.Query) (v : Valid m c env s) (t : Id Sign (Ask s m c) ltW)
+    (g : Match s r m) : Named a m c =
+    avail m c h (leN-trans (suc (height c)) n (suc n) f (more n)) env s v t (prior m s h g) ;
+  module Return (s : S.Query) (g : Match s r b) {
+    joinOld (m : Nat) (h : LeN (suc m) b) (t : S.Query) (u : Match t s m) : Match t r m =
+      \ i k c -> trans _ _ _ _ (u i k c) (g i (leN-trans i m b k (F.descend b m h).1.1) c) ;
+    ready : Ready n (weak a) s =
+      \ m c h f env t v z u ->
+        (inl (older m c h f env t v z (joinOld m h t u)).1,(older m c h f env t v z (joinOld m h t u)).2) ;
+    module At (c : Forest) (f : Fits n c) (env : F.Env) (v : Valid b c env s) (z : Id Sign (Ask s b c) ltW) {
+      y : Built n (weak a) c = ih (weak a) (Ord.weakOrd a o) c f env s v ready ;
+      check : Test b p b c = Head.stops q b b (O.opened b zero c) (S.selfLe b)
+        (trans _ _ _ _ (sym _ _ _ (g b (leN-refl b) c)) z) ;
+      result : Named M.ext b c = (inr y.1,(refl b,(y.2,check))) ;
+    } ;
+  } ;
+  Request (m : Nat) (c : Forest) : U l =
+    (env : F.Env) (s : S.Query) -> Valid m c env s -> Id Sign (Ask s m c) ltW -> Match s r m -> Named M.ext m c ;
+  select (m : Nat) (c : Forest) (f : Fits n c) : Plus (LeN (suc m) b) (Id Nat m b) -> Request m c = split {
+    inl h -> \ env s v t g -> (inl (older m c h f env s v t g).1,(h,(older m c h f env s v t g).2)) ;
+    inr u -> subst Nat (\ i -> Request i c) b m (sym _ _ _ u)
+      (\ env s v t g -> Return[s,g].At[c,f,env,v,t].result) } ;
+  -- At the next level the new exits are exactly the old names
+  -- and returns to b, including returns through several higher calls.
+  ready : Ready n M.ext r = \ m c h f -> select m c f (cases m b h) ;
+  Entry (m : Nat) (c : Forest) : U l =
+    Valid m c d r -> Id Sign (Ask r m c) ltW -> M.M.Item m zero c ;
+  module Rising (c : Forest) (f : Fits n c) (v : Valid (suc b) c d r) (z : Id Sign (Ask r (suc b) c) ltW) {
+    y : Built n M.ext c = ih M.ext Sort.ordered c f d r v ready ;
+    check : Test b p (suc b) c = Head.stops q (suc b) (suc b) (O.opened (suc b) zero c) (C.upLe b) z ;
+    result : M.M.Item (suc b) zero c = (inr y.1,(refl zero,(refl (suc b),(y.2,check)))) ;
+  } ;
+  choose (m : Nat) (c : Forest) (f : Fits n c) : Plus (LeN (suc m) (suc b)) (Id Nat m (suc b)) ->
+    Entry m c = split {
+    inl h -> \ v z -> (inl (ready m c h f d r v z (same r m)).1,
+      (refl zero,(ready m c h f d r v z (same r m)).2)) ;
+    inr u -> subst Nat (\ i -> Entry i c) _ _ (sym _ _ _ u) (\ v z -> Rising[c,f,v,z].result) } ;
+  item (m t : Nat) (c : Forest) (f : Fits n c) (le : LeN m (suc b)) (col : LeN t zero) :
+    F.shape zero c (F.under d m t c) -> S.scan c (S.push r m t c) ->
+    Id Sign (r m t m (O.opened m t c)) ltW -> M.M.Item m t c =
+    subst Nat (\ i -> F.shape zero c (F.under d m i c) -> S.scan c (S.push r m i c) ->
+      Id Sign (r m i m (O.opened m i c)) ltW -> M.M.Item m i c) zero t (sym _ _ _ (colour t col))
+      (\ h u -> choose m c f (cases m (suc b) le) (h,u)) ;
+  rows : (x : Forest) -> LeN (height x) n -> F.shape zero x d -> S.scan x r -> M.M.Rows x * M.M.Sorted x = split {
+    endF -> \ h v z -> (tt,tt) ;
+    tree m t c s | ic ir -> \ h v z ->
+      ((item m t c (child n c s h) v.1.1.1.1 v.1.1.1.2 v.2.1 z.2.1 z.1,(ir (rest n c s h) v.2.2 z.2.2).1),
+       (v.1.2,(ir (rest n c s h) v.2.2 z.2.2).2)) } ;
+  module Finish (h : Fits (suc n) p) (v : Valid b p e q) {
+    w : M.M.Rows p * M.M.Sorted p = rows p h v.1 v.2 ;
+    result : Built (suc n) a p = Admit.Check[n,a,o,p,w.1,Sort.Sort.sorted p w.1 w.2].result ;
+  } ;
+} ;
+build : (n : Nat) -> Build n = split {
+  zero -> \ a o p h -> efq h ;
+  suc n | ih -> \ a o p h e q v u -> Step[n,ih,a,o,p,e,q,u].Finish[h,v].result } ;

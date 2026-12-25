@@ -1,0 +1,86 @@
+-- Finite Buchholz words and the placement comparison over B_k(0).
+-- The finite tag v records the absolute stage. In base B_k(0), v < k
+-- denotes the atom with k-v-1 left tags followed by a right tag, and
+-- v >= k denotes the high exponent at relative stage v-k. This removes
+-- redundant tags while retaining their order and the inclusion operation.
+import Base ; import Prelude ; import Lib ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ;
+
+data Word = emptyW | topW (rest : Word) | finiteW (v : Nat) (arg rest : Word) ;
+data Sign = ltW | eqW | gtW | clashW ;
+data Mode = direct | support (ceiling : Nat) ;
+
+measure : Word -> Nat = split {
+  emptyW -> zero ;
+  topW rest | r -> suc r ;
+  finiteW v arg rest | ra rr -> suc (add ra rr) } ;
+
+-- Transport of the compressed tags along B_k(0) -> B_u(0), k <= u.
+-- A base atom carries its whole payload unchanged.
+distance : Nat -> Nat -> Nat = split {
+  zero -> \ u -> u ;
+  suc k | r -> split { zero -> zero ; suc u -> r u } } ;
+raise (k shift : Nat) : Word -> Word = split {
+  emptyW -> emptyW ;
+  topW rest | r -> topW r ;
+  finiteW v arg rest | ra rr -> ifB Word (leb k v)
+    (finiteW (add shift v) ra rr) (finiteW v arg rr) } ;
+liftWord (k u : Nat) (w : Word) : Word = raise k (distance k u) w ;
+
+thenCmp : Sign -> Sign -> Sign = split {
+  ltW -> \ r -> ltW ; eqW -> \ r -> r ; gtW -> \ r -> gtW ; clashW -> \ r -> clashW } ;
+indexCmp : Nat -> Nat -> Sign = split {
+  zero -> split { zero -> eqW ; suc n -> ltW } ;
+  suc n | r -> split { zero -> gtW ; suc m -> r m } } ;
+isEqual : Sign -> Bool = split { ltW -> false ; eqW -> true ; gtW -> false ; clashW -> false } ;
+isBelow : Sign -> Bool = split { ltW -> true ; eqW -> true ; gtW -> false ; clashW -> false } ;
+
+lex (compare : Nat -> Word -> Word -> Sign) : Word -> Word -> Sign = split {
+  emptyW -> split { emptyW -> eqW ; topW rest -> ltW ; finiteW v arg rest -> ltW } ;
+  topW a | r -> split { emptyW -> gtW ; topW b -> r b ; finiteW v arg rest -> gtW } ;
+  finiteW v a as | ra rr -> split {
+    emptyW -> gtW ;
+    topW b -> ltW ;
+    finiteW u b bs -> thenCmp (indexCmp v u) (thenCmp (compare v a b) (rr bs)) } } ;
+
+sourceCmp : Word -> Word -> Sign = split {
+  emptyW -> split { emptyW -> eqW ; topW rest -> ltW ; finiteW v arg rest -> ltW } ;
+  topW a | r -> split { emptyW -> gtW ; topW b -> r b ; finiteW v arg rest -> gtW } ;
+  finiteW v a as | ra rr -> split {
+    emptyW -> gtW ;
+    topW b -> ltW ;
+    finiteW u b bs -> thenCmp (indexCmp v u) (thenCmp (ra b) (rr bs)) } } ;
+sameWord (a b : Word) : Bool = isEqual (sourceCmp a b) ;
+
+-- Visit an occurrence on a direct path or expose its B_ceiling(0)-atoms.
+-- A head >= ceiling is transparent when exposing support. A head below
+-- ceiling is the first atom on that path. It is an intermediate stage
+-- exactly when it is also >= k, and becomes the next visited occurrence.
+selected (v : Nat) : Mode -> Bool = split {
+  direct -> true ;
+  support u -> not (leb u v) } ;
+
+anyVisit (k : Nat) (p : Nat -> Word -> Bool) : Word -> Mode -> Bool = split {
+  emptyW -> \ mode -> false ;
+  topW rest | r -> r ;
+  finiteW v arg rest | ra rr -> \ mode -> or
+    (ifB Bool (leb k v)
+      (ifB Bool (selected v mode) (or (p v arg) (ra (support v))) (ra mode))
+      false)
+    (rr mode) } ;
+
+decide : Bool -> Bool -> Sign -> Sign = split {
+  true -> split { true -> \ raw -> clashW ; false -> \ raw -> ltW } ;
+  false -> split { true -> \ raw -> gtW ; false -> \ raw -> raw } } ;
+step (compare : Nat -> Word -> Word -> Sign) (k : Nat) (a b : Word) : Sign =
+  ifB Sign (sameWord a b) eqW
+    (decide
+      (anyVisit k (\ v arg -> isBelow (compare v (liftWord k v a) arg)) b direct)
+      (anyVisit k (\ v arg -> isBelow (compare v (liftWord k v b) arg)) a direct)
+      (lex compare a b)) ;
+compareFuel : Nat -> Nat -> Word -> Word -> Sign = split {
+  zero -> \ k a b -> clashW ;
+  suc fuel | prev -> step prev } ;
+placementCmp (k : Nat) (a b : Word) : Sign =
+  compareFuel (suc (add (measure a) (measure b))) k a b ;

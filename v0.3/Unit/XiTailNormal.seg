@@ -1,0 +1,83 @@
+-- Eliminate the auxiliary enumeration and prefix-closure hypotheses.
+-- The input test may be arbitrary, including its value on the empty word.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module GR = Girard[l] ;
+module KT = KBTree[l] ; module E = XiTailEnum[l] ;
+module R = XiTailReduction[l] ; module D = XiTailDescent[l] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ;
+module TC = TruncationCombinators[l] ;
+Seq : U l = W.N -> W.N ;
+Letter : U l = W.N * W.N ;
+Test : U l = W.List Letter -> W.Bool ;
+Yes (b : W.Bool) : U l = Id W.Bool b true ;
+shift (f : Seq) : Seq = \ i -> f (suc i) ;
+next (T : Test) (p : Letter) : Test = \ xs -> T (consL p xs) ;
+walk : W.List Letter -> Test -> W.Bool = split {
+  nilL -> \ T -> T nilL ;
+  consL a t | r -> \ T -> W.andB (T nilL) (r (next T a)) } ;
+tree (T : Test) : Test = \ xs -> walk xs T ;
+atList (T : Test) (f : Seq) (xs : GR.NL) : W.Bool = GR.Girard[tree T,E.dec].Uf f xs ;
+root (T : Test) : (xs : W.List Letter) -> Yes (walk xs T) -> Yes (T nilL) = split {
+  nilL -> \ h -> h ; consL a t -> \ h -> W.andB-l (T nilL) (walk t (next T a)) h } ;
+pc : (xs : GR.NL) (T : Test) (f : Seq) (ys : GR.NL) ->
+    Yes (atList T f (KT.appL W.N xs ys)) -> Yes (atList T f xs) = split {
+  nilL -> \ T f ys h -> root T (GR.zipN (GR.pre (GR.lenN W.N ys) f) ys) h ;
+  consL a t | r -> \ T f ys h -> W.andB-intro _ _
+    (W.andB-l (T nilL) (atList (next T (f zero,a)) (shift f) (KT.appL W.N t ys)) h)
+    (r (next T (f zero,a)) (shift f) ys (W.andB-r (T nilL) (atList (next T (f zero,a)) (shift f) (KT.appL W.N t ys)) h)) } ;
+zs (k : W.N) (f g : Seq) : W.List Letter = GR.zipN (GR.pre k f) (GR.pre k g) ;
+All (T : Test) (f g : Seq) : U l = (k : W.N) -> Yes (T (zs k f g)) ;
+up : (k : W.N) (T : Test) (f g : Seq) -> All T f g -> Yes (walk (zs k f g) T) = split {
+  zero -> \ T f g h -> h zero ;
+  suc k | r -> \ T f g h -> W.andB-intro _ _ (h zero)
+    (r (next T (f zero,g zero)) (shift f) (shift g) (\ i -> h (suc i))) } ;
+down : (k : W.N) (T : Test) (f g : Seq) -> Yes (walk (zs k f g) T) -> Yes (T (zs k f g)) = split {
+  zero -> \ T f g h -> h ;
+  suc k | r -> \ T f g h -> r (next T (f zero,g zero)) (shift f) (shift g)
+    (W.andB-r (T nilL) (walk (zs k (shift f) (shift g)) (next T (f zero,g zero))) h) } ;
+size : (k : W.N) (g : Seq) -> Id W.N (GR.lenN W.N (GR.pre k g)) k = split {
+  zero -> \ g -> refl zero ; suc k | r -> \ g -> W.sucEq _ _ (r (shift g)) } ;
+module Form (T : Test) (f : Seq) {
+  Witness : U l = (g : Seq) * All T f g ;
+  Branch : U l = (g : Seq) * ((k : W.N) -> Yes (atList T f (GR.pre k g))) ;
+  pack (w : Witness) : Branch = (w.1,\ k -> PL.subst W.N
+    (\ m -> Yes (walk (GR.zipN (GR.pre m f) (GR.pre k w.1)) T)) _ _
+    (PL.sym _ _ _ (size k w.1)) (up k T f w.1 w.2)) ;
+  unpack (b : Branch) : Witness = (b.1,\ k -> down k T f b.1 (PL.subst W.N
+    (\ m -> Yes (walk (GR.zipN (GR.pre m f) (GR.pre k b.1)) T)) _ _ (size k b.1) (b.2 k))) ;
+} ;
+module Family (T : W.N -> Test) {
+  trees (n : W.N) : Test = tree (T n) ;
+  closed (n : W.N) (f : Seq) (xs ys : GR.NL) : Yes (atList (T n) f (KT.appL W.N xs ys)) ->
+    Yes (atList (T n) f xs) = pc xs (T n) f ys ;
+  Neg (n : W.N) : U l = (f : Seq) -> (Form[T n,f].Witness -> W.Empty) -> W.Empty ;
+  Truth (n : W.N) : U l = (f : Seq) -> Ex Form[T n,f].Witness ;
+  module WithBar (bar : R.Bar) {
+    module B = XiTailBar[l].WithBar[bar].Family[trees,E.dec,E.enum,closed] ;
+    read (s : R.SetOf B.Truth) : R.SetOf Neg = (s.1,\ n ->
+      (\ h f no -> (s.2 n).1 h f (\ b -> no (Form[T n,f].unpack b)),
+       \ h -> (s.2 n).2 (\ f no -> h f (\ w -> no (Form[T n,f].pack w))))) ;
+    fromClosed (h : D.Closed) : (R.SetOf Neg -> W.Empty) -> W.Empty = \ no -> B.fromClosed h (\ s -> no (read s)) ;
+    fromPtyx (h : D.Ptyx3) : (R.SetOf Neg -> W.Empty) -> W.Empty = fromClosed (D.closed h) ;
+  } ;
+} ;
+
+-- A truth set for a family of propositions is unique. This allows
+-- truncation elimination into the actual type of characteristic maps.
+bits-eq : (a b : W.Bool) -> (Yes a -> Yes b) -> (Yes b -> Yes a) -> Id W.Bool a b = split {
+  true -> split { true -> \ f g -> refl true ; false -> \ f g -> W.absurdB _ (f (refl true)) } ;
+  false -> split { true -> \ f g -> W.absurdB _ (g (refl true)) ; false -> \ f g -> refl false } } ;
+module Unique (P : W.N -> U l) (pp : (n : W.N) -> PL.isProp (P n)) {
+  Q (a : R.Bits) (n : W.N) : U l = (Yes (a n) -> P n) * (P n -> Yes (a n)) ;
+  law (a : R.Bits) : U l = (n : W.N) -> Q a n ;
+  irr (a : R.Bits) : PL.isProp (law a) =
+    FE.isProp-Pi W.N (Q a) (\ n -> PL.isProp-Sigma (Yes (a n) -> P n) (\ _ -> P n -> Yes (a n))
+      (FE.isProp-Pi (Yes (a n)) (\ _ -> P n) (\ _ -> pp n))
+      (\ _ -> FE.isProp-Pi (P n) (\ _ -> Yes (a n)) (\ _ -> W.HB.uip (a n) true))) ;
+  unique : PL.isProp (R.SetOf P) = \ s t ->
+    PL.Sigma-eq R.Bits law s.1 t.1 s.2 t.2
+      (FE.funext W.N (\ _ -> W.Bool) _ _ (\ n -> bits-eq (s.1 n) (t.1 n)
+        (\ h -> (t.2 n).2 ((s.2 n).1 h)) (\ h -> (s.2 n).2 ((t.2 n).1 h)))) (irr t.1) ;
+  extract : Ex (R.SetOf P) -> R.SetOf P = TC.rec (R.SetOf P) @l (R.SetOf P) unique (\ s -> s) ;
+} ;

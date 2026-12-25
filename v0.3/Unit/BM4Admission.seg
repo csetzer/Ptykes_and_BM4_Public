@@ -1,0 +1,52 @@
+-- Instantiate relative lifting at the earlier generator restricted by
+-- a candidate. The tests live entirely on the large side. The output
+-- contains the preimage of the whole word and admission of the head.
+level l ;
+open Base ; open Prelude[l] ; open BM4Relative[l] ; open BM4Support[l] ;
+open BM4Blocks[l] ; open BM4Higher[l] ;
+module AtZero (r n : W.N) (Y : DP.LO) {
+  module O = BM4Outer[l].Bound[r] ;
+  A : Q.Obj = O.at Y ; B : D.Obj = S.F A ;
+  module Parent (w : (pow.G (O.H Y)).car) {
+    module R = O.Parent[Y,w] ; module F = R.F ;
+    module Test = Local[A,inl w] ;
+    module Init = First[B,Test.calls,all Y] ;
+    t : T.Table = T.Start.tab ;
+    p : Tests[t,B] = Init.tests ;
+    c : Covered[t,F.Z0,B,F.j,p] = Init.sound F.Z0 F.j Test.sound (\ x h -> (x,refl x)) ;
+    j : Jump[t,r] = jump (rules n) r t ;
+    module Cases = Body[t,r,j,B,p] ;
+    module M = Cases.Move[F.Z0,F.j,c] ;
+    valid : U l = Cases.Words.ok w ;
+    higher : Cover (O.M.J0.G F.Z0) (O.M.J0.G B) (O.M.J0.arr F.Z0 B F.j) (j.test B p) = j.lift F.Z0 B F.j p c ;
+    factor (h : valid) : F.Hit = (inl (M.Back.lift w h).1,
+      ap (pow.G (O.H Y)).car (O.P.G B).car (\ z -> inl z) _ _ (M.Back.lift w h).2) ;
+    admit (h : valid) : G.Image A (O.body Y w) = R.R.J.admit (factor h) ;
+  } ;
+} ;
+
+-- Any positive colour, with r colours left above it and the earlier
+-- pairs t fixed. The same proof applies if there are no new colours.
+module AtPositive (t : T.Table) (r n : W.N) (B : t.C.Obj) (Y : DP.LO) {
+  module L = Above[t,r] ; module H = L.H ;
+  A : Q.Obj = H.at B Y ;
+  b : D.Obj = S.F A ;
+  M : DP.LO = H.letters.G (B,b) ;
+  module Old = Earlier[t,B] ;
+  module Parent (w : (pow.G M).car) {
+    module Test = Local[A,w] ; module F = Test.H.F ;
+    module Push = More[t,B,Old.p,b,Test.calls,all Y] ;
+    f : L.t'.C.Mor (B,F.Z0) (B,b) = (t.C.idm B,F.j) ;
+    p : Tests[L.t',(B,b)] = Push.tests ;
+    c : Covered[L.t',(B,F.Z0),(B,b),f,p] =
+      Push.Move[B,Old.f,Old.sound,F.Z0,F.j,Test.sound,\ x h -> (x,refl x)].result ;
+    j : Jump[L.t',r] = jump (rules n) r L.t' ;
+    module Cases = Body[L.t',r,j,(B,b),p] ;
+    module Back = Cases.Move[(B,F.Z0),f,c].Back ;
+    valid : U l = Cases.Words.ok w ;
+    higher : Cover ((T.next r L.t').G (B,F.Z0)) ((T.next r L.t').G (B,b))
+      ((T.next r L.t').arr (B,F.Z0) (B,b) f) (j.test (B,b) p) = j.lift (B,F.Z0) (B,b) f p c ;
+    factor : valid -> F.Hit = Back.lift w ;
+    admit (h : valid) : G.Image A (inr w) = Test.H.J.admit (factor h) ;
+  } ;
+} ;

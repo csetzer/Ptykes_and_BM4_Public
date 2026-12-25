@@ -1,0 +1,165 @@
+-- Stable changes of variables for the independent inputs of the tables.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module SF = StabFun[l] ; module LC = LOCat[l] ; module CF = CatEmbFin[l] ;
+module TC = TruncationCombinators[l] ; module CP = CatEmbProd[l] ;
+module S = XiTailSubst[l] ;
+open CatEmb[l] ;
+prod (C D : CE) : CE = CP.ProdCE[C,D].ce ;
+record BasePt (C : CE) {
+  code : C.Fin ;
+  init : (X : C.Obj) -> C.Mor (C.fin code) X ;
+} ;
+both (C D : CE) (c : BasePt[C]) (d : BasePt[D]) : BasePt[prod C D] =
+  new BasePt[prod C D,code := (c.code,d.code),init := \ A -> (c.init A.1,d.init A.2)] ;
+record Sub (C D : CE) {
+  F : C.Obj -> D.Obj ;
+  a : (X Y : C.Obj) -> C.Mor X Y -> D.Mor (F X) (F Y) ;
+  unit : (X : C.Obj) -> Id (D.Mor (F X) (F X)) (a X X (C.idm X)) (D.idm (F X)) ;
+  comp : (X Y Z : C.Obj) (f : C.Mor X Y) (g : C.Mor Y Z) ->
+    Id (D.Mor (F X) (F Z)) (D.comp (F X) (F Y) (F Z) (a X Y f) (a Y Z g)) (a X Z (C.comp X Y Z f g)) ;
+  cover : (X : C.Obj) (c : D.Fin) (i : D.Mor (D.fin c) (F X)) -> Ex (S.Change[C,D,F,a].Cover X c i) ;
+  pull : (X Y Z : C.Obj) (f : C.Mor Y X) (g : C.Mor Z X) -> S.Change[C,D,F,a].Pull X Y Z f g ;
+} ;
+pre (C D : CE) (s : Sub[C,D]) (T : SF.SF[D]) : SF.SF[C] =
+  S.Change[C,D,s.F,s.a].Pre[s.unit,s.comp,s.cover,s.pull,T].obj ;
+module Proj (C D : CE) (c : BasePt[C]) (d : BasePt[D]) {
+  P : CE = prod C D ;
+  module L = S.Change[P,C,\ X -> X.1,\ X Y f -> f.1] ;
+  module R = S.Change[P,D,\ X -> X.2,\ X Y f -> f.2] ;
+  fst : Sub[P,C] = new Sub[P,C,F := \ X -> X.1,a := \ X Y f -> f.1,
+    unit := \ X -> refl (C.idm X.1),comp := \ X Y Z f g -> refl (C.comp X.1 Y.1 Z.1 f.1 g.1),
+    cover := \ X k i -> inc (L.Cover X k i) ((k,d.code),((i,d.init X.2),(C.idm (C.fin k),C.id-l (C.fin k) X.1 i))),
+    pull := \ X Y Z f g -> (C.idm (C.pb X.1 Y.1 Z.1 f.1 g.1),C.id-l _ _ _)] ;
+  snd : Sub[P,D] = new Sub[P,D,F := \ X -> X.2,a := \ X Y f -> f.2,
+    unit := \ X -> refl (D.idm X.2),comp := \ X Y Z f g -> refl (D.comp X.2 Y.2 Z.2 f.2 g.2),
+    cover := \ X k i -> inc (R.Cover X k i) ((c.code,k),((c.init X.1,i),(D.idm (D.fin k),D.id-l (D.fin k) X.2 i))),
+    pull := \ X Y Z f g -> (D.idm (D.pb X.2 Y.2 Z.2 f.2 g.2),D.id-l _ _ _)] ;
+} ;
+-- If a placement factors through one finite object, it also factors
+-- through any enlargement of that object over X.
+module Grow (C D : CE) (s : Sub[C,D]) (X : C.Obj) (k : D.Fin) (i : D.Mor (D.fin k) (s.F X))
+  (r : S.Change[C,D,s.F,s.a].Cover X k i) (t : C.Fin) (j : C.Mor (C.fin t) X)
+  (u : C.Mor (C.fin r.1) (C.fin t)) (e : Id (C.Mor (C.fin r.1) X) (C.comp (C.fin r.1) (C.fin t) X u j) r.2.1) {
+  A : C.Obj = C.fin r.1 ; B : C.Obj = C.fin t ;
+  v : D.Mor (D.fin k) (s.F B) = D.comp (D.fin k) (s.F A) (s.F B) r.2.2.1 (s.a A B u) ;
+  law : Id (D.Mor (D.fin k) (s.F X)) (D.comp (D.fin k) (s.F B) (s.F X) v (s.a B X j)) i =
+    PL.trans _ _ _ _ (D.assoc _ _ _ _ r.2.2.1 (s.a A B u) (s.a B X j))
+      (PL.trans _ _ _ _ (PL.ap _ _ (D.comp (D.fin k) (s.F A) (s.F X) r.2.2.1) _ _
+        (PL.trans _ _ _ _ (s.comp A B X u j) (PL.ap _ _ (s.a A X) _ _ e))) r.2.2.2) ;
+} ;
+module Pair (C D E : CE) (s : Sub[C,D]) (t : Sub[C,E]) {
+  module P = CP.ProdCE[D,E] ;
+  F (X : C.Obj) : P.Obj = (s.F X,t.F X) ;
+  a (X Y : C.Obj) (f : C.Mor X Y) : P.Mor (F X) (F Y) = (s.a X Y f,t.a X Y f) ;
+  module L = S.Change[C,D,s.F,s.a] ; module R = S.Change[C,E,t.F,t.a] ;
+  module M = S.Change[C,P.ce,F,a] ;
+  module At (X : C.Obj) (k : P.Fin) (i : P.Mor (P.fin k) (F X)) {
+    A : U l = L.Cover X k.1 i.1 ; B : U l = R.Cover X k.2 i.2 ;
+    module Merge (r : A) (q : B) (w : SF.Over[C].Dir X r.1 q.1 r.2.1 q.2.1) {
+      module H = Grow[C,D,s,X,k.1,i.1,r,w.1,w.2.1,w.2.2.1,w.2.2.2.2.1] ;
+      module J = Grow[C,E,t,X,k.2,i.2,q,w.1,w.2.1,w.2.2.2.1,w.2.2.2.2.2] ;
+      res : M.Cover X k i = (w.1,(w.2.1,((H.v,J.v),P.peq (P.fin k) (F X) _ i H.law J.law))) ;
+    } ;
+    result : Ex (M.Cover X k i) = TC.bind2 A B (M.Cover X k i) (\ r q ->
+      TC.map (SF.Over[C].Dir X r.1 q.1 r.2.1 q.2.1) (M.Cover X k i) (\ w -> Merge[r,q,w].res)
+        (C.dir X r.1 q.1 r.2.1 q.2.1)) (s.cover X k.1 i.1) (t.cover X k.2 i.2) ;
+  } ;
+  obj : Sub[C,P.ce] = new Sub[C,P.ce,F := F,a := a,
+    unit := \ X -> P.peq (F X) (F X) _ _ (s.unit X) (t.unit X),
+    comp := \ X Y Z f g -> P.peq (F X) (F Z) _ _ (s.comp X Y Z f g) (t.comp X Y Z f g),
+    cover := \ X k i -> At[X,k,i].result,
+    pull := \ X Y Z f g -> (((s.pull X Y Z f g).1,(t.pull X Y Z f g).1),
+      P.peq (P.pb (F X) (F Y) (F Z) (a Y X f) (a Z X g)) (F X) _ _ (s.pull X Y Z f g).2 (t.pull X Y Z f g).2)] ;
+} ;
+
+-- One finite stage for a tuple of points, possibly of different functors.
+module Collect (C : CE) (c : BasePt[C]) (X : C.Obj) {
+  Family (n : W.N) : U l+ = (i : W.N) -> CF.Lt i n -> SF.SF[C] ;
+  Values (n : W.N) (T : Family n) : U l = (i : W.N) (h : CF.Lt i n) -> ((T i h).G X).car ;
+  Hit (T : SF.SF[C]) (x : (T.G X).car) (d : C.Fin) (j : C.Mor (C.fin d) X) : U l =
+    SF.Im (T.G (C.fin d)) (T.G X) (T.arr (C.fin d) X j) x ;
+  All (n : W.N) (T : Family n) (x : Values n T) : U l =
+    (d : C.Fin) * ((j : C.Mor (C.fin d) X) * ((i : W.N) (h : CF.Lt i n) -> Hit (T i h) (x i h) d j)) ;
+  grow (T : SF.SF[C]) (x : (T.G X).car) (d e : C.Fin) (j : C.Mor (C.fin d) X) (k : C.Mor (C.fin e) X)
+    (u : C.Mor (C.fin d) (C.fin e)) (p : Id (C.Mor (C.fin d) X) (C.comp (C.fin d) (C.fin e) X u k) j)
+    (r : Hit T x d j) : Hit T x e k = ((T.arr (C.fin d) (C.fin e) u).1 r.1,PL.trans _ _ _ _
+      (T.arr-comp (C.fin d) (C.fin e) X u k r.1)
+      (PL.trans _ _ _ _ (PL.ap _ _ (\ f -> (T.arr (C.fin d) X f).1 r.1) _ _ p) r.2)) ;
+  module Step (n : W.N) (T : Family (suc n)) (x : Values (suc n) T) {
+    t : SF.SF[C] = T zero (refl true) ; z : (t.G X).car = x zero (refl true) ;
+    A : U l = SF.Over[C].Wit t X z ;
+    B : U l = All n (\ i -> T (suc i)) (\ i -> x (suc i)) ;
+    module Merge (r : A) (q : B) (w : SF.Over[C].Dir X r.1 q.1 r.2.1 q.2.1) {
+      all : (i : W.N) (h : CF.Lt i (suc n)) -> Hit (T i h) (x i h) w.1 w.2.1 = split {
+        zero -> \ h -> PL.subst (CF.Lt zero (suc n)) (\ u -> Hit (T zero u) (x zero u) w.1 w.2.1) _ _
+          (W.HB.uip true true (refl true) h) (grow t z r.1 w.1 r.2.1 w.2.1 w.2.2.1 w.2.2.2.2.1 r.2.2) ;
+        suc i -> \ h -> grow (T (suc i) h) (x (suc i) h) q.1 w.1 q.2.1 w.2.1 w.2.2.2.1 w.2.2.2.2.2 (q.2.2 i h) } ;
+    } ;
+    result : Ex B -> Ex (All (suc n) T x) = TC.bind2 A B (All (suc n) T x) (\ r q ->
+      TC.map (SF.Over[C].Dir X r.1 q.1 r.2.1 q.2.1) (All (suc n) T x)
+        (\ w -> (w.1,(w.2.1,Merge[r,q,w].all))) (C.dir X r.1 q.1 r.2.1 q.2.1)) (t.cont X z) ;
+  } ;
+  cover : (n : W.N) (T : Family n) (x : Values n T) -> Ex (All n T x) = split {
+    zero -> \ T x -> inc (All zero T x) (c.code,(c.init X,\ i h -> W.ltN-zero-abs _ i h)) ;
+    suc n | ih -> \ T x -> Step[n,T,x].result (ih (\ i -> T (suc i)) (\ i -> x (suc i))) } ;
+} ;
+
+module Order (C : CE) (c : BasePt[C]) (T : SF.SF[C]) {
+  module M = S.Change[C,LC.ce,T.G,T.arr] ;
+  module At (X : C.Obj) (n : W.N) (i : DP.Map (LC.ord n) (T.G X)) {
+    module L = Collect[C,c,X] ;
+    t : L.Family n = \ a h -> T ; x : L.Values n t = \ a h -> i.1 (a,h) ;
+    module Fin (w : L.All n t x) {
+      module K = XiTailSection[l].Factor[LC.ord n,T.G (C.fin w.1),T.G X,i,T.arr (C.fin w.1) X w.2.1,
+        \ y -> w.2.2 y.1 y.2] ;
+      result : M.Cover X n i = (w.1,(w.2.1,(K.k,K.eqn))) ;
+    } ;
+    result : Ex (M.Cover X n i) = TC.map (L.All n t x) (M.Cover X n i) (\ w -> Fin[w].result) (L.cover n t x) ;
+  } ;
+  module Pull (X Y Z : C.Obj) (f : C.Mor Y X) (g : C.Mor Z X) {
+    V : C.Obj = C.pb X Y Z f g ; k : C.Mor V X = C.comp V Y X (C.p1 X Y Z f g) f ;
+    module P = LC.PB[T.G X,T.G Y,T.G Z,T.arr Y X f,T.arr Z X g] ;
+    module R = XiTailSection[l].Factor[P.P,T.G V,T.G X,LC.compMap P.P (T.G Y) (T.G X) P.p1 (T.arr Y X f),
+      T.arr V X k,\ y -> T.stab X Y Z f g _ (y.1,refl ((T.arr Y X f).1 y.1)) (y.2.1,PL.sym _ _ _ y.2.2)] ;
+    result : M.Pull X Y Z f g = (R.k,R.eqn) ;
+  } ;
+  obj : Sub[C,LC.ce] = new Sub[C,LC.ce,F := T.G,a := T.arr,
+    unit := \ X -> LC.map-eq (T.G X) (T.G X) _ _ (T.arr-id X),comp := \ X Y Z f g -> LC.map-eq (T.G X) (T.G Z) _ _ (T.arr-comp X Y Z f g),
+    cover := \ X n i -> At[X,n,i].result,pull := \ X Y Z f g -> Pull[X,Y,Z,f,g].result] ;
+} ;
+
+module Compose (C D E : CE) (s : Sub[C,D]) (t : Sub[D,E]) {
+  F (X : C.Obj) : E.Obj = t.F (s.F X) ;
+  a (X Y : C.Obj) (f : C.Mor X Y) : E.Mor (F X) (F Y) = t.a (s.F X) (s.F Y) (s.a X Y f) ;
+  module M = S.Change[C,E,F,a] ; module L = S.Change[C,D,s.F,s.a] ; module R = S.Change[D,E,t.F,t.a] ;
+  module Step (X Y : C.Obj) (f : C.Mor Y X) (A : D.Obj) (i : D.Mor A (s.F X))
+    (V : E.Obj) (j : E.Mor V (F X)) (r : R.Fac V (s.F X) j A i) (q : L.Fac A X i Y f) {
+    u : E.Mor V (F Y) = E.comp V (t.F A) (F Y) r.1 (t.a A (s.F Y) q.1) ;
+    res : M.Fac V X j Y f = (u,PL.trans _ _ _ _
+      (E.assoc _ _ _ _ r.1 (t.a A (s.F Y) q.1) (a Y X f))
+      (PL.trans _ _ _ _ (PL.ap _ _ (E.comp V (t.F A) (F X) r.1) _ _
+        (PL.trans _ _ _ _ (t.comp A (s.F Y) (s.F X) q.1 (s.a Y X f))
+          (PL.ap _ _ (t.a A (s.F X)) _ _ q.2))) r.2)) ;
+  } ;
+  cover (X : C.Obj) (k : E.Fin) (j : E.Mor (E.fin k) (F X)) : Ex (M.Cover X k j) =
+    TC.bind (R.Cover (s.F X) k j) (M.Cover X k j) (\ r ->
+      TC.map (L.Cover X r.1 r.2.1) (M.Cover X k j) (\ q -> (q.1,(q.2.1,
+        Step[X,C.fin q.1,q.2.1,D.fin r.1,r.2.1,E.fin k,j,r.2.2,q.2.2].res))) (s.cover X r.1 r.2.1))
+      (t.cover (s.F X) k j) ;
+  module Pull (X Y Z : C.Obj) (f : C.Mor Y X) (g : C.Mor Z X) {
+    W0 : C.Obj = C.pb X Y Z f g ; b : C.Mor W0 X = C.comp W0 Y X (C.p1 X Y Z f g) f ;
+    h : D.Mor (s.F Y) (s.F X) = s.a Y X f ; k : D.Mor (s.F Z) (s.F X) = s.a Z X g ;
+    U0 : D.Obj = D.pb (s.F X) (s.F Y) (s.F Z) h k ;
+    i : D.Mor U0 (s.F X) = D.comp U0 (s.F Y) (s.F X) (D.p1 (s.F X) (s.F Y) (s.F Z) h k) h ;
+    V : E.Obj = E.pb (F X) (F Y) (F Z) (a Y X f) (a Z X g) ;
+    j : E.Mor V (F X) = E.comp V (F Y) (F X) (E.p1 (F X) (F Y) (F Z) (a Y X f) (a Z X g)) (a Y X f) ;
+    result : M.Pull X Y Z f g = Step[X,W0,b,U0,i,V,j,t.pull (s.F X) (s.F Y) (s.F Z) h k,s.pull X Y Z f g].res ;
+  } ;
+  obj : Sub[C,E] = new Sub[C,E,F := F,a := a,
+    unit := \ X -> PL.trans _ _ _ _ (PL.ap _ _ (t.a (s.F X) (s.F X)) _ _ (s.unit X)) (t.unit (s.F X)),
+    comp := \ X Y Z f g -> PL.trans _ _ _ _ (t.comp (s.F X) (s.F Y) (s.F Z) (s.a X Y f) (s.a Y Z g))
+      (PL.ap _ _ (t.a (s.F X) (s.F Z)) _ _ (s.comp X Y Z f g)),cover := cover,
+    pull := \ X Y Z f g -> Pull[X,Y,Z,f,g].result] ;
+} ;

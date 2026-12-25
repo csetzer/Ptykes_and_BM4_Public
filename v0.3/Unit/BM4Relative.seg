@@ -1,0 +1,79 @@
+-- Image lemmas at the actual union. No choice of a finite stage.
+level l ;
+open Base ; open Prelude[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module SF = StabFun[l] ; module G = XiTailImage[l] ; module X = XiTail[l] ;
+module T = BM4Tables[l] ; module TS = XiTailSection[l] ; module SM = XiSum[l] ;
+module I = BM4Input[l] ; module S = G.C.Payload ;
+D : CatEmb[l].CE = T.D ; Q : CatEmb[l].CE = G.Q ;
+Z : DP.LO = LC.ord zero ;
+pow : T.K.Obj = I.Words.power ;
+nil (A : DP.LO) : (pow.G A).car = ((zT,refl true),refl true) ;
+one (A : DP.LO) (x : A.car) : (pow.G A).car = ((eT x zT,refl true),refl true) ;
+singleton (A B : DP.LO) (f : DP.Map A B) (x : B.car) (r : SF.Im A B f x) :
+  SF.Im (pow.G A) (pow.G B) (pow.arr A B f) (one B x) =
+  (one A r.1,(pow.G B).ceq _ _ (trans _ _ _ _
+    (ap B.car W.O3 (\ y -> (pow.G B).cmp (one B y) (one B x)) _ _ r.2)
+    ((pow.G B).crefl (one B x)))) ;
+
+-- Evaluating a generator moves both its argument and its symbol.
+-- With a restricted generator the symbol test is on the large side.
+module Restrict (A : Q.Obj) (p : G.Test.Val A) {
+  module J = G.Union[A,p] ; module F = J.F ;
+  E : T.K.Obj = F.E ; R : T.K.Obj = F.V.obj ;
+  module Call (V Y : DP.LO) (i : DP.Map V Y) {
+    b : DP.Map (E.G V) (E.G Y) = E.arr V Y i ;
+    h : DP.Map (R.G V) (E.G Y) = T.Eval.obj.arr (R,V) (E,Y) (F.forget,i) ;
+    module At (x : (E.G Y).car) (small : F.Below Y x) (args : SF.Im (E.G V) (E.G Y) b x) {
+      test : F.Below V args.1 = trans _ _ _ _ (sym _ _ _ (F.Move[V,Y,i].same args.1))
+        (trans _ _ _ _ (ap _ _ (F.sign Y) _ _ args.2) small) ;
+      y : (R.G V).car = (args.1,test) ;
+      hit : SF.Im (R.G V) (E.G Y) h x = (y,trans _ _ _ _
+        (ap _ _ b.1 _ _ (sym _ _ _ (F.proj V y))) args.2) ;
+    } ;
+  } ;
+} ;
+-- If the symbol stays fixed, only the actual arguments have to lift.
+module Fixed (E : T.K.Obj) (V Y : DP.LO) (i : DP.Map V Y) {
+  h : DP.Map (E.G V) (E.G Y) = T.Eval.obj.arr (E,V) (E,Y) (T.K.idm E,i) ;
+  hit (x : (E.G Y).car) (args : SF.Im (E.G V) (E.G Y) (E.arr V Y i) x) :
+    SF.Im (E.G V) (E.G Y) h x = (args.1,trans _ _ _ _
+      (ap _ _ (E.arr V Y i).1 _ _ (XiCurry[l].extIdF E (T.K.idm E) (\ n y -> refl y) V args.1)) args.2) ;
+} ;
+
+-- Unfolding a bound generator gives the joint action at the extended
+-- context. This includes all previously retained parameters.
+module Section (A B : Q.Obj) (f : Q.Mor A B) (V Y : DP.LO) (i : DP.Map V Y) {
+  E : T.K.Obj = (S.F A).1 ; H : T.K.Obj = (S.F B).1 ;
+  k : Q.Mor (TS.F (A,V)) (TS.F (B,Y)) = TS.a (A,V) (B,Y) (f,i) ;
+  h : DP.Map (E.G V) (H.G Y) = T.Eval.obj.arr (E,V) (H,Y) ((S.a A B f).1,i) ;
+  m : DP.Map (E.G V) (H.G Y) = X.arr (TS.F (A,V)) (TS.F (B,Y)) k ;
+  law (x : (E.G V).car) : Id (H.G Y).car (h.1 x) (m.1 x) =
+    XiCurryC[l].RT1[Q,G.C.Sec.raw].arr (A,V) (B,Y) (f,i) x ;
+  hit (x : (H.G Y).car) (r : SF.Im (E.G V) (H.G Y) m x) : SF.Im (E.G V) (H.G Y) h x =
+    (r.1,trans _ _ _ _ (law r.1) r.2) ;
+} ;
+
+-- The higher head changes along the whole map (earlier pairs, X_i).
+module Higher (t : T.Table) (rest : SF.SF[T.Extend[t].C]) {
+  module H = T.Inner[t,rest] ; module P = H.P ;
+  letters : SF.SF[T.Extend[t].C] = H.A.alphabet rest ;
+  at (A : t.C.Obj) (V : DP.LO) : Q.Obj = (P.input A,V) ;
+  key (A : t.C.Obj) (V : DP.LO) : T.Extend[t].C.Obj = (A,S.F (at A V)) ;
+  module Move (A B : t.C.Obj) (f : t.C.Mor A B) (V Y : DP.LO) (i : DP.Map V Y) {
+    a : Q.Obj = at A V ; b : Q.Obj = at B Y ;
+    k : Q.Mor a b = (P.change A B f,i) ;
+    u : T.Extend[t].C.Obj = key A V ; v : T.Extend[t].C.Obj = key B Y ;
+    j : T.Extend[t].C.Mor u v = (f,S.a a b k) ;
+    L : DP.LO = letters.G u ; M : DP.LO = letters.G v ;
+    h : DP.Map L M = letters.arr u v j ;
+    word : DP.Map (pow.G L) (pow.G M) = pow.arr L M h ;
+    action (w : (pow.G L).car) : Id (pow.G M).car ((S.obj.arr a b k).1 w) (word.1 w) =
+      P.Move[A,B,f].action (S.F a) (S.F b) (S.a a b k) w ;
+    lift (x : (X.G b).car) (w : (pow.G M).car) (e : Id (G.C.obj.G b).car ((G.head b).1 x) (inr w))
+      (r : SF.Im (pow.G L) (pow.G M) word w) : SF.Im (X.G a) (X.G b) (X.arr a b k) x =
+      G.arrow.cart a b k x (inr r.1,trans _ _ _ _
+        (ap (pow.G M).car (G.C.obj.G b).car (\ z -> inr z) _ _ (trans _ _ _ _ (action r.1) r.2))
+        (sym _ _ _ e)) ;
+  } ;
+} ;

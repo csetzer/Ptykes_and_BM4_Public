@@ -1,0 +1,97 @@
+-- Compare calls after moving the individual retained blocks. An
+-- appended block is reassociated only for the comparison of exits.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Joint = BM4BiJoint[l] ;
+module CS = BM4BiCross[l] ;
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+
+action : (i s : Nat) (a d : (stack i s).St) -> (stack i s).Map a d ->
+    Q.Mor ((stack i s).at a) ((stack i s).at d) = split {
+  zero -> \ s a d f -> Start[s].M.Move[a.A,d.A,f].h ;
+  suc i -> \ s a d f -> Pos[i,s].P.H.Move[(stack i (suc s)).key a.prev,(stack i (suc s)).key d.prev,
+    (stack i (suc s)).move a.prev d.prev f.1,a.Y,d.Y,f.2].k } ;
+module Span (i s : Nat) (a d z : (stack i s).St) (f : (stack i s).Map a z) (g : (stack i s).Map d z) {
+  open Level[i,s] ;
+  module M = Move[a,z,f] ; module N = Move[d,z,g] ;
+  Cross : Cmp Forest -> U l = Joint.CrossBi (env a) (env d) (B z) M.names N.names ;
+  left : DP.Map (Pt a) (Pt z) = X.arr (K.at a) (K.at z) (action i s a z f) ;
+  right : DP.Map (Pt d) (Pt z) = X.arr (K.at d) (K.at z) (action i s d z g) ;
+  module Plus0 (u : Extra[env a]) (v : Extra[env d]) (V : DP.LO)
+      (h : DP.Map u.Y V) (k : DP.Map v.Y V) {
+    U0 : DP.LO = SM.Sm (B z) V ;
+    x : DP.Map Append[env a,u].env.A U0 = SM.smap (B a) u.Y (B z) V M.names h ;
+    y : DP.Map Append[env d,v].env.A U0 = SM.smap (B d) v.Y (B z) V N.names k ;
+    cross : Cmp Forest -> U l = Joint.CrossBi Append[env a,u].env Append[env d,v].env U0 x y ;
+  } ;
+} ;
+Compares (P R : Terms) : U l+ =
+  (i s : Nat) (a d z : (stack i s).St) (f : (stack i s).Map a z) (g : (stack i s).Map d z)
+  (j : Cmp Forest) -> Span[i,s,a,d,z,f,g].Cross j ->
+  (c e : Forest) (x : (Level[i,s].Pt a).car) (y : (Level[i,s].Pt d).car) -> P i s a c x -> R i s d e y ->
+  Id W.O3 ((Level[i,s].Pt z).cmp (Span[i,s,a,d,z,f,g].left.1 x) (Span[i,s,a,d,z,f,g].right.1 y))
+    (J.sign (Cut.ord j ((stack i s).base a) ((stack i s).base d) c e)) ;
+module Shift (i s : Nat) (a z : (stack (suc i) s).St) (f : (stack (suc i) s).Map a z)
+    (u : Extra[Level[suc i,s].env a]) (V : DP.LO) (h : DP.Map u.Y V) {
+  open Pos[i,s] ;
+  a' : P.State = Grow[a,u].up ;
+  z' : P.State = new P.State[prev := z.prev,parent := z.parent,Y := SM.Sm z.Y V,b := z.b,
+    part := \ m t c x -> Empty,bound := z.bound] ;
+  f' : P.Map a' z' = (f.1,SM.smap a.Y u.Y z.Y V f.2 h) ;
+  module Side = CS.Side[P.frame a,u.Y,Append[R.env a,u].fresh,L.B z.prev,z.Y,V,
+    L.Move[a.prev,z.prev,f.1].names,f.2,h] ;
+} ;
+module Reassoc (i s : Nat) (a d z : (stack (suc i) s).St)
+    (f : (stack (suc i) s).Map a z) (g : (stack (suc i) s).Map d z)
+    (u : Extra[Level[suc i,s].env a]) (v : Extra[Level[suc i,s].env d])
+    (V : DP.LO) (h : DP.Map u.Y V) (k : DP.Map v.Y V) {
+  open Pos[i,s] ;
+  module M = Shift[i,s,a,z,f,u,V,h] ; module N = Shift[i,s,d,z,g,v,V,k] ;
+  module Src = Span[suc i,s,a,d,z,f,g].Plus0[u,v,V,h,k] ;
+  module Dst = Span[suc i,s,M.a',N.a',M.z',M.f',N.f'] ;
+  module A = M.Side ; module D0 = N.Side ; module C = A.D1 ;
+  result (j : Cmp Forest) (o : Src.cross j) : Dst.Cross j =
+    \ m t c x b hx n w e y l0 hy -> trans _ _ _ _ (sym _ _ _ (C.sign (A.u.1 x) (D0.u.1 y)))
+      (trans _ _ _ _ (W.ap2 C.M.car C.M.car W.O3 C.M.cmp _ _ _ _ (A.square x) (D0.square y))
+        (o m t c (A.D0.flat x) b (A.Keep[m,t,c].result x hx) n w e (D0.D0.flat y) l0 (D0.Keep[n,w,e].result y hy))) ;
+} ;
+-- Split the comparison into the colour tag and the two open bodies.
+read (j : Cmp Forest) (b d t v : Nat) (c e : Forest) : W.O3 =
+  J.sign (chain (indexCmp t v) (Cut.ord j b d c e) eqW) ;
+Law (A B H : DP.LO) (f : DP.Map A H) (g : DP.Map B H) (p : Rel A) (q : Rel B)
+    (j : Cmp Forest) (b d : Nat) : U l =
+  (t : Nat) (c : Forest) (x : A.car) -> p t c x -> (v : Nat) (e : Forest) (y : B.car) -> q v e y ->
+  Id W.O3 (H.cmp (f.1 x) (g.1 y)) (read j b d t v c e) ;
+small : (i t : Nat) -> LeN t i -> Id Sign (indexCmp t (suc i)) ltW = split {
+  zero -> split { zero -> \ h -> refl ltW ; suc t -> \ h -> efq h } ;
+  suc i | ih -> split { zero -> \ h -> refl ltW ; suc t -> ih t } } ;
+module Tags (j : Cmp Forest) (b d t v : Nat) (c e : Forest) {
+  same (i : Nat) (h : Id Nat t i) (k : Id Nat v i) (z : W.O3)
+      (u : Id W.O3 z (J.sign (Cut.ord j b d c e))) : Id W.O3 z (read j b d t v c e) =
+    trans _ _ _ _ (Joint.Pair[j,b,d,b,t,d,v,c,e].same z u)
+      (sym _ _ _ (ap _ _ (\ s -> J.sign (chain s (Cut.ord j b d c e) eqW)) _ _
+        (trans _ _ _ _ (W.ap2 Nat Nat Sign indexCmp _ _ _ _ h k) (Scan.selfIdx i)))) ;
+  lt0 (i : Nat) (h : LeN t i) (k : Id Nat v (suc i)) : Id W.O3 lt (read j b d t v c e) =
+    sym _ _ _ (ap _ _ (\ s -> J.sign (chain s (Cut.ord j b d c e) eqW)) _ _
+      (trans _ _ _ _ (ap _ _ (indexCmp t) _ _ k) (small i t h))) ;
+  gt0 (i : Nat) (h : Id Nat t (suc i)) (k : LeN v i) : Id W.O3 gt (read j b d t v c e) =
+    sym _ _ _ (ap _ _ (\ s -> J.sign (chain s (Cut.ord j b d c e) eqW)) _ _
+      (trans _ _ _ _ (ap _ _ (\ m -> indexCmp m v) _ _ h) (F.descend (suc i) v k).2)) ;
+} ;
+module Mix (i : Nat) (A B H A' B' H' : DP.LO)
+    (f : DP.Map A H) (g : DP.Map B H) (h : DP.Map A' H') (k : DP.Map B' H')
+    (p : Rel A) (q : Rel B) (p' : Forest -> A'.car -> U l) (q' : Forest -> B'.car -> U l)
+    (j : Cmp Forest) (b d : Nat) (old : Law A B H f g p q j b d)
+    (local : (c e : Forest) (x : A'.car) (y : B'.car) -> p' c x -> q' e y ->
+      Id W.O3 (H'.cmp (h.1 x) (k.1 y)) (J.sign (Cut.ord j b d c e))) {
+  result : Law (SM.Sm A A') (SM.Sm B B') (SM.Sm H H') (SM.smap A A' H H' f h) (SM.smap B B' H H' g k)
+    (mix i A A' p p') (mix i B B' q q') j b d = \ t c -> split {
+    inl x -> \ r v e -> split {
+      inl y -> \ u -> old t c x r.2 v e y u.2 ;
+      inr y -> \ u -> Tags[j,b,d,t,v,c,e].lt0 i r.1 u.1 } ;
+    inr x -> \ r v e -> split {
+      inl y -> \ u -> Tags[j,b,d,t,v,c,e].gt0 i r.1 u.1 ;
+      inr y -> \ u -> Tags[j,b,d,t,v,c,e].same (suc i) r.1 u.1 _ (local c e x y r.2 u.2) } } ;
+} ;

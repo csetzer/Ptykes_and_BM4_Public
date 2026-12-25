@@ -1,0 +1,120 @@
+-- The scan invariant at an exit includes all tests for lower levels.
+-- The original query level and sought colour may differ from the
+-- running level and the colour at which the query is resumed.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+record Context {
+  env : F.Env ;
+  scan : Scan.Query ;
+} ;
+start : Context = new Context[env := F.start,scan := Scan.emptyQ] ;
+push (q : Context) (b i : Nat) (p : Forest) : Context = new Context[
+  env := F.under q.env b i p,scan := Scan.push q.scan b i p] ;
+Hit (m t : Nat) (c : Forest) (q : Context) : U l =
+  Id Sign (q.scan m t m (O.opened m t c)) ltW ;
+Named (a : Env) (m t : Nat) (c : Forest) : U l = (x : a.A.car) * a.name m t c x ;
+
+-- The exit and row induction is common to all finite colour bounds.
+module Bound (limit : Nat) (pick : Nat -> Nat -> Bool) {
+  module M = Scan.Mode[pick] ;
+  pushAt (q : Context) (b i : Nat) (p : Forest) : Context = new Context[
+    env := F.under q.env b i p,scan := M.push q.scan b i p] ;
+  W0 : U l = (x : Forest) * (F.shape limit x F.start * M.scan x Scan.emptyQ) ;
+  module FS = F.Build[limit] ;
+  Valid (m t : Nat) (c : Forest) (q : Context) : U l =
+    F.Shape limit q.env m t c * (F.shape limit c (pushAt q m t c).env * M.scan c (pushAt q m t c).scan) ;
+  Match (s q : Context) (b : Nat) : U l = (m : Nat) -> LeN m b ->
+    ((t : Nat) (c : Forest) -> F.Shape limit s.env m t c -> F.Shape limit q.env m t c) *
+    ((t k : Nat) (v : O.V) -> Id Sign (s.scan m t k v) (q.scan m t k v)) ;
+  same (q : Context) (b : Nat) : Match q q b = \ m h -> (\ t c u -> u,\ t k v -> refl (q.scan m t k v)) ;
+  join0 (s q z : Context) (m b : Nat) (h : LeN m b) (g : Match s q m) (u : Match q z b) :
+    Match s z m = \ j k -> (\ t c v -> (u j (leN-trans j m b k h)).1 t c ((g j k).1 t c v),
+      \ t n v -> trans _ _ _ _ ((g j k).2 t n v) ((u j (leN-trans j m b k h)).2 t n v)) ;
+  Ready (n : Nat) (a : Env) (q : Context) : U l =
+    (m t : Nat) (c : Forest) -> LeN (suc m) a.b -> Bld.Fits n c ->
+    (s : Context) -> Valid m t c s -> Hit m t c s -> Match s q m -> Named a m t c ;
+  module Step (n : Nat) (a : Env) (i : Nat) (p : Forest) (q : Context)
+      (valid : Valid a.b i p q) (avail : Ready (suc n) a q) {
+    b : Nat = a.b ; z : Context = pushAt q b i p ;
+    module Head = Scan.Stop[pick,b,i,p] ;
+    prior (m : Nat) (h : LeN (suc m) b) : Match z q m = \ j u ->
+      ( \ t c e -> FS.drop q.env b i p valid.1.1.1 j t c e (leN-trans (suc j) (suc m) b u h),
+        \ t k v -> ifB-F Sign (Scan.decide (q.scan b t k v) (O.order v (M.rhs b i p k)) (indexCmp t i))
+          (q.scan j t k v) (leb b j) (Cut.low b j (leN-trans (suc j) (suc m) b u h))) ;
+    older (m t : Nat) (c : Forest) (h : LeN (suc m) b) (f : Bld.Fits n c) (s : Context)
+        (v : Valid m t c s) (u : Hit m t c s) (g : Match s z m) : Named a m t c =
+      avail m t c h (leN-trans (suc (Bld.height c)) n (suc n) f (Bld.more n)) s v u (join0 s z q m m (leN-refl m) g (prior m h)) ;
+    module Return (s : Context) (g : Match s z b) {
+      old (m t : Nat) (c : Forest) (h : LeN (suc m) b) (f : Bld.Fits n c) (w : Context)
+          (v : Valid m t c w) (u : Hit m t c w) (k : Match w s m) : Named a m t c =
+        older m t c h f w v u (join0 w s z m b (F.descend b m h).1.1 k g) ;
+      bound (t : Nat) (c : Forest) (v : Valid b t c s) : LeN t i =
+        F.sameBound q.env b i p t c ((g b (leN-refl b)).1 t c v.1).2.2.2 ;
+      back (t k : Nat) (v : O.V) (u : Id Sign (s.scan b t k v) ltW) : Id Sign (z.scan b t k v) ltW =
+        trans _ _ _ _ (sym _ _ _ ((g b (leN-refl b)).2 t k v)) u ;
+      test (c : Forest) (u : Hit b i c s) : Test b i p b c =
+        Head.stops q.scan b b (O.opened b i c) (Scan.selfLe b) (back i b (O.opened b i c) u) ;
+    } ;
+    module Up (e : Env) (baseEq : Id Nat e.b (suc b))
+        (put : (m t : Nat) (c : Forest) -> LeN (suc m) b -> Named a m t c -> Named e m t c)
+        (fresh : (t : Nat) (c : Forest) -> Bld.Fits n c -> (s : Context) ->
+          Valid b t c s -> Hit b t c s -> Match s z b -> Named e b t c) {
+      Ask (m t : Nat) (c : Forest) : U l = (s : Context) ->
+        Valid m t c s -> Hit m t c s -> Match s z m -> Named e m t c ;
+      select (m t : Nat) (c : Forest) (f : Bld.Fits n c) : Plus (LeN (suc m) b) (Id Nat m b) -> Ask m t c = split {
+        inl h -> \ s v u g -> put m t c h (older m t c h f s v u g) ;
+        inr h -> subst Nat (\ j -> Ask j t c) b m (sym _ _ _ h) (fresh t c f) } ;
+      ready : Ready n e z = \ m t c h f -> select m t c f (Bld.cases m b (subst Nat (LeN (suc m)) _ _ baseEq h)) ;
+    } ;
+    module Rows0 (H : DP.LO) (letter : Names H)
+        (lo : (m t : Nat) (c : Forest) -> LeN (suc m) b -> Named a m t c -> Rows.List[H,letter].Item m t c)
+        (eq0 : (t : Nat) (c : Forest) -> Bld.Fits n c -> Valid b t c z -> Hit b t c z -> Rows.List[H,letter].Item b t c)
+        (hi : (t : Nat) (c : Forest) -> Bld.Fits n c -> Valid (suc b) t c z -> Hit (suc b) t c z ->
+          Rows.List[H,letter].Item (suc b) t c) {
+      module R = Rows.List[H,letter] ;
+      Entry (m t : Nat) (c : Forest) : U l = Valid m t c z -> Hit m t c z -> R.Item m t c ;
+      small (m t : Nat) (c : Forest) (f : Bld.Fits n c) : Plus (LeN (suc m) b) (Id Nat m b) -> Entry m t c = split {
+        inl h -> \ v u -> lo m t c h (older m t c h f z v u (same z m)) ;
+        inr h -> subst Nat (\ j -> Entry j t c) _ _ (sym _ _ _ h) (eq0 t c f) } ;
+      choose (m t : Nat) (c : Forest) (f : Bld.Fits n c) :
+        Plus (LeN (suc m) (suc b)) (Id Nat m (suc b)) -> Entry m t c = split {
+        inl h -> small m t c f (Bld.cases m b h) ;
+        inr h -> subst Nat (\ j -> Entry j t c) _ _ (sym _ _ _ h) (hi t c f) } ;
+      rows : (x : Forest) -> LeN (Bld.height x) n -> F.shape limit x z.env -> M.scan x z.scan ->
+        R.Rows x * R.Sorted x = split {
+        endF -> \ h v u -> (tt,tt) ;
+        tree m t c s | ic ir -> \ h v u ->
+          ((choose m t c (Bld.child n c s h) (Bld.cases m (suc b) v.1.1.1.1) (v.1.1,(v.2.1,u.2.1)) u.1,
+            (ir (Bld.rest n c s h) v.2.2 u.2.2).1),(v.1.2,(ir (Bld.rest n c s h) v.2.2 u.2.2).2)) } ;
+      result (h : Bld.Fits (suc n) p) : R.Rows p * R.Sorted p = rows p h valid.2.1 valid.2.2 ;
+    } ;
+  } ;
+} ;
+module B = Bound[r,eqN] ;
+Valid : Nat -> Nat -> Forest -> Context -> U l = B.Valid ;
+Ready : Nat -> Env -> Context -> U l = B.Ready ;
+Match : Context -> Context -> Nat -> U l = B.Match ;
+same : (q : Context) (b : Nat) -> Match q q b = B.same ;
+-- A call at one transmits queries for zero back to the last zero
+-- candidate. Retain the original level of the question.
+Inherited (d : Frame) (q : Context) : U l =
+  (n : Nat) (v : O.V) -> Id Sign (q.scan d.b zero n v) ltW ->
+    O.LT v (O.opened d.old.b zero d.parent) ;
+Built0 (n : Nat) (a : Env) (p : Forest) : U l =
+  (x : (X.G (U0.at a.A)).car) * (rep n).bot a p x ;
+Built1 (n : Nat) (d : Frame) (p : Forest) : U l =
+  (x : (X.G At[d].b).car) * (rep n).top d p x ;
+record Build (n : Nat) {
+  bot : (a : Env) -> Ordered a -> (p : Forest) -> Bld.Fits n p ->
+    (q : Context) -> Valid a.b zero p q -> Ready n a q -> Built0 n a p ;
+  top : (d : Frame) -> Ordered At[d].env -> (p : Forest) -> Bld.Fits n p ->
+    (q : Context) -> Valid d.b r p q -> Ready n At[d].env q -> Inherited d q -> Built1 n d p ;
+} ;
+-- Split a bounded colour preserving the dependent judgment.
+choose (P : Nat -> U l) (x : P zero) (y : P r) (t : Nat) :
+    Plus (LeN (suc t) r) (Id Nat t r) -> P t = split {
+  inl h -> subst Nat P zero t (sym _ _ _ (Bld.colour t h)) x ;
+  inr h -> subst Nat P r t (sym _ _ _ h) y } ;

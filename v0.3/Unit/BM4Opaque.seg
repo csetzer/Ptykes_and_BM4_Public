@@ -1,0 +1,83 @@
+-- A fixed earlier symbol is opaque. Its argument support is still
+-- computed in the entire sum of intervening orders.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+module Sup = BM4Support[l] ; module Blocks = BM4Blocks[l] ; module High = BM4Higher[l] ;
+open BM4Expose[l] ;
+module Args = BM4Arguments[l] ;
+
+module Fixed0 (E : T.K.Obj) {
+  calls : Sup.Calls E = \ Y q -> Sup.Args[Y,q].use E ;
+  lift : Sup.CallLift E E (T.K.idm E) calls =
+    \ V Y i q h x u -> Fixed[E,V,Y,i].hit x (Sup.Args[Y,q].Move[V,i,h].lift E x u) ;
+} ;
+module Prior (i s : Nat) (a : (stack i s).St) (p : Forest) {
+  open Level[i,s] ; module D0 = BM4Expose[l].At[i,s,a,p] ;
+  A : t.C.Obj = K.key a ;
+  module Old = Blocks.Earlier[t,A] ;
+  Law (n : Nat) : U l+ = D0.Pass[n,Old.p] ;
+  module From (n : Nat) (r : D0.Tests) (v : D0.Pass[n,r]) (h : Blocks.Covered[t,A,A,Old.f,r]) {
+    E : T.K.Obj = Old.K.PG A ;
+    calls (k : Nat) (l0 : LeN k n) (w : Extra[env a]) (q : Sup.Pred w.Y) (u : Has w.Y w.part q)
+        (j : Nat) (c : Forest) (x : (C a w.Y).car) (z : (slots (rep k) i s a p).calls w j c x) :
+        Old.p.calls w.Y q x =
+      Args.Part[w.Y,q].use E x (h.calls Args.Part[w.Y,q].V w.Y Args.Part[w.Y,q].f q Args.Part[w.Y,q].cover x
+        (v.calls k l0 w q u j c x z)) ;
+    result : Law n = new D0.Pass[n,Old.p,names := \ m t0 d x z -> tt,low := \ k l0 j d x z -> tt,calls := calls] ;
+  } ;
+} ;
+All (i : Nat) : U l+ = (s : Nat) (a : (stack i s).St) (p : Forest) (n : Nat) -> Prior[i,s,a,p].Law n ;
+module First0 (s : Nat) (a : Bi.Env) (p : Forest) (n : Nat) {
+  module M = Start[s].M ; module C = Prior[zero,s,a,p] ;
+  module E = Fixed0[(M.A a.A).1] ;
+  module B = Base0[s,a,p,n,Sup.all a.A,\ m t c x z -> tt,E.calls] ;
+  local : B.Local = \ k l0 w u h c x z t -> Args.Zero[k,s,a,w,u,h].result c x z ;
+  module U0 = C.From[n,B.Init.tests,B.result local,B.Init.sound (M.A a.A) C.Old.f E.lift (\ x z -> (x,refl x))] ;
+} ;
+module Positive (i s : Nat) (ih : All i) (a : (stack (suc i) s).St) {
+  open Pos[i,s] ;
+  module C = Prior[i,suc s,a.prev,a.parent] ;
+  B : L.t.C.Obj = C.A ; b : Q.Obj = P.at a ;
+  E : T.K.Obj = (S.F b).1 ;
+  module Move (w : Extra[R.env a]) (q : Sup.Pred w.Y) (h : Has w.Y w.part q) {
+    module V = Args.Part[w.Y,q] ;
+    Y : DP.LO = SM.Sm a.Y w.Y ; U0 : DP.LO = SM.Sm a.Y V.V ;
+    u : Sup.Pred Y = Sup.join a.Y w.Y (Sup.all a.Y) q ;
+    g : DP.Map U0 Y = SM.smap a.Y V.V a.Y w.Y (LC.idMap a.Y) V.f ;
+    v : Sup.Cover U0 Y g u = Sup.pair a.Y V.V a.Y w.Y (LC.idMap a.Y) V.f
+      (Sup.all a.Y) q (\ x z -> (x,refl x)) V.cover ;
+    d : P.State = Grow[a,w].up ;
+    names : Has Y d.part u = \ m t c -> split {
+      inl x -> \ z -> tt ; inr y -> \ z -> h m t c y z.2 } ;
+    module N = P.H.Move[B,B,C.Old.f,U0,Y,g] ;
+    module Point (k : Nat) (c : Forest) (x : (E.G w.Y).car) (z : rep k (suc i) s d c x) {
+      prior : C.Law k = ih (suc s) a.prev a.parent k ;
+      rule : High.Above[L.t,num s].Rule = High.rules (num k) (num s) L.t ;
+      test : rule.test B C.Old.p Y u x =
+        expose k i s d C.Old.p prior u names k (leN-refl k) c x z ;
+      pre : SF.Im (X.G N.a) (X.G N.b) (X.arr N.a N.b N.k) x =
+        rule.lift B B C.Old.f C.Old.p C.Old.sound U0 Y g u v x test ;
+      args : SF.Im (E.G V.V) (E.G w.Y) (E.arr V.V w.Y V.f) x =
+        (pre.1,trans _ _ _ _ (sym _ _ _ (ap _ _ (\ m -> (X.arr N.a N.b (m,g)).1 pre.1)
+          _ _ (P.H.P.obj.unit B))) pre.2) ;
+      result : Sup.Args[w.Y,q].use E x = V.use E x args ;
+    } ;
+  } ;
+  module Next (p : Forest) (n : Nat) {
+    module D0 = Prior[suc i,s,a,p] ;
+    module E0 = Fixed0[E] ;
+    module Ext = Below[i,s,a].Extend[n,C.Old.p,ih (suc s) a.prev a.parent n,
+      Sup.all a.Y,\ m t c x z -> tt,p,E0.calls] ;
+    local : Ext.Local = \ k l0 w u h c x z t -> Move[w,u,h].Point[k,c,x,z].result ;
+    module M = Ext.More0.Move[B,C.Old.f,C.Old.sound,S.F b,D.idm (S.F b),E0.lift,\ x z -> (x,refl x)] ;
+    module U0 = D0.From[n,Ext.More0.tests,Ext.result local,M.result] ;
+  } ;
+} ;
+earlier : (i : Nat) -> All i = split {
+  zero -> \ s a p n -> First0[s,a,p,n].U0.result ;
+  suc i | ih -> \ s a p n -> Positive[i,s,ih,a].Next[p,n].U0.result } ;

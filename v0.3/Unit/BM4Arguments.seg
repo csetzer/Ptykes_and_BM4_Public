@@ -1,0 +1,88 @@
+-- A suborder of allowed names gives a presentation witnessing the
+-- condition on actual arguments. Truncate only the membership proof.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+module Sup = BM4Support[l] ; module Blocks = BM4Blocks[l] ;
+open BM4Expose[l] ;
+
+module SO = ScottOrder[l] ;
+module Part (Y : DP.LO) (q : Sup.Pred Y) {
+  ok (x : Y.car) : U l = SO.Ex (q x) ;
+  Car : U l = (x : Y.car) * ok x ;
+  V : DP.LO = new DP.LO[car := Car,cmp := \ x y -> Y.cmp x.1 y.1,
+    ceq := \ x y e -> Sigma-eq Y.car ok x.1 y.1 x.2 y.2 (Y.ceq x.1 y.1 e) (SO.prop (q y.1)),
+    crefl := \ x -> Y.crefl x.1,cflip := \ x y -> Y.cflip x.1 y.1,ctrans := \ x y z -> Y.ctrans x.1 y.1 z.1] ;
+  f : DP.Map V Y = (\ x -> x.1,\ x y -> refl (Y.cmp x.1 y.1)) ;
+  cover : Sup.Cover V Y f q = \ x h -> ((x,SO.inc (q x) h),refl x) ;
+  use (E : T.K.Obj) (x : (E.G Y).car) (p : SF.Im (E.G V) (E.G Y) (E.arr V Y f) x) :
+    Sup.Args[Y,q].use E x = \ y h -> Sup.TC.bind (ok y) (q y) (\ v -> v)
+      (Sup.Args[Y,ok].From[E,V,f,\ v -> v.2,x,p].result y h) ;
+} ;
+-- At zero we must change the exit order even though no earlier
+-- section is present. The J case is handled by the general rule.
+Supports (n : Nat) : U l+ = (s : Nat) (a : Bi.Env) (p : Forest) (x : (Level[zero,s].Pt a).car) ->
+  rep n zero s a p x -> (q : Sup.Pred a.A) ->
+  Has a.A Append[Level[zero,s].env a,empty (Level[zero,s].env a)].old q ->
+  Sup.Args[a.A,q].use Start[s].M.M.U0 x ;
+All (n : Nat) : U l+ = (k : Nat) -> LeN k n -> Supports k ;
+module Bottom (n : Nat) (ih : All n) (s : Nat) (a : Bi.Env) (p : Forest) (q : Sup.Pred a.A)
+    (h : Has a.A Append[Level[zero,s].env a,empty (Level[zero,s].env a)].old q) {
+  module M = Start[s].M ; module L = Level[zero,s] ;
+  module B = Body[rep n,zero,s,a,p] ;
+  E : T.K.Obj = M.M.U0 ;
+  calls : Sup.Calls (M.A a.A).1 = \ Y u -> Sup.Args[SM.Sm a.A Y,Sup.join a.A Y q u].use E ;
+  module V = Part[a.A,q] ;
+  module N = M.Move[V.V,a.A,V.f] ;
+  module A = Base0[s,a,p,n,q,h,calls] ;
+  module Call (U0 Y : DP.LO) (f : DP.Map U0 Y) (u : Sup.Pred Y) (c : Sup.Cover U0 Y f u) {
+    module R = Section[M.at V.V,M.at a.A,N.h,U0,Y,f] ;
+    m : DP.Map (SM.Sm V.V U0) (SM.Sm a.A Y) = SM.smap V.V U0 a.A Y V.f f ;
+    r : Sup.Cover (SM.Sm V.V U0) (SM.Sm a.A Y) m (Sup.join a.A Y q u) =
+      Sup.pair V.V U0 a.A Y V.f f q u V.cover c ;
+    law : Sup.Cover (R.E.G U0) (R.H.G Y) R.h (calls Y u) =
+      \ x z -> R.hit x (Sup.Args[SM.Sm a.A Y,Sup.join a.A Y q u].Move[SM.Sm V.V U0,m,r].lift E x z) ;
+  } ;
+  sound : Sup.CallLift (M.A V.V).1 (M.A a.A).1 N.j.1 calls = \ U0 Y f u c -> Call[U0,Y,f,u,c].law ;
+  c : Blocks.Covered[table zero,M.A V.V,M.A a.A,N.j,A.Init.tests] = A.Init.sound (M.A V.V) N.j sound V.cover ;
+  module Exits (w : Extra[L.env a]) (u : Sup.Pred w.Y) (g : Has w.Y w.part u) {
+    b : Bi.Env = Append[L.env a,w].env ;
+    names : Has b.A Append[L.env b,empty (L.env b)].old (Sup.join a.A w.Y q u) = \ m t d -> split {
+      inl x -> \ z -> h m t d x z.2 ; inr x -> \ z -> g m t d x z.2.2 } ;
+  } ;
+  local : A.Local = \ k l0 w u g d x z t -> ih k l0 s Exits[w,u,g].b d x z
+    (Sup.join a.A w.Y q u) Exits[w,u,g].names ;
+  module B0 = BM4Expose[l].Word[n,expose n,n,leN-refl n,zero,s,a,p,A.Init.tests,A.result local] ;
+  module Back = BM4Expose[l].Check[n,n,zero,s,a,p,A.Init.tests].D0.Move[M.A V.V,N.j,c].Back ;
+  result (x : (L.Pt a).car) (z : B.Sem x) : Sup.Args[a.A,q].use E x =
+    V.use E x (N.lift x (B.M.word p z.1 z.2.1) z.2.2 (Back.lift (B.M.word p z.1 z.2.1) (B0.result p z.1))) ;
+} ;
+change (k n : Nat) (e : Id Nat k n) (u : Supports n) : Supports k = \ s a p x v ->
+  u s a p x (subst Nat (\ j -> rep j zero s a p x) k n e v) ;
+extend (n k : Nat) (h : All n) (u : Supports (suc n)) :
+    Plus (LeN (suc k) (suc n)) (Id Nat k (suc n)) -> Supports k = split {
+  inl s -> h k s ; inr e -> change k (suc n) e u } ;
+supports : (n : Nat) -> All n = split {
+  zero -> \ k h -> change k zero (Bld.colour k h) (\ s a p x z q u -> efq z) ;
+  suc n | ih -> \ k g -> extend n k ih (\ s a p x z q h -> Bottom[n,ih,s,a,p,q,h].result x z) (Bld.cases k (suc n) g) } ;
+
+-- Restrict only the extra argument, keeping the outer order fixed.
+module Zero (k s : Nat) (a : Bi.Env) (w : Extra[Level[zero,s].env a])
+    (q : Sup.Pred w.Y) (h : Has w.Y w.part q) {
+  module M = Start[s].M ; module L = Level[zero,s] ; module V = Part[w.Y,q] ;
+  b : Bi.Env = Append[L.env a,w].env ;
+  u : Sup.Pred b.A = Sup.join a.A w.Y (Sup.all a.A) q ;
+  names : Has b.A Append[L.env b,empty (L.env b)].old u = \ m t d -> split {
+    inl x -> \ z -> tt ; inr x -> \ z -> h m t d x z.2.2 } ;
+  i : DP.Map (SM.Sm a.A V.V) b.A = SM.smap a.A V.V a.A w.Y (LC.idMap a.A) V.f ;
+  c : Sup.Cover (SM.Sm a.A V.V) b.A i u = Sup.pair a.A V.V a.A w.Y (LC.idMap a.A) V.f
+    (Sup.all a.A) q (\ x r -> (x,refl x)) V.cover ;
+  E : T.K.Obj = (M.A a.A).1 ;
+  result (d : Forest) (x : (E.G w.Y).car) (z : rep k zero s b d x) : Sup.Args[w.Y,q].use E x =
+    V.use E x (Sup.Args[b.A,u].Move[SM.Sm a.A V.V,i,c].lift M.M.U0 x
+      (supports k k (leN-refl k) s b d x z u names)) ;
+} ;

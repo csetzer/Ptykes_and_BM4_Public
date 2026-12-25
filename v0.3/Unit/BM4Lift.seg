@@ -1,0 +1,53 @@
+-- Pull an interpreted tree back along an embedding covering its exit
+-- names. For a rise the fresh part is covered by the same induction
+-- as the open tree. The cartesian head lifts the resulting word.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+
+module DP = DilPtyx[l] ;
+module SF = StabFun[l] ; module I = BM4Input[l] ;
+
+open BM4Action[l] ;
+open BM4Terms[l] ;
+
+Cover (a : Env) (V : DP.LO) (i : DP.Map V a.X) : U l =
+  (m : Nat) (c : Forest) (x : a.X.car) -> LeN (suc m) a.b -> a.name m c x -> SF.Im V a.X i x ;
+Supports (P : Term) : U l+ = (a : Env) (V : DP.LO) (i : DP.Map V a.X) -> Cover a V i ->
+  (p : Forest) (x : (T a.X).car) -> P a p x -> SF.Im (T V) (T a.X) (I.U0.arr V a.X i) x ;
+
+module Step (P : Term) (ih : Supports P) (a : Env) (V : DP.LO) (i : DP.Map V a.X)
+  (cov : Cover a V i) (p : Forest) {
+  X : DP.LO = a.X ;
+  module M = Along[V,X,i] ;
+  module R1 = Layer[P,a,p] ;
+  module LL = R1.M.Lift[B V,M.map] ;
+  under (m : Nat) (c : Forest) : (x : (lo X).car) -> LeN (suc m) a.b -> weakName a m c x ->
+    SF.Im (lo V) (lo X) M.low x = split {
+    inl x -> \ h u -> (inl (cov m c x h u).1,ap X.car (lo X).car (\ z -> inl z) _ _ (cov m c x h u).2) ;
+    inr y -> \ h u -> efq u } ;
+  fresh (c : Forest) (x : (L X).car) (h : P (weak a) c x) : SF.Im (L V) (L X) M.equal x =
+    ih (weak a) (lo V) M.low under c x h ;
+  joint (m : Nat) (c : Forest) : (x : (up X).car) -> R1.New m c x ->
+    SF.Im (up V) (up X) M.high x = split {
+    inl x -> \ h -> (inl (cov m c x h.1 h.2).1,ap X.car (up X).car (\ z -> inl z) _ _ (cov m c x h.1 h.2).2) ;
+    inr y -> \ h -> (inr (fresh c y h.2.1).1,ap (L X).car (up X).car (\ z -> inr z) _ _ (fresh c y h.2.1).2) } ;
+  high (c : Forest) (x : (T (up X)).car) (h : P R1.ext c x) :
+    SF.Im (T (up V)) (T (up X)) M.rise x =
+    ih R1.ext (up V) M.high (\ m d y k -> joint m d y) c x h ;
+  lower : (x : (up V).car) -> Id (B X).car (M.map.1 (inl x)) (inl (M.high.1 x)) = split {
+    inl x -> refl (inl (inl (i.1 x))) ; inr y -> refl (inl (inr (M.equal.1 y))) } ;
+  old : (x : (up X).car) -> SF.Im (up V) (up X) M.high x ->
+    SF.Im (B V) (B X) M.map (inl x) =
+    \ x h -> (inl h.1,trans _ _ _ _ (lower h.1) (ap (up X).car (B X).car (\ z -> inl z) _ _ h.2)) ;
+  hit (m : Nat) (c : Forest) : (x : (B X).car) -> R1.kind m c x -> SF.Im (B V) (B X) M.map x = split {
+    inl x -> \ h -> old x (joint m c x h) ;
+    inr y -> \ h -> (inr (high c y h.2.1).1,ap (T (up X)).car (B X).car (\ z -> inr z) _ _
+      (trans _ _ _ _ M.Rising[(high c y h.2.1).1].law (high c y h.2.1).2)) } ;
+  all : (f : Forest) (h : R1.M.Rows f) -> LL.All f h = split {
+    endF -> \ h -> tt ; tree m t c r | ic ir -> \ h -> (hit m c h.1.1 h.1.2.2,ir h.2) } ;
+  lift (x : (T X).car) (h : R1.Sem x) : SF.Im (T V) (T X) M.t x =
+    M.lift x (R1.M.word p h.1 h.2.1) h.2.2 LL.Back[p,h.1,h.2.1,all p h.1].result ;
+} ;
+supports : (n : Nat) -> Supports (rep n) = split {
+  zero -> \ a V i h p x e -> efq e ;
+  suc n | ih -> \ a V i h p -> Step[rep n,ih,a,V,i,h,p].lift } ;

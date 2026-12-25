@@ -1,0 +1,117 @@
+-- Lift a represented body at colour one, relative to a map of
+-- the earlier pair. Only calls down to zero use the earlier rule.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Cases = BM4BiCases[l] ;
+Cov (a : Env) (V : DP.LO) (i : DP.Map V a.A) : U l =
+  (m t : Nat) (c : Forest) (x : a.A.car) -> LeN (suc m) a.b -> a.name m t c x -> SF.Im V a.A i x ;
+Block (V Y : DP.LO) (i : DP.Map V Y) (p : Names Y) : U l =
+  (m t : Nat) (c : Forest) (x : Y.car) -> p m t c x -> SF.Im V Y i x ;
+module Sum (A B H K : DP.LO) (f : DP.Map A H) (g : DP.Map B K) {
+  Hit (x : (SM.Sm H K).car) : U l = SF.Im (SM.Sm A B) (SM.Sm H K) (SM.smap A B H K f g) x ;
+  left (x : H.car) (u : SF.Im A H f x) : Hit (inl x) =
+    (inl u.1,ap H.car (SM.Sm H K).car (\ z -> inl z) _ _ u.2) ;
+  right (y : K.car) (u : SF.Im B K g y) : Hit (inr y) =
+    (inr u.1,ap K.car (SM.Sm H K).car (\ z -> inr z) _ _ u.2) ;
+} ;
+module Cover (d : Frame) (A V : DP.LO) (f : DP.Map A d.old.A) (i : DP.Map V d.Y)
+    (h : Cov d.old A f) (s : Block V d.Y i d.part) {
+  module M = Sum[A,V,d.old.A,d.Y,f,i] ;
+  result : Cov At[d].env (SM.Sm A V) (SM.smap A V d.old.A d.Y f i) = \ m t c -> split {
+    inl x -> \ u v -> M.left x (h m t c x v.1 v.2) ;
+    inr y -> \ u v -> M.right y (s m t c y v.2) } ;
+} ;
+module More (d : Frame) (V : DP.LO) (i : DP.Map V d.Y) (s : Block V d.Y i d.part) {
+  module Weak = Sum[V,Z,d.Y,Z,i,LC.idMap Z] ;
+  weak1 : Block (SM.Sm V Z) At[d].weak1.Y (SM.smap V Z d.Y Z i (LC.idMap Z)) At[d].weak1.part =
+    \ m t c -> split { inl x -> \ u -> Weak.left x (s m t c x u.2) ; inr y -> \ u -> efq u } ;
+  module Grow (L : DP.LO) (p : Names L) (N : DP.LO) (k : DP.Map N L) (u : Block N L k p) {
+    module M = Sum[V,N,d.Y,L,i,k] ;
+    up : Frame = At[d].grow L (suc d.b) (leN-trans _ _ _ d.bound (Bld.more d.b)) p ;
+    result : Block (SM.Sm V N) up.Y (SM.smap V N d.Y L i k) up.part =
+      \ m t c -> split { inl x -> \ h -> M.left x (s m t c x h.2) ; inr y -> \ h -> M.right y (u m t c y h) } ;
+  } ;
+} ;
+frame (a : Env) (p : Forest) (Y : DP.LO) (b : Nat) (h : LeN (suc a.b) b) (part : Names Y) : Frame =
+  new Frame[old := a,parent := p,Y := Y,b := b,bound := h,part := part] ;
+module Down (a : Env) (p : Forest) (B : D.Obj) (f : D.Mor B (U0.A a.A)) {
+  E : T.K.Obj = (U0.A a.A).1 ;
+  Law (n : Nat) : U l+ = (Y : DP.LO) (b : Nat) (h : LeN (suc a.b) b) (q : Names Y)
+    (V : DP.LO) (i : DP.Map V Y) -> Block V Y i q ->
+    (c : Forest) (x : (E.G Y).car) -> (rep n).bot At[frame a p Y b h q].env c x -> Test a.b zero p b c ->
+    SF.Im (B.1.G V) (E.G Y) (T.Eval.obj.arr (B.1,V) (E,Y) (f.1,i)) x ;
+  All (n : Nat) : U l+ = (k : Nat) -> LeN k n -> Law k ;
+} ;
+Rel (n : Nat) : U l+ = (d : Frame) (B : D.Obj) (f : D.Mor B (U0.A d.old.A)) ->
+  Cov d.old B.2 f.2 -> Down[d.old,d.parent,B,f].All n ->
+  (V : DP.LO) (i : DP.Map V d.Y) -> Block V d.Y i d.part ->
+  (c : Forest) (x : (X.G At[d].b).car) -> (rep n).top d c x ->
+  SF.Im (X.G (U1.at B V)) (X.G At[d].b) (X.arr (U1.at B V) At[d].b
+    (U1.Move[B,U0.A d.old.A,f,V,d.Y,i].k)) x ;
+
+-- A single pass through the letters, shared by ordinary lifting and
+-- the guard at colour one. The local rule is supplied at 0 and L.
+module Body (n : Nat) (d : Frame) (p : Forest) (B : D.Obj) (f : D.Mor B (U0.A d.old.A))
+    (h : Cov d.old B.2 f.2) (down : Down[d.old,d.parent,B,f].Law n)
+    (C : D.Obj) (g : D.Mor C (S.F At[d].b)) (s : Block C.2 d.Y g.2 d.part) {
+  module K = Cases.Inner[rep n,d,p] ; module M = K.M ; module E = At[d] ;
+  U2 : DP.LO = B.1.G C.2 ; V2 : DP.LO = C.1.G Z ;
+  a : Ext.C.Obj = (B,C) ; j : Ext.C.Mor a E.key = (f,g) ;
+  L : DP.LO = Ext.low.G a ; k : DP.Map L E.L = Ext.low.arr a E.key j ;
+  Low : U l = (c : Forest) (x : K.V.car) -> (rep n).top E.weak1 c x -> Test d.b r p d.b c ->
+    SF.Im V2 K.V (g.1.1 zero) x ;
+  U3 : DP.LO = B.1.G (SM.Sm C.2 L) ; V3 : DP.LO = C.1.G L ;
+  up : DP.Map V3 K.V' = T.Eval.obj.arr (C.1,L) ((S.F E.b).1,E.L) (g.1,k) ;
+  High : U l = Block L E.L k M.fresh -> (c : Forest) (x : K.V'.car) ->
+    (rep n).top M.higher c x -> Test d.b r p (suc d.b) c -> SF.Im V3 K.V' up x ;
+  module Lift (lo : Low) (hi : High) {
+    module LowSum = Sum[U2,V2,K.V0,K.V,T.Eval.obj.arr (B.1,C.2) ((U0.A E.A).1,d.Y) (f.1,g.2),g.1.1 zero] ;
+    fresh : Block L E.L k M.fresh = \ m t c -> split {
+      inl x -> \ v -> LowSum.left x (down d.Y d.b d.bound d.part C.2 g.2 s c x v.2.2.1 v.2.2.2) ;
+      inr x -> \ v -> LowSum.right x (lo c x v.2.2.1 v.2.2.2) } ;
+    module Plus0 = More[d,C.2,g.2,s].Grow[E.L,M.fresh,L,k,fresh] ;
+    module HiSum = Sum[U3,V3,K.V0',K.V',Ext.older.arr (a,L) (E.key,E.L) (j,k),up] ;
+    module Names0 = Sum[B.2,C.2,E.A,E.Y,f.2,g.2] ;
+    module Small = Sum[SM.Sm B.2 C.2,L,E.B,E.L,Ext.names.arr a E.key j,k] ;
+    module Mid = Sum[SM.Sm (SM.Sm B.2 C.2) L,SM.Sm U3 V3,SM.Sm E.B E.L,SM.Sm K.V0' K.V',
+      SM.smap (SM.Sm B.2 C.2) L E.B E.L (Ext.names.arr a E.key j) k,U1.H.A.high.arr a E.key j] ;
+    module Last = Sum[U1.H.A.ABC.G a,Z,U1.H.A.ABC.G E.key,Z,U1.H.A.ABC.arr a E.key j,LC.idMap Z] ;
+    downHigh (c : Forest) (x : K.V0'.car) (z : (rep n).bot M.up c x) (t : Test d.old.b zero d.parent (suc d.b) c) :
+      SF.Im U3 K.V0' (Ext.older.arr (a,L) (E.key,E.L) (j,k)) x =
+      down M.higher.Y M.higher.b M.higher.bound M.higher.part (SM.Sm C.2 L) (SM.smap C.2 L E.Y E.L g.2 k)
+        Plus0.result c x z t ;
+    letter : Block (U1.letters.G a) E.H (U1.letters.arr a E.key j) M.letter = \ m t c ->
+      K.Cases[m,t,c,Last.Hit,
+        \ x u -> Last.left _ (Mid.left _ (Small.left x (Cover[d,B.2,C.2,f.2,g.2,h,s].result m t c x u.1 u.2))),
+        \ x u -> Last.left _ (Mid.left _ (Small.right _ (fresh m t c (inl x) u))),
+        \ x u -> Last.left _ (Mid.left _ (Small.right _ (fresh m t c (inr x) u))),
+        \ x u -> Last.left _ (Mid.right _ (HiSum.left x (downHigh c x u.2.2.1 u.2.2.2))),
+        \ x u -> Last.left _ (Mid.right _ (HiSum.right x (hi fresh c x u.2.2.1 u.2.2.2)))].result ;
+    module Back = M.M.Lift[U1.letters.G a,U1.letters.arr a E.key j] ;
+    all : (z : Forest) (u : M.M.Rows z) -> Back.All z u = split {
+      endF -> \ u -> tt ;
+      tree m t c q | ic ir -> \ u -> (letter m t c u.1.1 u.1.2,ir u.2) } ;
+  } ;
+} ;
+module Step (n : Nat) (ih : Rel n) (d : Frame) (B : D.Obj) (f : D.Mor B (U0.A d.old.A))
+    (h : Cov d.old B.2 f.2) (all : Down[d.old,d.parent,B,f].All n)
+    (V : DP.LO) (i : DP.Map V d.Y) (s : Block V d.Y i d.part) (p : Forest) {
+  module E = At[d] ; module N = U1.Move[B,U0.A E.A,f,V,d.Y,i] ;
+  module R = Body[n,d,p,B,f,h,all n (leN-refl n),S.F N.a,N.j.2,s] ;
+  module T0 = More[d,V,i,s] ;
+  low : R.Low = \ c x v t -> ih E.weak1 B f h all (SM.Sm V Z)
+    (SM.smap V Z d.Y Z i (LC.idMap Z)) T0.weak1 c x v ;
+  module S1 = Section[N.a,N.b,N.k,R.L,E.L,R.k] ;
+  high : R.High = \ u c x v t -> S1.hit x (ih R.M.higher B f h all (SM.Sm V R.L)
+    (SM.smap V R.L d.Y E.L i R.k) T0.Grow[E.L,R.M.fresh,R.L,R.k,u].result c x v) ;
+  module L = R.Lift[low,high] ;
+  result (x : (X.G E.b).car) (z : R.M.Sem x) : SF.Im (X.G N.a) (X.G N.b) (X.arr N.a N.b N.k) x =
+    N.lift x (R.M.M.word p z.1 z.2.1) z.2.2 L.Back.Back[p,z.1,z.2.1,L.all p z.1].result ;
+} ;
+relative : (n : Nat) -> Rel n = split {
+  zero -> \ d B f h all V i s c x z -> efq z ;
+  suc n | ih -> \ d B f h all V i s c ->
+    Step[n,ih,d,B,f,h,\ k u -> all k (leN-trans k n (suc n) u (Bld.more n)),V,i,s,c].result } ;

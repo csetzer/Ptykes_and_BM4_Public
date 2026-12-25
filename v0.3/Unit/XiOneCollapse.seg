@@ -1,0 +1,82 @@
+-- A single collapse constructor. Its argument must exceed the arguments
+-- of all recursive nodes in the certificate, under independent placements.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module SF = StabFun[l] ; module LC = LOCat[l] ; module LW = LOWF[l] ;
+module TC = TruncationCombinators[l] ; module RG = XiRankGuard[l] ;
+module R = XiRanked[l] ; module I = XiRankIteration[l] ; module L = XiRankLimit[l] ;
+
+module Guard (D : RG.DL) {
+  module G = RG.Profile[D] ;
+  OneRank : G.Forest -> U l = split {
+    empty -> W.Unit ;
+    node r p ch tail | ic it -> Id W.N r zero * (ic * it) } ;
+  BelowAll (p : G.Label) : G.Forest -> U l = split {
+    empty -> W.Unit ;
+    node r q ch tail | ic it -> G.Below q p * (ic * it) } ;
+  Admissible : G.Forest -> U l = split {
+    empty -> W.Unit ;
+    node r p ch tail | ic it -> BelowAll p ch * (ic * it) } ;
+  -- The formation rule in terms of immediate children alone.
+  RootsBelow (p : G.Label) : G.Forest -> U l = split {
+    empty -> W.Unit ; node r q ch tail | ic it -> G.Below q p * it } ;
+  Local : G.Forest -> U l = split {
+    empty -> W.Unit ; node r p ch tail | ic it -> RootsBelow p ch * (ic * it) } ;
+  roots (p : G.Label) : (f : G.Forest) -> BelowAll p f -> RootsBelow p f = split {
+    empty -> \ _ -> tt ; node r q ch tail | ic it -> \ h -> (h.1,it h.2.2) } ;
+  local : (f : G.Forest) -> Admissible f -> Local f = split {
+    empty -> \ _ -> tt ; node r p ch tail | ic it -> \ h -> (roots p ch h.1,(ic h.2.1,it h.2.2)) } ;
+  module Edges (transitive : (p q s : G.Label) -> G.Below p q -> G.Below q s -> G.Below p s) {
+    raise (q p : G.Label) (b : G.Below q p) : (f : G.Forest) -> BelowAll q f -> BelowAll p f = split {
+      empty -> \ _ -> tt ; node r s ch tail | ic it -> \ h -> (transitive s q p h.1 b,(ic h.2.1,it h.2.2)) } ;
+    extend (p : G.Label) : (f : G.Forest) -> RootsBelow p f -> Admissible f -> BelowAll p f = split {
+      empty -> \ _ _ -> tt ; node r q ch tail | ic it -> \ b a -> (b.1,(raise q p b.1 ch a.1,it b.2 a.2.2)) } ;
+    hereditary : (f : G.Forest) -> Local f -> Admissible f = split {
+      empty -> \ _ -> tt ; node r p ch tail | ic it -> \ h -> (extend p ch h.1 (ic h.2.1),(ic h.2.1,it h.2.2)) } ;
+  } ;
+  bound (cut : W.N) (p : G.Label) : (f : G.Forest) -> BelowAll p f -> G.Bound cut p f = split {
+    empty -> \ _ -> tt ;
+    node r q ch tail | ic it -> \ h -> (\ _ -> (h.1,ic h.2.1),it h.2.2) } ;
+  ranked : (f : G.Forest) -> Admissible f -> G.Good f = split {
+    empty -> \ _ -> tt ;
+    node r p ch tail | ic it -> \ h -> (bound r p ch h.1,(ic h.2.1,it h.2.2)) } ;
+  allBelow (p : G.Label) : (f : G.Forest) -> G.Bound zero p f -> BelowAll p f = split {
+    empty -> \ _ -> tt ;
+    node r q ch tail | ic it -> \ h -> ((h.1 (W.ltN-zero r)).1,(ic (h.1 (W.ltN-zero r)).2,it h.2)) } ;
+  unranked : (f : G.Forest) -> OneRank f -> G.Good f -> Admissible f = split {
+    empty -> \ _ _ -> tt ;
+    node r p ch tail | ic it -> \ z h -> (allBelow p ch
+      (PL.subst W.N (\ k -> G.Bound k p ch) r zero z.1 h.1),(ic z.2.1 h.2.1,it z.2.2 h.2.2)) } ;
+} ;
+module AtHeight (P : I.C.Obj) (n b : W.N) (x : R.Terms[P].Car n b) {
+  module T = R.Terms[P] ; module G = Guard[T.D n] ;
+  E : U l = (T.evidence n b x).1 ;
+  forest (w : E) : T.For n = (T.evidence n b x).2 w ;
+  Certificate : U l = (w : E) * (G.OneRank (forest w) * G.Admissible (forest w)) ;
+  forget (c : Certificate) : T.admitted n b x = (c.1,G.ranked (forest c.1) c.2.2) ;
+} ;
+Seed (c : L.C.Fin) (y : (L.G (L.C.fin c)).car) : U l =
+  (n : W.N) * ((x : ((L.S n).G (L.C.fin c)).car) *
+  (Id (L.G (L.C.fin c)).car (L.incAt (L.C.fin c) n x) y * AtHeight[I.C.fin c.1,n,c.2,x].Certificate)) ;
+module S = XiRankSeeds[l].Build[L.C,L.raw,Seed] ;
+psi : XiCurry[l].SFS[I.C] = XiCurryC[l].Cur[I.C,S.obj].sfs ;
+forgetSeed (c : L.C.Fin) (y : (L.G (L.C.fin c)).car) (p : Seed c y) : R.Select c y =
+  (p.1,(p.2.1,(p.2.2.1,AtHeight[I.C.fin c.1,p.1,c.2,p.2.1].forget p.2.2.2))) ;
+forgetPresent (A : L.C.Obj) (y : (L.G A).car) (p : S.Present A y) : R.Seeds.Present A y =
+  (p.1,(p.2.1,(p.2.2.1,(forgetSeed p.1 p.2.1 p.2.2.2.1,p.2.2.2.2)))) ;
+module Fiber (P : I.C.Obj) (Y : DP.LO) {
+  A : L.C.Obj = (P,Y) ; source : DP.LO = (psi.G P).G Y ; target : DP.LO = (R.xi.G P).G Y ;
+  point (x : source.car) : target.car = (x.1,TC.map (S.Present A x.1) (R.Seeds.Present A x.1)
+    (forgetPresent A x.1) x.2) ;
+  inclusion : DP.Map source target = (point,\ x y -> refl ((L.G A).cmp x.1 y.1)) ;
+  wf (h : LW.WF target) : LW.WF source =
+    W.Pull[source.car,W.ltO source.car source.cmp,target.car,W.ltO target.car target.cmp,point,\ x y d -> d].pullWF h ;
+  module K = XiRankChecks[l].Atoms ; module KA = K.At[P,Y] ;
+  atomSeed : Seed K.c K.s = (zero,(K.b,(refl K.s,(tt,(tt,tt))))) ;
+  atom (y : Y.car) : source.car = (L.incAt A zero y,inc (S.Present A (L.incAt A zero y))
+    (K.c,(K.s,(K.full,(atomSeed,(KA.i y,KA.eq y)))))) ;
+  atoms : DP.Map Y source = (atom,(L.Fiber[A].U0.iota zero).2) ;
+} ;
+Ptyx : U l+ = (P : I.C.Obj) -> XiRankClosed[l].Ptyx P -> LW.IsDil (psi.G P) ;
+fromRanked (h : XiRankClosed[l].XiPtyx) : Ptyx = \ P p Y y -> Fiber[P,Y].wf (h P p Y y) ;

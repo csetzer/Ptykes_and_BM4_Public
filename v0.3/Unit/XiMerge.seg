@@ -1,0 +1,139 @@
+-- The semantic lemma for Xi, collapse/collapse case (PLAN-XI.md, step 2
+-- (d)-(f)).  Part A, generic:
+--   * MO[X]: sorted lists of a linear order X as increasing maps, and the
+--     merge lemma: cmpAt with the merge words of two sorted lists is the
+--     comparison of the images in D(X)  (ThetaLO2.SemL without terms);
+--   * cmpAt is invariant along a morphism of stable functors D -> D'
+--     (only finite components are used).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module FOE = FinOrdEx[l] ;
+module LW = LOWF[l] ;
+module PL = Prelude[l] ;
+module TT = ThetaTerm[l] ;
+module TL = ThetaLO[l] ;
+module DLO = DilLO[l] ;
+module O = SF.Over[LC.ce] ;
+
+module MO (X : DP.LO) {
+  module LX = W.LinOrd[X.car,X.cmp,X.ceq,X.cflip,X.ctrans] ;
+  module S = DLO.DilOf[W.interp pId].Lst[X] ;
+  LL : U l = W.List X.car ;
+  Wds (cv : LX.Cv) : TT.P20 = (cv.2.1,cv.2.2) ;
+  nthC : (c : LL) (v : W.Wd) -> Id W.N (W.len v) (LX.lenL c) -> (q : W.N) (hk : CF.Lt q (LX.lenL (LX.compL c v))) (hk' : CF.Lt (W.sel v q) (LX.lenL c)) ->
+      Id X.car (S.nthP (LX.compL c v) q hk) (S.nthP c (W.sel v q) hk') = split {
+    nilL -> \ v hv q hk hk' -> W.ltN-zero-abs (Id X.car (S.nthP (LX.compL nilL v) q hk) (S.nthP nilL (W.sel v q) hk')) q hk ;
+    consL x c | r -> split {
+      nil -> \ hv q hk hk' -> W.absurdN (Id X.car (S.nthP (LX.compL (consL x c) nil) q hk) (S.nthP (consL x c) (W.sel nil q) hk')) (LX.lenL c) hv ;
+      o v -> \ hv q hk hk' -> r v (W.sucInj (W.len v) (LX.lenL c) hv) q hk hk' ;
+      i v -> \ hv -> split {
+        zero -> \ hk hk' -> refl x ;
+        suc q -> \ hk hk' -> r v (W.sucInj (W.len v) (LX.lenL c) hv) q hk hk' } } } ;
+  mapOf (xs : LL) (N0 : W.N) (e : Id W.N (LX.lenL xs) N0) (sx : Id W.Bool (LX.sortedB xs) true) : DP.Map (LC.ord N0) X =
+    (\ p -> S.nthP xs p.1 (PL.subst W.N (\ q -> CF.Lt p.1 q) N0 (LX.lenL xs) (PL.sym W.N (LX.lenL xs) N0 e) p.2),
+     \ p p' -> S.nth-mono xs sx p.1 p'.1
+       (PL.subst W.N (\ q -> CF.Lt p.1 q) N0 (LX.lenL xs) (PL.sym W.N (LX.lenL xs) N0 e) p.2)
+       (PL.subst W.N (\ q -> CF.Lt p'.1 q) N0 (LX.lenL xs) (PL.sym W.N (LX.lenL xs) N0 e) p'.2)) ;
+  nthS (c : LL) (v : W.Wd) (hv : Id W.N (W.len v) (LX.lenL c)) (A' : LL) (e : Id LL (LX.compL c v) A') (q : W.N)
+    (h : CF.Lt q (LX.lenL A')) (h' : CF.Lt (W.sel v q) (LX.lenL c)) : Id X.car (S.nthP A' q h) (S.nthP c (W.sel v q) h') =
+    idJ LL (LX.compL c v) (\ A1 e1 -> (h1 : CF.Lt q (LX.lenL A1)) -> Id X.car (S.nthP A1 q h1) (S.nthP c (W.sel v q) h'))
+      (\ h1 -> nthC c v hv q h1 h') A' e h ;
+
+  -- the merge lemma
+  module MSem (D : SF.SF[LC.ce]) (A1 A2 : LL) (s1 : Id W.Bool (LX.sortedB A1) true) (s2 : Id W.Bool (LX.sortedB A2) true)
+    (n m : W.N) (eA : Id W.N (LX.lenL A1) n) (eB : Id W.N (LX.lenL A2) m) (z : (D.G (LC.ord n)).car) (w : (D.G (LC.ord m)).car) {
+    module T = TT.Th[D] ;
+    module L = TL.ThL[D] ;
+    io1 : DP.Map (LC.ord n) X = mapOf A1 n eA s1 ;
+    io2 : DP.Map (LC.ord m) X = mapOf A2 m eB s2 ;
+    img1 : (D.G X).car = (D.arr (LC.ord n) X io1).1 z ;
+    img2 : (D.G X).car = (D.arr (LC.ord m) X io2).1 w ;
+    cv : LX.Cv = LX.merge A1 A2 ;
+    cov : LX.Cov A1 A2 cv = LX.mergeOK A1 A2 s1 s2 ;
+    u : W.Wd = cv.2.1 ;
+    u' : W.Wd = cv.2.2 ;
+    C : LL = cv.1 ;
+    e1 : Id W.N (W.ones u) n = PL.trans W.N (W.ones u) (LX.lenL A1) n (LX.onesOver C u A1 (LX.mOver1 A1 A2 cv cov)) eA ;
+    e2 : Id W.N (W.ones u') m = PL.trans W.N (W.ones u') (LX.lenL A2) m (LX.onesOver C u' A2 (LX.mOver2 A1 A2 cv cov)) eB ;
+    e3 : Id W.N (W.len u') (W.len u) = PL.trans W.N (W.len u') (LX.lenL C) (W.len u) cov.2.1 (PL.sym W.N (W.len u) (LX.lenL C) cov.1) ;
+    iC : DP.Map (LC.ord (W.len u)) X = mapOf C (W.len u) (PL.sym W.N (W.len u) (LX.lenL C) cov.1) cov.2.2.2.2.1 ;
+    fu : DP.Map (LC.ord n) (LC.ord (W.len u)) = L.fM n u e1 ;
+    gu : DP.Map (LC.ord m) (LC.ord (W.len u)) = L.gM m u u' e2 e3 ;
+    mA : Id (DP.Map (LC.ord n) X) (LC.compMap (LC.ord n) (LC.ord (W.len u)) X fu iC) io1 =
+      LC.map-eq (LC.ord n) X (LC.compMap (LC.ord n) (LC.ord (W.len u)) X fu iC) io1 (\ p ->
+        PL.sym X.car (io1.1 p) (iC.1 (fu.1 p))
+          (nthS C u cov.1 A1 cov.2.2.1 p.1
+            (PL.subst W.N (\ q -> CF.Lt p.1 q) n (LX.lenL A1) (PL.sym W.N (LX.lenL A1) n eA) p.2)
+            (PL.subst W.N (\ q -> CF.Lt (fu.1 p).1 q) (W.len u) (LX.lenL C) (PL.sym W.N (LX.lenL C) (W.len u) (PL.sym W.N (W.len u) (LX.lenL C) cov.1)) (fu.1 p).2))) ;
+    mB : Id (DP.Map (LC.ord m) X) (LC.compMap (LC.ord m) (LC.ord (W.len u)) X gu iC) io2 =
+      LC.map-eq (LC.ord m) X (LC.compMap (LC.ord m) (LC.ord (W.len u)) X gu iC) io2 (\ p ->
+        PL.sym X.car (io2.1 p) (iC.1 (gu.1 p))
+          (nthS C u' cov.2.1 A2 cov.2.2.2.1 p.1
+            (PL.subst W.N (\ q -> CF.Lt p.1 q) m (LX.lenL A2) (PL.sym W.N (LX.lenL A2) m eB) p.2)
+            (PL.subst W.N (\ q -> CF.Lt (gu.1 p).1 q) (W.len u) (LX.lenL C) (PL.sym W.N (LX.lenL C) (W.len u) (PL.sym W.N (W.len u) (LX.lenL C) cov.1)) (gu.1 p).2))) ;
+    DX : DP.LO = D.G X ;
+    imA : Id DX.car ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord n) (LC.ord (W.len u)) fu).1 z)) img1 =
+      PL.trans DX.car ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord n) (LC.ord (W.len u)) fu).1 z))
+        ((D.arr (LC.ord n) X (LC.compMap (LC.ord n) (LC.ord (W.len u)) X fu iC)).1 z) img1
+        (D.arr-comp (LC.ord n) (LC.ord (W.len u)) X fu iC z)
+        (PL.ap (DP.Map (LC.ord n) X) DX.car (\ h -> (D.arr (LC.ord n) X h).1 z) (LC.compMap (LC.ord n) (LC.ord (W.len u)) X fu iC) io1 mA) ;
+    imB : Id DX.car ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord m) (LC.ord (W.len u)) gu).1 w)) img2 =
+      PL.trans DX.car ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord m) (LC.ord (W.len u)) gu).1 w))
+        ((D.arr (LC.ord m) X (LC.compMap (LC.ord m) (LC.ord (W.len u)) X gu iC)).1 w) img2
+        (D.arr-comp (LC.ord m) (LC.ord (W.len u)) X gu iC w)
+        (PL.ap (DP.Map (LC.ord m) X) DX.car (\ h -> (D.arr (LC.ord m) X h).1 w) (LC.compMap (LC.ord m) (LC.ord (W.len u)) X gu iC) io2 mB) ;
+    result : Id W.O3 (T.cmpAt n m z w (Wds cv)) (DX.cmp img1 img2) =
+      PL.trans W.O3 (T.cmpAt n m z w (u,u')) (T.cmpAtP n m z w u u' e1 e2 e3) (DX.cmp img1 img2)
+        (L.cAeval n m z w (u,u') e1 e2 e3)
+        (PL.trans W.O3 (T.cmpAtP n m z w u u' e1 e2 e3)
+            (DX.cmp ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord n) (LC.ord (W.len u)) fu).1 z))
+                    ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord m) (LC.ord (W.len u)) gu).1 w)))
+            (DX.cmp img1 img2)
+          (PL.sym W.O3 (DX.cmp ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord n) (LC.ord (W.len u)) fu).1 z))
+                    ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord m) (LC.ord (W.len u)) gu).1 w)))
+            (T.cmpAtP n m z w u u' e1 e2 e3)
+            ((D.arr (LC.ord (W.len u)) X iC).2 ((D.arr (LC.ord n) (LC.ord (W.len u)) fu).1 z) ((D.arr (LC.ord m) (LC.ord (W.len u)) gu).1 w)))
+          (W.ap2 DX.car DX.car W.O3 DX.cmp
+            ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord n) (LC.ord (W.len u)) fu).1 z)) img1
+            ((D.arr (LC.ord (W.len u)) X iC).1 ((D.arr (LC.ord m) (LC.ord (W.len u)) gu).1 w)) img2 imA imB)) ;
+  } ;
+} ;
+
+-- cmpAt along a morphism
+module CAM (D D' : SF.SF[LC.ce]) (mo : O.Mor D D') (n n' : W.N) (z : (D.G (LC.ord n)).car) (z' : (D.G (LC.ord n')).car) {
+  module T = TT.Th[D] ;
+  module T' = TT.Th[D'] ;
+  y : (D'.G (LC.ord n)).car = ((mo.1 n).1 z) ;
+  y' : (D'.G (LC.ord n')).car = ((mo.1 n').1 z') ;
+  pc (u u' : W.Wd) (e1 : Id W.N (W.ones u) n) (e2 : Id W.N (W.ones u') n') (e3 : Id W.N (W.len u') (W.len u)) :
+      Id W.O3 (T.cmpAtP n n' z z' u u' e1 e2 e3) (T'.cmpAtP n n' y y' u u' e1 e2 e3) =
+    W.sym W.O3 (T'.cmpAtP n n' y y' u u' e1 e2 e3) (T.cmpAtP n n' z z' u u' e1 e2 e3)
+      (W.trans W.O3 (T'.cmpAtP n n' y y' u u' e1 e2 e3)
+        ((D'.G (LC.ord (W.len u))).cmp ((mo.1 (W.len u)).1 ((D.arr (LC.ord n) (LC.ord (W.len u)) (FOE.arr n (W.len u) (u,(refl (W.len u),e1)))).1 z))
+          ((mo.1 (W.len u)).1 ((D.arr (LC.ord n') (LC.ord (W.len u)) (FOE.arr n' (W.len u) (u',(e3,e2)))).1 z')))
+        (T.cmpAtP n n' z z' u u' e1 e2 e3)
+        (W.ap2 (D'.G (LC.ord (W.len u))).car (D'.G (LC.ord (W.len u))).car W.O3 (D'.G (LC.ord (W.len u))).cmp
+          ((D'.arr (LC.ord n) (LC.ord (W.len u)) (FOE.arr n (W.len u) (u,(refl (W.len u),e1)))).1 y)
+          ((mo.1 (W.len u)).1 ((D.arr (LC.ord n) (LC.ord (W.len u)) (FOE.arr n (W.len u) (u,(refl (W.len u),e1)))).1 z))
+          ((D'.arr (LC.ord n') (LC.ord (W.len u)) (FOE.arr n' (W.len u) (u',(e3,e2)))).1 y')
+          ((mo.1 (W.len u)).1 ((D.arr (LC.ord n') (LC.ord (W.len u)) (FOE.arr n' (W.len u) (u',(e3,e2)))).1 z'))
+          (mo.2.1 n (W.len u) (FOE.arr n (W.len u) (u,(refl (W.len u),e1))) z)
+          (mo.2.1 n' (W.len u) (FOE.arr n' (W.len u) (u',(e3,e2))) z'))
+        ((mo.1 (W.len u)).2 ((D.arr (LC.ord n) (LC.ord (W.len u)) (FOE.arr n (W.len u) (u,(refl (W.len u),e1)))).1 z)
+          ((D.arr (LC.ord n') (LC.ord (W.len u)) (FOE.arr n' (W.len u) (u',(e3,e2)))).1 z'))) ;
+  dc (u u' : W.Wd) : (d1 : W.Or (Id W.N (W.ones u) n) (Id W.N (W.ones u) n -> W.Empty))
+      (d2 : W.Or (Id W.N (W.ones u') n') (Id W.N (W.ones u') n' -> W.Empty))
+      (d3 : W.Or (Id W.N (W.len u') (W.len u)) (Id W.N (W.len u') (W.len u) -> W.Empty)) ->
+      Id W.O3 (T.cmpAtD n n' z z' u u' d1 d2 d3) (T'.cmpAtD n n' y y' u u' d1 d2 d3) = split {
+    inl e1 -> split {
+      inl e2 -> split { inl e3 -> pc u u' e1 e2 e3 ; inr k -> refl eq } ;
+      inr k -> \ d3 -> refl eq } ;
+    inr k -> \ d2 d3 -> refl eq } ;
+  result (uw : TT.P20) : Id W.O3 (T.cmpAt n n' z z' uw) (T'.cmpAt n n' y y' uw) =
+    dc uw.1 uw.2 (W.decN (W.ones uw.1) n) (W.decN (W.ones uw.2) n') (W.decN (W.len uw.2) (W.len uw.1)) ;
+} ;

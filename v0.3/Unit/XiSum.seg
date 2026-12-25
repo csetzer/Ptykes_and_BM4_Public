@@ -1,0 +1,258 @@
+-- Closure of PmComp / PmStab / PmNF under SUMS of 2-ptykes (PLAN-XI.md,
+-- "closure under sums"):
+--   (P1 + P2)(D) = P1(D) + P2(D)      (ordered sum, P1 below P2)
+--   (P1 + P2)(f) = P1(f) + P2(f)
+--   * SumSF[D1,D2]: the ordered sum of two stable functors on LO
+--     (Y |-> D1(Y) + D2(Y); cont and stab summand by summand);
+--   * SumMor: the sum of two morphisms (natural, cartesian);
+--   * Sum[P1,P2]: PG, Pm, pmC (componentwise), pmStab (two elements with
+--     the same image lie in the same summand: apply PmStab of that summand),
+--     pmNF (the normal form of a summand; Dfull transfers because an
+--     element of the other summand never maps to it).
+-- Instances: Y + D (Const[Y] + Ident), D + D (Ident + Ident).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module PS = PtyxSum[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XIn = XiInj[l] ;
+module XNF = XiNF[l] ;
+module XI = XiInst[l] ;
+module O = SF.Over[LC.ce] ;
+module TC = TruncationCombinators[l] ;
+
+DL : U l+ = SF.SF[LC.ce] ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+Sm (A B : DP.LO) : DP.LO = PS.SumLO[A,B].lo ;
+smap (A B A' B' : DP.LO) (f : DP.Map A A') (g : DP.Map B B') : DP.Map (Sm A B) (Sm A' B') = PS.SumMap[A,B,A',B',f,g].map ;
+-- preimages along a sum of maps (as ThetaParam.imInl, imInr)
+imInr (X X' Y Z : DP.LO) (g : DP.Map X X') (h : DP.Map Y Z) (z : Z.car) :
+    (w : (Sm X Y).car) -> Id (Sm X' Z).car ((smap X Y X' Z g h).1 w) (inr z) -> SF.Im Y Z h z = split {
+  inl x -> \ e -> PS.SumLO[X',Z].lr (SF.Im Y Z h z) (g.1 x) z e ;
+  inr w -> \ e -> (w,PS.SumLO[X',Z].inr-inj (h.1 w) z e) } ;
+imInl (X X' Y Z : DP.LO) (g : DP.Map X X') (h : DP.Map Y Z) (x : X'.car) :
+    (w : (Sm X Y).car) -> Id (Sm X' Z).car ((smap X Y X' Z g h).1 w) (inl x) -> SF.Im X X' g x = split {
+  inl u -> \ e -> (u,PS.SumLO[X',Z].inl-inj (g.1 u) x e) ;
+  inr w -> \ e -> PS.SumLO[X',Z].rl (SF.Im X X' g x) (h.1 w) x e } ;
+
+----------------------------------------------------------------------
+-- the ordered sum of two stable functors
+module SumSF (D1 D2 : DL) {
+  G (Y : DP.LO) : DP.LO = Sm (D1.G Y) (D2.G Y) ;
+  arr (Y Z : DP.LO) (f : DP.Map Y Z) : DP.Map (G Y) (G Z) = smap (D1.G Y) (D2.G Y) (D1.G Z) (D2.G Z) (D1.arr Y Z f) (D2.arr Y Z f) ;
+  arr-id (Y : DP.LO) : (y : (G Y).car) -> Id (G Y).car ((arr Y Y (LC.idMap Y)).1 y) y = split {
+    inl x -> PL.ap (D1.G Y).car (G Y).car (\ u -> inl u) ((D1.arr Y Y (LC.idMap Y)).1 x) x (D1.arr-id Y x) ;
+    inr z -> PL.ap (D2.G Y).car (G Y).car (\ u -> inr u) ((D2.arr Y Y (LC.idMap Y)).1 z) z (D2.arr-id Y z) } ;
+  arr-comp (A B C : DP.LO) (f : DP.Map A B) (g : DP.Map B C) : (y : (G A).car) ->
+      Id (G C).car ((arr B C g).1 ((arr A B f).1 y)) ((arr A C (LC.compMap A B C f g)).1 y) = split {
+    inl x -> PL.ap (D1.G C).car (G C).car (\ u -> inl u) ((D1.arr B C g).1 ((D1.arr A B f).1 x)) ((D1.arr A C (LC.compMap A B C f g)).1 x)
+      (D1.arr-comp A B C f g x) ;
+    inr z -> PL.ap (D2.G C).car (G C).car (\ u -> inr u) ((D2.arr B C g).1 ((D2.arr A B f).1 z)) ((D2.arr A C (LC.compMap A B C f g)).1 z)
+      (D2.arr-comp A B C f g z) } ;
+  -- images in a summand give images in the sum
+  wrapL (Y Z : DP.LO) (f : DP.Map Y Z) (x : (D1.G Z).car) (s : SF.Im (D1.G Y) (D1.G Z) (D1.arr Y Z f) x) :
+      SF.Im (G Y) (G Z) (arr Y Z f) (inl x) =
+    (inl s.1,PL.ap (D1.G Z).car (G Z).car (\ u -> inl u) ((D1.arr Y Z f).1 s.1) x s.2) ;
+  wrapR (Y Z : DP.LO) (f : DP.Map Y Z) (z : (D2.G Z).car) (s : SF.Im (D2.G Y) (D2.G Z) (D2.arr Y Z f) z) :
+      SF.Im (G Y) (G Z) (arr Y Z f) (inr z) =
+    (inr s.1,PL.ap (D2.G Z).car (G Z).car (\ u -> inr u) ((D2.arr Y Z f).1 s.1) z s.2) ;
+  -- and conversely
+  backL (Y Z : DP.LO) (f : DP.Map Y Z) (x : (D1.G Z).car) (r : SF.Im (G Y) (G Z) (arr Y Z f) (inl x)) :
+      SF.Im (D1.G Y) (D1.G Z) (D1.arr Y Z f) x =
+    imInl (D1.G Y) (D1.G Z) (D2.G Y) (D2.G Z) (D1.arr Y Z f) (D2.arr Y Z f) x r.1 r.2 ;
+  backR (Y Z : DP.LO) (f : DP.Map Y Z) (z : (D2.G Z).car) (r : SF.Im (G Y) (G Z) (arr Y Z f) (inr z)) :
+      SF.Im (D2.G Y) (D2.G Z) (D2.arr Y Z f) z =
+    imInr (D1.G Y) (D1.G Z) (D2.G Y) (D2.G Z) (D1.arr Y Z f) (D2.arr Y Z f) z r.1 r.2 ;
+  WitT (Y : DP.LO) (y : (G Y).car) : U l =
+    (c : W.N) * ((i : DP.Map (Ord c) Y) * SF.Im (G (Ord c)) (G Y) (arr (Ord c) Y i) y) ;
+  cont (Y : DP.LO) : (y : (G Y).car) -> Ex (WitT Y y) = split {
+    inl x -> TC.map ((c : W.N) * ((i : DP.Map (Ord c) Y) * SF.Im (D1.G (Ord c)) (D1.G Y) (D1.arr (Ord c) Y i) x)) (WitT Y (inl x))
+      (\ w -> (w.1,(w.2.1,wrapL (Ord w.1) Y w.2.1 x w.2.2))) (D1.cont Y x) ;
+    inr z -> TC.map ((c : W.N) * ((i : DP.Map (Ord c) Y) * SF.Im (D2.G (Ord c)) (D2.G Y) (D2.arr (Ord c) Y i) z)) (WitT Y (inr z))
+      (\ w -> (w.1,(w.2.1,wrapR (Ord w.1) Y w.2.1 z w.2.2))) (D2.cont Y z) } ;
+  stab (A B B' : DP.LO) (f : DP.Map B A) (f' : DP.Map B' A) : (y : (G A).car) ->
+      SF.Im (G B) (G A) (arr B A f) y -> SF.Im (G B') (G A) (arr B' A f') y ->
+      SF.Im (G (LC.PB[A,B,B',f,f'].P)) (G A) (arr (LC.PB[A,B,B',f,f'].P) A (LC.compMap (LC.PB[A,B,B',f,f'].P) B A (LC.PB[A,B,B',f,f'].p1) f)) y = split {
+    inl x -> \ r r' -> wrapL (LC.PB[A,B,B',f,f'].P) A (LC.compMap (LC.PB[A,B,B',f,f'].P) B A (LC.PB[A,B,B',f,f'].p1) f) x
+      (D1.stab A B B' f f' x (backL B A f x r) (backL B' A f' x r')) ;
+    inr z -> \ r r' -> wrapR (LC.PB[A,B,B',f,f'].P) A (LC.compMap (LC.PB[A,B,B',f,f'].P) B A (LC.PB[A,B,B',f,f'].p1) f) z
+      (D2.stab A B B' f f' z (backR B A f z r) (backR B' A f' z r')) } ;
+  obj : DL = new SF.SF[LC.ce, G := G, arr := arr, arr-id := arr-id, arr-comp := arr-comp, cont := cont, stab := stab] ;
+} ;
+SumO (D1 D2 : DL) : DL = SumSF[D1,D2].obj ;
+
+-- the sum of two morphisms
+module SumMor (D1 D2 D1' D2' : DL) (S1 : O.Mor D1 D1') (S2 : O.Mor D2 D2') {
+  module X = SumSF[D1,D2] ;
+  module X' = SumSF[D1',D2'] ;
+  a (c : W.N) : DP.Map (X.G (Ord c)) (X'.G (Ord c)) = smap (D1.G (Ord c)) (D2.G (Ord c)) (D1'.G (Ord c)) (D2'.G (Ord c)) (S1.1 c) (S2.1 c) ;
+  nat (c d : W.N) (k : DP.Map (Ord c) (Ord d)) : (y : (X.G (Ord c)).car) ->
+      Id (X'.G (Ord d)).car ((X'.arr (Ord c) (Ord d) k).1 ((a c).1 y)) ((a d).1 ((X.arr (Ord c) (Ord d) k).1 y)) = split {
+    inl x -> PL.ap (D1'.G (Ord d)).car (X'.G (Ord d)).car (\ u -> inl u)
+      ((D1'.arr (Ord c) (Ord d) k).1 ((S1.1 c).1 x)) ((S1.1 d).1 ((D1.arr (Ord c) (Ord d) k).1 x)) (S1.2.1 c d k x) ;
+    inr z -> PL.ap (D2'.G (Ord d)).car (X'.G (Ord d)).car (\ u -> inr u)
+      ((D2'.arr (Ord c) (Ord d) k).1 ((S2.1 c).1 z)) ((S2.1 d).1 ((D2.arr (Ord c) (Ord d) k).1 z)) (S2.2.1 c d k z) } ;
+  cart (c d : W.N) (k : DP.Map (Ord c) (Ord d)) : (y : (X.G (Ord d)).car) ->
+      SF.Im (X'.G (Ord c)) (X'.G (Ord d)) (X'.arr (Ord c) (Ord d) k) ((a d).1 y) ->
+      SF.Im (X.G (Ord c)) (X.G (Ord d)) (X.arr (Ord c) (Ord d) k) y = split {
+    inl x -> \ r -> X.wrapL (Ord c) (Ord d) k x (S1.2.2 c d k x (X'.backL (Ord c) (Ord d) k ((S1.1 d).1 x) r)) ;
+    inr z -> \ r -> X.wrapR (Ord c) (Ord d) k z (S2.2.2 c d k z (X'.backR (Ord c) (Ord d) k ((S2.1 d).1 z) r)) } ;
+  mor : O.Mor X.obj X'.obj = (a,(nat,cart)) ;
+} ;
+
+----------------------------------------------------------------------
+module Sum (PG1 : DL -> DL) (Pm1 : (D D' : DL) -> O.Mor D D' -> O.Mor (PG1 D) (PG1 D'))
+  (PG2 : DL -> DL) (Pm2 : (D D' : DL) -> O.Mor D D' -> O.Mor (PG2 D) (PG2 D')) {
+  PG (D : DL) : DL = SumO (PG1 D) (PG2 D) ;
+  Pm (D D' : DL) (f : O.Mor D D') : O.Mor (PG D) (PG D') = SumMor[PG1 D,PG2 D,PG1 D',PG2 D',Pm1 D D' f,Pm2 D D' f].mor ;
+  Fc (d : W.N) : DP.LO = T3.F3.C.fin d ;
+  module XJ = XIn.XiInj[PG,Pm] ;
+  module XJ1 = XIn.XiInj[PG1,Pm1] ;
+  module XJ2 = XIn.XiInj[PG2,Pm2] ;
+  module XN = XNF.XiNF[PG,Pm] ;
+  module XN1 = XNF.XiNF[PG1,Pm1] ;
+  module XN2 = XNF.XiNF[PG2,Pm2] ;
+  DecR (K : T3.Cd3) : DL = XJ.X.DecR K ;
+  Dec (K : XT.CdS) : DL = XJ.X.Dec K ;
+  -- summand injectivity and disjointness in (P1 + P2)(D)([c])
+  module SL (D : DL) (c : W.N) {
+    module S = PS.SumLO[(PG1 D).G (Fc c),(PG2 D).G (Fc c)] ;
+  } ;
+
+  --------------------------------------------------------------------
+  -- PmComp
+  module PC (pmC1 : XJ1.PmComp) (pmC2 : XJ2.PmComp) (D1 D2 D3 : DL) (f : O.Mor D1 D2) (h : O.Mor D2 D3) {
+    fh : O.Mor D1 D3 = O.compS D1 D2 D3 f h ;
+    eq (c : W.N) : (y : ((PG D1).G (Ord c)).car) ->
+        Id ((PG D3).G (Ord c)).car (((Pm D1 D3 fh).1 c).1 y) (((O.compS (PG D1) (PG D2) (PG D3) (Pm D1 D2 f) (Pm D2 D3 h)).1 c).1 y) = split {
+      inl x -> PL.ap ((PG1 D3).G (Ord c)).car ((PG D3).G (Ord c)).car (\ u -> inl u)
+        (((Pm1 D1 D3 fh).1 c).1 x) (((O.compS (PG1 D1) (PG1 D2) (PG1 D3) (Pm1 D1 D2 f) (Pm1 D2 D3 h)).1 c).1 x)
+        (PL.ap (O.Mor (PG1 D1) (PG1 D3)) ((PG1 D3).G (Ord c)).car (\ N -> (N.1 c).1 x) (Pm1 D1 D3 fh)
+          (O.compS (PG1 D1) (PG1 D2) (PG1 D3) (Pm1 D1 D2 f) (Pm1 D2 D3 h)) (pmC1 D1 D2 D3 f h)) ;
+      inr z -> PL.ap ((PG2 D3).G (Ord c)).car ((PG D3).G (Ord c)).car (\ u -> inr u)
+        (((Pm2 D1 D3 fh).1 c).1 z) (((O.compS (PG2 D1) (PG2 D2) (PG2 D3) (Pm2 D1 D2 f) (Pm2 D2 D3 h)).1 c).1 z)
+        (PL.ap (O.Mor (PG2 D1) (PG2 D3)) ((PG2 D3).G (Ord c)).car (\ N -> (N.1 c).1 z) (Pm2 D1 D3 fh)
+          (O.compS (PG2 D1) (PG2 D2) (PG2 D3) (Pm2 D1 D2 f) (Pm2 D2 D3 h)) (pmC2 D1 D2 D3 f h)) } ;
+    res : Id (O.Mor (PG D1) (PG D3)) (Pm D1 D3 fh) (O.compS (PG D1) (PG D2) (PG D3) (Pm D1 D2 f) (Pm D2 D3 h)) =
+      O.mor-eq (PG D1) (PG D3) (Pm D1 D3 fh) (O.compS (PG D1) (PG D2) (PG D3) (Pm D1 D2 f) (Pm D2 D3 h)) eq ;
+  } ;
+  pmC (pmC1 : XJ1.PmComp) (pmC2 : XJ2.PmComp) : XJ.PmComp = \ D1 D2 D3 f h -> PC[pmC1,pmC2,D1,D2,D3,f,h].res ;
+
+  --------------------------------------------------------------------
+  -- PmStab: equal images lie in the same summand
+  module St (pmStab1 : XJ1.PmStab) (pmStab2 : XJ2.PmStab) (D : DL) (K1 K2 : T3.Cd3)
+    (f1 : O.Mor (DecR K1) D) (f2 : O.Mor (DecR K2) D) (c : W.N) {
+    module S = SL[D,c].S ;
+    A1 (K : T3.Cd3) : DP.LO = (PG1 (DecR K)).G (Fc c) ;
+    A2 (K : T3.Cd3) : DP.LO = (PG2 (DecR K)).G (Fc c) ;
+    -- inl
+    lift1 (a : (A1 K1).car) (b : (A1 K2).car) (w : XJ1.Pb3 D K1 K2 f1 f2 c a b) : XJ.Pb3 D K1 K2 f1 f2 c (inl a) (inl b) =
+      (w.1,(w.2.1,(w.2.2.1,(inl w.2.2.2.1,(w.2.2.2.2.1,
+        (PL.ap (A1 K1).car ((PG (DecR K1)).G (Fc c)).car (\ u -> inl u) a (((Pm1 (DecR w.1) (DecR K1) w.2.1).1 c).1 w.2.2.2.1) w.2.2.2.2.2.1,
+         PL.ap (A1 K2).car ((PG (DecR K2)).G (Fc c)).car (\ u -> inl u) b (((Pm1 (DecR w.1) (DecR K2) w.2.2.1).1 c).1 w.2.2.2.1) w.2.2.2.2.2.2)))))) ;
+    lift2 (a : (A2 K1).car) (b : (A2 K2).car) (w : XJ2.Pb3 D K1 K2 f1 f2 c a b) : XJ.Pb3 D K1 K2 f1 f2 c (inr a) (inr b) =
+      (w.1,(w.2.1,(w.2.2.1,(inr w.2.2.2.1,(w.2.2.2.2.1,
+        (PL.ap (A2 K1).car ((PG (DecR K1)).G (Fc c)).car (\ u -> inr u) a (((Pm2 (DecR w.1) (DecR K1) w.2.1).1 c).1 w.2.2.2.1) w.2.2.2.2.2.1,
+         PL.ap (A2 K2).car ((PG (DecR K2)).G (Fc c)).car (\ u -> inr u) b (((Pm2 (DecR w.1) (DecR K2) w.2.2.1).1 c).1 w.2.2.2.1) w.2.2.2.2.2.2)))))) ;
+    res : (z1 : ((PG (DecR K1)).G (Fc c)).car) (z2 : ((PG (DecR K2)).G (Fc c)).car) ->
+        Id ((PG D).G (Fc c)).car (((Pm (DecR K1) D f1).1 c).1 z1) (((Pm (DecR K2) D f2).1 c).1 z2) ->
+        Ex (XJ.Pb3 D K1 K2 f1 f2 c z1 z2) = split {
+      inl a -> split {
+        inl b -> \ e -> TC.map (XJ1.Pb3 D K1 K2 f1 f2 c a b) (XJ.Pb3 D K1 K2 f1 f2 c (inl a) (inl b)) (lift1 a b)
+          (pmStab1 D K1 K2 f1 f2 c a b (S.inl-inj (((Pm1 (DecR K1) D f1).1 c).1 a) (((Pm1 (DecR K2) D f2).1 c).1 b) e)) ;
+        inr b -> \ e -> S.lr (Ex (XJ.Pb3 D K1 K2 f1 f2 c (inl a) (inr b))) (((Pm1 (DecR K1) D f1).1 c).1 a) (((Pm2 (DecR K2) D f2).1 c).1 b) e } ;
+      inr a -> split {
+        inl b -> \ e -> S.rl (Ex (XJ.Pb3 D K1 K2 f1 f2 c (inr a) (inl b))) (((Pm2 (DecR K1) D f1).1 c).1 a) (((Pm1 (DecR K2) D f2).1 c).1 b) e ;
+        inr b -> \ e -> TC.map (XJ2.Pb3 D K1 K2 f1 f2 c a b) (XJ.Pb3 D K1 K2 f1 f2 c (inr a) (inr b)) (lift2 a b)
+          (pmStab2 D K1 K2 f1 f2 c a b (S.inr-inj (((Pm2 (DecR K1) D f1).1 c).1 a) (((Pm2 (DecR K2) D f2).1 c).1 b) e)) } } ;
+  } ;
+  pmStab (pmStab1 : XJ1.PmStab) (pmStab2 : XJ2.PmStab) : XJ.PmStab = \ D K1 K2 f1 f2 c z1 z2 e ->
+    St[pmStab1,pmStab2,D,K1,K2,f1,f2,c].res z1 z2 e ;
+
+  --------------------------------------------------------------------
+  -- PmNF: the normal form of the summand; Dfull transfers
+  module DF (K : XT.CdS) (c : W.N) (K3 : T3.Cd3) (g : O.Mor (DecR K3) (Dec K)) {
+    module S = SL[Dec K,c].S ;
+    B1 : DP.LO = (PG1 (Dec K)).G (Fc c) ;
+    B2 : DP.LO = (PG2 (Dec K)).G (Fc c) ;
+    m1 (z3 : ((PG1 (DecR K3)).G (Fc c)).car) : B1.car = ((Pm1 (DecR K3) (Dec K) g).1 c).1 z3 ;
+    m2 (z3 : ((PG2 (DecR K3)).G (Fc c)).car) : B2.car = ((Pm2 (DecR K3) (Dec K) g).1 c).1 z3 ;
+    left (a : B1.car) (df : XJ1.DHyp K c a K3) : (z3 : ((PG (DecR K3)).G (Fc c)).car) ->
+        Id (XJ.X.PGK K c).car (inl a) (((Pm (DecR K3) (Dec K) g).1 c).1 z3) ->
+        (j : W.N) (hj : CF.Lt j K.1) -> Ex (XJ.GHit K3 K g j hj) = split {
+      inl w -> \ e -> df g w (S.inl-inj a (m1 w) e) ;
+      inr w -> \ e -> S.lr ((j : W.N) (hj : CF.Lt j K.1) -> Ex (XJ.GHit K3 K g j hj)) a (m2 w) e } ;
+    right (a : B2.car) (df : XJ2.DHyp K c a K3) : (z3 : ((PG (DecR K3)).G (Fc c)).car) ->
+        Id (XJ.X.PGK K c).car (inr a) (((Pm (DecR K3) (Dec K) g).1 c).1 z3) ->
+        (j : W.N) (hj : CF.Lt j K.1) -> Ex (XJ.GHit K3 K g j hj) = split {
+      inl w -> \ e -> S.rl ((j : W.N) (hj : CF.Lt j K.1) -> Ex (XJ.GHit K3 K g j hj)) a (m1 w) e ;
+      inr w -> \ e -> df g w (S.inr-inj a (m2 w) e) } ;
+  } ;
+  dfL (K : XT.CdS) (c : W.N) (a : ((PG1 (Dec K)).G (Fc c)).car) (df : XJ1.Dfull K c a) : XJ.Dfull K c (inl a) =
+    \ K3 g -> DF[K,c,K3,g].left a (df K3) ;
+  dfR (K : XT.CdS) (c : W.N) (a : ((PG2 (Dec K)).G (Fc c)).car) (df : XJ2.Dfull K c a) : XJ.Dfull K c (inr a) =
+    \ K3 g -> DF[K,c,K3,g].right a (df K3) ;
+
+  NFT (D : DL) (c : W.N) (x : ((PG D).G (Fc c)).car) : U l =
+    (K1 : XT.CdS) * ((f : O.Mor (Dec K1) D) * ((z1 : (XJ.X.PGK K1 c).car) *
+      (Id ((PG D).G (Fc c)).car (((Pm (Dec K1) D f).1 c).1 z1) x * XJ.Dfull K1 c z1))) ;
+  NFT1 (D : DL) (c : W.N) (x : ((PG1 D).G (Fc c)).car) : U l =
+    (K1 : XT.CdS) * ((f : O.Mor (Dec K1) D) * ((z1 : ((PG1 (Dec K1)).G (Fc c)).car) *
+      (Id ((PG1 D).G (Fc c)).car (((Pm1 (Dec K1) D f).1 c).1 z1) x * XJ1.Dfull K1 c z1))) ;
+  NFT2 (D : DL) (c : W.N) (x : ((PG2 D).G (Fc c)).car) : U l =
+    (K1 : XT.CdS) * ((f : O.Mor (Dec K1) D) * ((z1 : ((PG2 (Dec K1)).G (Fc c)).car) *
+      (Id ((PG2 D).G (Fc c)).car (((Pm2 (Dec K1) D f).1 c).1 z1) x * XJ2.Dfull K1 c z1))) ;
+  liftNF1 (D : DL) (c : W.N) (x : ((PG1 D).G (Fc c)).car) (w : NFT1 D c x) : NFT D c (inl x) =
+    (w.1,(w.2.1,(inl w.2.2.1,
+      (PL.ap ((PG1 D).G (Fc c)).car ((PG D).G (Fc c)).car (\ u -> inl u) (((Pm1 (Dec w.1) D w.2.1).1 c).1 w.2.2.1) x w.2.2.2.1,
+       dfL w.1 c w.2.2.1 w.2.2.2.2)))) ;
+  liftNF2 (D : DL) (c : W.N) (x : ((PG2 D).G (Fc c)).car) (w : NFT2 D c x) : NFT D c (inr x) =
+    (w.1,(w.2.1,(inr w.2.2.1,
+      (PL.ap ((PG2 D).G (Fc c)).car ((PG D).G (Fc c)).car (\ u -> inr u) (((Pm2 (Dec w.1) D w.2.1).1 c).1 w.2.2.1) x w.2.2.2.1,
+       dfR w.1 c w.2.2.1 w.2.2.2.2)))) ;
+  module NF (pmNF1 : XN1.PmNF) (pmNF2 : XN2.PmNF) (D : DL) (c : W.N) {
+    res : (x : ((PG D).G (Fc c)).car) -> Ex (NFT D c x) = split {
+      inl x -> TC.map (NFT1 D c x) (NFT D c (inl x)) (liftNF1 D c x) (pmNF1 D c x) ;
+      inr x -> TC.map (NFT2 D c x) (NFT D c (inr x)) (liftNF2 D c x) (pmNF2 D c x) } ;
+  } ;
+  pmNF (pmNF1 : XN1.PmNF) (pmNF2 : XN2.PmNF) : XN.PmNF = \ D c x -> NF[pmNF1,pmNF2,D,c].res x ;
+
+  -- all three at once
+  module Hyp (pmC1 : XJ1.PmComp) (pmStab1 : XJ1.PmStab) (pmNF1 : XN1.PmNF)
+    (pmC2 : XJ2.PmComp) (pmStab2 : XJ2.PmStab) (pmNF2 : XN2.PmNF) {
+    pmCS : XJ.PmComp = pmC pmC1 pmC2 ;
+    pmStabS : XJ.PmStab = pmStab pmStab1 pmStab2 ;
+    pmNFS : XN.PmNF = pmNF pmNF1 pmNF2 ;
+  } ;
+} ;
+
+----------------------------------------------------------------------
+-- instances
+-- Y + D  (Const[Y] + Ident)
+module YPlusD (Y : DL) {
+  module C = XI.Const[Y] ;
+  module I = XI.Ident ;
+  module S = Sum[C.PG,C.Pm,I.PG,I.Pm] ;
+  module H = S.Hyp[C.pmC,C.pmStab,C.pmNF,I.pmC,I.pmStab,I.pmNF] ;
+  PG (D : DL) : DL = S.PG D ;
+  Pm (D D' : DL) (f : O.Mor D D') : O.Mor (PG D) (PG D') = S.Pm D D' f ;
+  pmC : S.XJ.PmComp = H.pmCS ;
+  pmStab : S.XJ.PmStab = H.pmStabS ;
+  pmNF : S.XN.PmNF = H.pmNFS ;
+} ;
+
+-- D + D  (Ident + Ident)
+module DPlusD {
+  module I = XI.Ident ;
+  module S = Sum[I.PG,I.Pm,I.PG,I.Pm] ;
+  module H = S.Hyp[I.pmC,I.pmStab,I.pmNF,I.pmC,I.pmStab,I.pmNF] ;
+  pmC : S.XJ.PmComp = H.pmCS ;
+  pmStab : S.XJ.PmStab = H.pmStabS ;
+  pmNF : S.XN.PmNF = H.pmNFS ;
+} ;

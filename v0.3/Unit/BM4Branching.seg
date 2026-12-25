@@ -1,0 +1,77 @@
+-- A family containing the four-column example. A nonincreasing word
+-- n_1 ... n_k denotes a root with k higher children. Child j has n_j
+-- drops, each returning to the same level-zero leaf.
+level l ;
+open Base ; open Prelude[l] ; open XiPlacement[l] ;
+module W = Dilator[l] ; module F = BM4Forest[l] ; module S = BM4Scan[l] ;
+module V = BM4View[l] ; module J = BM4ToXi[l] ; module I = BM4Input[l] ;
+module LW = LOWF[l] ; module R = BM4StarForest[l] ; module E = EpsTerm[l].Eps[LW.omega] ;
+one : Nat = suc zero ; two : Nat = suc one ;
+leaf : V.Forest = V.root zero zero endF ;
+drops : W.N -> V.Forest = split { zero -> endF ; suc n | ih -> tree two zero leaf ih } ;
+read : E.T -> V.Forest = split {
+  zT -> endF ; eT n r | ir -> tree one one (drops n) ir ; wT a r -> endF } ;
+forest (t : E.T) : V.Forest = V.root zero zero (read t) ;
+order : DilPtyx[l].LO = R.WordOrder ;
+same (m n : W.N) : U l = Id W.O3 (J.sign (V.native (drops m) (drops n))) (W.cmpN m n) ;
+sign : (m n : W.N) -> same m n = split {
+  zero -> split { zero -> refl eq ; suc n -> refl lt } ;
+  suc m | ih -> split { zero -> refl gt ; suc n -> ih n } } ;
+sorted : (n : W.N) -> F.Sorted (V.root two zero leaf) (drops n) = split {
+  zero -> tt ; suc n -> tt } ;
+module Inside (p : V.Forest) {
+  -- Only the leading colour-one child matters in the weakened parent.
+  module At (s : V.Forest) (d : V.Forest) {
+    u : V.Forest = tree one one p s ;
+    env : F.Env = F.under F.start zero zero u ;
+    scan : S.Query = S.push S.emptyQ zero zero u ;
+    shape : (n : W.N) -> F.shape one (drops n) (F.under env one one d) = split {
+      zero -> tt ;
+      suc n | ih -> ((((tt,tt),(tt,(tt,refl ltW))),sorted n),
+        (((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)),ih)) } ;
+    safe : (n : W.N) -> S.scan (drops n) (S.push scan one one d) = split {
+      zero -> tt ; suc n | ih -> (refl ltW,((refl ltW,(tt,tt)),ih)) } ;
+  } ;
+} ;
+ordered (n : W.N) : (t : E.T) -> R.Plain t -> Id W.Bool (E.leH (inl n) t) true ->
+  F.Sorted (V.root one one (drops n)) (read t) = split {
+  zT -> \ p h -> tt ;
+  eT m r -> \ p h -> R.small (V.native (drops m) (drops n))
+    (subst W.O3 (\ o -> Id W.Bool (W.notB (EpsTerm[l].gtB o)) true) _ _
+      (sym _ _ _ (sign m n)) h) ;
+  wT a r -> \ p h -> W.absurdB _ p } ;
+module Under (p s : V.Forest) {
+  module A = Inside[p] ;
+  shape : (t : E.T) -> R.Plain t -> R.NF t -> F.shape one (read t) A.At[s,endF].env = split {
+    zT -> \ h u -> tt ;
+    eT n r | ih -> \ h u -> ((((tt,tt),(tt,(tt,refl ltW))),ordered n r h
+      (W.andB-r (E.nf r) (E.leH (inl n) r) u)),(A.At[s,drops n].shape n,ih h (E.nfE-r n r u))) ;
+    wT a r -> \ h u -> W.absurdB _ h } ;
+  safe : (t : E.T) -> R.Plain t -> S.scan (read t) A.At[s,endF].scan = split {
+    zT -> \ h -> tt ; eT n r | ih -> \ h -> (refl ltW,(A.At[s,drops n].safe n,ih h)) ;
+    wT a r -> \ h -> W.absurdB _ h } ;
+} ;
+valid : (t : E.T) -> R.Plain t -> R.NF t ->
+  F.shape one (read t) (F.under F.start zero zero (read t)) * S.scan (read t) (S.push S.emptyQ zero zero (read t)) = split {
+  zT -> \ h u -> (tt,tt) ;
+  eT n r -> \ h u -> (Under[drops n,read r].shape (eT n r) h u,Under[drops n,read r].safe (eT n r) h) ;
+  wT a r -> \ h u -> W.absurdB _ h } ;
+source (z : order.car) : F.W one = (forest z.1.1,
+  (((((tt,tt),(tt,(tt,refl ltW))),tt),((valid z.1.1 z.2 z.1.2).1,tt)),
+   (refl ltW,((valid z.1.1 z.2 z.1.2).2,tt)))) ;
+example : order.car = ((eT (suc zero) zT,refl true),refl true) ;
+branch : Id V.Forest (source example).1 BM4OneExample[l].branch = refl (source example).1 ;
+raw : (x y : E.T) -> R.Plain x -> R.Plain y ->
+  Id W.O3 (J.sign (V.native (read x) (read y))) (E.cmp x y) = split {
+  zT -> split { zT -> \ p q -> refl eq ; eT n r -> \ p q -> refl lt ;
+    wT a r -> \ p q -> W.absurdB _ q } ;
+  eT m t | ih -> split {
+    zT -> \ p q -> refl gt ;
+    eT n r -> \ p q -> trans _ _ _ _
+      (R.lex (V.native (drops m) (drops n)) (V.native (read t) (read r)))
+      (W.ap2 W.O3 W.O3 W.O3 W.lexO3 _ _ _ _ (sign m n) (ih r p q)) ;
+    wT a r -> \ p q -> W.absurdB _ q } ;
+  wT a r -> \ y p q -> W.absurdB _ p } ;
+exact (x y : order.car) : Id W.O3 (J.sign (V.native (source x).1 (source y).1)) (order.cmp x y) =
+  trans _ _ _ _ (ap _ _ J.sign _ _ (V.suffix (V.native (read x.1.1) (read y.1.1))))
+    (raw x.1.1 y.1.1 x.2 y.2) ;

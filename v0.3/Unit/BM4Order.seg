@@ -1,0 +1,74 @@
+-- Compare the two candidates before admission. Only when passing
+-- from heads to points do we need their two head equations.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Joint = BM4BiJoint[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+open BM4Across[l] ;
+
+module Letters = BM4Letters[l] ;
+module Map (i s : Nat) (a z : (stack i s).St) (f : (stack i s).Map a z) {
+  open Level[i,s] ;
+  k : Q.Mor (K.at a) (K.at z) = action i s a z f ;
+  head : DP.Map (G.C.obj.G (K.at a)) (G.C.obj.G (K.at z)) = G.C.obj.arr (K.at a) (K.at z) k ;
+  word : DP.Map (pow.G (H a)) (pow.G (H z)) = pow.arr (H a) (H z) Move[a,z,f].letters ;
+  Law : U l = (w : (pow.G (H a)).car) -> Id (G.C.obj.G (K.at z)).car
+    (head.1 (inr (val i s a w))) (inr (val i s z (word.1 w))) ;
+} ;
+move : (i s : Nat) (a z : (stack i s).St) (f : (stack i s).Map a z) -> Map[i,s,a,z,f].Law = split {
+  zero -> \ s a z f w -> Start[s].M.Move[a.A,z.A,f].payload (inl w) ;
+  suc i -> \ s a z f w -> ap _ (G.C.obj.G ((stack (suc i) s).at z)).car (\ y -> inr y) _ _
+    (Pos[i,s].P.H.Move[(stack i (suc s)).key a.prev,(stack i (suc s)).key z.prev,
+      (stack i (suc s)).move a.prev z.prev f.1,a.Y,z.Y,f.2].action w) } ;
+sign : (i s : Nat) (a : (stack i s).St) (w v : (pow.G (Level[i,s].H a)).car) ->
+  Id W.O3 ((G.C.obj.G ((stack i s).at a)).cmp (inr (val i s a w)) (inr (val i s a v)))
+    ((pow.G (Level[i,s].H a)).cmp w v) = split {
+  zero -> \ s a w v -> refl ((pow.G (Level[zero,s].H a)).cmp w v) ;
+  suc i -> \ s a w v -> refl ((pow.G (Level[suc i,s].H a)).cmp w v) } ;
+module Compare (P R : Terms) (ih : Compares P R) (i s : Nat) (a d z : (stack i s).St)
+    (f : (stack i s).Map a z) (g : (stack i s).Map d z) (j : Cmp Forest)
+    (cross : Span[i,s,a,d,z,f,g].Cross j) (p q : Forest) {
+  open Level[i,s] ;
+  module M = Span[i,s,a,d,z,f,g] ; module L = Body[P,i,s,a,p] ; module R0 = Body[R,i,s,d,q] ;
+  module C = Letters.Compare[P,R,ih,i,s,a,d,z,f,g,j,cross,p,q] ;
+  module U0 = Map[i,s,a,z,f] ; module U1 = Map[i,s,d,z,g] ;
+  V : DP.LO = G.C.obj.G (K.at z) ; ord : W.O3 = J.sign (Cut.ord j L.b R0.b p q) ;
+  partial (x : (Pt a).car) (h : L.Sem x) (u : R0.M.Rows q) (e : R0.M.NF q u) :
+    Id W.O3 (V.cmp (U0.head.1 ((G.head (K.at a)).1 x)) (U1.head.1 (R0.Head u e))) ord =
+    trans _ _ _ _ (W.ap2 V.car V.car W.O3 V.cmp _ _ _ _
+      (trans _ _ _ _ (ap _ _ U0.head.1 _ _ h.2.2) (move i s a z f (L.M.word p h.1 h.2.1)))
+      (move i s d z g (R0.M.word q u e)))
+      (trans _ _ _ _ (sign i s z (U0.word.1 (L.M.word p h.1 h.2.1)) (U1.word.1 (R0.M.word q u e)))
+        (C.Row.rows C.law p q h.1 u)) ;
+  result (x : (Pt a).car) (y : (Pt d).car) (h : L.Sem x) (u : R0.Sem y) :
+    Id W.O3 ((Pt z).cmp (M.left.1 x) (M.right.1 y)) ord =
+    trans _ _ _ _ (sym _ _ _ ((G.head (K.at z)).2 (M.left.1 x) (M.right.1 y)))
+      (trans _ _ _ _ (W.ap2 V.car V.car W.O3 V.cmp _ _ _ _
+        (sym _ _ _ (G.arrow.nat (K.at a) (K.at z) U0.k x))
+        (trans _ _ _ _ (sym _ _ _ (G.arrow.nat (K.at d) (K.at z) U1.k y)) (ap _ _ U1.head.1 _ _ u.2.2)))
+        (partial x h u.1 u.2.1)) ;
+} ;
+both : (n k : Nat) -> Compares (rep n) (rep k) = split {
+  zero -> \ k i s a d z f g j o p q x y u -> efq u ;
+  suc n | ih -> split {
+    zero -> \ i s a d z f g j o p q x y u v -> efq v ;
+    suc k -> \ i s a d z f g j o p q -> Compare[rep n,rep k,ih k,i,s,a,d,z,f,g,j,o,p,q].result } } ;
+module Sort (n i s : Nat) (a : (stack i s).St) (o : Joint.Ordered (Level[i,s].env a)) (p : Forest) {
+  open Level[i,s] ;
+  f : K.Map a a = K.id a ;
+  module M = Span[i,s,a,a,a,f,f] ;
+  self : M.Cross native = BM4BiSort[l].Back[env a,B a,M.M.names].self o ;
+  module C = Letters.Compare[rep n,rep n,both n n,i,s,a,a,a,f,f,native,self,p,p] ;
+  module U0 = Body[rep n,i,s,a,p] ;
+  module N = Letters.Pair0[rep n,rep n,i,s,a,a,a,f,f,p,p,native] ;
+  up : Joint.Ordered Append[env a,U0.w].env =
+    BM4BiSort[l].Back[Append[env a,U0.w].env,N.New.U0,N.New.x].Rise[U0.b,refl (suc U0.b)].result C.up ;
+  law (m t0 : Nat) (c : Forest) (x : U0.M.Item m t0 c) (k v : Nat) (r : Forest) (y : U0.M.Item k v r) :
+    Id W.O3 ((H a).cmp x.1 y.1) (J.sign (native (root m t0 c) (root k v r))) =
+    trans _ _ _ _ (sym _ _ _ (M.M.letters.2 x.1 y.1))
+      (trans _ _ _ _ (C.law m t0 c x k v r y) (ap _ _ J.sign _ _ (O.sameBase U0.b (root m t0 c) (root k v r)))) ;
+  module NF = U0.M.Sort[law] ;
+} ;

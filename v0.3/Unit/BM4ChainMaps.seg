@@ -1,0 +1,111 @@
+-- Cartesian maps of tables, with components at arbitrary parameters.
+-- The finite components give the morphism required by Xi+.
+level l ;
+open Base ; open Prelude[l+] ;
+open CatEmb[l] ; open BM4Subst[l] ;
+module T = BM4Tables[l] ; module J = BM4Family[l] ;
+module Sum = XiTailCandidate[l] ; module SM = XiSum[l] ;
+record Arrow (C : CE) (F G : SF.SF[C]) {
+  m : (A : C.Obj) -> DP.Map (F.G A) (G.G A) ;
+  nat : (A B : C.Obj) (f : C.Mor A B) (x : (F.G A).car) ->
+    Id (G.G B).car ((G.arr A B f).1 ((m A).1 x)) ((m B).1 ((F.arr A B f).1 x)) ;
+  cart : (A B : C.Obj) (f : C.Mor A B) (x : (F.G B).car) ->
+    SF.Im (G.G A) (G.G B) (G.arr A B f) ((m B).1 x) -> SF.Im (F.G A) (F.G B) (F.arr A B f) x ;
+} ;
+mor (C : CE) (F G : SF.SF[C]) (u : Arrow[C,F,G]) : SF.Over[C].Mor F G =
+  (\ d -> u.m (C.fin d),(\ d e -> u.nat (C.fin d) (C.fin e),\ d e -> u.cart (C.fin d) (C.fin e))) ;
+identity (C : CE) (F : SF.SF[C]) : Arrow[C,F,F] =
+  new Arrow[C,F,F,m := \ A -> LC.idMap (F.G A),
+    nat := \ A B f x -> refl ((F.arr A B f).1 x),cart := \ A B f x p -> p] ;
+initial (C : CE) (F : SF.SF[C]) : Arrow[C,T.empty C,F] =
+  new Arrow[C,T.empty C,F,m := \ A -> XiTailSection[l].emp (F.G A),
+    nat := \ A B f x -> W.ltN-zero-abs _ x.1 x.2,cart := \ A B f x p -> W.ltN-zero-abs _ x.1 x.2] ;
+
+module SumMap (C : CE) (F G H K : SF.SF[C]) (u : Arrow[C,F,H]) (v : Arrow[C,G,K]) {
+  module L = Sum.SumSF[C,F,G] ; module R = Sum.SumSF[C,H,K] ;
+  m (A : C.Obj) : DP.Map (L.G A) (R.G A) = SM.smap _ _ _ _ (u.m A) (v.m A) ;
+  nat (A B : C.Obj) (f : C.Mor A B) : (x : (L.G A).car) ->
+    Id (R.G B).car ((R.arr A B f).1 ((m A).1 x)) ((m B).1 ((L.arr A B f).1 x)) = split {
+    inl x -> PL.ap (H.G B).car (R.G B).car (\ y -> inl y) _ _ (u.nat A B f x) ;
+    inr x -> PL.ap (K.G B).car (R.G B).car (\ y -> inr y) _ _ (v.nat A B f x) } ;
+  cart (A B : C.Obj) (f : C.Mor A B) : (x : (L.G B).car) ->
+    SF.Im (R.G A) (R.G B) (R.arr A B f) ((m B).1 x) -> SF.Im (L.G A) (L.G B) (L.arr A B f) x = split {
+    inl x -> \ p -> L.wrapL A B f x (u.cart A B f x (R.backL A B f _ p)) ;
+    inr x -> \ p -> L.wrapR A B f x (v.cart A B f x (R.backR A B f _ p)) } ;
+  result : Arrow[C,L.obj,R.obj] = new Arrow[C,L.obj,R.obj,m := m,nat := nat,cart := cart] ;
+} ;
+
+-- Transport a cartesian square through any stable functor H. To reflect
+-- images it suffices to factor the first pullback projection through s(f).
+module Act (C D : CE) (s t : Sub[C,D]) (u : (A : C.Obj) -> D.Mor (s.F A) (t.F A)) (H : SF.SF[D]) {
+  F : SF.SF[C] = pre C D s H ; G : SF.SF[C] = pre C D t H ;
+  m (A : C.Obj) : DP.Map (F.G A) (G.G A) = H.arr (s.F A) (t.F A) (u A) ;
+  module At (A B : C.Obj) (f : C.Mor A B) {
+    a : D.Mor (s.F A) (s.F B) = s.a A B f ; b : D.Mor (t.F A) (t.F B) = t.a A B f ;
+    Square : U l = Id (D.Mor (s.F A) (t.F B)) (D.comp _ _ _ (u A) b) (D.comp _ _ _ a (u B)) ;
+    nat (e : Square) (x : (F.G A).car) :
+      Id (G.G B).car ((G.arr A B f).1 ((m A).1 x)) ((m B).1 ((F.arr A B f).1 x)) =
+      PL.trans _ _ _ _ (H.arr-comp (s.F A) (t.F A) (t.F B) (u A) b x)
+        (PL.trans _ _ _ _ (PL.ap _ _ (\ k -> (H.arr (s.F A) (t.F B) k).1 x) _ _ e)
+          (PL.sym _ _ _ (H.arr-comp (s.F A) (s.F B) (t.F B) a (u B) x))) ;
+    P : D.Obj = D.pb (t.F B) (s.F B) (t.F A) (u B) b ;
+    p : D.Mor P (s.F B) = D.p1 (t.F B) (s.F B) (t.F A) (u B) b ;
+    Lift : U l = (i : D.Mor P (s.F A)) * Id (D.Mor P (s.F B)) (D.comp P (s.F A) (s.F B) i a) p ;
+    module Back (w : Lift) (x : (F.G B).car) (r : SF.Im (G.G A) (G.G B) (G.arr A B f) ((m B).1 x)) {
+      z : SF.Im (H.G P) (G.G B) (H.arr P (t.F B) (D.comp _ _ _ p (u B))) ((m B).1 x) =
+        H.stab (t.F B) (s.F B) (t.F A) (u B) b _ (x,refl ((m B).1 x)) r ;
+      eqn : Id (F.G B).car ((H.arr P (s.F B) p).1 z.1) x = DP.map-inj _ _ (m B) _ _
+        (PL.trans _ _ _ _ (H.arr-comp P (s.F B) (t.F B) p (u B) z.1) z.2) ;
+      result : SF.Im (F.G A) (F.G B) (F.arr A B f) x = ((H.arr P (s.F A) w.1).1 z.1,
+        PL.trans _ _ _ _ (H.arr-comp P (s.F A) (s.F B) w.1 a z.1)
+          (PL.trans _ _ _ _ (PL.ap _ _ (\ k -> (H.arr P (s.F B) k).1 z.1) _ _ w.2) eqn)) ;
+    } ;
+  } ;
+  result (e : (A B : C.Obj) (f : C.Mor A B) -> At[A,B,f].Square)
+    (w : (A B : C.Obj) (f : C.Mor A B) -> At[A,B,f].Lift) : Arrow[C,F,G] =
+    new Arrow[C,F,G,m := m,nat := \ A B f -> At[A,B,f].nat (e A B f),
+      cart := \ A B f x r -> At[A,B,f].Back[w A B f,x,r].result] ;
+} ;
+
+-- The pullback of two order embeddings consists of pairs of points
+-- with equal images. Apply cart to that equality, then use stability.
+module Words (C : CE) (c : BasePt[C]) (F G : SF.SF[C]) (u : Arrow[C,F,G]) {
+  module M = Act[C,LC.ce,BM4Subst[l].Order[C,c,F].obj,BM4Subst[l].Order[C,c,G].obj,u.m,T.I.Words.power] ;
+  square (A B : C.Obj) (f : C.Mor A B) : M.At[A,B,f].Square =
+    LC.map-eq (F.G A) (G.G B) _ _ (u.nat A B f) ;
+  module Step (A B : C.Obj) (f : C.Mor A B) {
+    module V = M.At[A,B,f] ;
+    hit (x : V.P.car) : SF.Im (F.G A) (F.G B) (F.arr A B f) x.1 =
+      u.cart A B f x.1 (x.2.1,PL.sym _ _ _ x.2.2) ;
+    i : DP.Map V.P (F.G A) = (\ x -> (hit x).1,\ x y ->
+      PL.trans _ _ _ _ (PL.sym _ _ _ ((F.arr A B f).2 (hit x).1 (hit y).1))
+        (W.ap2 (F.G B).car (F.G B).car W.O3 (F.G B).cmp _ _ _ _ (hit x).2 (hit y).2)) ;
+    lift : V.Lift = (i,LC.map-eq V.P (F.G B) _ _ (\ x -> (hit x).2)) ;
+  } ;
+  result : Arrow[C,M.F,M.G] = M.result square (\ A B f -> Step[A,B,f].lift) ;
+} ;
+
+-- Curry the last (generator, order) pair. Naturality in the last
+-- pair gives a morphism of inputs at each earlier tuple. Cartesianity
+-- in the earlier tuple gives the pullback needed by the joint action.
+module CurryMap (C : CE) (c : BasePt[C]) (F G : SF.SF[prod C J.D]) (u : Arrow[prod C J.D,F,G]) {
+  D : CE = J.D ; B : CE = J.B ;
+  module L = J.Curry[C,c,F] ; module R = J.Curry[C,c,G] ;
+  m (X : C.Obj) : B.Mor (L.input X) (R.input X) =
+    (\ d -> u.m (X,D.fin d),
+      (\ d e g -> u.nat (X,D.fin d) (X,D.fin e) (C.idm X,g),
+       \ d e g -> u.cart (X,D.fin d) (X,D.fin e) (C.idm X,g))) ;
+  module At (X Y : C.Obj) (f : C.Mor X Y) {
+    a : B.Mor (L.input X) (L.input Y) = L.change X Y f ;
+    b : B.Mor (R.input X) (R.input Y) = R.change X Y f ;
+    square : Id (B.Mor (L.input X) (R.input Y)) (B.comp _ _ _ (m X) b) (B.comp _ _ _ a (m Y)) =
+      J.O.mor-eq (L.input X) (R.input Y) _ _ (\ d -> u.nat (X,D.fin d) (Y,D.fin d) (f,D.idm (D.fin d))) ;
+    module V = StabPb[l].Pull[D,R.input Y,L.input Y,R.input X,m Y,b] ;
+    hit (d : D.Fin) (p : V.Car (D.fin d)) :
+      SF.Im (F.G (X,D.fin d)) (F.G (Y,D.fin d)) (a.1 d) p.1 =
+      u.cart (X,D.fin d) (Y,D.fin d) (f,D.idm (D.fin d)) p.1
+        (p.2.1,PL.trans _ _ _ _ (PL.sym _ _ _ (V.E'.fin-eq d p.2.1))
+          (PL.trans _ _ _ _ (PL.sym _ _ _ p.2.2) (V.E.fin-eq d p.1))) ;
+    module Lift = StabDir[l].Lift[D,V.obj,L.input X,L.input Y,V.pr1,a,hit] ;
+  } ;
+} ;

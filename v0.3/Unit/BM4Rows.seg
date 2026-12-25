@@ -1,0 +1,105 @@
+-- Nonincreasing lists of represented letters. Keep occurrences, including ties.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+module O = BM4Open[l] ; module F = BM4Forest[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ;
+module SF = StabFun[l] ; module I = BM4Input[l] ;
+module J = BM4ToXi[l] ; module A0 = BM4Action[l] ;
+module C = BM4Cut[l] ; module ET = EpsTerm[l] ;
+Letters (X : DP.LO) : U l+ = Nat -> Nat -> Forest -> X.car -> U l ;
+module List (X : DP.LO) (P : Letters X) {
+  module E = ET.Eps[X] ;
+  Item (m t : Nat) (c : Forest) : U l = (x : X.car) * P m t c x ;
+  Rows : Forest -> U l = split {
+    endF -> Top ; tree m t c r | ic ir -> Item m t c * ir } ;
+  raw : (f : Forest) -> Rows f -> E.T = split {
+    endF -> \ h -> zT ; tree m t c r | ic ir -> \ h -> eT h.1.1 (ir h.2) } ;
+  plain : (f : Forest) (h : Rows f) -> Id W.Bool (I.Words.Letters[X].plain (raw f h)) true = split {
+    endF -> \ h -> refl true ; tree m t c r | ic ir -> \ h -> ir h.2 } ;
+  Sorted : Forest -> U l = split {
+    endF -> Top ; tree m t c r | ic ir -> F.Sorted (root m t c) r * ir } ;
+  NF (f : Forest) (h : Rows f) : U l = Id W.Bool (E.nf (raw f h)) true ;
+  word (f : Forest) (h : Rows f) (p : NF f h) : (A0.pow.G X).car =
+    ((raw f h,p),plain f h) ;
+  small : (s : Sign) -> IsT (isBelow s) -> Id W.Bool (W.notB (ET.gtB (J.sign s))) true = split {
+    ltW -> \ h -> refl true ; eqW -> \ h -> refl true ; gtW -> \ h -> efq h ; clashW -> \ h -> efq h } ;
+  module Sort (law : (m t : Nat) (c : Forest) (x : Item m t c)
+    (n j : Nat) (d : Forest) (y : Item n j d) ->
+    Id W.O3 (X.cmp x.1 y.1) (J.sign (native (root m t c) (root n j d)))) {
+    top (m t : Nat) (c : Forest) (x : Item m t c) : (r : Forest) (h : Rows r) ->
+      F.Sorted (root m t c) r -> Id W.Bool (E.leH (inl x.1) (raw r h)) true = split {
+      endF -> \ h z -> refl true ;
+      tree n j d s -> \ h z -> trans _ _ _ _ (ap W.O3 W.Bool (\ i -> W.notB (ET.gtB i)) _ _
+        (law n j d h.1 m t c x)) (small _ z) } ;
+    sorted : (f : Forest) (h : Rows f) -> Sorted f -> NF f h = split {
+      endF -> \ h u -> refl true ;
+      tree m t c r | ic ir -> \ h u -> W.andB-intro (E.nf (raw r h.2)) (E.leH (inl h.1.1) (raw r h.2))
+        (ir h.2 u.2) (top m t c h.1 r h.2 u.1) } ;
+  } ;
+
+  module Lift (Y : DP.LO) (i : DP.Map Y X) {
+    module M = EpsFun[l].Rn[Y,X,i] ;
+    All : (f : Forest) -> Rows f -> U l = split {
+      endF -> \ h -> Top ;
+      tree m t c r | ic ir -> \ h -> SF.Im Y X i h.1.1 * ir h.2 } ;
+    Pre (x : E.T) : U l = (y : M.EX.T) * Id E.T (M.rn y) x ;
+    pre : (f : Forest) (h : Rows f) -> All f h -> Pre (raw f h) = split {
+      endF -> \ h r -> (zT,refl zT) ;
+      tree m t c r | ic ir -> \ h u -> (eT u.1.1 (ir h.2 u.2).1,
+        W.ap2 X.car E.T E.T (\ z v -> eT z v) _ _ _ _ u.1.2 (ir h.2 u.2).2) } ;
+    module Back (f : Forest) (h : Rows f) (p : NF f h) (u : All f h) {
+      y : M.EX.T = (pre f h u).1 ;
+      e : Id E.T (M.rn y) (raw f h) = (pre f h u).2 ;
+      nf : Id W.Bool (M.EX.nf y) true = trans _ _ _ _ (sym _ _ _ (M.rn-nf y))
+        (trans _ _ _ _ (ap _ _ E.nf _ _ e) p) ;
+      ok : Id W.Bool (I.Words.Letters[Y].plain y) true =
+        trans _ _ _ _ (sym _ _ _ (I.Words.Rename[Y,X,i].law y))
+          (trans _ _ _ _ (ap _ _ I.Words.Letters[X].plain _ _ e) (plain f h)) ;
+      result : SF.Im (A0.pow.G Y) (A0.pow.G X) (A0.pow.arr Y X i) (word f h p) =
+        (((y,nf),ok),(A0.pow.G X).ceq _ _ (trans _ _ _ _
+          (ap E.T W.O3 (\ z -> E.cmp z (raw f h)) _ _ e) (E.crefl (raw f h)))) ;
+    } ;
+  } ;
+} ;
+-- Split list comparison into the comparison of singleton heads and tails.
+module Pair (a : Cmp Forest) (b d : Nat) (m t n j : Nat) (c e : Forest) (r s : O.V) {
+  x : Forest = root m t c ; y : Forest = root n j e ;
+  z : Sign = cmp Forest a r s ;
+  lhs (p q : Bool) (u v : O.V) : Sign = cmp Forest a
+    (O.emit x (distance b m) t (O.ordinary b c) u p) (O.emit y (distance d n) j (O.ordinary d e) v q) ;
+  law : (p q : Bool) -> Id Sign (thenCmp (lhs p q nilV nilV) z) (lhs p q r s) = split {
+    false -> split {
+      false -> ap Sign Sign (\ i -> thenCmp i z) _ _ (suffix (a x y)) ;
+      true -> refl ltW } ;
+    true -> split { false -> refl gtW ;
+      true -> O.R.pair (tag (distance b m) t (distance d n) j) (C.ord a b d c e) z z (refl z) } } ;
+} ;
+module Compare (X Y Z : DP.LO) (i : DP.Map X Z) (j : DP.Map Y Z)
+  (P : Letters X) (Q : Letters Y) (a : Cmp Forest) (b d : Nat) {
+  module L = List[X,P] ; module M = List[Y,Q] ; module E = ET.Eps[Z] ;
+  module U1 = EpsFun[l].Rn[X,Z,i] ; module U2 = EpsFun[l].Rn[Y,Z,j] ;
+  val (f : Forest) (h : L.Rows f) : E.T = U1.rn (L.raw f h) ;
+  val' (f : Forest) (h : M.Rows f) : E.T = U2.rn (M.raw f h) ;
+  Law : U l = (m t : Nat) (c : Forest) (x : L.Item m t c)
+    (n v : Nat) (e : Forest) (y : M.Item n v e) ->
+    Id W.O3 (Z.cmp (i.1 x.1) (j.1 y.1)) (J.sign (C.ord a b d (root m t c) (root n v e))) ;
+  emptyL (x : Forest) (m i : Nat) (c r : O.V) : (t : Bool) ->
+    Id Sign (cmp Forest a nilV (O.emit x m i c r t)) ltW = split {
+    true -> refl ltW ; false -> refl ltW } ;
+  emptyR (x : Forest) (m i : Nat) (c r : O.V) : (t : Bool) ->
+    Id Sign (cmp Forest a (O.emit x m i c r t) nilV) gtW = split {
+    true -> refl gtW ; false -> refl gtW } ;
+  rows (law : Law) : (f g : Forest) (h : L.Rows f) (k : M.Rows g) ->
+    Id W.O3 (E.cmp (val f h) (val' g k)) (J.sign (C.ord a b d f g)) = split {
+    endF -> split {
+      endF -> \ h k -> refl eq ;
+      tree n v e s -> \ h k -> sym _ _ _ (ap _ _ J.sign _ _
+        (emptyL (root n v e) (distance d n) v (O.ordinary d e) (O.ordinary d s) (leb d n))) } ;
+    tree m t c r | ic ir -> split {
+      endF -> \ h k -> sym _ _ _ (ap _ _ J.sign _ _
+        (emptyR (root m t c) (distance b m) t (O.ordinary b c) (O.ordinary b r) (leb b m))) ;
+      tree n v e s -> \ h k -> trans _ _ _ _
+        (W.ap2 W.O3 W.O3 W.O3 W.lexO3 _ _ _ _ (law m t c h.1 n v e k.1) (ir s h.2 k.2))
+        (trans _ _ _ _ (sym _ _ _ (BM4StarForest[l].lex (C.ord a b d (root m t c) (root n v e)) (C.ord a b d r s)))
+          (ap _ _ J.sign _ _ (Pair[a,b,d,m,t,n,v,c,e,O.ordinary b r,O.ordinary d s].law (leb b m) (leb d n)))) } } ;
+} ;

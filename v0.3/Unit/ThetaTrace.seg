@@ -1,0 +1,288 @@
+-- The trace of theta (Freund's Bachmann-Howard collapse as a type-2
+-- pre-ptyx, ThetaFun2.thetaP), in the sense of the category of
+-- embeddings: the points of theta at the finite dilators that are not
+-- supported by anything smaller.
+--
+-- The points of a term t of theta(D) are the trace points of D that occur
+-- in it (ThCont.pts).  Results:
+--  * PtsRn: the points of a relabelled term are the relabelled points;
+--  * Supp: a term y of theta(D) lies in the image of theta(S), for any
+--    morphism S : D' -> D, iff all its points lie in the image of S
+--    (ImPts: =>, for every S; SuppIff: <=>, for S out of a finite dilator);
+--  * at a finite dilator K (a code: generators j < m of arity gen j, and
+--    points (j, k : [gen j] -> [n]) at level n), a term y is a TRACE POINT
+--    of theta (minimal: every morphism g : B -> K with y in the image of
+--    theta(g) has a section) as soon as every generator of K occurs in y
+--    (CovNor).
+-- So the trace of theta is the set of pairs (K, y) with K a finite
+-- dilator and y a normal theta-term over K in which every generator of K
+-- occurs: Freund's term system with its parameters read as generators.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module SC = StabCode[l] ;
+module PL = Prelude[l] ;
+module LC = LOCat[l] ;
+module LW = LOWF[l] ;
+module LT = LabTree[l] ;
+module L2 = LabTree2[l] ;
+module KT = KBTree[l] ;
+module TT = ThetaTerm[l] ;
+module TL = ThetaLO[l] ;
+module T3 = ThetaLO3[l] ;
+module TF = ThetaFun[l] ;
+module TF2 = ThetaFun2[l] ;
+module O = SF.Over[LC.ce] ;
+
+TDL : U l+ = SF.SF[LC.ce] ;
+
+-- membership in a mapped list
+memMap (X Y : U l) (f : X -> Y) (a : Y) : (xs : W.List X) -> LT.memG Y a (W.map X Y f xs) ->
+    (b : X) * (LT.memG X b xs * Id Y (f b) a) = split {
+  nilL -> \ m -> CF.efq ((b : X) * (LT.memG X b nilL * Id Y (f b) a)) m ;
+  consL x xs | r -> \ m -> CF.or-elim (Id Y (f x) a) (LT.memG Y a (W.map X Y f xs)) ((b : X) * (LT.memG X b (consL x xs) * Id Y (f b) a))
+    (\ e -> (x,(inl (refl x),e)))
+    (\ m' -> ((r m').1,(inr (r m').2.1,(r m').2.2))) m } ;
+
+-- Part 1: the points of a relabelled term
+module PtsRn (D D' : TDL) (S : O.Mor D D') {
+  module C = TF2.ThCont[D] ;
+  module C' = TF2.ThCont[D'] ;
+  module R = TF.TF[D,D',S] ;
+  f (p : C.PtC) : C'.PtC = ((L2.pm2 D D' S).1 p) ;
+  ptsRn : (t : R.Tm) -> Id (W.List C'.PtC) (C'.pts (R.rn t)) (W.map C.PtC C'.PtC f (C.pts t)) = split {
+    th n z a | ra -> PL.ap (W.List C'.PtC) (W.List C'.PtC) (\ u -> consL (n,(S.1 n).1 z) u) (C'.pts (R.rn a)) (W.map C.PtC C'.PtC f (C.pts a)) ra ;
+    nl -> refl nilL ;
+    cs x r | rx rr -> PL.trans (W.List C'.PtC) (KT.appL C'.PtC (C'.pts (R.rn x)) (C'.pts (R.rn r)))
+        (KT.appL C'.PtC (W.map C.PtC C'.PtC f (C.pts x)) (W.map C.PtC C'.PtC f (C.pts r)))
+        (W.map C.PtC C'.PtC f (KT.appL C.PtC (C.pts x) (C.pts r)))
+      (W.ap2 (W.List C'.PtC) (W.List C'.PtC) (W.List C'.PtC) (KT.appL C'.PtC)
+        (C'.pts (R.rn x)) (W.map C.PtC C'.PtC f (C.pts x)) (C'.pts (R.rn r)) (W.map C.PtC C'.PtC f (C.pts r)) rx rr)
+      (PL.sym (W.List C'.PtC) (W.map C.PtC C'.PtC f (KT.appL C.PtC (C.pts x) (C.pts r)))
+        (KT.appL C'.PtC (W.map C.PtC C'.PtC f (C.pts x)) (W.map C.PtC C'.PtC f (C.pts r)))
+        (KT.map-app C.PtC C'.PtC f (C.pts x) (C.pts r))) } ;
+} ;
+
+-- Part 2: supports.  (=>) for any morphism S : D' -> D.
+module ImPts (D' D : TDL) (S : O.Mor D' D) (y : T3.ThetaOrd[D].Car)
+    (r : SF.Im (TF2.thG D') (TF2.thG D) (TF2.thArr D' D S) y) {
+  module P = PtsRn[D',D,S] ;
+  module TO = T3.ThetaOrd[D] ;
+  eB : Id P.R.Tm' (P.R.rn r.1.1) y.1 = PL.ap TO.Car P.R.Tm' (\ u -> u.1) (P.R.arrF r.1) y r.2 ;
+  m1 (x : P.C'.PtC) (m : LT.memG P.C'.PtC x (P.C'.pts y.1)) : LT.memG P.C'.PtC x (P.C'.pts (P.R.rn r.1.1)) =
+    PL.subst P.R.Tm' (\ u -> LT.memG P.C'.PtC x (P.C'.pts u)) y.1 (P.R.rn r.1.1) (PL.sym P.R.Tm' (P.R.rn r.1.1) y.1 eB) m ;
+  m2 (x : P.C'.PtC) (m : LT.memG P.C'.PtC x (P.C'.pts y.1)) : LT.memG P.C'.PtC x (W.map P.C.PtC P.C'.PtC P.f (P.C.pts r.1.1)) =
+    PL.subst (W.List P.C'.PtC) (LT.memG P.C'.PtC x) (P.C'.pts (P.R.rn r.1.1)) (W.map P.C.PtC P.C'.PtC P.f (P.C.pts r.1.1)) (P.ptsRn r.1.1) (m1 x m) ;
+  mm (x : P.C'.PtC) (m : LT.memG P.C'.PtC x (P.C'.pts y.1)) : (b : P.C.PtC) * (LT.memG P.C.PtC b (P.C.pts r.1.1) * Id P.C'.PtC (P.f b) x) =
+    memMap P.C.PtC P.C'.PtC P.f x (P.C.pts r.1.1) (m2 x m) ;
+  result (x : P.C'.PtC) (m : LT.memG P.C'.PtC x (P.C'.pts y.1)) : SF.Im (L2.Pt2 D') (L2.Pt2 D) (L2.pm2 D' D S) x =
+    ((mm x m).1,(mm x m).2.2) ;
+} ;
+
+-- (<=>) for a morphism out of a finite dilator
+module SuppIff (D : TDL) (K : LW.C2.Fin) (i : LW.C2.Mor (LW.C2.fin K) D) (y : T3.ThetaOrd[D].Car) {
+  module C = TF2.ThCont[D] ;
+  Img : U l = SF.Im (TF2.thG (LW.C2.fin K)) (TF2.thG D) (TF2.thArr (LW.C2.fin K) D i) y ;
+  fwd (r : Img) : C.Rl[K,i].PI y.1 = ImPts[LW.C2.fin K,D,i,y,r].result ;
+  bwd (pi : C.Rl[K,i].PI y.1) : Img = C.Wit[y,(K,(i,pi))].res ;
+} ;
+
+-- Part 3: trace points at a finite dilator K.
+module LCF = LOCEF[l] ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+Mr (a b : W.N) : U l = DP.Map (LC.ord a) (LC.ord b) ;
+
+module AtK (K : LW.C2.Fin) (y : T3.ThetaOrd[LW.C2.fin K].Car) {
+  DK : TDL = LW.C2.fin K ;
+  module C = TF2.ThCont[DK] ;
+  PtK (n : W.N) : U l = (DK.G (Ord n)).car ;
+  idg (j : W.N) : Mr (K.gen j) (K.gen j) = LC.idMap (Ord (K.gen j)) ;
+  -- generator j occurs in y: some point of y is (n, (j, k))
+  Occurs (j : W.N) : U l = (n : W.N) * ((k : Mr (K.gen j) n) * ((h : CF.Lt j K.m) * LT.memG C.PtC (n,(j,(h,k))) (C.pts y.1))) ;
+  Cover : U l = (j : W.N) -> CF.Lt j K.m -> Occurs j ;
+  -- y is a trace point: minimal for the image of theta
+  Sec (B : TDL) (g : O.Mor B DK) : U l = (h : O.Mor DK B) * Id (O.Mor DK DK) (O.compS DK B DK h g) (O.idS DK) ;
+  Nor : U l+ = (B : TDL) (g : O.Mor B DK) -> SF.Im (TF2.thG B) (TF2.thG DK) (TF2.thArr B DK g) y -> Sec B g ;
+  -- the point (j, k) is the image of the generator (j, id) under k
+  eK (j : W.N) (h : CF.Lt j K.m) (n : W.N) (k : Mr (K.gen j) n) :
+      Id (PtK n) ((DK.arr (Ord (K.gen j)) (Ord n) k).1 (j,(h,idg j))) (j,(h,k)) =
+    PL.ap (Mr (K.gen j) n) (PtK n) (\ M -> (j,(h,M))) (LC.ce.comp (Ord (K.gen j)) (Ord (K.gen j)) (Ord n) (idg j) k) k
+      (LC.ce.id-l (Ord (K.gen j)) (Ord n) k) ;
+} ;
+
+module CovNor (K : LW.C2.Fin) (y : T3.ThetaOrd[LW.C2.fin K].Car) (cov : AtK[K,y].Cover)
+    (B : TDL) (g : O.Mor B (LW.C2.fin K)) (r : SF.Im (TF2.thG B) (TF2.thG (LW.C2.fin K)) (TF2.thArr B (LW.C2.fin K) g) y) {
+  module A = AtK[K,y] ;
+  DK : TDL = A.DK ;
+  module C = A.C ;
+  module IP = ImPts[B,DK,g,y,r] ;
+  BK (n : W.N) : U l = (B.G (Ord n)).car ;
+  -- an image of points gives an image at the level of the point
+  imAt (q : C.PtC) (e : SF.Im (L2.Pt2 B) (L2.Pt2 DK) (L2.pm2 B DK g) q) : SF.Im (B.G (Ord q.1)) (DK.G (Ord q.1)) (g.1 q.1) q.2 =
+    PL.subst C.PtC (\ q0 -> SF.Im (B.G (Ord q0.1)) (DK.G (Ord q0.1)) (g.1 q0.1) q0.2) ((L2.pm2 B DK g).1 e.1) q e.2
+      (e.1.2,refl ((g.1 e.1.1).1 e.1.2)) ;
+  -- a preimage of (j, k) gives a preimage of the generator (j, id)
+  module GenPre (j : W.N) (h : CF.Lt j K.m) (n : W.N) (k : Mr (K.gen j) n) (w : BK n) (e : Id (A.PtK n) ((g.1 n).1 w) (j,(h,k))) {
+    gj : W.N = K.gen j ;
+    imK : SF.Im (DK.G (Ord gj)) (DK.G (Ord n)) (DK.arr (Ord gj) (Ord n) k) ((g.1 n).1 w) =
+      ((j,(h,A.idg j)),PL.trans (A.PtK n) ((DK.arr (Ord gj) (Ord n) k).1 (j,(h,A.idg j))) (j,(h,k)) ((g.1 n).1 w)
+        (A.eK j h n k) (PL.sym (A.PtK n) ((g.1 n).1 w) (j,(h,k)) e)) ;
+    c1 : SF.Im (B.G (Ord gj)) (B.G (Ord n)) (B.arr (Ord gj) (Ord n) k) w = g.2.2 gj n k w imK ;
+    w' : BK gj = c1.1 ;
+    eq : Id (A.PtK gj) ((g.1 gj).1 w') (j,(h,A.idg j)) =
+      DP.map-inj (DK.G (Ord gj)) (DK.G (Ord n)) (DK.arr (Ord gj) (Ord n) k) ((g.1 gj).1 w') (j,(h,A.idg j))
+        (PL.trans (A.PtK n) ((DK.arr (Ord gj) (Ord n) k).1 ((g.1 gj).1 w')) ((g.1 n).1 ((B.arr (Ord gj) (Ord n) k).1 w'))
+            ((DK.arr (Ord gj) (Ord n) k).1 (j,(h,A.idg j)))
+          (g.2.1 gj n k w')
+          (PL.trans (A.PtK n) ((g.1 n).1 ((B.arr (Ord gj) (Ord n) k).1 w')) ((g.1 n).1 w) ((DK.arr (Ord gj) (Ord n) k).1 (j,(h,A.idg j)))
+            (PL.ap (BK n) (A.PtK n) (g.1 n).1 ((B.arr (Ord gj) (Ord n) k).1 w') w c1.2)
+            (PL.trans (A.PtK n) ((g.1 n).1 w) (j,(h,k)) ((DK.arr (Ord gj) (Ord n) k).1 (j,(h,A.idg j)))
+              e (PL.sym (A.PtK n) ((DK.arr (Ord gj) (Ord n) k).1 (j,(h,A.idg j))) (j,(h,k)) (A.eK j h n k))))) ;
+  } ;
+  -- the chosen preimage of each generator
+  module WOf (j : W.N) (h : CF.Lt j K.m) {
+    o : A.Occurs j = cov j h ;
+    n : W.N = o.1 ;
+    k : Mr (K.gen j) n = o.2.1 ;
+    h' : CF.Lt j K.m = o.2.2.1 ;
+    q : C.PtC = (n,(j,(h',k))) ;
+    ia : SF.Im (B.G (Ord n)) (DK.G (Ord n)) (g.1 n) (j,(h',k)) = imAt q (IP.result q o.2.2.2) ;
+    module G = GenPre[j,h',n,k,ia.1,ia.2] ;
+    w : BK (K.gen j) = G.w' ;
+    eh : Id (A.PtK (K.gen j)) (j,(h',A.idg j)) (j,(h,A.idg j)) =
+      PL.ap (CF.Lt j K.m) (A.PtK (K.gen j)) (\ u -> (j,(u,A.idg j))) h' h (W.HB.uip (W.ltN j K.m) true h' h) ;
+    eq : Id (A.PtK (K.gen j)) ((g.1 (K.gen j)).1 w) (j,(h,A.idg j)) =
+      PL.trans (A.PtK (K.gen j)) ((g.1 (K.gen j)).1 w) (j,(h',A.idg j)) (j,(h,A.idg j)) G.eq eh ;
+  } ;
+  -- the section
+  hf (c : W.N) (p : A.PtK c) : BK c = (B.arr (Ord (K.gen p.1)) (Ord c) p.2.2).1 WOf[p.1,p.2.1].w ;
+  gh (c : W.N) (p : A.PtK c) : Id (A.PtK c) ((g.1 c).1 (hf c p)) p =
+    PL.trans (A.PtK c) ((g.1 c).1 (hf c p)) ((DK.arr (Ord (K.gen p.1)) (Ord c) p.2.2).1 ((g.1 (K.gen p.1)).1 WOf[p.1,p.2.1].w)) p
+      (PL.sym (A.PtK c) ((DK.arr (Ord (K.gen p.1)) (Ord c) p.2.2).1 ((g.1 (K.gen p.1)).1 WOf[p.1,p.2.1].w)) ((g.1 c).1 (hf c p))
+        (g.2.1 (K.gen p.1) c p.2.2 WOf[p.1,p.2.1].w))
+      (PL.trans (A.PtK c) ((DK.arr (Ord (K.gen p.1)) (Ord c) p.2.2).1 ((g.1 (K.gen p.1)).1 WOf[p.1,p.2.1].w))
+          ((DK.arr (Ord (K.gen p.1)) (Ord c) p.2.2).1 (p.1,(p.2.1,A.idg p.1))) p
+        (PL.ap (A.PtK (K.gen p.1)) (A.PtK c) (DK.arr (Ord (K.gen p.1)) (Ord c) p.2.2).1
+          ((g.1 (K.gen p.1)).1 WOf[p.1,p.2.1].w) (p.1,(p.2.1,A.idg p.1)) WOf[p.1,p.2.1].eq)
+        (A.eK p.1 p.2.1 c p.2.2)) ;
+  hmono (c : W.N) (p q : A.PtK c) : Id W.O3 ((B.G (Ord c)).cmp (hf c p) (hf c q)) ((DK.G (Ord c)).cmp p q) =
+    PL.trans W.O3 ((B.G (Ord c)).cmp (hf c p) (hf c q)) ((DK.G (Ord c)).cmp ((g.1 c).1 (hf c p)) ((g.1 c).1 (hf c q))) ((DK.G (Ord c)).cmp p q)
+      (PL.sym W.O3 ((DK.G (Ord c)).cmp ((g.1 c).1 (hf c p)) ((g.1 c).1 (hf c q))) ((B.G (Ord c)).cmp (hf c p) (hf c q)) ((g.1 c).2 (hf c p) (hf c q)))
+      (W.ap2 (A.PtK c) (A.PtK c) W.O3 (DK.G (Ord c)).cmp ((g.1 c).1 (hf c p)) p ((g.1 c).1 (hf c q)) q (gh c p) (gh c q)) ;
+  hF : O.Fam DK B = \ c -> (hf c,hmono c) ;
+  hnat : O.Nat DK B hF = \ c d k p ->
+    B.arr-comp (Ord (K.gen p.1)) (Ord c) (Ord d) p.2.2 k WOf[p.1,p.2.1].w ;
+  hcart : O.Cart DK B hF = \ c d k p r0 ->
+    ((g.1 c).1 r0.1,
+     PL.trans (A.PtK d) ((DK.arr (Ord c) (Ord d) k).1 ((g.1 c).1 r0.1)) ((g.1 d).1 ((B.arr (Ord c) (Ord d) k).1 r0.1)) p
+       (g.2.1 c d k r0.1)
+       (PL.trans (A.PtK d) ((g.1 d).1 ((B.arr (Ord c) (Ord d) k).1 r0.1)) ((g.1 d).1 (hf d p)) p
+         (PL.ap (BK d) (A.PtK d) (g.1 d).1 ((B.arr (Ord c) (Ord d) k).1 r0.1) (hf d p) r0.2)
+         (gh d p))) ;
+  hM : O.Mor DK B = (hF,(hnat,hcart)) ;
+  sec : A.Sec B g = (hM,O.mor-eq DK DK (O.compS DK B DK hM g) (O.idS DK) (\ c p -> gh c p)) ;
+} ;
+
+-- every generator occurs => trace point
+covNor (K : LW.C2.Fin) (y : T3.ThetaOrd[LW.C2.fin K].Car) (cov : AtK[K,y].Cover) : AtK[K,y].Nor =
+  \ B g r -> CovNor[K,y,cov,B,g,r].sec ;
+
+-- Part 4: trace point => every generator occurs.  If generator j0 does not
+-- occur in y, then y comes from the restriction of K to the other
+-- generators (StabSub.Restr, Part 2); minimality gives a section of that
+-- restriction, whose image would contain the generator j0 itself.
+module SSub = StabSub[l] ;
+FC : CF.CEF = LCF.cef ;
+bitOf : W.O3 -> W.Bool = split { lt -> true ; eq -> false ; gt -> true } ;
+bitOfT : (o : W.O3) -> (Id W.O3 o eq -> W.Empty) -> Id W.Bool (bitOf o) true = split {
+  lt -> \ h -> refl true ;
+  eq -> \ h -> CF.efq (Id W.Bool false true) (h (refl eq)) ;
+  gt -> \ h -> refl true } ;
+
+module NorCov (K : LW.C2.Fin) (y : T3.ThetaOrd[LW.C2.fin K].Car) (nor : AtK[K,y].Nor) (j0 : W.N) (hj0 : CF.Lt j0 K.m) {
+  module A = AtK[K,y] ;
+  DK : TDL = A.DK ;
+  module C = A.C ;
+  Hit (x : C.PtC) : U l = Id W.N x.2.1 j0 ;
+  -- deciding whether j0 occurs
+  occL : (xs : W.List C.PtC) -> W.Or ((x : C.PtC) * (LT.memG C.PtC x xs * Hit x)) ((x : C.PtC) -> LT.memG C.PtC x xs -> Hit x -> W.Empty) = split {
+    nilL -> inr (\ x m h -> m) ;
+    consL x xs | r -> CF.or-elim (Hit x) (Hit x -> W.Empty)
+        (W.Or ((x' : C.PtC) * (LT.memG C.PtC x' (consL x xs) * Hit x')) ((x' : C.PtC) -> LT.memG C.PtC x' (consL x xs) -> Hit x' -> W.Empty))
+      (\ h -> inl (x,(inl (refl x),h)))
+      (\ nh -> CF.or-elim ((x' : C.PtC) * (LT.memG C.PtC x' xs * Hit x')) ((x' : C.PtC) -> LT.memG C.PtC x' xs -> Hit x' -> W.Empty)
+          (W.Or ((x' : C.PtC) * (LT.memG C.PtC x' (consL x xs) * Hit x')) ((x' : C.PtC) -> LT.memG C.PtC x' (consL x xs) -> Hit x' -> W.Empty))
+        (\ o -> inl (o.1,(inr o.2.1,o.2.2)))
+        (\ no -> inr (\ x' m h -> CF.or-elim (Id C.PtC x x') (LT.memG C.PtC x' xs) W.Empty
+            (\ e -> nh (PL.subst C.PtC Hit x' x (PL.sym C.PtC x x' e) h)) (\ m' -> no x' m' h) m))
+        r)
+      (W.decN x.2.1 j0) } ;
+  occOf (x : C.PtC) (m : LT.memG C.PtC x (C.pts y.1)) (h : Hit x) : A.Occurs j0 =
+    PL.subst W.N A.Occurs x.2.1 j0 h (x.1,(x.2.2.2,(x.2.2.1,m))) ;
+  -- the restriction to the generators other than j0
+  bitf (i : W.N) : W.Bool = bitOf (W.cmpN i j0) ;
+  T : W.Wd = SSub.wordOf K.m bitf ;
+  lT : Id W.N (W.len T) K.m = SSub.len-wordOf K.m bitf ;
+  module R = SSub.Restr[FC,K,T,lT] ;
+  atT (i : W.N) (hi : CF.Lt i K.m) : Id W.Bool (W.at T i) (bitf i) = SSub.at-wordOf K.m bitf i hi ;
+  module NoOcc (no : (x : C.PtC) -> LT.memG C.PtC x (C.pts y.1) -> Hit x -> W.Empty) {
+    DT : TDL = LW.C2.fin R.code ;
+    -- the point (i, k) of K with i /= j0 comes from the restriction
+    pre (c : W.N) (i : W.N) (hi : CF.Lt i R.mT) (n3 : W.N) (e3 : Id W.N (W.sel T i) n3) :
+        (hn : CF.Lt n3 K.m) (f3 : Mr (K.gen n3) c) ->
+        Id (A.PtK c) (R.lift (Ord c) (i,(hi,PL.subst W.N (\ x -> Mr (K.gen x) c) n3 (W.sel T i) (PL.sym W.N (W.sel T i) n3 e3) f3)))
+          (n3,(hn,f3)) =
+      idJ W.N (W.sel T i) (\ n4 e4 -> (hn : CF.Lt n4 K.m) (f3 : Mr (K.gen n4) c) ->
+          Id (A.PtK c) (R.lift (Ord c) (i,(hi,PL.subst W.N (\ x -> Mr (K.gen x) c) n4 (W.sel T i) (PL.sym W.N (W.sel T i) n4 e4) f3)))
+            (n4,(hn,f3)))
+        (\ hn f3 -> PL.ap (CF.Lt (W.sel T i) K.m) (A.PtK c) (\ u -> (W.sel T i,(u,f3))) (R.ltl i hi) hn (W.HB.uip (W.ltN (W.sel T i) K.m) true (R.ltl i hi) hn))
+        n3 e3 ;
+    module PreX (x : C.PtC) (m : LT.memG C.PtC x (C.pts y.1)) {
+      n : W.N = x.1 ;
+      i : W.N = x.2.1 ;
+      inT : Id W.Bool (W.at T i) true =
+        PL.trans W.Bool (W.at T i) (bitf i) true (atT i x.2.2.1)
+          (bitOfT (W.cmpN i j0) (\ e -> no x m (W.cmpN-eq i j0 e))) ;
+      r : W.N = W.rank T i ;
+      sr : Id W.N (W.sel T r) i = W.sel-rank T i inT ;
+      p' : (DT.G (Ord n)).car =
+        (r,(W.rank-lt T i inT,PL.subst W.N (\ z -> Mr (K.gen z) n) i (W.sel T r) (PL.sym W.N (W.sel T r) i sr) x.2.2.2)) ;
+      eq : Id (A.PtK n) (R.lift (Ord n) p') x.2 = pre n r (W.rank-lt T i inT) i sr x.2.2.1 x.2.2.2 ;
+      result : SF.Im (L2.Pt2 DT) (L2.Pt2 DK) (L2.pm2 DT DK R.sub) x =
+        ((n,p'),PL.ap (A.PtK n) C.PtC (\ u -> (n,u)) (R.lift (Ord n) p') x.2 eq) ;
+    } ;
+    img : SF.Im (TF2.thG DT) (TF2.thG DK) (TF2.thArr DT DK R.sub) y =
+      SuppIff[DK,R.code,R.sub,y].bwd (\ x m -> PreX[x,m].result) ;
+    s : A.Sec DT R.sub = nor DT R.sub img ;
+    gj : W.N = K.gen j0 ;
+    g0 : A.PtK gj = (j0,(hj0,A.idg j0)) ;
+    q : (DT.G (Ord gj)).car = (s.1.1 gj).1 g0 ;
+    e1 : Id (A.PtK gj) (R.lift (Ord gj) q) g0 =
+      PL.ap (O.Mor DK DK) (A.PtK gj) (\ S -> (S.1 gj).1 g0) (O.compS DK DT DK s.1 R.sub) (O.idS DK) s.2 ;
+    idx : Id W.N (W.sel T q.1) j0 = PL.ap (A.PtK gj) W.N (\ u -> u.1) (R.lift (Ord gj) q) g0 e1 ;
+    atj : Id W.Bool (W.at T j0) true = PL.subst W.N (\ z -> Id W.Bool (W.at T z) true) (W.sel T q.1) j0 idx (W.at-sel T q.1 q.2.1) ;
+    bad : Id W.Bool false true =
+      PL.trans W.Bool false (W.at T j0) true
+        (PL.sym W.Bool (W.at T j0) false
+          (PL.trans W.Bool (W.at T j0) (bitf j0) false (atT j0 hj0)
+            (PL.ap W.O3 W.Bool bitOf (W.cmpN j0 j0) eq (W.cmpN-refl j0))))
+        atj ;
+  } ;
+  result : A.Occurs j0 =
+    CF.or-elim ((x : C.PtC) * (LT.memG C.PtC x (C.pts y.1) * Hit x)) ((x : C.PtC) -> LT.memG C.PtC x (C.pts y.1) -> Hit x -> W.Empty) (A.Occurs j0)
+      (\ o -> occOf o.1 o.2.1 o.2.2)
+      (\ no -> W.absurdB (A.Occurs j0) NoOcc[no].bad)
+      (occL (C.pts y.1)) ;
+} ;
+
+norCov (K : LW.C2.Fin) (y : T3.ThetaOrd[LW.C2.fin K].Car) (nor : AtK[K,y].Nor) : AtK[K,y].Cover =
+  \ j0 hj0 -> NorCov[K,y,nor,j0,hj0].result ;
+
+-- THE TRACE OF THETA: at a finite dilator K, a term y of theta(K) is a
+-- trace point iff every generator of K occurs in y.
+traceTheta (K : LW.C2.Fin) (y : T3.ThetaOrd[LW.C2.fin K].Car) :
+    ((AtK[K,y].Nor -> AtK[K,y].Cover) * (AtK[K,y].Cover -> AtK[K,y].Nor)) =
+  (norCov K y,covNor K y) ;

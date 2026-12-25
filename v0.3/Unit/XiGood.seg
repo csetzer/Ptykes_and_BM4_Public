@@ -1,0 +1,312 @@
+-- Good Xi terms of height <= k (PLAN-XI.md, semantic lemma, step 1).
+--
+-- Good 0 t is empty; Good (k+1) t holds for atoms, and for a collapse
+-- th K c z ys ts when
+--   * ys is a strictly increasing list of c atoms (incAt);
+--   * ts is a list of (XT.R K).m terms, ts_j a good term of height <= k with FULL
+--     support of arity (XT.R K).gen j (atoms exactly 0 .. (XT.R K).gen j - 1);
+--   * the ts realise K's table: (XT.R K).ord d p q is the comparison of the
+--     relabelled ts (Real; the relabelling is the monotone extension mext
+--     of the code map, as in the decoding of X_k);
+--   * NFP K c z: a normal-form condition on (K, c, z), a parameter (only
+--     the injectivity of img uses it; XiInj chooses it);
+--   * the ts are listed in increasing order (srtL: K is canonical).
+-- Results: Good is a proposition (given NFP is), up, coefficients of
+-- good terms are good one level down (gC), good terms are HB, and the
+-- order laws at every level reduce to the semantic data (XiOrd.ParOrd).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module PF = PtyxFinite[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module SC = StabCode[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module LT = LabTree[l] ;
+module TT = ThetaTerm[l] ;
+module T2 = ThetaLO2[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XF = XiFuel[l] ;
+module XO = XiOrd[l] ;
+module XN = XiNat[l] ;
+module O = SF.Over[LC.ce] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ;
+
+BT (b : W.Bool) : U l = Id W.Bool b true ;
+LN : U l = XN.LN ;
+-- strictly increasing lists of naturals, monotonicity below a bound
+allN (P : W.N -> W.Bool) : LN -> W.Bool = split { nilL -> true ; consL x xs | r -> W.andB (P x) r } ;
+incN : LN -> W.Bool = split { nilL -> true ; consL x xs | r -> W.andB (allN (W.ltN x) xs) r } ;
+MonoB (n : W.N) (h : W.N -> W.N) : U l =
+  (a b : W.N) -> XF.LtN a n -> XF.LtN b n -> Id W.O3 (W.cmpN (h a) (h b)) (W.cmpN a b) ;
+ltCmp (m n : W.N) (h : BT (W.ltN m n)) : Id W.O3 (W.cmpN m n) lt =
+  W.isLt-sound (W.cmpN m n) (W.trans W.Bool (W.isLt (W.cmpN m n)) (W.ltN m n) true (W.ltN-cmp m n) h) ;
+cmpLt (m n : W.N) (h : Id W.O3 (W.cmpN m n) lt) : BT (W.ltN m n) =
+  W.trans W.Bool (W.ltN m n) (W.isLt (W.cmpN m n)) true (W.sym W.Bool (W.isLt (W.cmpN m n)) (W.ltN m n) (W.ltN-cmp m n))
+    (W.ap W.O3 W.Bool W.isLt (W.cmpN m n) lt h) ;
+allNnth (P : W.N -> W.Bool) : (a : LN) -> BT (allN P a) -> (j : W.N) -> XF.LtN j (XN.lenN a) -> BT (P (XT.nthN a j)) = split {
+  nilL -> \ h j hj -> XF.ltZeroAbs (BT (P (XT.nthN nilL j))) j hj ;
+  consL x a | r -> \ h -> split {
+    zero -> \ hj -> W.andB-l (P x) (allN P a) h ;
+    suc j -> \ hj -> r (W.andB-r (P x) (allN P a) h) j hj } } ;
+monoNth : (a : LN) -> BT (incN a) -> MonoB (XN.lenN a) (XT.nthN a) = split {
+  nilL -> \ h i j hi hj -> XF.ltZeroAbs (Id W.O3 (W.cmpN (XT.nthN nilL i) (XT.nthN nilL j)) (W.cmpN i j)) i hi ;
+  consL x a | r -> \ h -> split {
+    zero -> split {
+      zero -> \ hi hj -> W.cmpN-refl x ;
+      suc j -> \ hi hj -> ltCmp x (XT.nthN a j) (allNnth (W.ltN x) a (W.andB-l (allN (W.ltN x) a) (incN a) h) j hj) } ;
+    suc i -> split {
+      zero -> \ hi hj -> W.trans W.O3 (W.cmpN (XT.nthN a i) x) (W.flip (W.cmpN x (XT.nthN a i))) gt
+        (W.cmpN-flip x (XT.nthN a i))
+        (W.ap W.O3 W.O3 W.flip (W.cmpN x (XT.nthN a i)) lt
+          (ltCmp x (XT.nthN a i) (allNnth (W.ltN x) a (W.andB-l (allN (W.ltN x) a) (incN a) h) i hi))) ;
+      suc j -> \ hi hj -> r (W.andB-r (allN (W.ltN x) a) (incN a) h) i j hi hj } } } ;
+-- sublists keep pointwise properties and increase
+allZipA (P Q : LN -> U l) : (xs : W.List LN) -> XN.AllA LN P xs -> XN.AllA LN Q xs -> XN.AllA LN (\ a -> P a * Q a) xs = split {
+  nilL -> \ a b -> tt ;
+  consL x xs | r -> \ a b -> ((a.1,b.1),r a.2 b.2) } ;
+subsAllP (P : W.N -> W.Bool) : (k : W.N) (xs : LN) -> BT (allN P xs) -> XN.AllA LN (\ a -> BT (allN P a)) (XT.subsN k xs) = split {
+  zero -> \ xs h -> (refl true,tt) ;
+  suc k | r -> split {
+    nilL -> \ h -> tt ;
+    consL x xs | r' -> \ h -> XN.allAppA (\ a -> BT (allN P a)) (W.map LN LN (\ a -> consL x a) (XT.subsN k xs)) (XT.subsN (suc k) xs)
+      (XN.allMapA LN LN (\ a -> consL x a) (\ a -> BT (allN P a)) (\ a -> BT (allN P a))
+        (\ a ha -> W.andB-intro (P x) (allN P a) (W.andB-l (P x) (allN P xs) h) ha)
+        (XT.subsN k xs) (r xs (W.andB-r (P x) (allN P xs) h)))
+      (r' (W.andB-r (P x) (allN P xs) h)) } } ;
+subsInc : (k : W.N) (xs : LN) -> BT (incN xs) -> XN.AllA LN (\ a -> BT (incN a)) (XT.subsN k xs) = split {
+  zero -> \ xs h -> (refl true,tt) ;
+  suc k | r -> split {
+    nilL -> \ h -> tt ;
+    consL x xs | r' -> \ h -> XN.allAppA (\ a -> BT (incN a)) (W.map LN LN (\ a -> consL x a) (XT.subsN k xs)) (XT.subsN (suc k) xs)
+      (XN.allMapA LN LN (\ a -> consL x a) (\ a -> BT (allN (W.ltN x) a) * BT (incN a)) (\ a -> BT (incN a))
+        (\ a ha -> W.andB-intro (allN (W.ltN x) a) (incN a) ha.1 ha.2)
+        (XT.subsN k xs)
+        (allZipA (\ a -> BT (allN (W.ltN x) a)) (\ a -> BT (incN a)) (XT.subsN k xs)
+          (subsAllP (W.ltN x) k xs (W.andB-l (allN (W.ltN x) xs) (incN xs) h))
+          (r xs (W.andB-r (allN (W.ltN x) xs) (incN xs) h))))
+      (r' (W.andB-r (allN (W.ltN x) xs) (incN xs) h)) } } ;
+-- a map monotone below n keeps increasing lists below n increasing
+allMapLt (n : W.N) (h : W.N -> W.N) (mh : MonoB n h) (x : W.N) (hx : XF.LtN x n) :
+    (xs : LN) -> BT (allN (W.ltN x) xs) -> BT (allN (\ y -> W.ltN y n) xs) -> BT (allN (W.ltN (h x)) (XN.mapN h xs)) = split {
+  nilL -> \ a b -> refl true ;
+  consL y ys | r -> \ a b -> W.andB-intro (W.ltN (h x) (h y)) (allN (W.ltN (h x)) (XN.mapN h ys))
+    (cmpLt (h x) (h y) (W.trans W.O3 (W.cmpN (h x) (h y)) (W.cmpN x y) lt
+      (mh x y hx (W.andB-l (W.ltN y n) (allN (\ y' -> W.ltN y' n) ys) b)) (ltCmp x y (W.andB-l (W.ltN x y) (allN (W.ltN x) ys) a))))
+    (r (W.andB-r (W.ltN x y) (allN (W.ltN x) ys) a) (W.andB-r (W.ltN y n) (allN (\ y' -> W.ltN y' n) ys) b)) } ;
+incMap (n : W.N) (h : W.N -> W.N) (mh : MonoB n h) : (xs : LN) -> BT (allN (\ y -> W.ltN y n) xs) -> BT (incN xs) -> BT (incN (XN.mapN h xs)) = split {
+  nilL -> \ b a -> refl true ;
+  consL x xs | r -> \ b a -> W.andB-intro (allN (W.ltN (h x)) (XN.mapN h xs)) (incN (XN.mapN h xs))
+    (allMapLt n h mh x (W.andB-l (W.ltN x n) (allN (\ y -> W.ltN y n) xs) b) xs
+      (W.andB-l (allN (W.ltN x) xs) (incN xs) a) (W.andB-r (W.ltN x n) (allN (\ y -> W.ltN y n) xs) b))
+    (r (W.andB-r (W.ltN x n) (allN (\ y -> W.ltN y n) xs) b) (W.andB-r (allN (W.ltN x) xs) (incN xs) a)) } ;
+
+-- the monotone extension of a map [n] -> [d] to N (x >= n goes to d + (x - n))
+mextD (n d : W.N) (f : DP.Map (LC.ord n) (LC.ord d)) (x : W.N) : W.Or (CF.Lt x n) (CF.Lt x n -> W.Empty) -> W.N = split {
+  inl h -> (f.1 (x,h)).1 ;
+  inr h -> W.plus d (T3.minusN x n) } ;
+mext (n d : W.N) (f : DP.Map (LC.ord n) (LC.ord d)) (x : W.N) : W.N = mextD n d f x (W.decB (W.ltN x n) true) ;
+
+module XiGood (PG : T3.DL3 -> T3.DL3) (Pm : (D D' : T3.DL3) -> O.Mor D D' -> O.Mor (PG D) (PG D'))
+  (NFP : (K : XT.CdS) (c : W.N) -> ((PG (SC.Decode[T3.F3,XT.R K].obj)).G (LC.ord c)).car -> U l)
+  (nfpP : (K : XT.CdS) (c : W.N) (z : ((PG (SC.Decode[T3.F3,XT.R K].obj)).G (LC.ord c)).car) -> PL.isProp (NFP K c z)) {
+  module X = XT.Xi[PG,Pm] ;
+  module XFm = XF.XiFuel[PG,Pm] ;
+  module XNm = XN.XiNat[PG,Pm] ;
+  Tm : U l = X.Tm ;
+  sz (t : Tm) : W.N = X.size t ;
+
+  --------------------------------------------------------------------
+  -- list shape, occurrences, full support
+  isLst : Tm -> W.Bool = split { at n -> false ; th K c z ys ts -> false ; nl -> true ; cs t r | rt rr -> rr } ;
+  lenT : Tm -> W.N = split { at n -> zero ; th K c z ys ts -> zero ; nl -> zero ; cs t r | rt rr -> suc rr } ;
+  occ (i : W.N) : Tm -> W.Bool = split {
+    at m -> W.eqN i m ;
+    th K c z ys ts | rys rts -> rys ;
+    nl -> false ;
+    cs t r | rt rr -> W.orB rt rr } ;
+  FS (n : W.N) (t : Tm) : W.Bool = W.andB (XNm.bndT n t) (T3.allBelow n (\ i -> occ i t)) ;
+  incAt (c : W.N) (ys : Tm) : W.Bool = W.andB (XNm.atL ys) (W.andB (W.eqN (lenT ys) c) (incN (X.atomsL ys))) ;
+  lstOK (K : XT.CdS) (ts : Tm) : W.Bool = W.andB (isLst ts) (W.eqN (lenT ts) (XT.R K).m) ;
+  Real (K : XT.CdS) (ts : Tm) : U l =
+    (d : W.N) (p q : SC.Pts[T3.F3,(XT.R K).m,(XT.R K).gen].Pt (T3.F3.C.fin d)) ->
+      Id W.O3 ((XT.R K).ord d p q) (X.cmp (X.rn (mext ((XT.R K).gen p.1) d p.2.2) (X.nthT ts p.1)) (X.rn (mext ((XT.R K).gen q.1) d q.2.2) (X.nthT ts q.1))) ;
+  TsG (r : Tm -> U l) (K : XT.CdS) (ts : Tm) : U l =
+    (j : W.N) -> CF.Lt j (XT.R K).m -> r (X.nthT ts j) * BT (FS ((XT.R K).gen j) (X.nthT ts j)) ;
+  -- the support functions are listed in increasing order (canonical K)
+  srtC (x : Tm) : W.List Tm -> W.Bool = split { nilL -> true ; consL y ys -> W.isLt (X.cmp x y) } ;
+  srtL : W.List Tm -> W.Bool = split { nilL -> true ; consL x xs | r -> W.andB (srtC x xs) r } ;
+  NS (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ts : Tm) : U l = NFP K c z * BT (srtL (X.elemsT ts)) ;
+  WF (r : Tm -> U l) (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) : U l =
+    BT (incAt c ys) * (BT (lstOK K ts) * (TsG r K ts * (Real K ts * NS K c z ts))) ;
+  GS (r : Tm -> U l) : Tm -> U l = split {
+    at n -> W.Unit ;
+    th K c z ys ts -> WF r K c z ys ts ;
+    nl -> W.Empty ;
+    cs t q -> W.Empty } ;
+  Good : W.N -> Tm -> U l = split {
+    zero -> \ t -> W.Empty ;
+    suc k | r -> GS r } ;
+
+  --------------------------------------------------------------------
+  -- Good is a proposition
+  tsGP (r : Tm -> U l) (rP : (t : Tm) -> PL.isProp (r t)) (K : XT.CdS) (ts : Tm) : PL.isProp (TsG r K ts) =
+    FE.isProp-Pi W.N (\ j -> CF.Lt j (XT.R K).m -> r (X.nthT ts j) * BT (FS ((XT.R K).gen j) (X.nthT ts j)))
+      (\ j -> FE.isProp-Pi (CF.Lt j (XT.R K).m) (\ hj -> r (X.nthT ts j) * BT (FS ((XT.R K).gen j) (X.nthT ts j)))
+        (\ hj -> T2.prodProp (r (X.nthT ts j)) (BT (FS ((XT.R K).gen j) (X.nthT ts j))) (rP (X.nthT ts j)) (W.HB.uip (FS ((XT.R K).gen j) (X.nthT ts j)) true))) ;
+  realP (K : XT.CdS) (ts : Tm) : PL.isProp (Real K ts) =
+    FE.isProp-Pi W.N (\ d -> (p q : SC.Pts[T3.F3,(XT.R K).m,(XT.R K).gen].Pt (T3.F3.C.fin d)) ->
+        Id W.O3 ((XT.R K).ord d p q) (X.cmp (X.rn (mext ((XT.R K).gen p.1) d p.2.2) (X.nthT ts p.1)) (X.rn (mext ((XT.R K).gen q.1) d q.2.2) (X.nthT ts q.1))))
+      (\ d -> FE.isProp-Pi (SC.Pts[T3.F3,(XT.R K).m,(XT.R K).gen].Pt (T3.F3.C.fin d)) (\ p -> (q : SC.Pts[T3.F3,(XT.R K).m,(XT.R K).gen].Pt (T3.F3.C.fin d)) ->
+          Id W.O3 ((XT.R K).ord d p q) (X.cmp (X.rn (mext ((XT.R K).gen p.1) d p.2.2) (X.nthT ts p.1)) (X.rn (mext ((XT.R K).gen q.1) d q.2.2) (X.nthT ts q.1))))
+        (\ p -> FE.isProp-Pi (SC.Pts[T3.F3,(XT.R K).m,(XT.R K).gen].Pt (T3.F3.C.fin d)) (\ q ->
+            Id W.O3 ((XT.R K).ord d p q) (X.cmp (X.rn (mext ((XT.R K).gen p.1) d p.2.2) (X.nthT ts p.1)) (X.rn (mext ((XT.R K).gen q.1) d q.2.2) (X.nthT ts q.1))))
+          (\ q -> PF.o3-set ((XT.R K).ord d p q) (X.cmp (X.rn (mext ((XT.R K).gen p.1) d p.2.2) (X.nthT ts p.1)) (X.rn (mext ((XT.R K).gen q.1) d q.2.2) (X.nthT ts q.1)))))) ;
+  wfP (r : Tm -> U l) (rP : (t : Tm) -> PL.isProp (r t)) (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) : PL.isProp (WF r K c z ys ts) =
+    T2.prodProp (BT (incAt c ys)) (BT (lstOK K ts) * (TsG r K ts * (Real K ts * NS K c z ts))) (W.HB.uip (incAt c ys) true)
+      (T2.prodProp (BT (lstOK K ts)) (TsG r K ts * (Real K ts * NS K c z ts)) (W.HB.uip (lstOK K ts) true)
+        (T2.prodProp (TsG r K ts) (Real K ts * NS K c z ts) (tsGP r rP K ts)
+          (T2.prodProp (Real K ts) (NS K c z ts) (realP K ts)
+            (T2.prodProp (NFP K c z) (BT (srtL (X.elemsT ts))) (nfpP K c z) (W.HB.uip (srtL (X.elemsT ts)) true))))) ;
+  gsP (r : Tm -> U l) (rP : (t : Tm) -> PL.isProp (r t)) : (t : Tm) -> PL.isProp (GS r t) = split {
+    at n -> T2.unitProp ;
+    th K c z ys ts -> wfP r rP K c z ys ts ;
+    nl -> CF.empty-prop ;
+    cs t q -> CF.empty-prop } ;
+  goodP : (k : W.N) (t : Tm) -> PL.isProp (Good k t) = split {
+    zero -> \ t -> CF.empty-prop ;
+    suc k | r -> gsP (Good k) r } ;
+
+  --------------------------------------------------------------------
+  -- monotonicity in the level
+  upGS (r r' : Tm -> U l) (f : (t : Tm) -> r t -> r' t) : (t : Tm) -> GS r t -> GS r' t = split {
+    at n -> \ g -> tt ;
+    th K c z ys ts -> \ g -> (g.1,(g.2.1,(\ j hj -> (f (X.nthT ts j) (g.2.2.1 j hj).1,(g.2.2.1 j hj).2),g.2.2.2))) ;
+    nl -> \ g -> g ;
+    cs t q -> \ g -> g } ;
+  up : (k : W.N) (t : Tm) -> Good k t -> Good (suc k) t = split {
+    zero -> \ t g -> CF.efq (Good W.one t) g ;
+    suc k | r -> \ t g -> upGS (Good k) (Good (suc k)) r t g } ;
+  noG0 (t : Tm) (g : Good zero t) : W.Empty = g ;
+
+  --------------------------------------------------------------------
+  -- relabelling below a bound keeps goodness
+  lenRn (f : W.N -> W.N) : (ys : Tm) -> Id W.N (lenT (X.rn f ys)) (lenT ys) = split {
+    at n -> refl zero ; th K c z ys ts -> refl zero ; nl -> refl zero ;
+    cs t r | rt rr -> W.ap W.N W.N (\ m -> suc m) (lenT (X.rn f r)) (lenT r) rr } ;
+  bndAt (n : W.N) : (t : Tm) -> BT (XNm.isAt t) -> BT (XNm.bndT n t) -> BT (W.ltN (X.atomN t) n) = split {
+    at m -> \ a b -> b ;
+    th K c z ys ts -> \ a b -> W.absurdB (BT (W.ltN zero n)) a ;
+    nl -> \ a b -> W.absurdB (BT (W.ltN zero n)) a ;
+    cs t r -> \ a b -> W.absurdB (BT (W.ltN zero n)) a } ;
+  bndAtoms (n : W.N) : (ys : Tm) -> BT (XNm.atL ys) -> BT (XNm.bndT n ys) -> BT (allN (\ y -> W.ltN y n) (X.atomsL ys)) = split {
+    at m -> \ a b -> refl true ;
+    th K c z ys ts -> \ a b -> refl true ;
+    nl -> \ a b -> refl true ;
+    cs t r | rt rr -> \ a b -> W.andB-intro (W.ltN (X.atomN t) n) (allN (\ y -> W.ltN y n) (X.atomsL r))
+      (bndAt n t (W.andB-l (XNm.isAt t) (XNm.atL r) a) (W.andB-l (XNm.bndT n t) (XNm.bndT n r) b))
+      (rr (W.andB-r (XNm.isAt t) (XNm.atL r) a) (W.andB-r (XNm.bndT n t) (XNm.bndT n r) b)) } ;
+  incAtRn (n : W.N) (h : W.N -> W.N) (mh : MonoB n h) (c : W.N) (ys : Tm) (hb : BT (XNm.bndT n ys)) (hi : BT (incAt c ys)) :
+      BT (incAt c (X.rn h ys)) =
+    W.andB-intro (XNm.atL (X.rn h ys)) (W.andB (W.eqN (lenT (X.rn h ys)) c) (incN (X.atomsL (X.rn h ys))))
+      (W.trans W.Bool (XNm.atL (X.rn h ys)) (XNm.atL ys) true (XNm.atLRn h ys) (W.andB-l (XNm.atL ys) (W.andB (W.eqN (lenT ys) c) (incN (X.atomsL ys))) hi))
+      (W.andB-intro (W.eqN (lenT (X.rn h ys)) c) (incN (X.atomsL (X.rn h ys)))
+        (W.subst W.N (\ m -> BT (W.eqN m c)) (lenT ys) (lenT (X.rn h ys)) (W.sym W.N (lenT (X.rn h ys)) (lenT ys) (lenRn h ys))
+          (W.andB-l (W.eqN (lenT ys) c) (incN (X.atomsL ys)) (W.andB-r (XNm.atL ys) (W.andB (W.eqN (lenT ys) c) (incN (X.atomsL ys))) hi)))
+        (W.subst LN (\ a -> BT (incN a)) (XN.mapN h (X.atomsL ys)) (X.atomsL (X.rn h ys))
+          (W.sym LN (X.atomsL (X.rn h ys)) (XN.mapN h (X.atomsL ys))
+            (XNm.atomsRn h ys (W.andB-l (XNm.atL ys) (W.andB (W.eqN (lenT ys) c) (incN (X.atomsL ys))) hi)))
+          (incMap n h mh (X.atomsL ys)
+            (bndAtoms n ys (W.andB-l (XNm.atL ys) (W.andB (W.eqN (lenT ys) c) (incN (X.atomsL ys))) hi) hb)
+            (W.andB-r (W.eqN (lenT ys) c) (incN (X.atomsL ys)) (W.andB-r (XNm.atL ys) (W.andB (W.eqN (lenT ys) c) (incN (X.atomsL ys))) hi))))) ;
+  goodRnGS (r : Tm -> U l) (n : W.N) (h : W.N -> W.N) (mh : MonoB n h) : (t : Tm) -> BT (XNm.bndT n t) -> GS r t -> GS r (X.rn h t) = split {
+    at m -> \ hb g -> tt ;
+    th K c z ys ts -> \ hb g -> (incAtRn n h mh c ys hb g.1,g.2) ;
+    nl -> \ hb g -> g ;
+    cs t q -> \ hb g -> g } ;
+  goodRn (n : W.N) (h : W.N -> W.N) (mh : MonoB n h) : (k : W.N) (t : Tm) -> BT (XNm.bndT n t) -> Good k t -> Good k (X.rn h t) = split {
+    zero -> \ t hb g -> g ;
+    suc k -> \ t hb g -> goodRnGS (Good k) n h mh t hb g } ;
+
+  --------------------------------------------------------------------
+  -- coefficients of good terms are good one level down
+  allMem (P : Tm -> U l) : (xs : W.List Tm) -> XFm.AllT P xs -> (c : Tm) -> LT.memG Tm c xs -> P c = split {
+    nilL -> \ h c m -> CF.efq (P c) m ;
+    consL x xs | r -> \ h c -> split {
+      inl e -> W.subst Tm P x c e h.1 ;
+      inr m -> r h.2 c m } } ;
+  allInstG (g : Tm) (P : Tm -> U l) (Q : LN -> U l) (hg : (a : LN) -> Q a -> P (X.rn (XT.nthN a) g)) :
+      (as : W.List LN) -> XN.AllA LN Q as -> XFm.AllT P (X.instAll g as) = split {
+    nilL -> \ h -> tt ;
+    consL a as | r -> \ h -> (hg a h.1,r h.2) } ;
+  module CoefG (K : XT.CdS) (ys ts : Tm) (P : Tm -> U l) (hinc : BT (incN (X.atomsL ys)))
+    (hj : (j : W.N) -> CF.Lt j (XT.R K).m -> (a : LN) -> BT (incN a) -> Id W.N (XN.lenN a) ((XT.R K).gen j) -> P (X.rn (XT.nthN a) (X.nthT ts j))) {
+    Qj (j : W.N) (a : LN) : U l = BT (incN a) * Id W.N (XN.lenN a) ((XT.R K).gen j) ;
+    sub (j : W.N) : XN.AllA LN (Qj j) (XT.subsN ((XT.R K).gen j) (X.atomsL ys)) =
+      allZipA (\ a -> BT (incN a)) (\ a -> Id W.N (XN.lenN a) ((XT.R K).gen j)) (XT.subsN ((XT.R K).gen j) (X.atomsL ys))
+        (subsInc ((XT.R K).gen j) (X.atomsL ys) hinc) (XN.subsLen ((XT.R K).gen j) (X.atomsL ys)) ;
+    ck : (m : W.N) -> XF.LeN m (XT.R K).m -> XFm.AllT P (X.coeffK K ys ts m) = split {
+      zero -> \ hm -> tt ;
+      suc j | r -> \ hm -> XFm.allApp P (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL ys))) (X.coeffK K ys ts j)
+        (allInstG (X.nthT ts j) P (Qj j) (\ a qa -> hj j hm a qa.1 qa.2) (XT.subsN ((XT.R K).gen j) (X.atomsL ys)) (sub j))
+        (r (XF.ltLe j (XT.R K).m hm)) } ;
+  } ;
+  monoLen (a : LN) (n : W.N) (e : Id W.N (XN.lenN a) n) (hi : BT (incN a)) : MonoB n (XT.nthN a) =
+    W.subst W.N (\ m -> MonoB m (XT.nthN a)) (XN.lenN a) n e (monoNth a hi) ;
+  fsBnd (n : W.N) (t : Tm) (h : BT (FS n t)) : BT (XNm.bndT n t) = W.andB-l (XNm.bndT n t) (T3.allBelow n (\ i -> occ i t)) h ;
+  incOf (c : W.N) (ys : Tm) (h : BT (incAt c ys)) : BT (incN (X.atomsL ys)) =
+    W.andB-r (W.eqN (lenT ys) c) (incN (X.atomsL ys)) (W.andB-r (XNm.atL ys) (W.andB (W.eqN (lenT ys) c) (incN (X.atomsL ys))) h) ;
+  coeffGoodS (k : W.N) : (t : Tm) -> Good (suc k) t -> XFm.AllT (Good k) (X.coeffs t) = split {
+    at n -> \ g -> tt ;
+    th K c z ys ts -> \ g -> CoefG[K,ys,ts,Good k,incOf c ys g.1,
+      \ j hj a ia la -> goodRn ((XT.R K).gen j) (XT.nthN a) (monoLen a ((XT.R K).gen j) la ia) k (X.nthT ts j)
+         (fsBnd ((XT.R K).gen j) (X.nthT ts j) (g.2.2.1 j hj).2) (g.2.2.1 j hj).1].ck (XT.R K).m (W.ltN-suc (XT.R K).m) ;
+    nl -> \ g -> tt ;
+    cs t q -> \ g -> tt } ;
+  gC (k : W.N) (t : Tm) (g : Good (suc k) t) (c : Tm) (m : LT.memG Tm c (X.coeffs t)) : Good k c =
+    allMem (Good k) (X.coeffs t) (coeffGoodS k t g) c m ;
+  szC (t c : Tm) (m : LT.memG Tm c (X.coeffs t)) : XF.LtN (sz c) (sz t) =
+    allMem (\ u -> XF.LtN (sz u) (sz t)) (X.coeffs t) (XFm.coeffLt t) c m ;
+
+  --------------------------------------------------------------------
+  -- good terms are hereditarily bounded
+  hbFromNth : (ts : Tm) -> BT (isLst ts) -> ((j : W.N) -> XF.LtN j (lenT ts) -> XNm.HBt (X.nthT ts j)) -> XNm.HBt ts = split {
+    at n -> \ l h -> W.absurdB (XNm.HBt (at n)) l ;
+    th K c z ys ts -> \ l h -> W.absurdB (XNm.HBt (th K c z ys ts)) l ;
+    nl -> \ l h -> refl true ;
+    cs t r | rt rr -> \ l h -> W.andB-intro (XNm.HB t) (XNm.HB r) (h zero (refl true)) (rr l (\ j hj -> h (suc j) hj)) } ;
+  bndFromNth : (ts : Tm) (g : W.N -> W.N) -> BT (isLst ts) -> ((j : W.N) -> XF.LtN j (lenT ts) -> BT (XNm.bndT (g j) (X.nthT ts j))) ->
+      BT (XNm.bndL ts g) = split {
+    at n -> \ g l h -> W.absurdB (BT (XNm.bndL (at n) g)) l ;
+    th K c z ys ts -> \ g l h -> W.absurdB (BT (XNm.bndL (th K c z ys ts) g)) l ;
+    nl -> \ g l h -> refl true ;
+    cs t r | rt rr -> \ g l h -> W.andB-intro (XNm.bndT (g zero) t) (XNm.bndL r (\ i -> g (suc i)))
+      (h zero (refl true)) (rr (\ i -> g (suc i)) l (\ j hj -> h (suc j) hj)) } ;
+  module HBth (r : Tm -> U l) (rH : (t : Tm) -> r t -> XNm.HBt t) (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm)
+    (g : WF r K c z ys ts) {
+    lst : BT (isLst ts) = W.andB-l (isLst ts) (W.eqN (lenT ts) (XT.R K).m) g.2.1 ;
+    len : Id W.N (lenT ts) (XT.R K).m = W.eqN-sound (lenT ts) (XT.R K).m (W.andB-r (isLst ts) (W.eqN (lenT ts) (XT.R K).m) g.2.1) ;
+    ltm (j : W.N) (hj : XF.LtN j (lenT ts)) : CF.Lt j (XT.R K).m = W.subst W.N (\ m -> XF.LtN j m) (lenT ts) (XT.R K).m len hj ;
+    res : XNm.HBt (th K c z ys ts) =
+      W.andB-intro (XNm.atL ys) (W.andB (XNm.HB ts) (XNm.bndL ts (XT.R K).gen))
+        (W.andB-l (XNm.atL ys) (W.andB (W.eqN (lenT ys) c) (incN (X.atomsL ys))) g.1)
+        (W.andB-intro (XNm.HB ts) (XNm.bndL ts (XT.R K).gen)
+          (hbFromNth ts lst (\ j hj -> rH (X.nthT ts j) (g.2.2.1 j (ltm j hj)).1))
+          (bndFromNth ts (XT.R K).gen lst (\ j hj -> fsBnd ((XT.R K).gen j) (X.nthT ts j) (g.2.2.1 j (ltm j hj)).2))) ;
+  } ;
+  gsHB (r : Tm -> U l) (rH : (t : Tm) -> r t -> XNm.HBt t) : (t : Tm) -> GS r t -> XNm.HBt t = split {
+    at n -> \ g -> refl true ;
+    th K c z ys ts -> \ g -> HBth[r,rH,K,c,z,ys,ts,g].res ;
+    nl -> \ g -> CF.efq (XNm.HBt nl) g ;
+    cs t q -> \ g -> CF.efq (XNm.HBt (cs t q)) g } ;
+  goodHB : (k : W.N) (t : Tm) -> Good k t -> XNm.HBt t = split {
+    zero -> \ t g -> CF.efq (XNm.HBt t) g ;
+    suc k | r -> gsHB (Good k) r } ;
+
+  --------------------------------------------------------------------
+  -- the abstract order laws, instantiated
+  module PO = XO.ParOrd[Tm,X.cmp,X.coeffs,sz,szC,Good,up,gC,noG0] ;
+} ;

@@ -1,0 +1,79 @@
+-- Interpretations of open trees. Names may be given only for the
+-- exits in use. No global choice of representatives is required.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+module O = BM4Open[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+
+module J = BM4ToXi[l] ;
+module C = BM4Cut[l] ;
+module Rows = BM4Rows[l] ; open BM4Action[l] ;
+
+record Env {
+  X : DP.LO ;
+  b : Nat ;
+  name : Nat -> Forest -> X.car -> U l ;
+} ;
+Term : U l+ = (a : Env) -> Forest -> (T a.X).car -> U l ;
+weakName (a : Env) (m : Nat) (c : Forest) : (lo a.X).car -> U l = split {
+  inl x -> a.name m c x ; inr y -> Empty } ;
+weak (a : Env) : Env = new Env[X := lo a.X,b := a.b,name := weakName a] ;
+Test (b : Nat) (p : Forest) (m : Nat) (c : Forest) : U l =
+  O.LT (O.opened m zero c) (O.opened b zero p) ;
+
+module Layer (P : Term) (a : Env) (p : Forest) {
+  X : DP.LO = a.X ; b : Nat = a.b ;
+  -- X + E(0) has two uses. It is the low part of the current
+  -- alphabet and the context of a rise. In both, an equal return
+  -- carries its own interpretation and its test against p.
+  New (m : Nat) (c : Forest) : (up X).car -> U l = split {
+    inl x -> LeN (suc m) b * a.name m c x ;
+    inr y -> Id Nat m b * (P (weak a) c y * Test b p b c) } ;
+  ext : Env = new Env[X := up X,b := suc b,name := New] ;
+  kind (m : Nat) (c : Forest) : (B X).car -> U l = split {
+    inl u -> New m c u ;
+    inr y -> Id Nat m (suc b) * (P ext c y * Test b p (suc b) c) } ;
+  letter (m t : Nat) (c : Forest) (x : (B X).car) : U l = Id Nat t zero * kind m c x ;
+  module M = Rows.List[B X,letter] ;
+  Sem (x : (T X).car) : U l =
+    (h : M.Rows p) * ((n : M.NF p h) * Id (K X).car ((head X).1 x) (body X (M.word p h n))) ;
+} ;
+step (P : Term) : Term = \ a p -> Layer[P,a,p].Sem ;
+-- The index counts levels of the derivation, independently of
+-- the stage at which a point of Xi+ first occurs.
+rep : Nat -> Term = split { zero -> \ a p x -> Empty ; suc n | ih -> step ih } ;
+-- A joint order of exits. The index comparison may change on passing a cut.
+record Joint (a d : Env) {
+  Z0 : DP.LO ;
+  f : DP.Map a.X Z0 ;
+  g : DP.Map d.X Z0 ;
+  cmp0 : Cmp Forest ;
+  cross : (m : Nat) (c : Forest) (x : a.X.car) -> LeN (suc m) a.b -> a.name m c x ->
+    (n : Nat) (e : Forest) (y : d.X.car) -> LeN (suc n) d.b -> d.name n e y ->
+    Id W.O3 (Z0.cmp (f.1 x) (g.1 y)) (J.sign (cmp0 (root m zero c) (root n zero e))) ;
+} ;
+Ordered (a : Env) : U l =
+  (m : Nat) (c : Forest) (x : a.X.car) -> LeN (suc m) a.b -> a.name m c x ->
+  (n : Nat) (e : Forest) (y : a.X.car) -> LeN (suc n) a.b -> a.name n e y ->
+  Id W.O3 (a.X.cmp x y) (J.sign (native (root m zero c) (root n zero e))) ;
+self (a : Env) (h : Ordered a) : Joint[a,a] = new Joint[a,a,Z0 := a.X,
+  f := LC.idMap a.X,g := LC.idMap a.X,cmp0 := native,cross := h] ;
+module Pair (a d : Env) (j : Joint[a,d]) {
+  module L1 = Along[a.X,j.Z0,j.f] ; module L2 = Along[d.X,j.Z0,j.g] ;
+  order : Cmp Forest = C.ord j.cmp0 a.b d.b ;
+  module D0 = C.Lift[j.cmp0] ;
+  crossing (m : Nat) (c : Forest) : (x : (lo a.X).car) -> LeN (suc m) a.b -> weakName a m c x ->
+    (n : Nat) (e : Forest) (y : (lo d.X).car) -> LeN (suc n) d.b -> weakName d n e y ->
+    Id W.O3 ((lo j.Z0).cmp (L1.low.1 x) (L2.low.1 y)) (J.sign (j.cmp0 (root m zero c) (root n zero e))) = split {
+      inl x -> \ h u n e -> split {
+        inl y -> j.cross m c x h u n e y ; inr y -> \ k v -> efq v } ;
+      inr x -> \ h u -> efq u } ;
+  low : Joint[weak a,weak d] = new Joint[weak a,weak d,Z0 := lo j.Z0,
+    f := L1.low,g := L2.low,cmp0 := j.cmp0,
+    cross := crossing] ;
+  Exact (p q : Forest) (x : (T a.X).car) (y : (T d.X).car) : U l =
+    Id W.O3 ((T j.Z0).cmp (L1.t.1 x) (L2.t.1 y)) (J.sign (order p q)) ;
+} ;
+Compares (P Q : Term) : U l+ =
+  (a d : Env) (j : Joint[a,d]) (p q : Forest) (x : (T a.X).car) (y : (T d.X).car) ->
+  P a p x -> Q d q y -> Pair[a,d,j].Exact p q x y ;

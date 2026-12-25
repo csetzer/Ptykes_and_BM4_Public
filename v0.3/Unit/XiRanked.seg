@@ -1,0 +1,63 @@
+-- Xi with explicit collapse ranks. A finite seed supplies a presentation
+-- of each recursive argument at a finite predilator. Check its hereditary
+-- rank guard, then close the full finite seeds under input embeddings.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module SF = StabFun[l] ;
+module LC = LOCat[l] ; module LW = LOWF[l] ; module PL = Prelude[l] ;
+module CF = CatEmbFin[l] ; module SC = StabCode[l] ; module PG = PtyxGerm[l] ;
+module Gd = XiRankGuard[l] ; module R = XiRankStages[l] ; module I = XiRankIteration[l] ;
+module T = XiRankHeight[l] ; module L = XiRankLimit[l] ;
+module O = SF.Over[LC.ce] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module Forests (D : R.DL) {
+  module G = Gd.Profile[D] ;
+  cat : G.Forest -> G.Forest -> G.Forest = split {
+    empty -> \ s -> s ; node r p ch tail | ic it -> \ s -> node r p ch (it s) } ;
+  list : (m : W.N) -> ((j : W.N) -> CF.Lt j m -> G.Forest) -> G.Forest = split {
+    zero -> \ f -> empty ;
+    suc m | rec -> \ f -> cat (f zero (refl true)) (rec (\ j h -> f (suc j) h)) } ;
+} ;
+module Terms (P : I.C.Obj) {
+  module H = T.Heights[P] ; module K = R.Raw[P].K ;
+  X (n : W.N) : R.DL = H.X n ;
+  D (n : W.N) : R.DL = K.PG (X n) ;
+  Car (n b : W.N) : U l = ((X n).G (Ord b)).car ;
+  For (n : W.N) : U l = Gd.Profile[D n].Forest ;
+  Evidence (n : W.N) : U l+ = (b : W.N) -> Car n b -> (B : U l) * (B -> For n) ;
+  module Next (n : W.N) (ih : Evidence n) {
+    module G = Gd.Profile[D n] ;
+    next : T.D.Mor (X n) (X (suc n)) = H.up n (suc n) (W.ltN-sucR n (suc n) (PG.le-refl n)) ;
+    module Transport = Gd.Transport[D n,D (suc n),K.Pm (X n) (X (suc n)) next] ;
+    module Node (b rank : W.N) (z : ((D n).G (Ord b)).car) {
+      module Code (F : LW.C2.Fin) (j : O.Mor (LW.C2.fin F) (X n)) {
+        ar (i : W.N) : W.N = F.gen i ;
+        child (i : W.N) (h : CF.Lt i F.m) : Car n (ar i) = ((j.1 (ar i)).1 (i,(h,LC.idMap (Ord (ar i))))) ;
+        Parts : U l = (i : W.N) (h : CF.Lt i F.m) -> (ih (ar i) (child i h)).1 ;
+        forest (parts : Parts) : For n = Forests[D n].list F.m (\ i h -> (ih (ar i) (child i h)).2 (parts i h)) ;
+        application : O.Mor (K.PG (LW.C2.fin F)) (D n) = K.Pm (LW.C2.fin F) (X n) j ;
+        Pre : U l = SF.Im ((K.PG (LW.C2.fin F)).G (Ord b)) ((D n).G (Ord b)) (application.1 b) z ;
+      } ;
+      Wit : U l = (F : LW.C2.Fin) * ((j : O.Mor (LW.C2.fin F) (X n)) * (Code[F,j].Pre * Code[F,j].Parts)) ;
+      describe (w : Wit) : For (suc n) =
+        Transport.on (node rank (b,z) (Code[w.1,w.2.1].forest w.2.2.2) empty) ;
+    } ;
+    result (b : W.N) : Car (suc n) b -> (B : U l) * (B -> For (suc n)) = split {
+      inl a -> (W.Unit,\ _ -> empty) ;
+      inr q -> (Node[b,q.1,q.2].Wit,Node[b,q.1,q.2].describe) } ;
+  } ;
+  evidence : (n : W.N) -> Evidence n = split {
+    zero -> \ b a -> (W.Unit,\ _ -> empty) ; suc n | rec -> Next[n,rec].result } ;
+  admitted (n b : W.N) (x : Car n b) : U l =
+    (w : (evidence n b x).1) * Gd.Profile[D n].Good ((evidence n b x).2 w) ;
+} ;
+
+-- The source of a seed is (a finite higher operation, a finite ordinal).
+-- XiRankSeeds imposes fullness in both inputs before extending the seed.
+Select (c : L.C.Fin) (y : (L.G (L.C.fin c)).car) : U l =
+  (n : W.N) * ((x : ((L.S n).G (L.C.fin c)).car) *
+    (Id (L.G (L.C.fin c)).car (L.incAt (L.C.fin c) n x) y * Terms[I.C.fin c.1].admitted n c.2 x)) ;
+module Seeds = XiRankSeeds[l].Build[L.C,L.raw,Select] ;
+stable : SF.SF[L.C] = Seeds.obj ;
+module Curried = XiCurryC[l].Cur[I.C,stable] ;
+xi : XiCurry[l].SFS[I.C] = Curried.sfs ;

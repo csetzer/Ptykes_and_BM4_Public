@@ -1,0 +1,68 @@
+-- The guard at zero sees every represented zero call down through
+-- the intermediate colour-one bodies. Above the base, the new names
+-- are larger than every name from the original context.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Ord = BM4BiTop[l] ;
+module Lift = BM4BiLift[l] ;
+module Support = BM4BiSupport[l] ;
+left (A B : DP.LO) : DP.Map A (SM.Sm A B) = XiTailChain[l].left A B ;
+larger (m t : Nat) (c : Forest) (n v : Nat) (e : Forest) (h : LeN (suc n) m) :
+  Id W.O3 gt (J.sign (native (root m t c) (root n v e))) =
+  sym _ _ _ (ap _ _ (\ s -> J.sign (chain (thenCmp s (indexCmp t v)) (native c e) eqW)) _ _
+    (F.descend m n h).2) ;
+module Stop (n : Nat) (a : Env) (o : Ordered a) (p : Forest)
+    (u : Bot[rep n,a,p].M.Rows p) (e : Bot[rep n,a,p].M.NF p u) {
+  module M = Bot[rep n,a,p] ;
+  w : (pow.G M.H).car = M.M.word p u e ;
+  module R = U0.Parent[a.A,w] ; module H = R.F ;
+  A : DP.LO = a.A ;
+  module Compare (Y : DP.LO) (b : Nat) (q : Names (SM.Sm A Y)) {
+    V : DP.LO = SM.Sm A Y ;
+    d : Env = new Env[A := V,b := b,name := q] ;
+    Cross0 : U l = CrossBi d a V (LC.idMap V) (left A Y) native ;
+    Law (c : Forest) (x : (H.E.G Y).car) : U l =
+      Id W.O3 (H.sign Y x) (J.sign (Cut.ord native b a.b c p)) ;
+    module At0 (h : Cross0) (k : Nat) (c : Forest) {
+      module C = Ord.Bottom.Compare[rep k,rep n,Ord.both k n,d,a,V,LC.idMap V,left A Y,native,h,c,p] ;
+      result (x : (H.E.G Y).car) (z : C.L.Sem x) : Law c x =
+        trans _ _ _ _ (sym _ _ _ (ap _ _ (\ y -> (U0.K V).cmp y (H.par Y)) _ _
+          (G.C.obj.arr-id (U0.at V) ((G.head (U0.at V)).1 x)))) (C.partial x z u e) ;
+    } ;
+    law (h : Cross0) : (k : Nat) (c : Forest) (x : (H.E.G Y).car) -> (rep k).bot d c x -> Law c x = split {
+      zero -> \ c x v -> efq v ; suc k -> \ c -> At0[h,k,c].result } ;
+    below (h : Cross0) (k : Nat) (c : Forest) (x : (H.E.G Y).car) (v : (rep k).bot d c x)
+        (t : Test a.b zero p b c) : H.Below Y x =
+      trans _ _ _ _ (law h k c x v) (ap _ _ J.sign _ _
+        (trans _ _ _ _ (sym _ _ _ (suffix (Cut.ord native b a.b c p))) t)) ;
+  } ;
+  module Down (k : Nat) (Y : DP.LO) (b : Nat) (h : LeN (suc a.b) b) (q : Names Y)
+      (V : DP.LO) (i : DP.Map V Y) (s : Lift.Block V Y i q) {
+    d : Frame = Lift.frame a p Y b h q ;
+    module C = Compare[Y,b,At[d].env.name] ;
+    cross : C.Cross0 = \ m t c -> split {
+      inl x -> \ z v -> o m t c x v.1 v.2 ;
+      inr y -> \ z v j l0 g x w u0 -> larger m t c j l0 g (leN-trans _ _ _ w v.1) } ;
+    module B = R.R.Call[V,Y,i] ;
+    keep : Lift.Cov a A (LC.idMap A) = \ m t c x z v -> (x,refl x) ;
+    args (c : Forest) (x : (H.E.G Y).car) (v : (rep k).bot At[d].env c x) :
+      SF.Im (H.E.G V) (H.E.G Y) B.b x =
+      Support.supports k k (leN-refl k) At[d].env (SM.Sm A V) (SM.smap A V A Y (LC.idMap A) i)
+        Lift.Cover[d,A,V,LC.idMap A,i,keep,s].result c x v ;
+    result (c : Forest) (x : (H.E.G Y).car) (v : (rep k).bot At[d].env c x)
+      (t : Test a.b zero p b c) : SF.Im (H.V.obj.G V) (H.E.G Y) B.h x =
+      B.At[x,C.below cross k c x v t,args c x v].hit ;
+  } ;
+  all : Lift.Down[a,p,H.Z0,H.j].All n = \ k g Y b h q V i s -> Down[k,Y,b,h,q,V,i,s].result ;
+  keep : Lift.Cov a A (LC.idMap A) = \ m t c x z v -> (x,refl x) ;
+  module B = Support.Body[n,a,p,H.Z0,H.j,keep,all] ;
+  module C = Compare[Z,a.b,(weak a).name] ;
+  cross : C.Cross0 = \ m t c -> split {
+    inl x -> o m t c x ; inr y -> \ z v -> efq v } ;
+  low : B.Low = \ c x z t -> ((x,C.below cross n c x z t),refl x) ;
+  image : G.Image (U0.at A) (U0.body A w) = R.admit (B.Take[low].result u e) ;
+  result : (x : (X.G (U0.at A)).car) * (rep (suc n)).bot a p x = (image.1,(u,(e,image.2))) ;
+} ;

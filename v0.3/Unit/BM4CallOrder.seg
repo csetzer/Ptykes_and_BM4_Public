@@ -1,0 +1,123 @@
+-- The recursion here is on the retained colours, at fixed child
+-- depths. A matching call can reach any one of the earlier sections.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ;
+module CS = BM4BiCross[l] ;
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+open BM4Across[l] ;
+
+module Laws (P R : Terms) (i s : Nat) (a d z : (stack i s).St)
+    (f : (stack i s).Map a z) (g : (stack i s).Map d z) (p q : Forest) {
+  open Level[i,s] ; module D0 = Span[i,s,a,d,z,f,g] ;
+  x : Entry[i,s,a].Slots = slots P i s a p ; y : Entry[i,s,d].Slots = slots R i s d q ;
+  record Order {
+    low : (j : Cmp Forest) -> D0.Cross j -> Law (L a) (L d) (L z) D0.M.low D0.N.low
+      x.low y.low j (K.base a) (K.base d) ;
+    calls : (u : Extra[env a]) (v : Extra[env d]) (V : DP.LO)
+      (h : DP.Map u.Y V) (k : DP.Map v.Y V) (j : Cmp Forest) -> D0.Plus0[u,v,V,h,k].cross j ->
+      Law (C a u.Y) (C d v.Y) (C z V) (D0.M.call u.Y V h) (D0.N.call v.Y V k)
+        (x.calls u) (y.calls v) j u.b v.b ;
+  } ;
+} ;
+All (P R : Terms) (i : Nat) : U l+ = (s : Nat) (a d z : (stack i s).St)
+    (f : (stack i s).Map a z) (g : (stack i s).Map d z) (p q : Forest) -> Laws[P,R,i,s,a,d,z,f,g,p,q].Order ;
+module Bottom (P R : Terms) (ih : Compares P R) (s : Nat) (a d z : Bi.Env)
+    (f : DP.Map a.A z.A) (g : DP.Map d.A z.A) (p q : Forest) {
+  module D0 = Span[zero,s,a,d,z,f,g] ; module M = Start[s].M ;
+  module L = Level[zero,s] ; module A = Laws[P,R,zero,s,a,d,z,f,g,p,q] ;
+  module Call (u : Extra[L.env a]) (v : Extra[L.env d]) (V : DP.LO)
+      (h : DP.Map u.Y V) (k : DP.Map v.Y V) (j : Cmp Forest) (o : D0.Plus0[u,v,V,h,k].cross j) {
+    module D1 = D0.Plus0[u,v,V,h,k] ;
+    module X1 = Section[M.at a.A,M.at z.A,M.Move[a.A,z.A,f].h,u.Y,V,h] ;
+    module X2 = Section[M.at d.A,M.at z.A,M.Move[d.A,z.A,g].h,v.Y,V,k] ;
+    b : Bi.Env = new Bi.Env[A := D1.U0,b := zero,name := \ m t c x -> Empty] ;
+    result : Law (L.C a u.Y) (L.C d v.Y) (L.C z V) X1.h X2.h (A.x.calls u) (A.y.calls v) j u.b v.b =
+      \ t c x r w e y l0 -> Tags[j,u.b,v.b,t,w,c,e].same zero r.1 l0.1 _
+        (trans _ _ _ _ (W.ap2 (L.C z V).car (L.C z V).car W.O3 (L.C z V).cmp _ _ _ _ (X1.law x) (X2.law y))
+          (ih zero s Append[L.env a,u].env Append[L.env d,v].env b D1.x D1.y j o c e x y r.2.1 l0.2.1)) ;
+  } ;
+  module Low (j : Cmp Forest) (o : D0.Cross j) {
+    module N = CS.Weak[L.env a,L.env d,z.A,f,g,j,o] ;
+    b : Bi.Env = Bi.weak z ;
+    -- Nullary components use the finite action directly.
+    cross : D0.Plus0[empty (L.env a),empty (L.env d),Z,LC.idMap Z,LC.idMap Z].cross j =
+      \ m t c -> split {
+        inl x -> \ h u n v e -> split { inl y -> \ k r -> o m t c x h u.2 n v e y k r.2 ;
+          inr y -> \ k r -> efq r.2 } ;
+        inr x -> \ h u -> efq u.2 } ;
+    result : Law (L.L a) (L.L d) (L.L z) D0.M.low D0.N.low A.x.low A.y.low j a.b d.b =
+      \ t c x r v e y u -> Tags[j,a.b,d.b,t,v,c,e].same zero r.1 u.1 _
+        (ih zero s Append[L.env a,empty (L.env a)].env Append[L.env d,empty (L.env d)].env b
+          N.i N.k j cross c e x y r.2.1 u.2.1) ;
+  } ;
+  result : A.Order = new A.Order[low := \ j o -> Low[j,o].result,
+    calls := \ u v V h k j o -> Call[u,v,V,h,k,j,o].result] ;
+} ;
+-- On the empty argument the finite component is the action of
+-- the section with the identity map of the empty order.
+module Nullary (A B : Q.Obj) (f : Q.Mor A B) {
+  module N = Section[A,B,f,Z,Z,LC.idMap Z] ;
+  same (x : (N.E.G Z).car) : Id (N.H.G Z).car (((S.a A B f).1.1 zero).1 x) (N.h.1 x) =
+    sym _ _ _ (N.law x) ;
+} ;
+module Higher0 (P0 R0 : Terms) (ih : Compares P0 R0) (i s : Nat) (prior : All P0 R0 i)
+    (a d z : (stack (suc i) s).St) (f : (stack (suc i) s).Map a z) (g : (stack (suc i) s).Map d z)
+    (p q : Forest) {
+  open Pos[i,s] ;
+  module A = Laws[P0,R0,suc i,s,a,d,z,f,g,p,q] ;
+  module D0 = A.D0 ;
+  module Prev = Laws[P0,R0,i,suc s,a.prev,d.prev,z.prev,f.1,g.1,a.parent,d.parent] ;
+  old : Prev.Order = prior (suc s) a.prev d.prev z.prev f.1 g.1 a.parent d.parent ;
+  module Left = More[P0,i,s,a,p,Prev.x] ; module Right = More[R0,i,s,d,q,Prev.y] ;
+  E (b : P.State) : T.K.Obj = (S.F (P.at b)).1 ;
+  module Call (u : Extra[R.env a]) (v : Extra[R.env d]) (V : DP.LO)
+      (h : DP.Map u.Y V) (k : DP.Map v.Y V) (j : Cmp Forest) (o : D0.Plus0[u,v,V,h,k].cross j) {
+    module C = Reassoc[i,s,a,d,z,f,g,u,v,V,h,k] ;
+    module M = C.M ; module N = C.N ;
+    module X1 = Section[P.at a,P.at z,action (suc i) s a z f,u.Y,V,h] ;
+    module X2 = Section[P.at d,P.at z,action (suc i) s d z g,v.Y,V,k] ;
+    local (c e : Forest) (x : ((E a).G u.Y).car) (y : ((E d).G v.Y).car)
+        (r : Left.local u c x) (t : Right.local v e y) :
+      Id W.O3 (((E z).G V).cmp (X1.h.1 x) (X2.h.1 y)) (J.sign (Cut.ord j u.b v.b c e)) =
+      trans _ _ _ _ (W.ap2 ((E z).G V).car ((E z).G V).car W.O3 ((E z).G V).cmp _ _ _ _ (X1.law x) (X2.law y))
+        (ih (suc i) s M.a' N.a' M.z' M.f' N.f' j (C.result j o) c e x y r.1 t.1) ;
+    module H = Mix[i,L.C a.prev M.a'.Y,L.C d.prev N.a'.Y,L.C z.prev M.z'.Y,
+      (E a).G u.Y,(E d).G v.Y,(E z).G V,Prev.D0.M.call M.a'.Y M.z'.Y M.f'.2,
+      Prev.D0.N.call N.a'.Y M.z'.Y N.f'.2,X1.h,X2.h,Prev.x.calls (arg M.a'),Prev.y.calls (arg N.a'),
+      Left.local u,Right.local v,j,u.b,v.b,
+      old.calls (arg M.a') (arg N.a') M.z'.Y M.f'.2 N.f'.2 j (C.result j o),local] ;
+  } ;
+  module Low (j : Cmp Forest) (o : D0.Cross j) {
+    u : Extra[R.env a] = empty (R.env a) ; v : Extra[R.env d] = empty (R.env d) ;
+    cross : D0.Plus0[u,v,Z,LC.idMap Z,LC.idMap Z].cross j = \ m t c -> split {
+      inl x -> \ h r n v0 e -> split { inl y -> \ k l0 -> o m t c x h r.2 n v0 e y k l0.2 ;
+        inr y -> \ k l0 -> efq l0.2 } ;
+      inr x -> \ h r -> efq r.2 } ;
+    -- The nullary actions are the components at the empty order.
+    l1 : DP.Map ((E a).G Z) ((E z).G Z) = D0.M.h.2.1.1 zero ;
+    r1 : DP.Map ((E d).G Z) ((E z).G Z) = D0.N.h.2.1.1 zero ;
+    module X1 = Nullary[P.at a,P.at z,action (suc i) s a z f] ;
+    module X2 = Nullary[P.at d,P.at z,action (suc i) s d z g] ;
+    module AtZero = Call[u,v,Z,LC.idMap Z,LC.idMap Z,j,cross] ;
+    left (x : ((E a).G Z).car) : Id ((E z).G Z).car (l1.1 x) (AtZero.X1.h.1 x) = X1.same x ;
+    right (y : ((E d).G Z).car) : Id ((E z).G Z).car (r1.1 y) (AtZero.X2.h.1 y) = X2.same y ;
+    local (c e : Forest) (x : ((E a).G Z).car) (y : ((E d).G Z).car)
+        (r : Left.local u c x) (t : Right.local v e y) :
+      Id W.O3 (((E z).G Z).cmp (l1.1 x) (r1.1 y)) (J.sign (Cut.ord j a.b d.b c e)) =
+      trans _ _ _ _ (W.ap2 ((E z).G Z).car ((E z).G Z).car W.O3 ((E z).G Z).cmp _ _ _ _ (left x) (right y))
+        (AtZero.local c e x y r t) ;
+    module H = Mix[i,L.C a.prev a.Y,L.C d.prev d.Y,L.C z.prev z.Y,
+      (E a).G Z,(E d).G Z,(E z).G Z,Prev.D0.M.call a.Y z.Y f.2,Prev.D0.N.call d.Y z.Y g.2,
+      l1,r1,Prev.x.calls (arg a),Prev.y.calls (arg d),
+      Left.local u,Right.local v,j,a.b,d.b,old.calls (arg a) (arg d) z.Y f.2 g.2 j o,
+      local] ;
+  } ;
+  result : A.Order = new A.Order[low := \ j o -> Low[j,o].H.result,
+    calls := \ u v V h k j o -> Call[u,v,V,h,k,j,o].H.result] ;
+} ;
+orders (P R : Terms) (ih : Compares P R) : (i : Nat) -> All P R i = split {
+  zero -> \ s a d z f g p q -> Bottom[P,R,ih,s,a,d,z,f,g,p,q].result ;
+  suc i | prev -> \ s a d z f g p q -> Higher0[P,R,ih,i,s,prev,a,d,z,f,g,p,q].result } ;

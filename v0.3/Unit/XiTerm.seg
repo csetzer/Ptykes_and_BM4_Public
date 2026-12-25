@@ -1,0 +1,234 @@
+-- The type-3 collapse Xi P of a 2-ptyx P (PLAN-XI.md): terms and the
+-- comparison, with the generic parameter rule PAR.
+--
+-- P is given by its object part PG : DL -> DL and its action Pm on
+-- morphisms of Stab(LO) (laws later).  Terms (atoms in N):
+--   at n                 an atom (below all collapses);
+--   th K c z ys ts       xi(sigma), sigma in P(Xi P)(A) in normal form:
+--                        K a code (finite dilator), z in P(Decode K)([c]),
+--                        ys the list of the c arguments (atoms), ts the (R K).m
+--                        generator images (closed trace terms: the support
+--                        functions of sigma; ts_j has arity (R K).gen j);
+--   nl / cs              lists.
+-- Coefficients of t = th K c z ys ts: the support functions instantiated at
+-- the term's own arguments, gamma(a) for gamma = ts_j and a an increasing
+-- sublist of ys of length (R K).gen j (Towsner's parameter form; generic
+-- Buchholz coefficients).
+-- Comparison (atoms below all collapses):
+--   xi s < xi t  if xi s <= some coefficient of t;
+--   xi s > xi t  if some coefficient of s is >= xi t;
+--   else compare s and t in P(Xi P): select the entry of the joint-type
+--   list SJ.JL[F,K,K'] whose embeddings and table agree with the
+--   comparisons of the relabelled generator images, and compare the images
+--   of z, z' after merging ys, ys' (as ThetaP3Term); no entry: eq.
+-- Every recursive call is on a pair of smaller |s| + |t| (a coefficient is a
+-- relabelled component, relabelling keeps sizes), so the fuel
+-- 1 + |s| + |t| suffices: no closure test, no points just below a term.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module SC = StabCode[l] ;
+module SJ = StabJt[l] ;
+module LC = LOCat[l] ;
+module TT = ThetaTerm[l] ;
+module T3 = ThetaP3Term[l] ;
+module O = SF.Over[LC.ce] ;
+
+-- lists of naturals: append, sublists of a given length, indexing
+appN : W.List W.N -> W.List W.N -> W.List W.N = split {
+  nilL -> \ ys -> ys ;
+  consL x xs | r -> \ ys -> consL x (r ys) } ;
+appLL : W.List (W.List W.N) -> W.List (W.List W.N) -> W.List (W.List W.N) = split {
+  nilL -> \ ys -> ys ;
+  consL x xs | r -> \ ys -> consL x (r ys) } ;
+-- the increasing sublists of length k of a list (in order)
+subsN : W.N -> W.List W.N -> W.List (W.List W.N) = split {
+  zero -> \ xs -> consL nilL nilL ;
+  suc k | r -> split {
+    nilL -> nilL ;
+    consL x xs | r' -> appLL (W.map (W.List W.N) (W.List W.N) (\ a -> consL x a) (r xs)) r' } } ;
+nthN : W.List W.N -> W.N -> W.N = split {
+  nilL -> \ i -> zero ;
+  consL x xs | r -> split { zero -> x ; suc i -> r i } } ;
+
+-- codes stored in terms as a flattened Sigma type (records have no eta, so
+-- equality of record codes cannot be characterised; equality of CdS is that
+-- of its components).  R : CdS -> Cd3 rebuilds the record.
+module PtF (m : W.N) (gen : W.N -> T3.F3.C.Fin) {
+  module PP = SC.Pts[T3.F3,m,gen] ;
+  Pt (d : T3.F3.C.Fin) : U l = PP.Pt (T3.F3.C.fin d) ;
+  post (d d' : T3.F3.C.Fin) (l0 : T3.F3.C.Mor (T3.F3.C.fin d) (T3.F3.C.fin d')) (p : Pt d) : Pt d' = PP.post (T3.F3.C.fin d) (T3.F3.C.fin d') l0 p ;
+  OrdT : U l = (d : T3.F3.C.Fin) -> Pt d -> Pt d -> W.O3 ;
+  InvT (ord : OrdT) : U l = (d d' : T3.F3.C.Fin) (l0 : T3.F3.C.Mor (T3.F3.C.fin d) (T3.F3.C.fin d')) (p q : Pt d) ->
+    Id W.O3 (ord d' (post d d' l0 p) (post d d' l0 q)) (ord d p q) ;
+  ReflT (ord : OrdT) : U l = (d : T3.F3.C.Fin) (p : Pt d) -> Id W.O3 (ord d p p) eq ;
+  FlipT (ord : OrdT) : U l = (d : T3.F3.C.Fin) (p q : Pt d) -> Id W.O3 (ord d q p) (W.flip (ord d p q)) ;
+  TransT (ord : OrdT) : U l = (d : T3.F3.C.Fin) (p q r : Pt d) -> Id W.O3 (ord d p q) lt -> Id W.O3 (ord d q r) lt -> Id W.O3 (ord d p r) lt ;
+  EqT (ord : OrdT) : U l = (d : T3.F3.C.Fin) (p q : Pt d) -> Id W.O3 (ord d p q) eq -> Id (Pt d) p q ;
+  LawT (ord : OrdT) : U l = InvT ord * (ReflT ord * (FlipT ord * (TransT ord * EqT ord))) ;
+} ;
+CdS : U l = (m : W.N) * ((gen : W.N -> T3.F3.C.Fin) * ((ord : PtF[m,gen].OrdT) * PtF[m,gen].LawT ord)) ;
+R (K : CdS) : T3.Cd3 = new SC.Code[T3.F3, m := K.1, gen := K.2.1, ord := K.2.2.1,
+  inv := K.2.2.2.1, orefl := K.2.2.2.2.1, oflip := K.2.2.2.2.2.1, otrans := K.2.2.2.2.2.2.1, oeq := K.2.2.2.2.2.2.2] ;
+fromR (K : T3.Cd3) : CdS = (K.m,(K.gen,(K.ord,(K.inv,(K.orefl,(K.oflip,(K.otrans,K.oeq))))))) ;
+
+module Xi (PG : T3.DL3 -> T3.DL3) (Pm : (D D' : T3.DL3) -> O.Mor D D' -> O.Mor (PG D) (PG D')) {
+  DecR (K : T3.Cd3) : T3.DL3 = SC.Decode[T3.F3,K].obj ;
+  Dec (K : CdS) : T3.DL3 = DecR (R K) ;
+  PGK (K : CdS) (c : W.N) : DP.LO = (PG (Dec K)).G (LC.ord c) ;
+  data Tm : U l = at (n : W.N) | th (K : CdS) (c : W.N) (z : (PGK K c).car) (ys : Tm) (ts : Tm)
+    | nl | cs (t : Tm) (r : Tm) ;
+
+  -- relabelling of the atoms (shallow: the ts are closed traces)
+  rn (f : W.N -> W.N) : Tm -> Tm = split {
+    at n -> at (f n) ;
+    th K c z ys ts | rys rts -> th K c z rys ts ;
+    nl -> nl ;
+    cs t r | rt rr -> cs rt rr } ;
+  nthT : Tm -> W.N -> Tm = split {
+    at n -> \ k -> nl ;
+    th K c z ys ts -> \ k -> nl ;
+    nl -> \ k -> nl ;
+    cs t r | rt rr -> split { zero -> t ; suc k -> rr k } } ;
+  elemsT : Tm -> W.List Tm = split {
+    at n -> nilL ; th K c z ys ts -> nilL ; nl -> nilL ;
+    cs t r | rt rr -> consL t rr } ;
+  size : Tm -> W.N = split {
+    at n -> W.one ;
+    th K c z ys ts | rys rts -> suc (W.plus rys rts) ;
+    nl -> W.one ;
+    cs t r | rt rr -> suc (W.plus rt rr) } ;
+  -- the atoms of an argument list
+  atomN : Tm -> W.N = split { at n -> n ; th K c z ys ts -> zero ; nl -> zero ; cs t r -> zero } ;
+  atomsL (ys : Tm) : W.List W.N = W.map Tm W.N atomN (elemsT ys) ;
+
+  -- coefficients: gamma_j instantiated at the increasing sublists of ys
+  instAll (g : Tm) : W.List (W.List W.N) -> W.List Tm = split {
+    nilL -> nilL ;
+    consL a as | r -> consL (rn (nthN a) g) r } ;
+  appT : W.List Tm -> W.List Tm -> W.List Tm = split {
+    nilL -> \ ys -> ys ;
+    consL x xs | r -> \ ys -> consL x (r ys) } ;
+  coeffK (K : CdS) (ys ts : Tm) : W.N -> W.List Tm = split {
+    zero -> nilL ;
+    suc j | r -> appT (instAll (nthT ts j) (subsN ((R K).gen j) (atomsL ys))) r } ;
+  coeffs : Tm -> W.List Tm = split {
+    at n -> nilL ;
+    th K c z ys ts -> coeffK K ys ts (R K).m ;
+    nl -> nilL ;
+    cs t r -> nilL } ;
+
+  CT : U l = Tm -> Tm -> W.O3 ;
+  -- merging two argument lists into a pair of words
+  mLc (cf : CT) (a : Tm) (as : W.List Tm) (rec : W.List Tm -> TT.P20) : W.List Tm -> TT.P20 = split {
+    nilL -> (W.idW (suc (TT.lenF0 Tm as)),W.zeros (suc (TT.lenF0 Tm as))) ;
+    consL b bs | r' -> TT.stp0 (cf a b) (rec (consL b bs)) (rec bs) r' } ;
+  mL (cf : CT) : W.List Tm -> W.List Tm -> TT.P20 = split {
+    nilL -> \ bs -> (W.zeros (TT.lenF0 Tm bs),W.idW (TT.lenF0 Tm bs)) ;
+    consL a as | r -> mLc cf a as r } ;
+
+  -- the joint-type entries of K, K' and their agreement with the terms
+  module Sel (cf : CT) (K : CdS) (ts : Tm) (K' : CdS) (ts' : Tm) {
+    module L = SJ.JL[T3.F3,R K,R K'] ;
+    okU (p : L.Ix) (q : L.VS p) (u : O.Mor (Dec K) (DecR (L.cd p q))) : W.Bool =
+      T3.forLt (R K).m (\ n1 h1 -> W.andB (W.eqN ((u.1 ((R K).gen n1)).1 (n1,(h1,LC.idMap (LC.ord ((R K).gen n1))))).1 n1)
+        (T3.isIdM ((L.cd p q).gen ((u.1 ((R K).gen n1)).1 (n1,(h1,LC.idMap (LC.ord ((R K).gen n1))))).1) ((R K).gen n1)
+          ((u.1 ((R K).gen n1)).1 (n1,(h1,LC.idMap (LC.ord ((R K).gen n1))))).2.2)) ;
+    okVi (p : L.Ix) (q : L.VS p) (n2 : W.N) (i : W.N) (w : DP.Map (LC.ord ((L.cd p q).gen i)) (LC.ord ((R K').gen n2))) : W.Bool =
+      W.ifW W.Bool (W.ltN i (R K).m)
+        (T3.eqO3 (cf (rn (T3.tot ((L.cd p q).gen i) ((R K').gen n2) w) (nthT ts i)) (nthT ts' n2)) eq)
+        (W.andB (W.eqN (W.sel p.1 (T3.minusN i (R K).m)) n2) (T3.isIdM ((L.cd p q).gen i) ((R K').gen n2) w)) ;
+    okV (p : L.Ix) (q : L.VS p) (v : O.Mor (Dec K') (DecR (L.cd p q))) : W.Bool =
+      T3.forLt (R K').m (\ n2 h2 -> okVi p q n2 ((v.1 ((R K').gen n2)).1 (n2,(h2,LC.idMap (LC.ord ((R K').gen n2))))).1
+        ((v.1 ((R K').gen n2)).1 (n2,(h2,LC.idMap (LC.ord ((R K').gen n2))))).2.2) ;
+    okJ (p : L.Ix) (q : L.VS p) (n1 : W.N) (h1 : CF.Lt n1 (R K).m) (n2 : W.N) (h2 : CF.Lt n2 (L.K2r p).m) (t : W.N)
+      (ht : CF.Lt t (T3.F3.jtN ((R K).gen n1) ((L.K2r p).gen n2))) :
+        CF.Opt (CF.JT T3.F3.C ((R K).gen n1) ((L.K2r p).gen n2)) -> W.Bool = split {
+      inl j -> T3.eqO3 (q.1 n1 h1 n2 h2 t ht)
+        (cf (rn (T3.tot ((R K).gen n1) j.1 j.2.1) (nthT ts n1)) (rn (T3.tot ((L.K2r p).gen n2) j.1 j.2.2) (nthT ts' (W.sel p.1 n2)))) ;
+      inr x -> true } ;
+    okT (p : L.Ix) (q : L.VS p) : W.Bool =
+      T3.forLt (R K).m (\ n1 h1 -> T3.forLt (L.K2r p).m (\ n2 h2 -> T3.forLt (T3.F3.jtN ((R K).gen n1) ((L.K2r p).gen n2)) (\ t ht ->
+        okJ p q n1 h1 n2 h2 t ht (T3.F3.jt ((R K).gen n1) ((L.K2r p).gen n2) t ht)))) ;
+    okE (e : L.E1) : W.Bool = W.andB (okU e.1 e.2.1 e.2.2.1) (W.andB (okV e.1 e.2.1 e.2.2.2) (okT e.1 e.2.1)) ;
+    via (c : W.N) (z : (PGK K c).car) (ys : Tm) (c' : W.N) (z' : (PGK K' c').car) (ys' : Tm) (e : L.E1) : W.O3 =
+      TT.Th[PG (DecR (L.cd e.1 e.2.1))].cmpAt c c'
+        (((Pm (Dec K) (DecR (L.cd e.1 e.2.1)) e.2.2.1).1 c).1 z)
+        (((Pm (Dec K') (DecR (L.cd e.1 e.2.1)) e.2.2.2).1 c').1 z')
+        (mL cf (elemsT ys) (elemsT ys')) ;
+    selOne (c : W.N) (z : (PGK K c).car) (ys : Tm) (c' : W.N) (z' : (PGK K' c').car) (ys' : Tm) (rest : W.O3) :
+        CF.Opt L.E1 -> W.O3 = split {
+      inl e -> W.ifW W.O3 (okE e) (via c z ys c' z' ys' e) rest ;
+      inr x -> rest } ;
+    selC (c : W.N) (z : (PGK K c).car) (ys : Tm) (c' : W.N) (z' : (PGK K' c').car) (ys' : Tm) :
+        W.List (CF.Opt L.E1) -> W.O3 = split {
+      nilL -> eq ;
+      consL x xs | r -> selOne c z ys c' z' ys' r x } ;
+    cmpP (c : W.N) (z : (PGK K c).car) (ys : Tm) (c' : W.N) (z' : (PGK K' c').car) (ys' : Tm) : W.O3 =
+      selC c z ys c' z' ys' L.e1L ;
+  } ;
+
+  -- one step of the comparison, given the comparison cf one level down
+  anyLe (cf : CT) (s : Tm) : W.List Tm -> W.Bool = split {
+    nilL -> false ;
+    consL g gs | r -> W.orB (TT.leB (cf s g)) r } ;
+  anyGe (cf : CT) (gs : W.List Tm) (t : Tm) : W.Bool = TT.anyB TT.geB (W.map Tm W.O3 (\ g -> cf g t) gs) ;
+  stTh (cf : CT) (K : CdS) (c : W.N) (z : (PGK K c).car) (ys ts : Tm) : Tm -> W.O3 = split {
+    at n -> gt ;
+    th K' c' z' ys' ts' -> TT.sel3 (anyLe cf (th K c z ys ts) (coeffs (th K' c' z' ys' ts')))
+        (anyGe cf (coeffs (th K c z ys ts)) (th K' c' z' ys' ts'))
+        (Sel[cf,K,ts,K',ts'].cmpP c z ys c' z' ys') ;
+    nl -> eq ;
+    cs t r -> eq } ;
+  stAt (m : W.N) : Tm -> W.O3 = split {
+    at n -> W.cmpN m n ; th K c z ys ts -> lt ; nl -> eq ; cs t r -> eq } ;
+  step (cf : CT) : Tm -> Tm -> W.O3 = split {
+    at m -> stAt m ;
+    th K c z ys ts -> stTh cf K c z ys ts ;
+    nl -> \ t -> eq ;
+    cs t r -> \ x -> eq } ;
+  cmpF : W.N -> Tm -> Tm -> W.O3 = split {
+    zero -> \ s t -> eq ;
+    suc f | r -> step r } ;
+  fuel (s t : Tm) : W.N = suc (W.plus (size s) (size t)) ;
+  cmp (s t : Tm) : W.O3 = cmpF (fuel s t) s t ;
+} ;
+
+-- smoke tests: the constant 2-ptyx with value the identity dilator, and
+-- collapses with the empty code (no support functions)
+module XiTest {
+  module T = Xi[\ D -> LOWF[l].idD, \ D D' S -> O.idS (LOWF[l].idD)] ;
+  K0 : CdS = fromR LabTree2[l].K0 ;
+  z0 : (T.PGK K0 W.one).car = (zero,refl true) ;
+  s0 : T.Tm = th K0 W.one z0 (cs (at zero) nl) nl ;
+  s1 : T.Tm = th K0 W.one z0 (cs (at W.one) nl) nl ;
+  a0 : T.Tm = at zero ;
+} ;
+#conv XiTest.T.cmp XiTest.s0 XiTest.s1 = lt ;
+#conv XiTest.T.cmp XiTest.s1 XiTest.s0 = gt ;
+#conv XiTest.T.cmp XiTest.s0 XiTest.s0 = eq ;
+#conv XiTest.T.cmp XiTest.a0 XiTest.s0 = lt ;
+#conv XiTest.T.cmp XiTest.s1 XiTest.a0 = gt ;
+-- sublists and coefficients
+#conv subsN (suc zero) (consL zero (consL (suc zero) nilL)) = consL (consL zero nilL) (consL (consL (suc zero) nilL) nilL) ;
+#conv subsN (suc (suc zero)) (consL zero (consL (suc zero) nilL)) = consL (consL zero (consL (suc zero) nilL)) nilL ;
+#conv subsN (suc (suc zero)) (consL zero nilL) = nilL ;
+
+-- P = the identity 2-ptyx; K1 = the code of the generator of idD.
+-- A collapse with one support function gamma = at 0 (an atom trace) and one
+-- argument: its coefficient is gamma(argument) = that atom.
+module XiTest1 {
+  module T = Xi[\ D -> D, \ D D' S -> S] ;
+  K1 : CdS = fromR StabCover[l].Gen1[T3.F3,LOWF[l].idD,W.one,(zero,refl true)].code ;
+  z1 : (T.PGK K1 W.one).car = (zero,(refl true,LC.idMap (LC.ord W.one))) ;
+  u0 : T.Tm = th K1 W.one z1 (cs (at zero) nl) (cs (at zero) nl) ;
+  u1 : T.Tm = th K1 W.one z1 (cs (at W.one) nl) (cs (at zero) nl) ;
+} ;
+#conv (R XiTest1.K1).m = W.one ;
+#conv (R XiTest1.K1).gen zero = W.one ;
+#conv XiTest1.T.coeffs XiTest1.u1 = consL (at W.one) nilL ;
+#conv XiTest1.T.cmp (at zero) XiTest1.u0 = lt ;
+#conv XiTest1.T.cmp XiTest1.u0 (at W.one) = gt ;

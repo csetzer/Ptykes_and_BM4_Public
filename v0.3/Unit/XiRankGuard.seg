@@ -1,0 +1,64 @@
+-- Rank-labelled hereditary guard for the higher collapse. Each node stores
+-- its argument in the order at its least external support. Children are
+-- the recursive trace generators. Atoms contribute an empty forest.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module O = SF.Over[LC.ce] ;
+DL : U l+ = SF.SF[LC.ce] ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+
+module Profile (D : DL) {
+  Val (n : W.N) : U l = (D.G (Ord n)).car ;
+  Label : U l = (n : W.N) * Val n ;
+  place (p : Label) (k : W.N) (i : DP.Map (Ord p.1) (Ord k)) : Val k =
+    (D.arr (Ord p.1) (Ord k) i).1 p.2 ;
+  sign (p q : Label) (k : W.N) (i : DP.Map (Ord p.1) (Ord k)) (j : DP.Map (Ord q.1) (Ord k)) : W.O3 =
+    (D.G (Ord k)).cmp (place p k i) (place q k j) ;
+  -- Every relative position of the two finite supports occurs in [n+m].
+  Below (p q : Label) : U l =
+    (i : DP.Map (Ord p.1) (Ord (W.plus p.1 q.1))) (j : DP.Map (Ord q.1) (Ord (W.plus p.1 q.1))) ->
+    Id W.O3 (sign p q (W.plus p.1 q.1) i j) lt ;
+  data Forest : U l = empty | node (rank : W.N) (arg : Label) (children tail : Forest) ;
+  Bound (cut : W.N) (parent : Label) : Forest -> U l = split {
+    empty -> W.Unit ;
+    node rank arg ch rest | ic ir -> ((Id W.Bool (W.ltN rank cut) false -> Below arg parent * ic) * ir) } ;
+  Good : Forest -> U l = split {
+    empty -> W.Unit ;
+    node rank arg ch rest | ic ir -> Bound rank arg ch * (ic * ir) } ;
+} ;
+
+module Transport (D E : DL) (eta : O.Mor D E) {
+  module S = Profile[D] ; module T = Profile[E] ;
+  label (p : S.Label) : T.Label = (p.1,(eta.1 p.1).1 p.2) ;
+  on : S.Forest -> T.Forest = split {
+    empty -> empty ; node r p ch rest | ic ir -> node r (label p) ic ir } ;
+  sign (p q : S.Label) (k : W.N) (i : DP.Map (Ord p.1) (Ord k)) (j : DP.Map (Ord q.1) (Ord k)) :
+    Id W.O3 (T.sign (label p) (label q) k i j) (S.sign p q k i j) =
+    PL.trans W.O3 (T.sign (label p) (label q) k i j)
+      ((E.G (Ord k)).cmp ((eta.1 k).1 (S.place p k i)) ((eta.1 k).1 (S.place q k j))) (S.sign p q k i j)
+      (W.ap2 (T.Val k) (T.Val k) W.O3 (E.G (Ord k)).cmp
+        (T.place (label p) k i) ((eta.1 k).1 (S.place p k i))
+        (T.place (label q) k j) ((eta.1 k).1 (S.place q k j))
+        (eta.2.1 p.1 k i p.2) (eta.2.1 q.1 k j q.2))
+      ((eta.1 k).2 (S.place p k i) (S.place q k j)) ;
+  forward (p q : S.Label) (b : S.Below p q) : T.Below (label p) (label q) = \ i j ->
+    PL.trans W.O3 (T.sign (label p) (label q) (W.plus p.1 q.1) i j) (S.sign p q (W.plus p.1 q.1) i j) lt
+      (sign p q (W.plus p.1 q.1) i j) (b i j) ;
+  backward (p q : S.Label) (b : T.Below (label p) (label q)) : S.Below p q = \ i j ->
+    PL.trans W.O3 (S.sign p q (W.plus p.1 q.1) i j) (T.sign (label p) (label q) (W.plus p.1 q.1) i j) lt
+      (PL.sym W.O3 (T.sign (label p) (label q) (W.plus p.1 q.1) i j) (S.sign p q (W.plus p.1 q.1) i j)
+        (sign p q (W.plus p.1 q.1) i j)) (b i j) ;
+  boundF (r : W.N) (p : S.Label) : (f : S.Forest) -> S.Bound r p f -> T.Bound r (label p) (on f) = split {
+    empty -> \ h -> tt ; node s q ch rest | ic ir -> \ h -> (\ e -> (forward q p (h.1 e).1,ic (h.1 e).2),ir h.2) } ;
+  boundB (r : W.N) (p : S.Label) : (f : S.Forest) -> T.Bound r (label p) (on f) -> S.Bound r p f = split {
+    empty -> \ h -> tt ; node s q ch rest | ic ir -> \ h -> (\ e -> (backward q p (h.1 e).1,ic (h.1 e).2),ir h.2) } ;
+  preserves : (f : S.Forest) -> S.Good f -> T.Good (on f) = split {
+    empty -> \ h -> tt ; node s q ch rest | ic ir -> \ h -> (boundF s q ch h.1,(ic h.2.1,ir h.2.2)) } ;
+  reflects : (f : S.Forest) -> T.Good (on f) -> S.Good f = split {
+    empty -> \ h -> tt ; node s q ch rest | ic ir -> \ h -> (boundB s q ch h.1,(ic h.2.1,ir h.2.2)) } ;
+} ;

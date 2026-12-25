@@ -1,0 +1,133 @@
+-- Inhabited instances of the actual guarded functor and its arity-zero
+-- comparison. In particular every order embeds by atoms, and the
+-- constant singleton operation supplies a distinct closed node at each rank.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module SF = StabFun[l] ;
+module PL = Prelude[l] ; module TC = TruncationCombinators[l] ; module CF = CatEmbFin[l] ;
+module LC = LOCat[l] ; module LW = LOWF[l] ; module LT = LabTree[l] ; module CP = XiCurryComp[l] ;
+module CFP = CatEmbFinProd[l] ; module PP = Ptyx2Prod[l] ; module R = XiRanked[l] ;
+module L = XiRankLimit[l] ; module I = XiRankIteration[l] ; module T = XiRankHeight[l] ;
+module RG = XiRankGuard[l] ; module O = SF.Over[PP.PC] ; module O1 = SF.Over[LC.ce] ;
+module Prod = CatEmbProd[l].ProdCE[I.C,LC.ce] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module E0 = CP.EmptyCode[LOCEF[l].cef,zero] ;
+module E1 = CP.EmptyCode[CFP.prodLO,CP.f0P] ;
+one : W.N = suc zero ;
+singleton (p q : (Ord one).car) : Id (Ord one).car p q = FinOrdEx[l].ptEq one p q
+  (PL.trans W.N _ zero _ (StabCover[l].one-zero p.1 p.2) (PL.sym _ _ _ (StabCover[l].one-zero q.1 q.2))) ;
+
+module Atoms {
+  c : L.C.Fin = (E1.code,one) ; J : L.C.Obj = L.C.fin c ;
+  b : (Ord one).car = (zero,refl true) ;
+  s : (L.G J).car = L.incAt J zero b ;
+  module Section (d : L.C.Fin) (k : L.C.Mor (L.C.fin d) J) (z : (L.G (L.C.fin d)).car) {
+    P : I.C.Obj = I.C.fin d.1 ; Y : DP.LO = Ord d.2 ;
+    extract : (n : W.N) -> ((T.V n P).G Y).car -> Y.car = split {
+      zero -> \ y -> y ; suc n -> split { inl a -> a ; inr q ->
+        W.ltN-zero-abs Y.car ((O.Ext[P,J.1,k.1].f (T.V n P,Y) q.2).1) ((O.Ext[P,J.1,k.1].f (T.V n P,Y) q.2).2.1) } } ;
+    y : Y.car = TC.rec (L.Fiber[L.C.fin d].U0.Rep z.1) @l Y.car (\ a b0 -> DP.map-inj Y (Ord one) k.2 a b0 (singleton (k.2.1 a) (k.2.1 b0)))
+      (\ p -> extract p.1.1 p.1.2) z.2 ;
+    j : L.C.Mor J (L.C.fin d) = (E1.M[P].mor,LW.pick Y y) ;
+    eq : Id (L.C.Mor J J) (L.C.comp J (L.C.fin d) J j k) (L.C.idm J) =
+      Prod.peq J J _ _
+        (O.mor-eq J.1 J.1 (I.C.comp J.1 P J.1 j.1 k.1) (I.C.idm J.1)
+          (\ code w -> W.ltN-zero-abs _ w.1 w.2.1))
+        (LC.map-eq (Ord one) (Ord one) _ _ (\ a -> singleton (k.2.1 y) a)) ;
+  } ;
+  full : R.Seeds.Full c s = \ d k z _ -> (Section[d,k,z].j,Section[d,k,z].eq) ;
+  sel : R.Select c s = (zero,(b,(refl s,(tt,tt)))) ;
+  module At (P : I.C.Obj) (Y : DP.LO) {
+    A : L.C.Obj = (P,Y) ;
+    i (y : Y.car) : L.C.Mor J A = (E1.M[P].mor,LW.pick Y y) ;
+    eq (y : Y.car) : Id (L.G A).car ((L.arr J A (i y)).1 s) (L.incAt A zero y) =
+      PL.trans _ _ _ _ (L.Move[J,A,i y].M.fm-cl (zero,b)) (refl (L.incAt A zero y)) ;
+    point (y : Y.car) : ((R.xi.G P).G Y).car = (L.incAt A zero y,
+      inc (R.Seeds.Present A (L.incAt A zero y)) (c,(s,(full,(sel,(i y,eq y)))))) ;
+    embedding : DP.Map Y ((R.xi.G P).G Y) = (point,(L.Fiber[A].U0.iota zero).2) ;
+  } ;
+} ;
+
+-- One-point higher input. At a subinput every argument can be presented
+-- with the empty predilator code, by cartesianness into the singleton.
+null : (A : PP.PC.Obj) -> PP.PC.Mor (PP.PC.fin CP.f0P) A =
+  \ A -> (E0.M[A.1].mor,LT.emptyMap A.2) ;
+singleInput : I.C.Obj = new SF.SF[PP.PC,G := \ A -> LT.one, arr := \ A B f -> LC.idMap LT.one,
+  arr-id := \ A x -> refl x, arr-comp := \ A B D f g x -> refl x,
+  cont := \ A x -> inc ((c : PP.PC.Fin) * ((i : PP.PC.Mor (PP.PC.fin c) A) * SF.Im LT.one LT.one (LC.idMap LT.one) x))
+    (CP.f0P,(null A,(x,refl x))), stab := \ A B D f g x r s -> (x,refl x)] ;
+module Simple (P : I.C.Obj) (f : I.C.Mor P singleInput) {
+  module Term = R.Terms[P] ; module E = O.Ext[P,singleInput,f] ;
+  module Leaf (n b rank : W.N) (z : ((Term.D n).G (Ord b)).car) {
+    module NX = Term.Next[n,Term.evidence n] ; module ND = NX.Node[b,rank,z] ;
+    j : O1.Mor E0.D.obj (Term.X n) = E0.M[Term.X n].mor ;
+    pre : ND.Code[E0.code,j].Pre = E.cart-all (Term.X n,Ord b) (E0.D.obj,Ord b) (j,LC.idMap (Ord b)) z
+      (E.f (Term.X n,Ord b) z,refl (E.f (Term.X n,Ord b) z)) ;
+    w : ND.Wit = (E0.code,(j,(pre,\ i h -> W.ltN-zero-abs _ i h))) ;
+    result : Term.admitted (suc n) b (inr (rank,z)) = (w,(tt,(tt,tt))) ;
+  } ;
+  good : (n b : W.N) (x : Term.Car n b) -> Term.admitted n b x = split {
+    zero -> \ b x -> (tt,tt) ; suc n -> \ b -> split { inl a -> (tt,tt) ; inr q -> Leaf[n,b,q.1,q.2].result } } ;
+} ;
+
+-- Least full finite representative of a raw point in the image of i.
+module LeastRaw (A : L.C.Obj) (c : L.C.Fin) (i : L.C.Mor (L.C.fin c) A) (z : (L.G (L.C.fin c)).car) {
+  module LS = StabSupp[l].LS[CatEmbFinProd[l].ProdCEF[CFP.stabProdLO,LOCEF[l].cef].cef,L.raw,c,z] ;
+  d : L.C.Fin = CatEmbFinProd[l].ProdCEF[CFP.stabProdLO,LOCEF[l].cef].cef.subo c LS.j0 ;
+  J : L.C.Obj = L.C.fin d ;
+  k : L.C.Mor J A = L.C.comp J (L.C.fin c) A LS.s0 i ;
+  module Full (e : L.C.Fin) (h : L.C.Mor (L.C.fin e) J) (u : (L.G (L.C.fin e)).car) (p : Id (L.G J).car ((L.arr (L.C.fin e) J h).1 u) LS.x0) {
+    B : L.C.Obj = L.C.fin e ;
+    Sec : U l = (g : L.C.Mor J B) * Id (L.C.Mor J J) (L.C.comp J B J g h) (L.C.idm J) ;
+    unique : PL.isProp Sec = \ v w -> PL.Sigma-eq (L.C.Mor J B) (\ g -> Id (L.C.Mor J J) (L.C.comp J B J g h) (L.C.idm J))
+      v.1 w.1 v.2 w.2 (L.C.mono J B J v.1 w.1 h (PL.trans _ _ _ _ v.2 (PL.sym _ _ _ w.2)))
+      (CatEmbFinProd[l].ProdCEF[CFP.stabProdLO,LOCEF[l].cef].cef.mor-set J J _ _) ;
+    section : Sec = TC.rec Sec @l Sec unique (\ t -> t) (LS.minx0 B h (u,p)) ;
+  } ;
+  full : R.Seeds.Full d LS.x0 = \ e h u p -> Full[e,h,u,p].section ;
+  hit : Id (L.G A).car ((L.arr J A k).1 LS.x0) ((L.arr (L.C.fin c) A i).1 z) =
+    PL.trans _ _ _ _ (PL.sym _ _ _ (L.raw.arr-comp J (L.C.fin c) A LS.s0 i LS.x0))
+      (PL.ap _ _ (L.arr (L.C.fin c) A i).1 _ _ LS.ex0) ;
+} ;
+
+-- Select a least finite representative of an arbitrary point at a singleton
+-- input. Every representative there has a rank certificate by Simple.
+module Singleton (Y : DP.LO) {
+  A : L.C.Obj = (singleInput,Y) ;
+  module AtFinite (c : L.C.Fin) (i : L.C.Mor (L.C.fin c) A) (z : (L.G (L.C.fin c)).car) {
+    open LeastRaw[A,c,i,z] ;
+    module Rep (w : L.Fiber[J].U0.Rep LS.x0.1) {
+      sel : R.Select d LS.x0 = (w.1.1,(w.1.2,(L.Fiber[J].U0.cl-rep LS.x0 w,Simple[J.1,k.1].good w.1.1 d.2 w.1.2))) ;
+      pres : R.Seeds.Present A ((L.arr (L.C.fin c) A i).1 z) = (d,(LS.x0,(full,(sel,(k,hit))))) ;
+    } ;
+    result : R.Seeds.Good A ((L.arr (L.C.fin c) A i).1 z) = TC.map (L.Fiber[J].U0.Rep LS.x0.1)
+      (R.Seeds.Present A ((L.arr (L.C.fin c) A i).1 z)) (\ w -> Rep[w].pres) LS.x0.2 ;
+  } ;
+  all (z : (L.G A).car) : R.Seeds.Good A z = TC.bind (SF.Over[L.C].Wit L.raw A z) (R.Seeds.Present A z)
+    (\ t -> PL.subst (L.G A).car (R.Seeds.Good A) _ z t.2.2.2 (AtFinite[t.1,t.2.1,t.2.2.1].result)) (L.raw.cont A z) ;
+  include (z : (L.G A).car) : ((R.xi.G singleInput).G Y).car = (z,all z) ;
+  atRank (r : W.N) : ((R.xi.G singleInput).G Y).car = include (L.incAt A one (inr (r,tt))) ;
+  rankOrder : (r s : W.N) -> Id W.O3
+    (((L.S one).G A).cmp (inr (r,tt)) (inr (s,tt))) (W.cmpN r s) = split {
+    zero -> split { zero -> refl eq ; suc s -> refl lt } ;
+    suc r | ih -> split { zero -> refl gt ; suc s -> ih s } } ;
+  rankSign (r s : W.N) : Id W.O3 (((R.xi.G singleInput).G Y).cmp (atRank r) (atRank s)) (W.cmpN r s) =
+    PL.trans _ _ _ _ ((L.Fiber[A].U0.iota one).2 (inr (r,tt)) (inr (s,tt))) (rankOrder r s) ;
+  omega : DP.Map LW.omega ((R.xi.G singleInput).G Y) = (atRank,rankSign) ;
+} ;
+
+-- With no external variables, every placement is the identity on the
+-- empty order. This is the ordinary payload test in the omega-fixed point.
+module ClosedTest (D : RG.DL) {
+  module G = RG.Profile[D] ; Z : DP.LO = Ord zero ;
+  label (x : (D.G Z).car) : G.Label = (zero,x) ;
+  emptyId (f : DP.Map Z Z) : Id (DP.Map Z Z) f (LC.idMap Z) =
+    LC.map-eq Z Z f (LC.idMap Z) (\ a -> W.ltN-zero-abs _ a.1 a.2) ;
+  place (x : (D.G Z).car) (f : DP.Map Z Z) : Id (D.G Z).car ((D.arr Z Z f).1 x) x =
+    PL.trans _ _ _ _ (PL.ap _ _ (\ h -> (D.arr Z Z h).1 x) _ _ (emptyId f)) (D.arr-id Z x) ;
+  fromOrder (x y : (D.G Z).car) (e : Id W.O3 ((D.G Z).cmp x y) lt) : G.Below (label x) (label y) = \ i j ->
+    PL.trans _ _ _ _ (W.ap2 (D.G Z).car (D.G Z).car W.O3 (D.G Z).cmp _ _ _ _ (place x i) (place y j)) e ;
+  toOrder (x y : (D.G Z).car) (b : G.Below (label x) (label y)) : Id W.O3 ((D.G Z).cmp x y) lt =
+    PL.trans _ _ _ _ (PL.sym _ _ _ (W.ap2 (D.G Z).car (D.G Z).car W.O3 (D.G Z).cmp _ _ _ _
+      (D.arr-id Z x) (D.arr-id Z y))) (b (LC.idMap Z) (LC.idMap Z)) ;
+} ;

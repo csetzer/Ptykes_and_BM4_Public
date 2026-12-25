@@ -1,0 +1,118 @@
+-- Cartesian arrows on joint stages and their action on sections.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module CE = CatEmb[l] ;
+module TS = XiTailSection[l] ; module TA = XiTailApply[l] ;
+module C = XiTailCandidate[l] ; module S = XiSum[l] ;
+Q : CE.CE = TS.Q ; D : CE.CE = TA.D ; K : CE.CE = TA.K ;
+module O = SF.Over[LC.ce] ; module OP = SF.Over[D] ;
+Stage : U l+ = SF.SF[Q] ;
+record Arrow (T V : Stage) {
+  m : (A : Q.Obj) -> DP.Map (T.G A) (V.G A) ;
+  nat : (A B : Q.Obj) (f : Q.Mor A B) (x : (T.G A).car) ->
+    Id (V.G B).car ((V.arr A B f).1 ((m A).1 x)) ((m B).1 ((T.arr A B f).1 x)) ;
+  cart : (A B : Q.Obj) (f : Q.Mor A B) (x : (T.G B).car) ->
+    SF.Im (V.G A) (V.G B) (V.arr A B f) ((m B).1 x) -> SF.Im (T.G A) (T.G B) (T.arr A B f) x ;
+} ;
+tail (A : Q.Obj) (n : W.N) : Q.Obj = TS.F (A,TS.Ord n) ;
+ext (A B : Q.Obj) (f : Q.Mor A B) (n : W.N) : Q.Mor (tail A n) (tail B n) =
+  TS.a (A,TS.Ord n) (B,TS.Ord n) (f,LC.idMap (TS.Ord n)) ;
+incl (A : Q.Obj) (n : W.N) : Q.Mor A (tail A n) =
+  (TS.B.idm A.1,(\ x -> inl x,\ x y -> refl (A.2.cmp x y))) ;
+square (A B : Q.Obj) (f : Q.Mor A B) (n : W.N) :
+  Id (Q.Mor A (tail B n)) (Q.comp A (tail A n) (tail B n) (incl A n) (ext A B f n))
+    (Q.comp A B (tail B n) f (incl B n)) =
+  TS.BX.peq A (tail B n) _ _
+    (PL.trans _ _ _ _ (TS.B.id-l A.1 B.1 f.1) (PL.sym _ _ _ (TS.B.id-r A.1 B.1 f.1)))
+    (LC.map-eq A.2 (tail B n).2 _ _ (\ x -> refl (inl (f.2.1 x)))) ;
+
+-- Pull a placement i back along a change (eta,h) of both inputs.
+module Back (P R : TS.B.Obj) (eta : TS.B.Mor P R) (X Y J : D.Obj)
+  (h : D.Mor X Y) (i : D.Mor J Y) (p : (P.G X).car)
+  (s : SF.Im (R.G J) (R.G Y) (R.arr J Y i) ((R.arr X Y h).1 (OP.Ext[P,R,eta].f X p))) {
+  module E = OP.Ext[P,R,eta] ;
+  M : D.Obj = D.pb Y X J h i ;
+  u : D.Mor M X = D.p1 Y X J h i ;
+  v : D.Mor M J = D.p2 Y X J h i ;
+  z : (R.G X).car = E.f X p ;
+  w : SF.Im (R.G M) (R.G Y) (R.arr M Y (D.comp M X Y u h)) ((R.arr X Y h).1 z) =
+    R.stab Y X J h i ((R.arr X Y h).1 z) (z,refl ((R.arr X Y h).1 z)) s ;
+  hit : SF.Im (P.G M) (P.G X) (P.arr M X u) p =
+    E.cart-all X M u p (w.1,DP.map-inj (R.G X) (R.G Y) (R.arr X Y h) _ _
+      (PL.trans _ _ _ _ (R.arr-comp M X Y u h w.1) w.2)) ;
+} ;
+
+module Lift (T V : Stage) (e : Arrow[T,V]) {
+  module R = C.Candidate[T] ; module J = C.Candidate[V] ;
+  module F = R.Payload ; module G = J.Payload ;
+  k (A : Q.Obj) : D.Mor (F.F A) (G.F A) =
+    (((\ n -> e.m (tail A n)),(
+       \ n d u -> e.nat (tail A n) (tail A d) (TS.a (A,TS.Ord n) (A,TS.Ord d) (Q.idm A,u)),
+       \ n d u -> e.cart (tail A n) (tail A d) (TS.a (A,TS.Ord n) (A,TS.Ord d) (Q.idm A,u)))),
+      LC.idMap A.2) ;
+  sq (A B : Q.Obj) (f : Q.Mor A B) :
+    Id (D.Mor (F.F A) (G.F B)) (D.comp (F.F A) (G.F A) (G.F B) (k A) (G.a A B f))
+      (D.comp (F.F A) (F.F B) (G.F B) (F.a A B f) (k B)) =
+    TA.Prod.peq (F.F A) (G.F B) _ _
+      (O.mor-eq (F.F A).1 (G.F B).1 _ _ (\ n -> e.nat (tail A n) (tail B n) (ext A B f n)))
+      (LC.map-eq A.2 B.2 _ _ (\ x -> refl (f.2.1 x))) ;
+  m (A : Q.Obj) : DP.Map (F.obj.G A) (G.obj.G A) = A.1.arr (F.F A) (G.F A) (k A) ;
+  module Nat (A B : Q.Obj) (f : Q.Mor A B) (p : (F.obj.G A).car) {
+    module E = OP.Ext[A.1,B.1,f.1] ;
+    t : (B.1.G (F.F A)).car = E.f (F.F A) p ;
+    result : Id (G.obj.G B).car ((G.obj.arr A B f).1 ((m A).1 p)) ((m B).1 ((F.obj.arr A B f).1 p)) =
+      PL.trans _ _ _ _ (PL.ap _ _ (B.1.arr (G.F A) (G.F B) (G.a A B f)).1 _ _
+        (PL.sym _ _ _ (E.nat-all (F.F A) (G.F A) (k A) p)))
+        (PL.trans _ _ _ _ (B.1.arr-comp (F.F A) (G.F A) (G.F B) (k A) (G.a A B f) t)
+          (PL.trans _ _ _ _ (PL.ap (D.Mor (F.F A) (G.F B)) _ (\ i -> (B.1.arr (F.F A) (G.F B) i).1 t) _ _ (sq A B f))
+            (PL.sym _ _ _ (B.1.arr-comp (F.F A) (F.F B) (G.F B) (F.a A B f) (k B) t)))) ;
+  } ;
+  module Cart (A B : Q.Obj) (f : Q.Mor A B) (p : (F.obj.G B).car)
+    (r : SF.Im (G.obj.G A) (G.obj.G B) (G.obj.arr A B f) ((m B).1 p)) {
+    module E = OP.Ext[A.1,B.1,f.1] ;
+    X : D.Obj = F.F B ; Y : D.Obj = G.F B ; Z : D.Obj = G.F A ;
+    h : D.Mor X Y = k B ; g : D.Mor Z Y = G.a A B f ;
+    M : D.Obj = D.pb Y X Z h g ;
+    u : D.Mor M X = D.p1 Y X Z h g ; v : D.Mor M Z = D.p2 Y X Z h g ;
+    pb (n : W.N) (x : (M.1.G (TS.Ord n)).car) :
+      Id (Y.1.G (TS.Ord n)).car ((h.1.1 n).1 ((u.1.1 n).1 x)) ((g.1.1 n).1 ((v.1.1 n).1 x)) =
+      PL.ap (D.Mor M Y) _ (\ i -> (i.1.1 n).1 x) _ _ (D.pb-sq Y X Z h g) ;
+    module L = StabDir[l].Lift[LC.ce,M.1,(F.F A).1,X.1,u.1,(F.a A B f).1,
+      \ n x -> e.cart (tail A n) (tail B n) (ext A B f n) ((u.1.1 n).1 x)
+        (((v.1.1 n).1 x),PL.sym _ _ _ (pb n x))] ;
+    b : D.Mor M (F.F A) = (L.mor,v.2) ;
+    fac : Id (D.Mor M X) (D.comp M (F.F A) X b (F.a A B f)) u =
+      TA.Prod.peq M X _ _ L.eq (LC.map-eq M.2 X.2 _ _ (\ x -> PL.sym _ _ _ x.2.2)) ;
+    w : SF.Im (B.1.G M) (B.1.G Y) (B.1.arr M Y (D.comp M X Y u h)) ((m B).1 p) =
+      B.1.stab Y X Z h g ((m B).1 p) (p,refl ((m B).1 p)) (E.f Z r.1,r.2) ;
+    y : (B.1.G (F.F A)).car = (B.1.arr M (F.F A) b).1 w.1 ;
+    ey : Id (B.1.G X).car ((B.1.arr (F.F A) X (F.a A B f)).1 y) p =
+      PL.trans _ _ _ _ (B.1.arr-comp M (F.F A) X b (F.a A B f) w.1)
+        (PL.trans _ _ _ _ (PL.ap (D.Mor M X) _ (\ i -> (B.1.arr M X i).1 w.1) _ _ fac)
+          (DP.map-inj (B.1.G X) (B.1.G Y) (m B) _ _ (PL.trans _ _ _ _ (B.1.arr-comp M X Y u h w.1) w.2))) ;
+    ey' : Id (B.1.G Z).car ((B.1.arr (F.F A) Z (k A)).1 y) (E.f Z r.1) =
+      DP.map-inj (B.1.G Z) (B.1.G Y) (B.1.arr Z Y g) ((B.1.arr (F.F A) Z (k A)).1 y) (E.f Z r.1)
+        (PL.trans _ _ _ _ (B.1.arr-comp (F.F A) Z Y (k A) g y)
+          (PL.trans _ _ _ _ (PL.ap (D.Mor (F.F A) Y) _ (\ i -> (B.1.arr (F.F A) Y i).1 y) _ _ (sq A B f))
+            (PL.trans _ _ _ _ (PL.sym _ _ _ (B.1.arr-comp (F.F A) X Y (F.a A B f) h y))
+              (PL.trans _ _ _ _ (PL.ap _ _ (m B).1 _ _ ey) (PL.sym _ _ _ r.2))))) ;
+    t : SF.Im (A.1.G (F.F A)) (A.1.G Z) (m A) r.1 = E.cart-all Z (F.F A) (k A) r.1 (y,ey') ;
+    result : SF.Im (F.obj.G A) (F.obj.G B) (F.obj.arr A B f) p =
+      (t.1,DP.map-inj (F.obj.G B) (G.obj.G B) (m B) _ _
+        (PL.trans _ _ _ _ (PL.sym _ _ _ (Nat[A,B,f,t.1].result))
+          (PL.trans _ _ _ _ (PL.ap _ _ (G.obj.arr A B f).1 _ _ t.2) r.2))) ;
+  } ;
+  map (A : Q.Obj) : DP.Map (R.obj.G A) (J.obj.G A) =
+    S.smap A.2 (F.obj.G A) A.2 (G.obj.G A) (LC.idMap A.2) (m A) ;
+  nat (A B : Q.Obj) (f : Q.Mor A B) : (x : (R.obj.G A).car) ->
+    Id (J.obj.G B).car ((J.obj.arr A B f).1 ((map A).1 x)) ((map B).1 ((R.obj.arr A B f).1 x)) = split {
+    inl x -> refl (inl (f.2.1 x)) ;
+    inr p -> PL.ap (G.obj.G B).car (J.obj.G B).car (\ z -> inr z) _ _ (Nat[A,B,f,p].result) } ;
+  cart (A B : Q.Obj) (f : Q.Mor A B) : (x : (R.obj.G B).car) ->
+    SF.Im (J.obj.G A) (J.obj.G B) (J.obj.arr A B f) ((map B).1 x) ->
+    SF.Im (R.obj.G A) (R.obj.G B) (R.obj.arr A B f) x = split {
+    inl x -> \ r -> R.Sum.wrapL A B f x (J.Sum.backL A B f x r) ;
+    inr p -> \ r -> R.Sum.wrapR A B f p Cart[A,B,f,p,J.Sum.backR A B f ((m B).1 p) r].result } ;
+  arrow : Arrow[R.obj,J.obj] = new Arrow[R.obj,J.obj,m := map,nat := nat,cart := cart] ;
+} ;

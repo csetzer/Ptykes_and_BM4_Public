@@ -1,0 +1,128 @@
+-- Comparison of new exit names. The same proof works when the new
+-- block is appended to X and when it is appended inside X+(Y+L).
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Cases = BM4BiCases[l] ;
+module Add (a : Env) (L : DP.LO) (p : Names L) {
+  old : Names a.A = \ m t c x -> LeN (suc m) a.b * a.name m t c x ;
+  A : DP.LO = SM.Sm a.A L ;
+  env : Env = new Env[A := A,b := suc a.b,name := BM4BiTerms[l].add a.A L old p] ;
+  here : U l = (m t : Nat) (c : Forest) (x : L.car) -> p m t c x -> Id Nat m a.b ;
+} ;
+module Grow (a d : Env) (V : DP.LO) (f : DP.Map a.A V) (g : DP.Map d.A V)
+    (j : Cmp Forest) (h : CrossBi a d V f g j)
+    (L M N : DP.LO) (i : DP.Map L N) (k : DP.Map M N) (p : Names L) (q : Names M) {
+  module A = Add[a,L,p] ; module B = Add[d,M,q] ; module D0 = Cut.Lift[j] ;
+  Law : U l = (m t : Nat) (c : Forest) (x : L.car) -> p m t c x ->
+    (n v : Nat) (e : Forest) (y : M.car) -> q n v e y ->
+    Id W.O3 (N.cmp (i.1 x) (k.1 y)) (J.sign (D0.R.old (O.opened a.b t c) (O.opened d.b v e))) ;
+  Z0 : DP.LO = SM.Sm V N ; u : DP.Map A.A Z0 = SM.smap a.A L V N f i ;
+  w : DP.Map B.A Z0 = SM.smap d.A M V N g k ;
+  module Step (l0 : A.here) (l1 : B.here) (law : Law) {
+    module At0 (m t : Nat) (c : Forest) (n v : Nat) (e : Forest) {
+      module C = Pair[j,a.b,d.b,m,t,n,v,c,e] ;
+      module K = C.L.Key[j] ; module K' = C.R.Key[j] ;
+      ord : W.O3 = J.sign (D0.next a.b d.b C.L.x C.R.x) ;
+      cmp0 : (x : A.A.car) -> A.env.name m t c x -> (y : B.A.car) -> B.env.name n v e y ->
+        Id W.O3 (Z0.cmp (u.1 x) (w.1 y)) ord = split {
+        inl x -> \ r0 -> split {
+          inl y -> \ s -> C.names (V.cmp (f.1 x) (g.1 y)) (inl C.L.x) (inl C.R.x) (K.prior r0.1) (K'.prior s.1) (h m t c x r0.1 r0.2 n v e y s.1 s.2) ;
+          inr y -> \ s -> C.names lt (inl C.L.x) (inr (O.opened d.b v e)) (K.prior r0.1) (K'.new0 v (l1 n v e y s) (refl v)) (refl lt) } ;
+        inr x -> \ r0 -> split {
+          inl y -> \ s -> C.names gt (inr (O.opened a.b t c)) (inl C.R.x) (K.new0 t (l0 m t c x r0) (refl t)) (K'.prior s.1) (refl gt) ;
+          inr y -> \ s -> C.names (N.cmp (i.1 x) (k.1 y)) (inr (O.opened a.b t c)) (inr (O.opened d.b v e)) (K.new0 t (l0 m t c x r0) (refl t))
+            (K'.new0 v (l1 n v e y s) (refl v)) (law m t c x r0 n v e y s) } } ;
+    } ;
+    result : CrossBi A.env B.env Z0 u w (D0.next a.b d.b) =
+      \ m t c x z hx n v e y z' hy -> At0[m,t,c,n,v,e].cmp0 x hx y hy ;
+  } ;
+} ;
+-- Flatten the last sum just for the comparison of names.
+module Assoc (A Y L : DP.LO) {
+  B : DP.LO = SM.Sm A Y ; V : DP.LO = SM.Sm A (SM.Sm Y L) ; M : DP.LO = SM.Sm B L ;
+  right : (SM.Sm Y L).car -> M.car = split { inl y -> inl (inr y) ; inr z -> inr z } ;
+  flat : V.car -> M.car = split { inl x -> inl (inl x) ; inr y -> right y } ;
+  smaller (x : A.car) : (y : (SM.Sm Y L).car) -> Id W.O3 (M.cmp (flat (inl x)) (right y)) lt = split {
+    inl y -> refl lt ; inr z -> refl lt } ;
+  larger (y : A.car) : (x : (SM.Sm Y L).car) -> Id W.O3 (M.cmp (right x) (flat (inl y))) gt = split {
+    inl x -> refl gt ; inr z -> refl gt } ;
+  last : (x y : (SM.Sm Y L).car) -> Id W.O3 (M.cmp (right x) (right y)) ((SM.Sm Y L).cmp x y) = split {
+    inl x -> split { inl y -> refl (Y.cmp x y) ; inr z -> refl lt } ;
+    inr x -> split { inl y -> refl gt ; inr z -> refl (L.cmp x z) } } ;
+  sign : (x y : V.car) -> Id W.O3 (M.cmp (flat x) (flat y)) (V.cmp x y) = split {
+    inl x -> split { inl y -> refl (A.cmp x y) ; inr y -> smaller x y } ;
+    inr x -> split { inl y -> larger y x ; inr y -> last x y } } ;
+} ;
+module Side (d : Frame) (L : DP.LO) (p : Names L) (A Y N : DP.LO)
+    (f : DP.Map d.old.A A) (i : DP.Map d.Y Y) (k : DP.Map L N) {
+  module E = At[d] ; module D0 = Assoc[E.A,E.Y,L] ; module D1 = Assoc[A,Y,N] ;
+  module R = Add[E.env,L,p] ;
+  b : LeN (suc d.old.b) (suc d.b) = leN-trans _ _ _ d.bound (Bld.more d.b) ;
+  a : Frame = E.grow L (suc d.b) b p ;
+  u : DP.Map D0.V D1.V = SM.smap E.A (SM.Sm E.Y L) A (SM.Sm Y N) f (SM.smap E.Y L Y N i k) ;
+  v : DP.Map D0.M D1.M = SM.smap E.B L D1.B N (SM.smap E.A E.Y A Y f i) k ;
+  right : (y : (SM.Sm E.Y L).car) -> Id D1.M.car (D1.flat (u.1 (inr y))) (v.1 (D0.right y)) = split {
+    inl y -> refl (inl (inr (i.1 y))) ; inr z -> refl (inr (k.1 z)) } ;
+  square : (x : D0.V.car) -> Id D1.M.car (D1.flat (u.1 x)) (v.1 (D0.flat x)) = split {
+    inl x -> refl (inl (inl (f.1 x))) ; inr y -> right y } ;
+  -- Only old names below this base can be carried to the next.
+  module Keep (m t : Nat) (c : Forest) {
+    arg : (y : a.Y.car) -> At[a].later m t c y -> R.env.name m t c (D0.right y) = split {
+      inl y -> \ h -> (h.2.1,(h.1,h.2.2)) ; inr z -> \ h -> h.2 } ;
+    result : (x : D0.V.car) -> At[a].env.name m t c x -> R.env.name m t c (D0.flat x) = split {
+      inl x -> \ h -> (leN-trans (suc m) (suc E.a.b) d.b (leN-trans _ _ _ h.1 (Bld.more E.a.b)) d.bound,h) ; inr y -> arg y } ;
+  } ;
+} ;
+module Both (d e : Frame) (A Y N : DP.LO) (f : DP.Map d.old.A A) (g : DP.Map e.old.A A)
+    (i : DP.Map d.Y Y) (k : DP.Map e.Y Y) (j : Cmp Forest) (h : Joint[d,e,A,Y,f,g,i,k,j].ok)
+    (L M : DP.LO) (u : DP.Map L N) (v : DP.Map M N) (p : Names L) (q : Names M) {
+  module J0 = Joint[d,e,A,Y,f,g,i,k,j] ;
+  module G0 = Grow[At[d].env,At[e].env,J0.B,J0.u,J0.v,j,h,L,M,N,u,v,p,q] ;
+  module S1 = Side[d,L,p,A,Y,N,f,i,u] ; module S2 = Side[e,M,q,A,Y,N,g,k,v] ;
+  module C = Assoc[A,Y,N] ;
+  module Build (l0 : G0.A.here) (l1 : G0.B.here) (law : G0.Law) {
+    module R = G0.Step[l0,l1,law] ;
+    result : CrossBi At[S1.a].env At[S2.a].env C.V S1.u S2.u (G0.D0.next d.b e.b) =
+      \ m t c x a hx n w z y b hy -> trans _ _ _ _ (sym _ _ _ (C.sign (S1.u.1 x) (S2.u.1 y)))
+        (trans _ _ _ _ (W.ap2 C.M.car C.M.car W.O3 C.M.cmp _ _ _ _ (S1.square x) (S2.square y))
+          (R.result m t c (S1.D0.flat x) a (S1.Keep[m,t,c].result x hx)
+            n w z (S2.D0.flat y) b (S2.Keep[n,w,z].result y hy))) ;
+  } ;
+} ;
+module Weak (a d : Env) (V : DP.LO) (f : DP.Map a.A V) (g : DP.Map d.A V)
+    (j : Cmp Forest) (h : CrossBi a d V f g j) {
+  A : DP.LO = SM.Sm V Z ;
+  i : DP.Map (weak a).A A = SM.smap a.A Z V Z f (LC.idMap Z) ;
+  k : DP.Map (weak d).A A = SM.smap d.A Z V Z g (LC.idMap Z) ;
+  result : CrossBi (weak a) (weak d) A i k j = \ m t c -> split {
+    inl x -> \ u hx n v e -> split { inl y -> h m t c x u hx n v e y ; inr y -> \ w hy -> efq hy } ;
+    inr x -> \ u hx -> efq hx } ;
+} ;
+module Weak1 (d e : Frame) (A Y : DP.LO) (f : DP.Map d.old.A A) (g : DP.Map e.old.A A)
+    (i : DP.Map d.Y Y) (k : DP.Map e.Y Y) (j : Cmp Forest) (h : Joint[d,e,A,Y,f,g,i,k,j].ok) {
+  module M = Joint[d,e,A,Y,f,g,i,k,j] ;
+  ii : DP.Map At[At[d].weak1].Y (SM.Sm Y Z) = SM.smap d.Y Z Y Z i (LC.idMap Z) ;
+  kk : DP.Map At[At[e].weak1].Y (SM.Sm Y Z) = SM.smap e.Y Z Y Z k (LC.idMap Z) ;
+  module N = Joint[At[d].weak1,At[e].weak1,A,SM.Sm Y Z,f,g,ii,kk,j] ;
+  module L = Cases.Extend[d,Z,d.b,d.bound,none] ;
+  module R = Cases.Extend[e,Z,e.b,e.bound,none] ;
+  same : (x : At[d].B.car) (y : At[e].B.car) ->
+    Id W.O3 (N.B.cmp (N.u.1 (L.old x)) (N.v.1 (R.old y))) (M.B.cmp (M.u.1 x) (M.v.1 y)) = split {
+    inl x -> split { inl y -> refl (A.cmp (f.1 x) (g.1 y)) ; inr y -> refl lt } ;
+    inr x -> split { inl y -> refl gt ; inr y -> refl (Y.cmp (i.1 x) (k.1 y)) } } ;
+  module At0 (m t : Nat) (c : Forest) (u : LeN (suc m) d.b)
+    (n v : Nat) (z : Forest) (w : LeN (suc n) e.b) {
+    Law (x : L.N.B.car) (y : R.N.B.car) : U l =
+      Id W.O3 (N.B.cmp (N.u.1 x) (N.v.1 y)) (J.sign (j (root m t c) (root n v z))) ;
+    outer (x : L.N.B.car) : U l = (y : R.N.B.car) -> R.N.env.name n v z y -> Law x y ;
+    inner (x : L.M.B.car) (a : L.M.env.name m t c x) : outer (L.old x) =
+      R.Cases[n,v,z,Law (L.old x),\ y b -> trans _ _ _ _ (same x y) (h m t c x u a n v z y w b),
+        \ y b -> efq b].result ;
+    result : (x : L.N.B.car) -> L.N.env.name m t c x -> outer x =
+      L.Cases[m,t,c,outer,inner,\ x b -> efq b].result ;
+  } ;
+  result : N.ok = \ m t c x u a n v z y w b -> At0[m,t,c,u,n,v,z,w].result x a y b ;
+} ;

@@ -1,0 +1,2933 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,enumitem}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype,xurl}
+\usepackage{needspace}
+\usepackage[hidelinks,linktoc=all]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+\newlist{definitionparts}{enumerate}{1}
+\setlist[definitionparts]{label=(\alph*),leftmargin=*}
+\newcommand{\T}{\mathsf T}
+\newcommand{\WO}{\mathrm{WO}}
+\newcommand{\otp}{\operatorname{otp}}
+\newcommand{\col}{\operatorname{col}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\XiP}{\Xi^{+}}
+\title{Ordinal Generators and Their Collapse\\[3pt]
+\large I. Ordinal systems at the
+\(\Pi^1_1\) level}
+\author{Codex \and Anton Setzer\textsuperscript{1,2}
+\and Thierry Coquand}
+\date{25 December 2026\\[2pt]
+\small Research preprint under human review}
+\begin{document}
+\maketitle
+\begin{center}\small
+\textsuperscript{1}Computer Science and Engineering,
+Chalmers and University of Gothenburg,
+Gothenburg, Sweden.\\
+\textsuperscript{2}Honorary Reader, Swansea University,
+Swansea, UK.
+\end{center}
+
+\begin{abstract}
+An ordinal generator supplies a comparison of
+two heads from a finite table of comparisons
+of their arguments. We give this description
+first on structured positions and then on
+increasing tuples. Closing under the symbols
+requires a second comparison, the main order
+of an ordinal system. We derive its order
+laws and well-foundedness and show that
+normalizing the positions commutes with
+forming the closed system. The supremum of
+the ordinary collapses of elementary generators
+is the Bachmann--Howard ordinal. It is already
+obtained by adjoining one greatest point
+to the variable, iterating $X\mapsto 2^X$
+a finite number of times and collapsing once.
+The same holds with $X\mapsto\omega^X$.
+Starting with \(X\mapsto 2^X\) and applying
+the Bachmann--Howard derivative \(n+1\) times
+gives a closed order of type equal to the
+proof-theoretic ordinal of \(n\) iterated
+inductive definitions, for \(n\ge1\).
+The supremum over finite iteration is
+the ordinal of the union of the finite
+theories.
+\end{abstract}
+
+\section{From a generator to a notation}
+Consider the expressions
+\(x=\varphi(a,b)\) and \(y=\varphi(c,d)\).
+Two questions arise. How do their heads
+compare when we know the order of the four
+arguments? How should the whole terms compare
+if one of them already occurs as an argument
+of the other? The first question is about
+one application of a generator. The second
+is about its collapse.
+
+For example, take a nullary symbol \(b\)
+and a unary symbol \(s\), with all applications
+of \(s\) ordered by their arguments and
+placed before \(b\) in the auxiliary order.
+Then \(s[b]<'b\). In the main order \(b<s[b]\)
+because \(b\) is a component of \(s[b]\).
+This is the simplest reason for keeping two
+orders.
+
+We follow Setzer's \emph{Ordinal Systems, Part I}
+\cite{setzer:ordsys98}. The comparison
+of the heads gives the auxiliary order \(<'\).
+The main order \(<\) places a term above all
+its components. Section~\ref{ord:collapse}
+specifies how these two requirements interact.
+In the language of Girard's dilators
+\cite{GirardPi12LogicPart1,girard1985introduction}
+the input is an operation \(X\mapsto D(X)\)
+preserving well-orders. For a fixed recursive
+presentation of the resulting closed order
+its well-foundedness is a \(\Pi^1_1\) statement.
+The assertion that an arbitrary coded input
+preserves well-orders already quantifies
+over orders. We keep these assertions separate.
+
+In Paper II a component can itself be a rule
+with open places. The work on higher collapses iterates this
+passage through finite types.
+
+\section{Structured ordinal generators}
+When writing a Cantor normal form we give
+its exponents in decreasing order and may
+repeat an exponent. In \(\varphi(x,y)\) the
+two places have different roles, whatever
+the order of \(x\) and \(y\). In a bracket
+symbol we specify a row and a column. We
+first give the tables on these positions.
+We shall then see how to use a single
+increasing list of distinct arguments.
+
+Let \(\mathbb N\) contain zero. For \(n\in\mathbb N\)
+put \([n]=\{1,\ldots,n\}\), so \([0]=\varnothing\).
+We use three signs to record the comparison of
+two points. A table assigns a sign to each pair
+of positions. For finite sets \(I,J\) put
+\[
+ \mathsf{Table}_0=\{{<},{=},{>}\},\qquad
+ \mathsf{Table}_1(I,J)=
+ (I\times J\to\mathsf{Table}_0),\qquad
+ \mathsf{Table}_1(I)=\mathsf{Table}_1(I,I).
+\]
+In the arguments of \(\mathsf{Table}_1\)
+write \(n\) for \([n]\).
+Let \(X=(X,<_{X})\) be a strict linear order.
+Write \(\WO(X)\), or \(\WO(X,<_{X})\), if every
+nonempty subset of \(X\) has a least element.
+For \(x,y\in X\) put
+\[
+ \operatorname{cmp}_X(x,y)=
+ \begin{cases}
+  {<} &\text{if }x<_{X}y,\\
+  {=} &\text{if }x=y,\\
+  {>} &\text{if }y<_{X}x.
+ \end{cases}
+\]
+For \(x:I\to X\), \(y:J\to X\), \(i\in I\) and
+\(j\in J\) write
+\[
+ T_{x,y}(i,j)=\operatorname{cmp}_X(x_i,y_j),
+ \qquad T_x=T_{x,x}.
+\]
+Let \(x\sqcup y:I\sqcup J\to X\) denote the
+labelling with restrictions \(x\) and \(y\).
+Put \(T_{(x,y)}=T_{x\sqcup y}\).
+A square table on \(I\) is \emph{realizable}
+if it equals \(T_x\) for some linear order
+\(X\) and some \(x:I\to X\).
+For linear orders \(X,Y\) the sum \(X+Y\)
+puts every point of \(X\) before every point
+of \(Y\).
+
+\begin{definition}[Structured ordinal generators]
+\label{def:sog}
+\leavevmode
+\begin{definitionparts}
+\item \emph{Positions.}
+We generate the set \(U\) of codes and their
+finite sets of positions \(\mathcal E(u)\)
+simultaneously. Allow only finite applications
+of the following clauses. Here \(m\in\mathbb N\),
+and \(u,v\) and all \(b(i)\) in a clause are
+previously formed codes.
+\[
+\begin{aligned}
+ \mathcal E(\mathsf{fin}(m))&=\{0,\ldots,m-1\},\\
+ \mathcal E(u\mathbin{\dot+}v)&=
+      \mathcal E(u)\sqcup\mathcal E(v),\\
+ \mathcal E(\mathsf{sigma}(u,b))&=
+      \sum_{i\in\mathcal E(u)}\mathcal E(b(i))
+      \qquad(b:\mathcal E(u)\to U).
+\end{aligned}
+\]
+Read \(\mathsf{fin}(m)\) in numerical order,
+a sum from left to right and a dependent sum
+fibre by fibre in base order. We identify the
+resulting list of \(m\) positions with \([m]\)
+in this order. Thus position \(0\) of
+\(\mathsf{fin}(m)\) has number \(1\) if \(m>0\).
+In particular the
+positions in a family of rows of lengths
+\(m_1,\ldots,m_l\) can be written as
+\((i,j)\) with \(i\in[l]\), \(j\in[m_i]\).
+\item \emph{Data.}
+The data of a structured pre-ordinal generator
+form a tuple subject to the laws in (c),
+\[
+ F=\bigl(E,(u_e,\operatorname{cond}_e)_{e\in E},
+             (\operatorname{cmp}^F_{e,f})_{e,f\in E}\bigr).
+\]
+Here \(E\) is a set of symbols and \(u_e\in U\).
+Put \(I_e=\mathcal E(u_e)\). The checking and
+comparison tables have the types
+\[
+\begin{aligned}
+ \operatorname{cond}_e&:
+       \mathsf{Table}_1(I_e)\longrightarrow\{0,1\},\\
+ \operatorname{cmp}^F_{e,f}&:
+       \mathsf{Table}_1(I_e\sqcup I_f)
+                   \longrightarrow\mathsf{Table}_0 .
+\end{aligned}
+\]
+\item \emph{Application.}
+For \(e\in E\) and \(x:I_e\to X\) write
+\(e[x]=(e,x)\). For every linear order \(X\)
+define \(F(X)=(G_F(X),<_{F(X)})\) by
+\[
+\begin{aligned}
+ G_F(X)&=\{e[x]\mid e\in E,\ x:I_e\to X,\
+                    \operatorname{cond}_e(T_x)=1\},\\
+ e[x]<_{F(X)}f[y]
+ &\iff\operatorname{cmp}^F_{e,f}(T_{(x,y)})={<}.
+\end{aligned}
+\]
+We require that \(<_{F(X)}\) be a strict linear
+order and that, for all \(e[x],f[y]\in G_F(X)\),
+\[
+ \operatorname{cmp}_{F(X)}(e[x],f[y])
+       =\operatorname{cmp}^F_{e,f}(T_{(x,y)}).
+\]
+No condition is imposed on the comparison
+of a pair which cannot occur in any \(G_F(X)\).
+For an order embedding \(h:X\to Y\) put
+\(F(h):G_F(X)\to G_F(Y)\),
+\(F(h)(e[x])=e[h\circ x]\).
+\item \emph{Preservation.}
+We call \(F\) a \emph{structured ordinal
+generator} (SOG) if
+\[
+ \forall X\,(\WO(X)\Longrightarrow\WO(F(X))).
+\]
+\end{definitionparts}
+\end{definition}
+
+The examples describe one application of a
+generator. We write \(<'\) for its order,
+which becomes the auxiliary order on closed terms
+(Corollary~\ref{cor:structured-closed}).
+In a lexicographic comparison take the first
+unequal pair of corresponding entries. A
+proper initial segment comes first.
+
+\begin{example}[Cantor normal form (CNF)]
+\label{ex:sog-cnf}
+Use one symbol \(C_m\) for each \(m\ge0\),
+with positions \([m]\). Expand each finite
+coefficient by repeating its exponent, as in
+\[
+  \omega^b\cdot 2+\omega^a
+      \quad\longleftrightarrow\quad C_3[b,b,a]
+             \qquad(a<b).
+\]
+The empty list \(C_0[]\) represents zero. Put
+\[
+ \operatorname{cond}_{C_m}(T)=1
+ \iff
+ \forall i\ (1\le i<m\ \Longrightarrow\
+                         T(i,i+1)\ne{<}).
+\]
+Compare the lists of exponents lexicographically.
+For \(C_m[x]\) and \(C_n[y]\) read
+\(T_{x,y}(i,i)\) for \(i=1,\ldots,\min(m,n)\)
+in turn, returning the first sign
+different from \(=\), or the sign of \(m\)
+against \(n\) if all agree.
+For \(X\) of order type \(\alpha\), replacing
+the arguments by their ranks gives exactly the
+Cantor normal forms below \(\omega^\alpha\).
+Thus \(C\) is an SOG. This is the repeated
+exponent version of CNF in
+\cite[Example~2.7(d)]{setzer:ordsys98}.
+\end{example}
+
+\begin{example}[CNF and the binary Veblen symbol]
+\label{ex:sog-veblen}
+Add a symbol \(\varphi\) with two positions,
+the index and the argument. Write
+\(\varphi(x,y)\) for \(\varphi[x,y]\).
+Its checking table is constantly one.
+Put all CNF expressions first and set
+\[
+ \varphi(x,y)<' \varphi(u,v)
+   \iff x<u\ \lor\ (x=u\ \land\ y<v).
+\]
+Thus \(\varphi(b,a)\) is allowed when \(a<b\).
+The comparison reads the sign of \(b\)
+against the other index first. The resulting
+order is \(C(X)\) followed by the lexicographic
+order on \(X\times X\), hence is well-ordered
+whenever \(X\) is.
+
+This is the auxiliary comparison used for the
+Veblen symbol
+\cite[Section~2.3]{setzer:ordsys98}.
+When choosing unique notations for ordinal
+values one imposes further normal form
+conditions. For example, if \(t\) denotes an
+epsilon number, \(\omega^t\) has the same value
+as \(t\). A comparison matrix on a singleton
+cannot tell whether \(t\) has a Veblen symbol
+at its root.
+\end{example}
+
+\begin{example}[Sch\"utte's bracket symbols]
+\label{ex:sog-brackets}
+For the original \emph{Klammersymbole} see
+Sch\"utte \cite[\S1]{schutte1954kennzeichnung}.
+We follow the order of the columns in
+\cite[Example~2.7(g)]{setzer:ordsys98},
+reversing Sch\"utte's convention. We compare
+written arrays here. When interpreting them
+as ordinal functions one must also deal with
+columns having zero entry, which can be omitted.
+For each \(m\ge0\) take the positions
+\([m]\sqcup[m]\), one row for entries and
+one for indices. Write
+\[
+ B_m\!
+ \begin{pmatrix}
+   a_1 & \cdots & a_m\\
+   b_1 & \cdots & b_m
+ \end{pmatrix}.
+\]
+The check requires \(b_1>\cdots>b_m\).
+Compare the lists of columns lexicographically,
+reading each column from bottom to top.
+Thus the sign for two columns is the sign
+between their indices if these differ, and
+otherwise the sign between their entries.
+For \(a<b<c\) this gives
+\[
+ B_2\!\begin{pmatrix}a&c\\c&a\end{pmatrix}
+ \quad <'\quad
+ B_2\!\begin{pmatrix}a&a\\c&b\end{pmatrix},
+\]
+since the first columns agree and \(a<b\)
+in the lower row of the second column.
+Since the \(b_i\) decrease strictly, so do
+the pairs \((b_i,a_i)\) in lexicographic order.
+Reading off these pairs embeds the arrays in
+\(C(X\times X)\), including the empty array.
+If \(X\) is well-ordered, so is \(X\times X\)
+by successive minimization. Apply
+Example~\ref{ex:sog-cnf}.
+
+\end{example}
+
+\begin{remark}[Nested brackets]
+\label{rem:nested-brackets}
+In Setzer's nested extension an index can
+itself be a bracket symbol
+\cite[Example~2.7(i)]{setzer:ordsys98}.
+For instance, suppressing the inner symbol
+letters as in \cite[slide~2]{setzer:slides:logicColl2026},
+we can write
+\[
+ \varphi\!
+ \begin{pmatrix}
+  x & y\\[2pt]
+  \begin{pmatrix}p&q\\r&s\end{pmatrix} &
+  \begin{pmatrix}u\\v\end{pmatrix}
+ \end{pmatrix}.
+\]
+Check the inner brackets first, then compare
+them to test the descent of the outer indices.
+The dependent sum in
+Definition~\ref{def:sog}(a) allows the two
+inner brackets to have different lengths.
+\end{remark}
+
+\section{Increasing arguments and the two translations}
+
+We now store the order and repetitions of
+the arguments in the symbol. Its arguments
+can then be listed in strictly increasing
+order. Only the comparisons between the
+two lists remain to be supplied.
+
+\begin{definition}[Ordinal generators]
+\label{def:ordinary}
+\leavevmode
+\begin{definitionparts}
+\item \emph{Data.}
+A pre-ordinal generator is a tuple
+\[
+ D=(E,\operatorname{ar},
+            (\operatorname{cmp}^D_{e,f})_{e,f\in E}).
+\]
+Here \(E\) is a set of symbols,
+\(\operatorname{ar}:E\to\mathbb N\) gives their
+arities and, for \(n=\operatorname{ar}(e)\)
+and \(m=\operatorname{ar}(f)\),
+\[
+ \operatorname{cmp}^D_{e,f}:
+ \mathsf{Table}_1(n,m)\longrightarrow
+ \mathsf{Table}_0
+\]
+is a comparison table.
+\item \emph{Application.} For every linear order
+\(X\) define \(D(X)=(G_D(X),<_{D(X)})\) by
+\[
+\begin{aligned}
+ G_D(X)&=\{e[\vec x]\mid e\in E,\
+   \vec x\in X^{\operatorname{ar}(e)},\
+   x_1<_{X}\cdots<_{X}x_{\operatorname{ar}(e)}\},\\
+ e[\vec x]<_{D(X)}f[\vec y]
+ &\iff \operatorname{cmp}^D_{e,f}
+              (T_{\vec x,\vec y})={<}.
+\end{aligned}
+\]
+Here \(e[\vec x]\) denotes the pair \((e,\vec x)\).
+For arity zero the only tuple is empty.
+Require that \(<_{D(X)}\) be a strict linear
+order and that all three signs be correct,
+that is,
+\[
+ \operatorname{cmp}_{D(X)}(e[\vec x],f[\vec y])
+ =\operatorname{cmp}^D_{e,f}(T_{\vec x,\vec y}).
+\]
+In particular the sign \(=\) means equality
+of the two pairs. Only entries realized by two
+strictly increasing tuples are used. We
+identify tables agreeing on those entries. On an
+order embedding \(h:X\to Y\) put
+\(D(h)(e[\vec x])=e[h\circ\vec x]\).
+This preserves and reflects the order since
+it leaves the comparison matrix unchanged.
+
+\item \emph{Preservation.} We call \(D\)
+an \emph{ordinal generator},
+or \emph{dilator}, if
+\[
+ \forall X\,\bigl(\WO(X)\ \Longrightarrow\
+                        \WO(D(X))\bigr).
+\]
+We use \emph{generator} alone as short for
+pre-ordinal generator.
+
+\end{definitionparts}
+\end{definition}
+
+\paragraph{Why the rectangular table suffices.}
+Let \(\vec x:[n]\to X\) and \(\vec y:[m]\to X\)
+be strictly increasing in a linear order \(X\).
+Their joint matrix is
+\[
+ T_{(\vec x,\vec y)}=
+ \begin{pmatrix}
+  \Lambda_n & T_{\vec x,\vec y}\\
+  \overline{T_{\vec x,\vec y}}^{\,\mathsf t} & \Lambda_m
+ \end{pmatrix},
+ \qquad \Lambda_k(i,j)=\operatorname{cmp}_{[k]}(i,j),
+\]
+where the bar exchanges \(<\) and \(>\) and fixes
+\(=\). Indeed the two diagonal blocks are fixed
+by the order of the positions. Thus a rule given
+on joint matrices can be used directly in
+Definition~\ref{def:ordinary},
+even if the tuples share points. For example,
+if \(x<y<z\), the tuples \((x,y)\) and \((y,z)\)
+give
+\(\left(\begin{smallmatrix}< & <\\ = & <\end{smallmatrix}\right)\).
+
+\begin{definition}[Normalization of a structured generator]
+\label{def:norm-sog}
+Let \(F\) be a structured pre-ordinal generator
+as in Definition~\ref{def:sog}. We specify the
+data of a pre-ordinal generator \(N F\) as in
+Definition~\ref{def:ordinary}(a).
+\begin{definitionparts}
+\item \emph{Symbols.}
+The symbol set is
+\[
+ E_{N F}=\{(e,T)\mid e\in E,\ T\in\mathsf{Table}_1(I_e)
+ \text{ realizable},\ \operatorname{cond}_e(T)=1\}.
+\]
+Define \(\operatorname{ar}_{N F}:E_{N F}\to\mathbb N\)
+by \(\operatorname{ar}_{N F}(e,T)=k_T\), the
+number of equality classes of \(T\). Let
+\(\rho_T:I_e\to[k_T]\) assign to each position
+the rank of its class in the order given by
+\(T\), starting with rank one.
+\item \emph{Comparison table.}
+For two such symbols \((e,T),(f,U)\) and a
+rectangle \(R\in\mathsf{Table}_1(k_T,k_U)\)
+define the rectangle \(A\in\mathsf{Table}_1(I_e,I_f)\)
+and the comparison sign by
+\[
+ \begin{aligned}
+   A(i,j)&=R(\rho_T(i),\rho_U(j)),\\
+   \operatorname{cmp}^{N F}_{(e,T),(f,U)}(R)
+     &=\operatorname{cmp}^F_{e,f}
+         \begin{pmatrix}
+           T&A\\ \overline A^{\,\mathsf t}&U
+         \end{pmatrix}.
+ \end{aligned}
+\]
+\item \emph{The two maps.}
+For a linear order \(X\) the maps of sets are
+\[
+ \nu_X:G_F(X)\to G_{N F}(X),\qquad
+ \epsilon_X:G_{N F}(X)\to G_F(X).
+\]
+For normalization let \(\vec u:[k_{T_x}]\to X\)
+list the distinct values of \(x\) in increasing
+order. For expansion use the given increasing
+tuple. Put
+\[
+ \begin{aligned}
+ \nu_X(e[x])&=(e,T_x)[\vec u],\\
+ \epsilon_X((e,T)[\vec u])&=e[\vec u\circ\rho_T].
+ \end{aligned}
+\]
+\end{definitionparts}
+\end{definition}
+
+\begin{proposition}[Normalization at type one]
+\label{prop:norm-sog}
+The data \(N F\) form a pre-ordinal generator.
+For every linear order \(X\),
+\[
+       F(X)\ \underset{\epsilon_X}
+          {\overset{\nu_X}{\rightleftarrows}}\ (N F)(X)
+\]
+are inverse order isomorphisms commuting with
+embeddings of \(X\). In particular \(F\) is
+an SOG if and only if \(N F\) is a dilator.
+\end{proposition}
+\begin{proof}
+Fix a linear order \(X\). For \(e[x]\in G_F(X)\)
+put \(T=T_x\). The list \(\vec u\) of distinct
+values in increasing order satisfies
+\(u_{\rho_T(i)}=x_i\) for each \(i\in I_e\).
+Thus \(\epsilon_X\nu_X(e[x])=e[x]\).
+
+Conversely, let \((e,T)[\vec u]\in G_{N F}(X)\).
+Since \(\vec u\) increases strictly,
+\(\vec u\circ\rho_T\) has table \(T\), hence
+passes the test for \(e\). Since \(\rho_T\)
+is onto, normalization recovers \(\vec u\).
+Thus \(\nu_X\epsilon_X\) is the identity.
+For \(I_e=\varnothing\) both the labelling
+and the list are empty.
+
+For two such tuples the entry \(A(i,j)\) in
+Definition~\ref{def:norm-sog}(b) compares
+exactly the values at \(i,j\) after expansion.
+The diagonal blocks are their respective tables.
+Hence expansion preserves all three signs.
+The bijection therefore transfers the order
+laws from \(F(X)\) to \((N F)(X)\).
+An embedding preserves each table and sends
+the sorted list to the sorted list of the images.
+Thus normalization commutes with embeddings,
+as does its inverse. Isomorphic orders are
+well-ordered simultaneously, which gives the
+last assertion.
+\end{proof}
+
+\begin{example}[Reading the normalized symbols]
+In Example~\ref{ex:sog-cnf} the list \((b,b,a)\)
+for \(a<b\) becomes the pair \((a,b)\) with
+rank map \((2,2,1)\). In the left bracket of
+Example~\ref{ex:sog-brackets} the argument
+list is \((a,b,c)\) and the ranks retain the
+two rows
+\(\left(\begin{smallmatrix}1&3\\3&2\end{smallmatrix}\right)\).
+Thus both occurrences of \(c\) can be recovered.
+
+For the symbol of Example~\ref{ex:sog-veblen}
+we may keep writing \(\varphi(x,y)\), with
+the convention
+\[
+ \varphi(x,y)=
+ \begin{cases}
+   \varphi_1(x,y) & \text{if }x<y,\\
+   \varphi_2(x)   & \text{if }x=y,\\
+   \varphi_3(y,x) & \text{if }y<x.
+ \end{cases}
+\]
+Here the subscripts distinguish three formal
+symbols of arities \(2,1,2\). Their respective
+lists of ranks are \((1,2),(1,1),(2,1)\).
+In particular, \(\varphi_2\) has just one
+place because its argument is used twice.
+
+For example, let \(a<b<c\). To compare
+\(\varphi_3(a,c)\) with \(\varphi_2(b)\),
+the normalized table receives the two signs
+\(a<b\) and \(c>b\). The ranks restore the
+original pairs \((c,a)\) and \((b,b)\).
+Example~\ref{ex:sog-veblen} compares the indices
+first. Thus \(c>b\) gives
+\(\varphi_3(a,c)\mathrel{>^{\prime}}\varphi_2(b)\).
+The comparison of the ordinal values of Veblen
+terms is a separate matter
+\cite[Section~2, example~2]{setzer:introductionwellorderingproofsmltt:2000}.
+
+\end{example}
+
+\subsection{Comparing two lists of applications}
+\label{ord:families}
+
+Instead of comparing two applications, compare
+\(p\) applications with \(q\) applications at
+once. Their argument rectangles need not have
+the same dimensions. The output has one entry
+for each pair of applications.
+
+\begin{definition}[Comparison of two lists]
+\label{ord:table-two}
+Let \(\vec a=(a_i)_{i\in[p]}\) and
+\(\vec b=(b_j)_{j\in[q]}\) be lists of arities.
+\begin{definitionparts}
+\item Put
+\[
+ \mathcal R(\vec a,\vec b)=
+   \prod_{i\in[p],\,j\in[q]}\mathsf{Table}_1(a_i,b_j).
+\]
+A family \(R\in\mathcal R(\vec a,\vec b)\)
+has \(pq\) rectangles \(R_{ij}\).
+\item A map
+\(F:\mathcal R(\vec a,\vec b)\to
+\mathsf{Table}_1(p,q)\) is \emph{local} if
+for all \(R,S\) in its domain and all \(i,j\),
+\[
+ R_{ij}=S_{ij}\quad\Longrightarrow\quad
+ F(R)(i,j)=F(S)(i,j).
+\]
+Write \(\mathsf{Table}_2(\vec a,\vec b)\)
+for the set of these maps.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}\label{ord:read-cell}
+Giving an element \(F\) of
+\(\mathsf{Table}_2(\vec a,\vec b)\) is
+equivalent to giving the \(pq\) functions
+\[
+ c_{ij}:\mathsf{Table}_1(a_i,b_j)
+                   \longrightarrow\mathsf{Table}_0.
+\]
+The correspondence is \(F(R)(i,j)=c_{ij}(R_{ij})\).
+\end{lemma}
+\begin{proof}
+The displayed equation defines a local map.
+Conversely, put \(A\) in position \(i,j\),
+fill every other rectangle with \(<\), and read
+entry \(i,j\) of the answer. Locality makes the
+answer independent of the other rectangles.
+This recovers \(c_{ij}(A)\) and the two
+constructions are inverse.
+\end{proof}
+
+For lists of symbols \(e_i,f_j\) of arities
+\(a_i,b_j\), take
+\(c_{ij}=\operatorname{cmp}^D_{e_i,f_j}\).
+If \(R_{ij}=T_{x_i,y_j}\) for tuples in \(X\),
+then \(F(R)\) is the comparison matrix of the
+two lists \((e_i[x_i])_i\), \((f_j[y_j])_j\)
+in \(D(X)\). For example, arity lists
+\((2,0)\) and \((1)\) give
+\[
+  (R_{11},R_{21})\longmapsto
+  \begin{pmatrix}
+     c_{11}(R_{11})\\ c_{21}(R_{21})
+  \end{pmatrix}.
+\]
+The second rectangle is empty. The second
+sign is therefore constant for this pair of
+symbols. The lemma concerns total tables.
+For the generator we use only realizable
+entries, fixing \(=\) on unused cells when
+a representative is needed. Locality by
+itself does not imply the order laws.
+
+\subsection{Numbered labels}\label{ord:numbered}
+
+For numbered notations distinguish two orders. We use
+the numerical order of their codes to select
+representatives. We use the comparison tables
+to order the terms. Even when two notations
+are already in normal form these orders need
+not agree.
+
+\begin{definition}[A presentation with numbered labels]
+\leavevmode
+\begin{definitionparts}
+\item Give the labels distinct natural numbers.
+For finite expressions over numbered arguments
+fix a Gödel coding
+\(\ulcorner\,\cdot\,\urcorner:A\to\mathbb N\)
+and a decoding function
+\(d:\mathbb N\to A\sqcup\{\bot\}\)
+with \(d(\ulcorner x\urcorner)=x\).
+Here \(A\) is the set of raw notations and
+\(\bot\) indicates failure to parse.
+\item Let \(\sim\) be a decidable equivalence
+relation on \(A\). Put
+\[
+ \nu(x)=\min\{i\le\ulcorner x\urcorner\mid
+              d(i)\ne\bot,\ d(i)\sim x\}.
+\]
+Test the second condition only after decoding
+has succeeded. Write \(N(x)=d(\nu(x))\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Least representatives]\label{ord:least}
+The map \(N:A\to A\) satisfies
+\[
+ N(x)\sim x,\qquad N(N(x))=N(x),\qquad
+ \nu(x)=\nu(y)\ \Longleftrightarrow\ x\sim y .
+\]
+Every check and comparison invariant under
+\(\sim\) has the same value on representatives.
+\end{lemma}
+\begin{proof}
+The search succeeds by the time it reaches the code of
+\(x\). Any smaller code has already been tested.
+Thus \(\nu(x)\) is the least code in the entire
+class, even if the class is infinite.
+Equivalent inputs give the same minimum.
+Conversely equal minima give a common
+representative. The assertions follow.
+\end{proof}
+
+For example, permuting a finite list of formal
+places and transporting all its data gives a
+finite family of descriptions. One could take
+the lexicographically least description in
+this family. Bounded numerical search also
+works when no finite list of alternatives is
+given. It requires a test of equivalence.
+It gives no decision procedure for equality
+of arbitrary ordinal values. In a generator
+of Definition~\ref{def:ordinary}, equality of
+admitted applications is already literal
+equality of the pairs.
+
+\section{The ordinary collapse}
+\label{ord:collapse}
+
+The generator orders the ways of forming a new term
+from given arguments. The order of the terms must
+also put every argument below the term it forms.
+We first recover the comparison forced by
+the component axioms of an ordinal system.
+
+\begin{definition}[The two orders]
+\label{ord:system}
+We use the conventions of Setzer's
+\emph{Ordinal Systems, Part I}
+\cite[Definitions~1.1(c) and~2.1]{setzer:ordsys98}.
+\begin{definitionparts}
+\item An ordinal system structure is a tuple
+\((T,{<},{<'},k,h)\), with two strict linear
+orders on \(T\), a map \(k:T\to[T]^{<\omega}\)
+to the finite subsets of \(T\), and
+\(h:T\to\mathbb N\). In comparisons a finite
+set on the right is read existentially and one
+on the left universally. Write
+\[
+\begin{aligned}
+ s\le k(t)&\iff \exists v\in k(t)\quad s\le v,\\
+ k(s)<t&\iff \forall u\in k(s)\quad u<t,\\
+ T[B]&=\{t\in T\mid k(t)\subseteq B\}
+                  \qquad(B\subseteq T).
+\end{aligned}
+\]
+\item The structure is an \emph{ordinal system}
+if for all \(s,t,u\in T\) and \(B\subseteq T\)
+\[
+\begin{array}{ll}
+ \mathrm{(OS1)} & k(t)<t,\\
+ \mathrm{(OS2)} & u\in k(t)\ \Longrightarrow\ h(u)<h(t),\\
+ \mathrm{(OS3)} & s<t\ \Longrightarrow
+                     s\le k(t)\ \lor\ s<'t,\\
+ \mathrm{(OS4)} & \WO(B,{<})\ \Longrightarrow
+                       \WO(T[B],{<'}).
+\end{array}
+\]
+Here \(<\) is the main order and \(<'\) the
+auxiliary order. The orders on subsets are
+always the restrictions.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Component comparison]
+For an ordinal system structure, \(\mathrm{(OS1)}\)
+and \(\mathrm{(OS3)}\) together are equivalent to
+\begin{equation}\label{ord:rule}
+ s<t\iff s\le k(t)\ \lor
+           \bigl(s<'t\ \land\ k(s)<t\bigr).
+\end{equation}
+\end{lemma}
+\begin{proof}
+If \(s<t\), then \(k(s)<s<t\), so
+\(\mathrm{(OS3)}\) gives the right side.
+If \(s\le k(t)\), use \(\mathrm{(OS1)}\).
+If \(s<'t\) and \(k(s)<t\), equality is impossible.
+The alternative \(t<s\) would give \(t\le k(s)\)
+or \(t<'s\), both impossible.
+Conversely, the first clause of \eqref{ord:rule}
+puts each component strictly below its parent,
+and either clause gives \(\mathrm{(OS3)}\).
+\end{proof}
+
+\begin{definition}[Closed terms]\label{ord:terms}
+Let \(F\) be a structured pre-ordinal generator
+as in Definition~\ref{def:sog}. This includes
+Definition~\ref{def:ordinary} by checking strict
+increase and reading the cross block.
+\begin{definitionparts}
+\item Let \(R_F\) be the set of finite trees
+\(t=e[x]\) with \(e\in E\) and \(x:I_e\to R_F\).
+Define the component and height maps
+\[
+ k:R_F\to[R_F]^{<\omega},\qquad h:R_F\to\mathbb N
+\]
+by
+\[
+ k(t)=\{x_i\mid i\in I_e\},\qquad
+ h(t)=\max\bigl(\{0\}\cup
+               \{h(u)+1\mid u\in k(t)\}\bigr).
+\]
+Thus the root record retains repetitions whereas
+\(k(t)\) counts each child once.
+\item At height \(m\) use the main order on
+admitted terms of height below \(m\), starting
+with the empty order. Admit \(e[x]\) just when
+all its children are admitted and
+\(\operatorname{cond}_e(T_x)=1\) in that order.
+Write \(T_F\subseteq R_F\) for the admitted trees.
+On \(T_F\) the map \(k\) takes values in
+\([T_F]^{<\omega}\).
+\item Define two binary relations \(<'\) and
+\(<\) on \(T_F\). For \(s=e[x]\), \(t=f[y]\)
+of maximum height \(m\) put
+\[
+ s<'t\iff
+  \operatorname{cmp}^F_{e,f}(T_{(x,y)})={<}.
+\]
+The matrix uses only the main order below \(m\).
+Define \(s<t\) by \eqref{ord:rule}, using literal
+equality of trees in \(\le\). At fixed maximum
+height, each recursive comparison on the right
+has smaller sum of heights. This defines the
+\emph{ordinary collapse} \((T_F,{<})\).
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[Linearity]\label{ord:linear}
+Both relations on \(T_F\) are strict linear orders.
+For every \(B\subseteq T_F\) the root constructor
+is an order isomorphism
+\begin{equation}\label{ord:root}
+ \theta_B:F(B,{<})\longrightarrow(T_F[B],{<'}),
+ \qquad e[x]\longmapsto e[x].
+\end{equation}
+\end{theorem}
+\begin{proof}
+Induct on the maximum height \(m\).
+On the terms of height at most \(m\), the auxiliary
+order is linear by applying \(F\) to the linear
+order of terms of smaller height. All earlier
+comparisons are unchanged, since the matrices on
+the children are unchanged. The first clause of
+\eqref{ord:rule} gives \(u<t\) for \(u\in k(t)\).
+
+First prove transitivity for \(s<t<u\) by induction
+on the sum of the three heights.
+If \(t\le v\) for \(v\in k(u)\), then \(s<v\)
+by equality or the induction for \(s,t,v\).
+Hence \(s<u\). Otherwise \(t<'u\) and \(k(t)<u\).
+If \(s\le v\) for \(v\in k(t)\), then \(v<u\),
+so equality or the induction for \(s,v,u\)
+gives \(s<u\). In the remaining case
+\(s<'t<'u\) and \(k(s)<t\). For each
+\(v\in k(s)\) the induction for \(v,t,u\)
+gives \(v<u\). Thus \(s<'u\) and \(k(s)<u\),
+as required.
+
+If \(t<t\), then \(t\le v\) for some \(v\in k(t)\)
+since \(t<'t\) is impossible. The heights rule
+out \(t=v\). Now \(v<t<v\) gives \(v<v\) by
+transitivity, contrary to the outer induction.
+Finally take distinct \(s,t\), say \(s<'t\).
+Use induction on the sum of their heights.
+Either every \(v\in k(s)\) satisfies \(v<t\),
+giving \(s<t\), or a smaller pair gives
+\(t\le v\) for some such \(v\), giving \(t<s\).
+This completes the height induction.
+
+For \eqref{ord:root}, an admitted root with all
+children in \(B\) passes precisely the check over
+\(B\). The inverse reads off the symbol and its
+tuple. Both orders in \eqref{ord:root} use the
+same joint matrix.
+\end{proof}
+
+\begin{remark}[The root constructor]
+\label{ord:root-notation}
+On the left of \eqref{ord:root}, \(e[x]\)
+is the generator record \((e,x)\) with
+\(x:I_e\to B\). On the right, \(e[x]\)
+is the admitted tree with root label \(e\)
+and child \(x_i\) at each position \(i\in I_e\).
+The root constructor reads the same data
+as a tree. On the generator side the table
+compares records using \(<\) on their
+arguments. On the tree side this comparison
+is the auxiliary order \(<'\).
+\end{remark}
+
+\begin{corollary}[Normalization of closed terms]
+\label{cor:structured-closed}
+Normalizing at each node induces an isomorphism
+from \(T_F\) to \(T_{N F}\) preserving both
+orders, the height and the component sets under
+translation.
+\end{corollary}
+\begin{proof}
+Induct on maximum height. Translate the children,
+then apply \(\nu\) of Proposition~\ref{prop:norm-sog}
+at the root. For the inverse expand the root by
+\(\epsilon\) and translate its children back.
+The proposition and the induction hypothesis
+give inverse maps and preserve the auxiliary
+comparison. Listing the distinct children retains
+the component set and hence the height.
+Induction on the sum of heights in
+\eqref{ord:rule} now preserves the main comparison
+in both directions.
+\end{proof}
+
+For the well-ordering argument we use accessibility.
+For a relation \(<\) on \(T\) let \(W\)
+be the intersection of all subsets \(B\) such
+that \(t\in B\) whenever all its predecessors
+are in \(B\). Membership in \(W\) is called
+accessibility. For countably coded linear
+orders accessibility of all points agrees
+classically with absence of infinite descent.
+Indeed from outside the accessible part one can
+repeatedly take the least numerical code of
+a predecessor still outside it.
+
+\begin{theorem}[Well-ordering]\label{ord:well}
+If \(F\) is a structured ordinal generator, then
+\((T_F,{<},{<'},k,h)\) is an ordinal system.
+The main order of every ordinal system is
+well-ordered.
+\end{theorem}
+\begin{proof}
+For \(T_F\), the first three axioms follow from
+the comparison and the height. The fourth follows
+from \eqref{ord:root} and preservation by \(F\).
+
+For an arbitrary ordinal system use the argument
+of \cite[Section~2.4]{setzer:ordsys98}. Let \(W\)
+be the accessible part of \((T,{<})\), generated
+by the rule
+\[
+ \frac{\forall s<t\quad s\in W}{t\in W}.
+\]
+It is downward closed and well-ordered by
+accessibility induction. Thus \(T[W]\) is
+well-ordered by \(<'\), by \(\mathrm{(OS4)}\).
+Induct in this order to show \(t\in W\)
+for each \(t\in T[W]\).
+
+To apply the rule, prove \(s\in W\) for \(s<t\)
+by subsidiary induction on \(h(s)\). If
+\(s\le k(t)\), downward closure suffices.
+Otherwise \(s<'t\) by \(\mathrm{(OS3)}\).
+Each \(v\in k(s)\) satisfies \(v<s<t\) and
+\(h(v)<h(s)\), so the subsidiary induction gives
+\(k(s)\subseteq W\). Now \(s\in T[W]\), and the
+main induction gives \(s\in W\). Finally induction
+on height puts every term in \(T[W]\) and hence
+in \(W\).
+\end{proof}
+
+\paragraph{Logical strength of the argument.}
+For an arithmetic presentation of the structure,
+membership in \(W\) has a \(\Pi^1_1\) definition
+by the intersection above.
+Thus \(\Pi^1_1\text{-}\mathsf{CA}_0\) forms
+\(W\), and the remaining inductions in the
+proof use the set \(W\) as a parameter.
+This locates the use of comprehension given
+\(\mathrm{(OS4)}\). Each particular generator
+still needs its own preservation proof.
+
+In the first-order language of \(\mathsf{ID}_1\)
+one cannot quantify over arbitrary subsets
+of \(F(W)\) to assert its minimum principle.
+The accessible part is available as an inductive
+predicate. We can write the induction formula
+needed for this particular predicate.
+
+For the internal argument in \(\mathsf{ID}_1\)
+the precise issue is induction in the auxiliary
+order. Write \(\mathrm{TI}_{A,\lhd}(Q)\) for
+the assertion that progressiveness of \(Q\) on
+\((A,\lhd)\) implies \(\forall t\in A\,Q(t)\).
+The proof above uses
+\[
+              \mathrm{TI}_{T[W],<'}(W).
+\]
+Here \(W\) is the inductively defined predicate
+for accessibility in the main order. The
+subsidiary height induction proves progressiveness.
+
+For an elementary ordinal system in the sense of
+\cite[Definitions 1.1(a) and 2.1(e)--(f),
+Section~2.4]{setzer:ordsys98}, induction on
+\((T[R],<')\) reduces in primitive recursive
+arithmetic to finitely many induction instances
+on \((T\cap R,<)\), with \(R\) a free predicate.
+Substitute \(W\) for \(R\) and for the target
+predicate \(Q\). Accessibility induction supplies
+the resulting instances, with their parameters.
+This explains why the argument works for each
+such system in \(\mathsf{ID}_1\). Mere external
+preservation by \(F\) supplies no such reduction.
+A particular system might admit another proof.
+
+The distinction matters even for lists.
+The proof of \cite[Lemma~2.9]{setzer:ordsys98}
+uses strictly descending lists for the elementary
+reduction and treats weakly descending lists
+separately. The upper bound and sharpness for
+the original elementary systems are given in
+\cite[Theorems 2.3 and 2.11(a)]{setzer:ordsys98}.
+
+\begin{definition}[Bachmann--Howard fixed points]
+\label{ord:fixed-point}
+Fix a structured pre-ordinal generator \(F\)
+and a linear order \(X\). We use the conventions
+of \cite[Definitions~2.3, 2.5 and~2.8]{freund:2023:BHderivatives}.
+\begin{definitionparts}
+\item For each linear order \(Y\) put
+\[
+ \supp_Y:G_F(Y)\to[Y]^{<\omega},\qquad
+ \supp_Y(e[x])=x[I_e].
+\]
+We omit the subscript when the order is clear.
+\item A fixed point of \(F\) over \(X\) consists
+of a linear order \(Y\), an order embedding
+\(i:X\hookrightarrow Y\) and a map
+\(\theta:G_F(Y)\to Y\). Require, for all
+\(x\in X\) and \(\sigma,\tau\in G_F(Y)\),
+\[
+\begin{aligned}
+ i(x)&<\theta\sigma,\\
+ \supp(\sigma)&<\theta\sigma,\\
+ \sigma<_{F(Y)}\tau\ \land\ \supp(\sigma)<\theta\tau
+   &\Longrightarrow \theta\sigma<\theta\tau.
+\end{aligned}
+\]
+The last two laws are the collapse conditions
+of \cite[Definition~2.2]{freund:2019:categoricalBH}.
+\item The fixed point is \emph{initial} if for
+each fixed point \((Z,j,\eta)\) over \(X\)
+there is a unique order embedding
+\(f:Y\hookrightarrow Z\) with
+\[
+ f\circ i=j,\qquad f\circ\theta=\eta\circ F(f).
+\]
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Comparison of collapsed values]
+For a fixed point \((Y,i,\theta)\) as above and
+all \(\sigma,\tau\in G_F(Y)\) we have
+\[
+ \theta\sigma<\theta\tau\iff
+ \theta\sigma\le\supp(\tau)\ \lor
+ \bigl(\sigma<\tau\ \land\ \supp(\sigma)<\theta\tau\bigr).
+\]
+\end{lemma}
+\begin{proof}
+Indeed \(\theta\sigma<\theta\tau\) implies
+\(\supp(\sigma)<\theta\tau\). Failure of the first
+alternative gives \(\supp(\tau)<\theta\sigma\),
+so \(\tau<\sigma\) would reverse the inequality.
+Equality is impossible. The converse follows
+directly from the two conditions.
+\end{proof}
+
+\begin{proposition}[Bachmann--Howard comparison]
+\label{ord:bh}
+Take the root constructor \(\theta_{T_F}\)
+with target the \emph{main} order.
+The resulting map
+\[
+ \theta:G_F(T_F)\to T_F,\qquad e[x]\mapsto e[x],
+\]
+is the initial
+Bachmann--Howard fixed point map over the empty
+order. More generally the generator
+\(Y\mapsto X+F(Y)\) gives the initial fixed
+point of \(F\) over \(X\).
+\end{proposition}
+\begin{proof}
+A record lifts through an embedding
+exactly when all its arguments do, and the
+lift has the same checking matrix. This gives
+the support condition of
+\cite[Definition~2.1]{freund:2023:BHderivatives}.
+For \(Y=T_F\) the first collapse condition
+is \(\mathrm{(OS1)}\). The second follows from
+the second clause of \eqref{ord:rule} by
+\eqref{ord:root}.
+
+For \(X+F\) use a new nullary symbol for each
+\(x\in X\), in the given order before the
+\(F\)-records. By \eqref{ord:rule} these labels
+form a copy of \(X\) below every \(F\)-head.
+The same two conditions hold on the \(F\)-part.
+Every term is a label or a head, and height
+strictly decreases on its support. This proves
+initiality by \cite[Definition~2.8 and
+Theorem~2.9]{freund:2023:BHderivatives},
+including \(X=0\).
+\end{proof}
+
+\section{An algebra with a sharp bound}
+\label{ord:algebra}
+
+We keep all linear orders as inputs. We restrict
+the expressions defining the generator. In
+particular a test on a finite list may compare
+the entries but may not inspect the terms which
+will eventually occupy the argument places.
+
+\begin{definition}[An algebra of ordinal generators]
+\begin{definitionparts}
+\item Start with \(0,1,X\), the empty order,
+the singleton and the argument order. Use
+finite tagged sums, products \(A\times B\)
+with first coordinate compared first, and
+\(\operatorname{Desc}(A)\), the finite strictly
+descending lists in \(A\), including the empty
+list. Compare lexicographically, with a proper
+prefix first. Each expression has finite depth.
+Call these the \emph{elementary operations}
+and write \(\mathcal A\) for their algebra.
+\item Shapes retain the tags, pair structure
+and list lengths at each node. Their argument
+places are the occurrences of \(X\). For a list
+test strict descent by the comparison of
+consecutive entries on the corresponding
+subtables. Thus the shape and the one joint
+table suffice also for nested lists.
+\item In the algebra \(\mathcal A_{\rm res}\)
+of \emph{extended elementary operations}
+also allow a restriction of an existing
+expression \(D\). For each shape \(e\) of \(D\)
+give a Boolean test \(p_e\) on its internal
+argument table, primitive recursive uniformly
+in the shape and table. Admit \(e[x]\) just if
+\[
+     \operatorname{cond}_e(T_x)=1
+                \quad\hbox{and}\quad p_e(T_x)=1.
+\]
+Keep the comparison and all argument places.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Reduction for the algebra]
+\label{ord:reduction}
+Each fixed \(D\in\mathcal A_{\rm res}\) is
+a dilator and its ordinary collapse is an
+elementary ordinal system in the sense of
+\cite[Definition~2.1]{setzer:ordsys98}.
+\end{lemma}
+\begin{proof}
+The finite tests commute with embeddings.
+The support is the union of the supports of
+the entries. A restriction inherits this
+property since its test gives the same answer
+on restriction to the support.
+
+We spell out the induction reduction for
+\(\operatorname{Desc}\), as used in
+\cite[proof of Lemma~2.9]{setzer:ordsys98}.
+Write \(L=\operatorname{Desc}(A)\). Assume
+\(Q\) progressive on \(L\), and put
+\(H(p)\equiv\forall q\in L\,(q<p\to Q(q))\).
+Use induction on \(A\) for the single predicate
+\[
+ P(x)\equiv\forall p\in L\,\bigl(H(p)\to
+ \forall u\,(p^\frown[x]^\frown u\in L\to
+              Q(p^\frown[x]^\frown u))\bigr).
+\]
+Assume \(P(y)\) for \(y<x\). Given such
+\(p,u\), progressiveness gives \(Q(p)\).
+Every predecessor of \(p^\frown[x]\) is at
+or below \(p\), or extends \(p\) by some
+\(y<x\). In the latter case apply \(P(y)\)
+at \(p\). Thus \(H(p^\frown[x])\). For
+empty \(u\) use progressiveness. Otherwise
+apply \(P(y)\) at this longer prefix, taking
+\(y\) to be the first entry of \(u\).
+After induction use the empty prefix, treating
+the empty list itself by progressiveness.
+
+For a product first induct on the outer
+coordinate for the assertion that the whole
+block satisfies \(Q\). Within each block
+induct on the inner coordinate. For a sum
+proceed in tag order. For a restriction to
+\(B\subseteq A\) apply induction on \(A\)
+to \(x\in B\to Q(x)\). The empty order
+and singleton require no input induction.
+Composition substitutes the resulting finite
+lists of formulas into the earlier reductions.
+This proves preservation on arbitrary
+well-orders and gives the reduction with a
+free predicate for the input field.
+
+For clarity about formalisation, code each
+tree with its finite list of subterms in
+child-before-parent order. For fixed \(D\)
+its shape operations and the bounded searches
+for first differences are primitive recursive.
+Compute admission and the two comparisons on
+this finite list in the order of the inductions
+of Theorem~\ref{ord:linear}. At each step the
+linearity checks concern only entries, pairs
+and triples in the list. The height and
+height-sum inductions there can therefore
+use bounded checks, represented by primitive
+recursive predicates. For arbitrary terms
+start with the union of their subterm lists.
+These checks use no free predicate. In
+\eqref{ord:root} the additional requirement
+on the components is the same finite list of
+membership conditions on both sides. Apply
+the reductions above with \(A=T_D\cap R\).
+This gives the required auxiliary induction
+without ordinary induction on a formula
+involving the free predicate \(R\).
+\end{proof}
+
+\begin{definition}[The exact column restriction]
+\label{ord:exactcolumns}
+\begin{definitionparts}
+\item Let \(E\) be the order of allowed entries
+and \(A\) the order of indices. Write a column
+in display order \((b,I)\in E\times A\).
+Read its second component first, so its
+code in the product convention above is
+\((I,b)\in A\times E\). Put
+\[
+ \mathcal K(E,A)=
+ \left\{
+ \begin{pmatrix}b_1&\cdots&b_m\\
+                 I_1&\cdots&I_m\end{pmatrix}
+ \ \middle|\
+ ((I_j,b_j))_{j=1}^m\in
+ \operatorname{Desc}(A\times E),\
+ I_1>\cdots>I_m
+ \right\}.
+\]
+Include the empty array. Use the inherited
+comparison. There is no descent requirement
+on the upper row.
+\item For an order \(X\) of ground indices
+define \(S_0(E,X)=X\) and
+\[
+       S_{i+1}(E,X)=\mathcal K(E,S_i(E,X)).
+\]
+For written arrays use \(E=X\). For the
+positive-entry convention of
+\cite[Example~2.7(i)]{setzer:ordsys98}
+use \(E=X\setminus\{0\}\) when \(X\)
+has designated least element \(0\).
+Equivalently take \(X=1+Y\), \(E=Y\)
+and identify the entries with the right
+summand. The latter presentation works
+for every order \(Y\).
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[The checking table for nested columns]
+For each fixed depth the written arrays
+are given exactly by a restriction in
+\(\mathcal A_{\rm res}\). The same holds
+for the positive-entry version on \(1+Y\)
+as a generator in \(Y\).
+\end{lemma}
+\begin{proof}
+At depth zero read a comparison from the
+table, using the sum tags for \(1+Y\).
+At the next depth check the index subtrees
+on their own positions. For adjacent indices
+of shapes \(e_j,e_{j+1}\) require
+\[
+ \operatorname{cmp}_{e_j,e_{j+1}}
+       (T|_{I_j,I_{j+1}})={>}.
+\]
+Here the restriction selects the occurrences
+in the two index subtrees in that order.
+The comparison is the one already constructed
+at the preceding depth. It reads the first
+differing column, comparing its index before
+its entry, and puts a proper prefix first.
+It therefore needs just the indicated subtable,
+even when the two indices share labels.
+The conjunction of the adjacent tests is
+empty for \(m\le1\). This is a primitive
+recursive check at each fixed depth.
+
+Strict descent of indices implies descent
+of the coded pairs. Conversely the extra
+test excludes exactly the remaining lists
+with repeated adjacent indices. For example,
+with \(b>c\), the list \((I,b),(I,c)\)
+passes the pair test and fails the index
+test. The restriction changes neither order
+nor support on the retained arrays. This
+proves the assertion by induction on depth.
+\end{proof}
+
+The splitting \(1+Y\) records zero by a tag.
+In an unpointed order the internal comparison
+of a single entry with itself cannot detect
+whether it is zero. The strict index test
+has no such dependence on a distinguished
+element. For the following cofinality argument
+we can even omit this test, at the expense
+of admitting additional arrays.
+
+\begin{theorem}[Sums, pairs and strict lists]
+Put
+\[
+ B_0(X)=X,\qquad
+ B_{i+1}(X)=\operatorname{Desc}(B_i(X)\times X),
+ \qquad D_i(X)=B_1(X)+B_i(X).
+\]
+Writing \(|T|\) for order type, we have
+\[
+ \sup_{i<\omega}|T_{D_i}|=
+ \sup_{D\in\mathcal A}|T_D|=
+ \sup_{D\in\mathcal A_{\rm res}}|T_D|=
+ \mathrm{BH},
+\]
+where \(\mathrm{BH}\) is the Bachmann--Howard
+ordinal.
+\end{theorem}
+\begin{proof}
+Lemma~\ref{ord:reduction} and
+\cite[Theorem~2.3]{setzer:ordsys98}
+give the strict upper bound for each expression.
+For the lower bound use the cofinal systems of
+\cite[Examples 2.7(d),(i), Lemma~2.9 and
+Theorem~2.11(a)]{setzer:ordsys98}, with the
+strict Cantor normal form block and the nested
+bracket block. We give the translation since
+some of their admission tests use syntax.
+
+We first change the coding in the source.
+In \cite[Example~2.7(c),(d) and proof of
+Lemma~2.9]{setzer:ordsys98} only the final
+multiplicity is decreased by one in the
+component list. Here store the numeral for
+\(n-1\) at \emph{every} multiplicity \(n>0\).
+Keep the same normal forms and values.
+This change preserves order but can change
+component sets.
+
+Indeed, encode the normal forms recursively.
+A numeral \(n>0\) has the single pair
+\((0,n-1)\), so the new numerical recursion
+terminates. Compare two recoded terms by
+induction on maximum height, then on the
+sum of heights. For two Cantor normal forms
+the auxiliary comparison is the comparison
+of their values, since subtracting one on
+both sides preserves the first differing
+multiplicity. Every component is strictly
+below its own value, including the shifted
+numerals. Thus the component rule gives
+the same comparison. Against a bracket
+term, whose value is an epsilon number,
+every finite coefficient component lies
+strictly below that bracket, in either
+coding. The tests involving exponents and
+the components of the bracket are unchanged
+by the induction hypothesis. For two bracket
+terms all components correspond and the
+index comparisons agree recursively.
+This proves agreement with the original
+value order in every case.
+
+Now embed this recoded source. In the first
+block keep its pairs of exponents and numeral
+terms. Both coordinates are components.
+The exponents strictly
+decrease, so the pairs strictly decrease.
+This gives a record of \(B_1\). In the
+bracket block keep each list of columns
+with index first and entry second. At depth
+zero retain the label. At depth \(j+1\)
+translate each index at depth \(j\) and
+retain the entry. Again strict decrease of
+indices implies strict decrease of pairs.
+This gives a record of \(B_i\).
+All term labels here are translated recursively.
+
+In particular the target need not recognise
+numerals, exclude zero entries or impose the
+normal form exclusions of the source. The
+translation retains the two tags and the
+whole tree of pairs and lists. It is injective
+on the indicated term codes. The sets of
+components are carried to exactly the sets
+of components of the images. By induction
+on maximum height, the translated children
+have their original comparisons, so the
+tests just described pass and the auxiliary
+comparisons agree by first difference.
+At that height induction on the sum of heights
+in \eqref{ord:rule} gives agreement of the
+main comparisons in both directions. Thus
+each source embeds in \(T_{D_i}\).
+Cofinality gives the reverse bound.
+\end{proof}
+
+\paragraph{The role of natural numbers.}
+A length or a tag in a shape is numerical
+data. A freely varying coefficient ordered
+as \(\mathbb N\) is a different matter.
+Over a singleton it already gives a copy of
+\(\omega\). Induction there for a free predicate
+cannot follow in the stated PRA reduction
+from induction on the singleton. Indeed in
+a nonstandard model of arithmetic take the
+new predicate to be the standard cut.
+This is why the proof uses terms as both
+coordinates. Restricting pairs by their
+comparison table is legitimate. Recognising
+a particular term as a numeral from its
+singleton comparison table is impossible.
+
+\section{Strict lists with ordered tags}
+\label{ord:tags}
+
+Write \(B(Y)=2^Y\) for the strict lists of
+Section~5. This is the base-two presentation
+in Freund's formulation of the Girard--Hirst
+theorem \cite[Theorem~1.1]{freund:2020:ordinalExponentiation}.
+Over \(\mathsf{RCA}_0\), preservation of
+well-ordering by \(B\) is equivalent to
+arithmetical comprehension. The derivative
+of a normal function enumerates its fixed
+points. We shall use that enumeration within
+the rank calculation below. The operation
+on generators here is a different derivative.
+
+Keeping the initial order \(X\) free in
+Section~4 gives the Bachmann--Howard derivative
+\[
+ (\partial D)(X)=T_{Y\mapsto X+D(Y)}
+\]
+of Freund \cite[Definitions~2.3 and~2.10,
+Theorem~2.9]{freund:2023:BHderivatives}.%
+\footnote{Thierry Coquand suggested keeping the
+initial order \(X\) as an argument so that the
+operation takes generators to generators. He
+pointed out that Freund's Bachmann--Howard
+derivative provides this operation.}
+For an embedding \(f:X\hookrightarrow Y\),
+\((\partial D)(f)\) sends each label \(x\) to
+the label \(f(x)\) and commutes with the head
+constructor. On a head it applies \(D\) to the
+embedding on the immediate arguments. The
+support of a label \(x\) is \(\{x\}\).
+The support of a head is the union of the
+supports of its arguments in the \(D\)-support
+of the head. These clauses and their
+naturality are given in
+\cite[Proposition~2.11]{freund:2023:BHderivatives}.
+Thus an operation on generators with type
+\((O\to O)\to(O\to O)\), where \(O\) stands
+for orders, is
+\[
+                    L(F)=\partial(B\circ F).
+\]
+It matters what we mean by starting at zero.
+The identity and the constant empty generator
+both take the empty order to itself. They give
+different answers already after one step.
+
+\begin{example}[A first head and its arguments]
+For the constant empty generator \(\mathbf 0\)
+there is only the empty list. Its head has no
+arguments, so \(L(\mathbf 0)(X)=X+1\).
+For \(F=\mathrm{Id}\) the head \(u=\theta[\,]\)
+can itself occur in a list. At \(X=0\) we get
+\[
+       u,\quad v=\theta[u],\quad
+       \theta[v],\quad\theta[v,u],\quad\ldots
+\]
+in that order. These terms begin a copy of
+\(\omega\), as we prove below.
+What does the extra point in \(X+1\) do
+at the next step? A strict list in \(Y+1\)
+either omits the greatest point or starts
+with it. Removing that point in the second
+case gives a natural isomorphism
+\[
+             B(Y+1)\cong B(Y)+B(Y).
+\]
+The two copies have identical support rules.
+Their tags alone distinguish them.
+\end{example}
+
+\begin{definition}[The tag order]
+\begin{definitionparts}
+\item For an ordinal \(\alpha\) put
+\(J_\alpha(Y)=\alpha\times B(Y)\),
+comparing the tag first. A term of
+\(T_{J_\alpha}\) is written
+\(\theta_i[t_1,\ldots,t_k]\), where
+\(i<\alpha\) and \(t_1>\cdots>t_k\).
+Exactly the entries are components.
+\item Use the Veblen convention
+\(\varphi_0(\xi)=\omega^\xi\).
+For \(i>0\), \(\varphi_i\) enumerates the
+common fixed points of the earlier functions
+in increasing order, starting at index zero.
+Thus \(\varphi_1(\xi)=\varepsilon_\xi\).
+Here the indices refer to functions in
+the hierarchy, independently of the subscripts
+on normalized symbols in Section~3.
+\end{definitionparts}
+\end{definition}
+
+\paragraph{Earlier representations.}
+Freund \cite[Theorem~1.4]{freund:2020:predicativeCollapsing}
+obtains \(\varphi_{1+X}(0)\) as a minimal
+Bachmann--Howard fixed point of
+\(Y\mapsto 1+(Y+X)\times Y\).
+In particular, for \(1+X=\alpha\ge2\) the
+Veblen value below already has such a
+representation. The generators differ even
+at the empty input, where Freund's gives
+one point and \(J_\alpha\) gives \(\alpha\).
+Our question is how to read the rank and
+its inverse directly from the two parts
+of a tagged binary list.
+
+\begin{theorem}[The effect of the tags]
+\label{ord:tagtype}
+The order type of \(T_{J_\alpha}\) is
+\[
+ \begin{cases}
+ 0&\alpha=0,\\
+ \omega&\alpha=1,\\
+ \varphi_\alpha(0)&\alpha\ge2 .
+ \end{cases}
+\]
+In particular
+\[
+ \otp L(\mathbf 0)(0)=1,\qquad
+ \otp L(\mathrm{Id})(0)=\omega,\qquad
+ \otp L^2(\mathbf 0)(0)=\zeta_0
+     =\min\{\xi:\varepsilon_\xi=\xi\}.
+\]
+For arbitrary \(\alpha\) the tag order is
+a supplied well-order. Only finite tags are
+needed for these examples.
+\end{theorem}
+\begin{proof}
+We give the rank and its inverse. Put
+\(C_0=\mathrm{On}\), the class of ordinals,
+and \(C_1=\{\xi:2^\xi=\xi\}\). For \(i\ge1\)
+let \(e_i\) enumerate \(C_i\) and put
+\(C_{i+1}=\{\xi:e_i(\xi)=\xi\}\). At nonzero
+limits take intersections of all earlier
+classes. These are decreasing closed unbounded
+classes, by continuity of the enumerations
+and the fixed point construction.
+
+First,
+\[
+          C_1=\{\omega\}\cup
+                   \{\varepsilon_\eta:\eta\in\mathrm{On}\}.
+\]
+Indeed no finite ordinal works, and at an
+infinite successor the power is a limit.
+A fixed point is therefore an infinite limit
+\(\omega\cdot\beta=2^{\omega\cdot\beta}
+=\omega^\beta\).
+For finite \(\beta\) only \(1\) works.
+For infinite \(\beta\) multiplication on the
+left by \(\omega\) leaves \(\omega^\beta\)
+unchanged. Hence at this point
+\(2^\xi=2^{\omega\cdot\xi}=\omega^\xi\).
+The converse follows by the same identity.
+Thus \(e_1(0)=\omega\) and
+\(e_1(1+\eta)=\varepsilon_\eta\).
+At infinite indices \(e_1\) agrees with
+\(\varphi_1\). It follows first at \(2\),
+then by induction, that \(C_i\) is the
+range of \(\varphi_i\) for \(i\ge2\).
+
+Let \(d_i\) enumerate \(C_i\setminus C_{i+1}\).
+For every \(\lambda\in C_{i+1}\) we have
+\[
+ \otp\bigl((C_i\setminus C_{i+1})\cap\lambda\bigr)
+                  =\lambda.                 \tag{*}
+\]
+For \(i=0\) use the successors below \(\lambda\).
+For \(i>0\) take \(e_i(\xi+1)\) for
+\(\xi+1<\lambda\). These points lie below
+\(e_i(\lambda)=\lambda\). They are limit
+ordinals, so are different from their successor
+indices and cannot be fixed points of \(e_i\),
+by injectivity. In both cases the subset
+exhibited has type \(\lambda\). This also
+justifies the unbounded enumerations \(d_i\).
+
+Put \(\delta=\min C_\alpha\). Assign
+\[
+ v(\theta_i[t_1,\ldots,t_k])
+    =d_i(\nu),\qquad
+ \nu=2^{v(t_1)}+\cdots+2^{v(t_k)} .
+\]
+Recall that strict decreasing sums of powers
+of two on exponents below \(\lambda\) give
+exactly the ordinals below \(2^\lambda\).
+At a successor split off the new greatest
+exponent, giving two successive copies.
+At a limit take the union. In particular
+comparison is lexicographic with a proper
+prefix first.
+
+Use simultaneous induction on the size of
+one term for the value assertions and on
+the sum of the sizes of two terms for order
+preservation. Size counts all nodes.
+Comparisons within one list are available
+before taking its binary sum.
+
+For \(\alpha>0\) we have \(2^\delta=\delta\).
+Thus the values stay below \(\delta\) by
+\((*)\). Each value exceeds all entry values.
+Indeed \(v(t_1)\le 2^{v(t_1)}\le\nu\le d_i(\nu)\)
+for a nonempty list. Equality throughout
+would put \(d_i(\nu)\) in \(C_1\), impossible
+for \(i=0\). For \(i>0\) it would give
+\(\nu\le e_i(\nu)\le d_i(\nu)=\nu\),
+also impossible.
+
+For strict order the component clause of \eqref{ord:rule}
+now suffices whenever it applies. In the
+second clause equal tags give the result
+by list comparison. For tags \(i<j\) let
+\(\lambda\) be the value on the right.
+It belongs to \(C_j\subseteq C_{i+1}\).
+All entries on the left have value below
+\(\lambda\) by the component condition.
+Their binary sum is below \(2^\lambda=\lambda\),
+so \((*)\) gives the required inequality.
+Linearity gives reflection as well.
+
+Conversely every \(\gamma<\delta\) lies in
+a unique \(C_i\setminus C_{i+1}\) for \(i<\alpha\),
+since the first class missing it cannot be
+at a limit. Write \(\gamma=d_i(\nu)\).
+All binary exponents of \(\nu\) are below
+\(\gamma\) by the same strict inequality.
+Encode them recursively, in decreasing order,
+and take the head with tag \(i\).
+Order reflection ensures the list is legal.
+This proves surjectivity, including the
+empty order when \(\alpha=0\).
+\end{proof}
+
+\paragraph{The Bachmann--Howard calculation.}
+For the classical comparison of two systems
+using collapsing functions see Rathjen and
+Weiermann \cite[Sections~1 and~3]{rathjenweiermann:Kruskal:1993}.
+Here we use the cofinal family of Setzer
+\cite[Examples~2.7(d),(i) and Theorem~2.11(a)]{setzer:ordsys98}
+in the form proved in Section~5.
+We ask which single substitution of strict
+lists realizes its supremum.
+
+\begin{proposition}[Reusing an order or a generator]
+\label{ord:reuse}
+Put \(S=L(\mathrm{Id})\). Then
+\[
+        \otp S(S(0))=\varepsilon_0,\qquad
+        \otp L(S)(0)=\mathrm{BH}.
+\]
+\end{proposition}
+\begin{proof}
+In \(S(X)\) the auxiliary order already
+gives the main comparison. Indeed the first
+entry of a smaller nonempty list is at most
+the first entry of the larger one, so every
+component of the smaller precedes the larger
+head. Put \(q_0=\theta[\,]\) and
+\(q_{j+1}=\theta[q_j]\). These heads with
+empty support are cofinal by induction on
+height. Their strict initial segments are
+\[
+       P_0(X)=X,\qquad P_{j+1}(X)=X+B(P_j(X)).
+\]
+For \(X\) of type \(\omega\) the types begin
+\(\omega,\omega\cdot2,\omega^2,\omega^\omega\).
+From \(\omega^\omega\) on, multiplication
+on the left by \(\omega\) leaves each type
+\(\beta\) unchanged. Thus
+\(\omega+2^\beta=\omega^\beta\) there, and
+the supremum is \(\varepsilon_0\).
+
+In \(T=L(S)(0)\) distinguish the outer
+constructor \(\Theta\). Set \(c_j=\Theta[q_j]\),
+using \(q_j\in S(T)\). Since \(c_j\) has no
+components, \(\Theta l<c_j\) means exactly
+that \(l\) lies in \(B(P_j(T))\) and all its
+free \(T\)-labels precede \(c_j\).
+By induction on outer height these cuts
+exhaust \(T\). The cut at \(c_j\) is precisely
+\(T_{B\circ P_j}\). Translate components first
+and read the list on their joint support.
+The preceding equivalence gives both directions
+by recursion on height, with the same auxiliary
+comparisons and the same component sets under
+translation. Hence each cut has type strictly
+below \(\mathrm{BH}\) by Section~5.
+
+Conversely each elementary expression in
+Section~5 embeds with exact supports below
+some fixed \(q_j\) in \(S(X)\), uniformly
+in \(X\). Use labels for \(X\) and \(q_0\)
+for the singleton. Given earlier codes below
+\(q_i\), send a strict list to its head and use
+\[
+ \begin{aligned}
+ \mathrm{inl}(a)&\mapsto\theta[q_i,a],&
+ \mathrm{inr}(b)&\mapsto\theta[q_{i+1},b],\\
+ (a,b)&\mapsto\theta[\theta[q_i,a],b].
+ \end{aligned}
+\]
+The last list is strict since its first entry
+exceeds \(q_i\). All codes lie below \(q_{i+3}\).
+Their comparisons are the required ones by
+the first observation of this proof. The
+tags add no free labels. Taking singleton lists
+now embeds the expression into \(B\circ P_j\)
+for some \(j\). Translate its collapse by
+recursion on components. Exact supports and
+preservation of the auxiliary comparison
+on their union give both clauses of
+\eqref{ord:rule} by induction on the sum
+of heights. The supremum theorem of Section~5
+gives the lower bound.
+\end{proof}
+
+Thus a second use of \(S\) on the order
+already obtained differs from keeping \(S(Y)\)
+inside a new collapse while \(Y\) varies.
+
+\section{One collapse with numerical parameters}
+\label{ord:numerical}
+
+There are three ways in which natural numbers
+can enter the construction. They may be initial
+labels, a constant in the auxiliary order, or
+multiplicities in a Cantor list. We compare
+these choices at the level of order types.
+The PRA reduction in Section~\ref{ord:algebra}
+is still applied only to the original algebra.
+
+\begin{definition}
+Write $W(A)=\omega^A$ for weakly decreasing
+finite lists. Enlarge $\mathcal A_{\rm res}$
+by the constant generator $\bar\omega(X)=
+\mathbb N$ and by $W$, and call the resulting
+algebra $\mathcal A^+$. A natural number in
+$\bar\omega$ has empty support. Put
+$C(X)=B(X+1)$, where $B(X)=2^X$.
+Superscripts on $B,C,W$ below denote finite
+composition, starting with the identity.
+\end{definition}
+
+\begin{lemma}[Internal numerals]
+For $D\in\mathcal A^+$ the order
+$(\partial D)(\omega)$ embeds into $T_F$
+for some $F\in\mathcal A$.
+\end{lemma}
+\begin{proof}
+At each restriction include the accepted
+records in its original operand, then use
+the recursive embedding of that operand.
+This avoids testing translated records and
+preserves all argument occurrences needed
+for the support. Replace
+$W(A)$ by $B(A\times\bar\omega)$, writing
+each run of $m$ copies of $a$ as the pairs
+$(a,j)$ for the nonzero binary positions
+of $m$ in decreasing order. The highest
+differing bit settles comparison at the
+first unequal multiplicity. Every occurring
+$a$ remains present.
+
+Replace each constant $\bar\omega$ by the
+variable $Y$ in the resulting expression,
+obtaining $D^*(Y)$. Take
+\[
+ F(Y)=1+Y+D^*(Y).
+\]
+The first two summands give a zero and a
+successor. Their numeral terms $z_k$ increase
+strictly by the component rule. All precede
+every head of the last summand: induct on
+$k$, using the summand comparison and, at a
+successor, the inequality for $z_{k-1}$.
+
+Send the initial labels to these numerals.
+Translate proper heads into the last summand,
+using $z_k$ also for each constant entry $k$.
+At every variable position translate the
+original component recursively. The tags and
+positions in the fixed expression distinguish
+the two uses even when their values coincide.
+Auxiliary comparisons agree by induction on
+maximum height. The only additional components
+are numerals. Against another proper head
+they cannot witness the first disjunct of
+\eqref{ord:rule} and automatically pass the
+second component test. Thus induction on the
+sum of heights gives the original main sign.
+Label comparisons were handled separately.
+\end{proof}
+
+\begin{theorem}[A cofinal sequence with one final tag]
+For $A=0$ and for $A=\omega$,
+\[
+ \sup_{k<\omega}\otp((\partial C^k)(A))
+ =\sup_{D\in\mathcal A^+}\otp((\partial D)(A))
+ =\mathrm{BH}.
+\]
+Each fixed value is strictly below this bound.
+\end{theorem}
+\begin{proof}
+For the upper estimate include the empty
+label order in $\omega$ if necessary and
+use the lemma and Section~\ref{ord:algebra}.
+
+For the lower estimate recall the cuts
+$P_0(X)=X$, $P_{i+1}(X)=X+B(P_i(X))$
+of Section~\ref{ord:tags}. Each $P_i(X)$
+contains the labels $X$. Embed $P_i$ in
+$C^i$ by induction, starting with identity.
+For an embedding $f:P_i(X)\to C^i(X)$
+send a left label $x$ to the singleton
+$[f(x)]$, identifying $x$ with its label.
+Send a right list $l$ to
+$[*]^\frown B(f)(l)$, where $*$ is the
+new greatest point. This preserves order
+and exact support naturally in $X$.
+Every elementary generator embeds into some
+$P_i$ by Section~\ref{ord:tags}. Lifting
+through the collapse on joint supports
+gives the lower estimate already at zero.
+\end{proof}
+
+\begin{proposition}[Omitting the tag]
+For every $k\ge1$,
+\[
+ \otp((\partial B^k)(\omega))
+ =\otp((\partial W^k)(\omega))
+ =\otp((\partial W^k)(0))=\varepsilon_0 .
+\]
+\end{proposition}
+\begin{proof}
+Write $D=B^k$ or $W^k$. Both list operations
+take an initial segment to an initial segment:
+a list using a point outside it starts outside.
+The same holds for their composites. Thus
+the approximations
+\[
+ A_0=A,\qquad A_{m+1}=A+D(A_m)
+\]
+are nested initial segments by the label
+inclusion and its successive lifts. Their
+union consists of the finite terms. Each
+component precedes its head since a head
+first appearing at a new stage uses only
+earlier terms. The auxiliary comparison
+therefore satisfies \eqref{ord:rule}: below
+a greater head all components of the smaller
+one already precede it, and a component of
+the greater head cannot reverse the sign.
+Hence the union gives the main order.
+
+All finite stages have type below
+$\varepsilon_0$. At input $\omega$ they
+dominate the approximations for $B$ in
+Section~\ref{ord:tags} by singleton insertion.
+At zero the weak-list stages dominate the
+usual finite towers of $\omega$. This proves
+the three equalities.
+\end{proof}
+
+The position of the extra point matters.
+In $B(X+1)$ it provides a flag before the
+remaining list. Initial labels alone do not
+supply this comparison at each iteration.
+
+\begin{theorem}[One extra point for the entire tower]
+Let $J(X)=X+1$. For $A=0,\omega$ and $V=B,W$,
+\[
+ \sup_{k<\omega}
+ \otp\bigl((\partial(V^k\circ J))(A)\bigr)
+ =\mathrm{BH}.
+\]
+The same assertion holds with $X+2$ or
+$X+\bar\omega$ in place of $J$.
+\end{theorem}
+\begin{proof}
+For weak lists embed $P_i(X)$ naturally in
+$W^i(X+1)$, retaining a support-free point
+$p$ strictly above the image. Initially take
+the inclusion and the last point. Given $f$
+and $p$, use the two clauses
+\[
+ x\longmapsto[f(x)],\qquad
+ l\longmapsto[p]^\frown B(f)(l)
+\]
+on $X+B(P_i(X))$, viewing strict lists as
+weak lists. The new reserve is $[p,p]$.
+It exceeds even a flagged list since every
+entry after the flag lies below $p$.
+
+For strict lists start two steps later.
+Writing $*$ for the last point, put
+\[
+ f(x)=[[x]],\quad p=[[*]],\quad q=[[*],[]]
+ \quad\text{in } B^2(X+1).
+\]
+Maintain $f(u)<p<q$ for all $u$. Use the
+same clauses with flag $p$. The new reserves
+$[q]$ and $[q,p]$ are strictly increasing
+and exceed the entire image.
+
+In both constructions the comparison within
+each summand is inherited and the flag
+separates the summands. All reserves have
+empty support. The embeddings thus lift to
+the derivatives, giving the lower bound by
+the cofinality of the $P_i$. With $X+2$ the
+two last points already serve as $p,q$ at
+stage zero. The same works for $X+\bar\omega$
+using the first two points of its final
+summand. The upper bound in all cases
+follows from internal numerals.
+\end{proof}
+
+\begin{example}[Why the extra point is needed]
+There is no natural order embedding of $J$
+into $V^k$. Indeed the image of $*$ at input
+$1$ comes from input $0$. By initiality the
+image of the variable, being smaller, must
+also come from $0$. The two embeddings of
+$1$ into $2$ would then give the same image
+for the two different variables. This
+contradicts injectivity. Thus even this
+elementary sum obstructs the proposed
+reduction to untagged towers.
+\end{example}
+
+\section{Iterating the derivative}
+\label{ord:finite-stages}
+
+Write \(\mathsf{ID}_n\) for the theory of \(n\)
+iterated positive inductive definitions in
+the sense of \cite{Buchholz1987131}. Write
+\(\mathsf{ID}_{<\omega}\) for the union of the
+finite theories. For these theories the
+well-order norm \(|T|_{\rm WO}\) is the
+supremum of the types of recursive well-orders
+with transfinite induction for a fresh
+substitutable predicate provable in \(T\).
+For second-order theories we use the supremum
+of the order types of provably well-ordered
+recursive orders.
+
+\subsection{Reducing a finite depth to stacks}
+
+Write \(S_0=\mathrm{Id}\) and \(S_{r+1}=L(S_r)\),
+where \(L(F)=\partial(B\circ F)\) as in
+Section~\ref{ord:tags}. The bounds \(q_i\)
+and the elementary expressions \(P_i\) are
+those of Proposition~\ref{ord:reuse}.
+
+\begin{lemma}[Transport through a derivative]
+\label{ord:derivative-transport}
+A natural embedding between generators
+which preserves exact supports induces such
+an embedding between their derivatives.
+\end{lemma}
+\begin{proof}
+Map labels to themselves. At a head first
+map its immediate components by recursion.
+Read the head record over their finite
+ordered support and apply the given map.
+For two heads use the union of their
+supports. Naturality gives the same records
+as in the separate readings. The auxiliary
+comparison is therefore preserved and
+reflected once the joint component comparisons
+are known. Induct on maximum term height
+and then the sum of the two heights.
+The two tests of \eqref{ord:rule} compare
+pairs of smaller induction index, and use
+the same component sets under the map.
+Thus the head translation is an order
+embedding. Its free support is the union
+of the free supports of the components,
+so the recursion preserves it and commutes
+with renaming the labels.
+\end{proof}
+
+\begin{definition}[Bounds and derivative depth]
+Let \(F,G\) be generators and \(r\) a natural
+number.
+\begin{definitionparts}
+\item Call a natural family \(c_X\in G(X)\),
+indexed by linear orders \(X\), of empty support a
+\emph{bound for \(F\) in \(G\)} if there is a
+natural support-preserving isomorphism
+\(F(X)\cong G(X)_{<c_X}\).
+\item Let \(\mathcal E_r\) consist of unary
+expressions in \(0,1,\mathrm{Id}\), tagged sum,
+lexicographic product (first coordinate first),
+\(B\) and \(\partial\), with at most \(r\) occurrences
+of \(\partial\) along each branch of the written
+expression. Thus \(B(F)\) means \(B\circ F\).
+Any abbreviation by substitution must first
+be expanded.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[Lifting a bound]\label{ord:lift-bound}
+A bound for \(F\) in \(G\) gives a bound
+for \(L(F)\) in \(L(G)\). Strictly increasing
+pointwise cofinal sequences of bounds lift to
+such sequences.
+\end{lemma}
+\begin{proof}
+Put \(Z=L(G)(X)\) and take the head
+\(C_X=\Theta[c_Z]\). It has no components.
+Every label precedes it. A proper head
+\(\Theta l\) precedes it exactly when every
+entry of \(l\) precedes \(c_Z\) and every
+component precedes \(C_X\). Indeed the first
+disjunct of the comparison is impossible
+and these are precisely the two requirements
+of the second. In the cut, translate the
+components recursively. Read each entry
+over its finite support in the cut and use
+the inverse of the natural isomorphism there.
+Conversely translate components of an \(L(F)\)-term first and then apply the
+isomorphism on their image. The equivalence
+just proved puts the result in the cut.
+Induction on height gives inverse maps.
+On a joint finite support the auxiliary orders
+agree by naturality, so induction on the sum
+of heights preserves both comparison clauses.
+The translations commute with label embeddings
+and use exactly the same labels.
+
+For the last assertion the heads compare by
+their entries. For each term first bound all
+its components by induction on height, then
+increase the index to bound the finitely many
+entries in \(G(Z)\).
+\end{proof}
+
+\begin{theorem}[Strict lists at bounded derivative depth]
+\label{ord:bounded-depth}
+For every \(r\geq0\) the orders \(L^r(P_i)(X)\)
+(with \(L\) iterated \(r\) times)
+are naturally isomorphic to increasing cofinal
+proper initial segments of \(S_{r+1}(X)\).
+Moreover
+\[
+ \otp S_{r+1}(0)=
+ \sup_{A\in\mathcal E_r}\otp A(0).
+\]
+In particular \(S_r(X)\) occurs as the first
+of these segments, and \(S_3(0)\) strictly
+exceeds the Bachmann--Howard ordinal.
+\end{theorem}
+\begin{proof}
+Lift the bounds \(q_i\) from
+Proposition~\ref{ord:reuse} by Lemma~\ref{ord:lift-bound}
+\(r\) times. Since \(P_0=\mathrm{Id}\), the
+first cut is as asserted. Each cut expression
+belongs to \(\mathcal E_r\). It remains to
+embed each expression naturally with exact
+supports below some fixed bound, uniformly
+in \(X\).
+
+Induct on \(r\), and within that on the
+expression. At zero use the codes of
+Proposition~\ref{ord:reuse}.
+For \(\partial A\) the preceding depth gives an
+embedding of \(A\) into \(L^{r-1}(P_i)\).
+Append the singleton-list map and lift the
+embedding through \(\partial\) by Lemma~\ref{ord:derivative-transport}.
+This lands in \(L^r(P_i)\).
+
+For the other clauses let \(r>0\), put
+\(Z=S_{r+1}(X)\), and write \(c_i=\Theta[d_i]\)
+for the lifted bounds, with \(d_i\in S_r(Z)\).
+Write \(\ell:Z\to S_r(Z)\) for the initial
+label embedding. All labels lie below every
+\(d_i\), since each \(d_i\) is a proper head.
+Use the labels of \(Z\) for the identity,
+the empty map for zero and \(c_0\) for one.
+Choose a common bound \(c_i\) for the already
+embedded arguments. For \(t<c_i\) put
+\[
+ h_i(t)=\Theta[d_i,\ell(t)].
+\]
+This lies strictly between \(c_i\) and
+\(c_{i+1}\). Use \(h_i(t)\) and \(h_{i+1}(u)\)
+for the two summands. For pairs and lists use
+\[
+ \begin{aligned}
+ (t,u)&\longmapsto
+ \Theta[d_{i+1},\ell(h_i(t)),\ell(u)],\\
+ [t_1,\ldots,t_m]&\longmapsto
+ \Theta[d_i,\ell(t_1),\ldots,\ell(t_m)] .
+ \end{aligned}
+\]
+The pair list is strict since \(h_i(t)>u\).
+In each family beginning with \(d_j\) all
+components are below \(c_j\). The head is
+at least \(c_j\) by the prefix comparison
+and below \(c_{j+1}\) by the first entry.
+Thus within this interval the first disjunct
+is impossible and the component condition
+automatic for these codes. Lexicographic
+comparison gives exactly the required order.
+In each case the new codes lie below
+\(c_{i+2}\). The closed tags add no support.
+This proves the induction and hence the
+equality.
+\end{proof}
+
+\begin{corollary}[One stack suffices at each depth]
+\label{ord:stack-depth}
+For \(n\geq1\) choose \(n\) binary expressions
+\(A_i(Y,U)\) in the two variables, zero,
+one, sums, products and strict lists.
+Put \(R_0(X)=0\) and
+\[
+ R_{i+1}=\partial\bigl(Y\mapsto A_i(Y,R_i(Y))\bigr)
+ \quad(0\leq i<n).
+\]
+Then the supremum of \(\otp R_n(0)\) over
+these choices is exactly \(\otp S_{n+1}(0)\).
+\end{corollary}
+\begin{proof}
+Expansion gives derivative depth at most \(n\).
+Conversely for any fixed \(k\) take
+\(A_0(Y,U)=B(P_k(Y))\), ignoring \(U\),
+and \(A_i(Y,U)=B(U)\) for \(0<i<n\).
+The resulting stacks give the cofinal cuts
+\(L^n(P_k)\) of Theorem~\ref{ord:bounded-depth}.
+\end{proof}
+
+\subsection{The upper bound from simultaneous systems}
+
+Write $o_n$ for the supremum over the stacks
+\(R_n\) of Corollary~\ref{ord:stack-depth}
+at input zero, for \(n\ge1\).
+We compare their finite terms with Setzer's
+$n$-fold ordinal systems
+\cite[Definition~3.1]{setzer:ordsys98}.
+The direction of the indexing is important.
+The last derivative written gives sort zero.
+
+\begin{definition}[First returns]\label{ord:first-returns}
+Fix a stack and put $T_{-1}=T_n=0$,
+$T_i=R_{n-i}(T_{i-1})$ for $0\le i<n$,
+in increasing order of $i$. Tag the sorts
+to make them disjoint. Use the following
+description of their terms.
+\begin{definitionparts}
+\item A label at sort $i$ has one child
+of sort $i-1$. A proper head has a record in
+$A_{n-1-i}(T_i,T_{i+1})$. Its immediate
+children are the occurrences in the two
+variable positions of that record.
+\item The main order is the derivative order.
+The auxiliary order compares labels first
+and then records, using the main orders of
+the immediate children. Let length be the
+number of nodes after expanding all children,
+including the children of labels.
+\item For $t\in T_i$ let $k_{ij}(t)$ consist
+of the endpoints of nonempty downward paths
+to sort $j$ whose interior sorts are all
+strictly greater than $j$.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}\label{ord:stack-returns}
+These data give an elementary $n$-fold ordinal
+system with first order $R_n(0)$.
+\end{lemma}
+\begin{proof}
+Build a derivative term over its finite
+support, treating the labels as leaves.
+Attach the expanded argument to each such
+label. At a call into sort \(i+1\) the free
+arguments are terms of sort \(i\) of smaller
+derivative height. A label from the external
+input uses the already constructed preceding
+sort. Induction on derivative height and
+remaining stack depth gives a finite tree.
+Cutting just below these label nodes
+recovers the call and its arguments.
+
+At sort $i$ a direct variable contributes
+its child. A higher call contributes its
+free arguments, obtained by following paths
+until their first return to $i$. This follows
+recursively because a step down in sort
+is always through a label and drops by one.
+Thus $k_{ii}$ is exactly the derivative
+component set. Labels have no such components.
+All these components are shorter and smaller,
+and the derivative comparison gives
+\[
+ s<t\ \Longrightarrow\
+ s\le k_{ii}(t)\ \lor\ s<'t,
+\]
+where the first alternative is existential.
+For $l<j$, concatenation gives
+$k_{jl}[k_{ij}(t)]\subseteq k_{il}(t)$,
+since the joining node itself has sort $j>l$.
+
+Let $E_j\subseteq T_j$ be well-ordered in
+the main order, with empty boundary sorts.
+Restrict the terms at $i$ by requiring
+$k_{ij}(t)\subseteq E_j$ for every $j$.
+Every immediate child passes the corresponding
+test by the path of length one. Reading just
+the outer record therefore embeds the
+restricted auxiliary order in
+\[
+ E_{i-1}+A_{n-1-i}(E_i,E_{i+1}).
+\]
+This proves the remaining order condition.
+
+For elementarity use the free predicate
+reduction of Lemma~\ref{ord:reduction}, separately
+for the finitely many input predicates.
+On the displayed sum test the additional
+paths by finite traversal of the supplied
+child codes. The inverse on the image simply
+attaches those codes to the root. Extend
+the induction predicate by truth off this
+image. This reduces induction to the sum,
+then to the inputs by the elementary
+expression reductions. All syntactic tests
+are primitive recursive. On a finite forest
+tabulate comparisons of subterms in increasing
+maximum size and then sum of sizes, computing
+the auxiliary signs before the main signs.
+The ordinary linearity and component proofs
+of Theorem~\ref{ord:linear} apply simultaneously to these
+tables, since each auxiliary sign uses only
+smaller children. All inductions here can be
+bounded to the subterms of the given forest.
+\end{proof}
+
+\begin{theorem}[Finite upper bounds]\label{ord:finite-upper}
+For each external $n\ge1$,
+\[
+ o_n=\otp S_{n+1}(0)\le|\mathsf{ID}_n|_{\rm WO}.
+\]
+\end{theorem}
+\begin{proof}
+Use Corollary~\ref{ord:stack-depth}.
+We spell out the upper bound by the argument
+of \cite[Section~3.3]{setzer:ordsys98}.
+This also fixes the convention for the norm.
+Use transfinite induction with a fresh
+substitutable predicate. For each fixed stack
+work in $\mathsf{ID}_n$. In increasing order
+of $i$ put
+\[
+ M_i=\{t\in T_i:\forall j<i\
+          k_{ij}(t)\subseteq W_j\},
+ \qquad W_i=\mathrm{Acc}(M_i).
+\]
+Here $W_i$ is the least predicate containing
+each point of $M_i$ all of whose predecessors
+in $M_i$ belong to $W_i$. This takes one
+positive definition with earlier parameters.
+For the fixed numeral \(n\), the operator at
+level \(i\) reads the earlier predicates at
+levels \(j<i\) when testing membership in
+\(M_i\), and uses its current predicate only
+positively in the predecessor test. The
+finite case distinction on \(i\) can be
+included in one iterated operator.
+The set \(W_i\) is downward closed in \(M_i\)
+by the fixed point equation. Induction on
+\(W_i\) follows by applying leastness to the
+intersection with the predicate to be proved.
+The leastness scheme permits formulas of the
+full finite \(\mathsf{ID}_n\) language, including
+the later \(W_j\). See
+\cite[Section~4, pp.~144 and~151]{Buchholz1987131}.
+
+Now prove $M_i=W_i$ in decreasing order of
+$i$. Put
+\[
+ U_i=\{t\in T_i:\forall j<n\
+                   k_{ij}(t)\subseteq W_j\}.
+\]
+If $t\in M_i$ and $k_{ii}(t)\subseteq W_i$,
+then $t\in U_i$. Indeed proceed upwards
+through $j>i$. Each point of $k_{ij}(t)$
+belongs to $M_j$ by path concatenation and
+the restrictions already established at
+indices below $j$. By the descending induction
+$M_j=W_j$.
+
+By Lemma~\ref{ord:stack-returns} we have auxiliary
+induction on $U_i$. Prove $s\in W_i$ for
+$s\in U_i$. For $t\in M_i$ below $s$ prove
+$t\in W_i$ by subsidiary induction on length.
+If $t$ is below or equal to a component of
+$s$ use downward closure. Otherwise $t<'s$.
+Every same-sort component of $t$ belongs
+to $M_i$ by concatenation and is shorter
+and smaller, hence in $W_i$. Thus $t\in U_i$
+by the preceding paragraph and the auxiliary
+induction applies. Closure gives $s\in W_i$.
+Finally induction on length puts every
+$t\in M_i$ in $U_i$ and hence in $W_i$ by
+the same component argument. At zero we
+obtain induction on all of $T_0$.
+
+
+\end{proof}
+
+\subsection{Iteration without new list operations}
+
+
+Setzer asked whether one can start with $2^X$
+and simply take the derivative again and again.
+Define the sequence of generators by
+\[
+ D_0=B,\qquad D_{r+1}=\partial D_r.
+\]
+We compare this recursion with the sequence
+\(S_r\) used above, which applies strict lists
+before every derivative.
+
+\begin{definition}
+Write $F\hookrightarrow G$ for a natural family
+of order embeddings preserving exact supports.
+Put
+\[
+ K(F)(X)=B(F(X))+B(X).
+\]
+The second summand supplies room for the next
+step of the induction.
+\end{definition}
+
+\begin{lemma}[Keeping a second summand]\label{ord:second-summand}
+If $K(F)\hookrightarrow D$, then
+$K(L(F))\hookrightarrow\partial D$, where
+$L(F)=\partial(B\circ F)$.
+\end{lemma}
+\begin{proof}
+Write $a_Y,b_Y$ for the two parts of the
+given embedding. Fix $X$ and put $Z=(\partial D)(X)$.
+The left part lifts through the derivative to
+$u:L(F)(X)\to Z$. It fixes labels and forms
+each proper head using $a_Z$ after translating
+its components. Apply Lemma~\ref{ord:derivative-transport}.
+Write $\ell:X\to Z$ for the label inclusion.
+
+The right part gives
+\[
+ r:B(Z)\to Z,\qquad r(l)=\theta b_Z(l).
+\]
+The components of $r(l)$ are precisely the
+entries of $l$. Thus $r$ is strictly increasing.
+Indeed if $l<m$ and $l$ is nonempty then
+$\max l\le\max m<r(m)$. The auxiliary sign
+therefore gives the main sign, also when
+$l$ is empty.
+
+Put $c=r([])$. All $u(t)$ precede $c$.
+For labels this is immediate. For a proper
+head use induction on its height. Its record
+lies in the left summand and its translated
+components already precede $c$. Now send
+the two parts of $K(L(F))(X)$ respectively to
+\[
+ l\longmapsto r(B(u)(l)),\qquad
+ m\longmapsto r([c]^\frown B(\ell)(m)).
+\]
+The second list is strict since labels precede
+$c$. Every first list precedes every second
+list. The point $c$ has empty free support,
+so both maps preserve exact supports. All
+steps commute with renaming the labels.
+\end{proof}
+
+\begin{theorem}[The bare derivative iteration]
+\label{ord:bare-iteration}
+For every well-order $X$ and $n\ge1$,
+\[
+ \otp((\partial^n B)(X))=\otp S_n(X).
+\]
+In particular
+\[
+ \otp((\partial B)(0))=\omega,\qquad
+ \otp((\partial^2 B)(0))=\mathrm{BH}.
+\]
+\end{theorem}
+\begin{proof}
+First \(D_1=S_1\). Given
+\(D_n\hookrightarrow S_n\), append singleton
+formation into \(B\circ S_n\) and apply
+Lemma~\ref{ord:derivative-transport}. This gives
+$D_{n+1}\hookrightarrow S_{n+1}$.
+
+In the other direction fix $i$. We have
+$K(P_i)\hookrightarrow D_1$. In the notation
+of Proposition~\ref{ord:reuse} take a list over the cut below
+$q_i$ to its head. Take a list over $X$ to
+the head of the list beginning with $q_i$
+and continuing with its labels. These are
+strict lists in $S_1(X)$ and the head order
+agrees with the list order in \(S_1\) by that proof.
+The marker $q_i$ adds no support.
+
+Apply Lemma~\ref{ord:second-summand} $n-1$ times. Singleton lists
+in the first summand now give
+\[
+ L^{n-1}(P_i)\hookrightarrow
+ K(L^{n-1}(P_i))\hookrightarrow D_n .
+\]
+By Theorem~\ref{ord:bounded-depth} these orders are
+isomorphic to cofinal increasing initial
+segments of $S_n(X)$ as $i$ varies. Taking
+the supremum of their order types gives
+the reverse inequality. The embeddings for
+different $i$ need not agree. This argument
+asserts equality of order types on well-orders.
+At the first stage order a closed head by
+the sum of powers of two at the ranks of
+its children. Induction on height shows
+that this preserves order by binary comparison.
+Induction on the number shows surjectivity,
+since all bit positions of a positive number
+are smaller than the number itself.
+The second calculation is
+Proposition~\ref{ord:reuse}.
+\end{proof}
+
+In particular, one may take the supremum
+over the closed orders of one fixed generator
+and one operation. The only occurrence of
+$2^X$ in $\partial^n B$ is at the start. Iterating
+$B$ before a single collapse is a different
+operation, as Section~\ref{ord:numerical} illustrates.
+
+\subsection{The lower bound from Buchholz cuts}
+
+The next theorem allows references across
+the neighbouring sorts of Definition~\ref{ord:first-returns}. The additional
+head at an intermediate sort has a single
+argument. Its position in the auxiliary order
+is essential.
+
+\begin{definition}[Systems with arbitrary references]
+\label{ord:arbitrary-refs}
+Fix $n\ge1$. Let $V_0,\ldots,V_{n-1}$ be
+disjoint linear orders of finite terms. Put
+$V=\sum_{i<n}V_i$ in increasing order of sort.
+Suppose the following conditions hold.
+\begin{definitionparts}
+\item Each term of sort $i$ has a distinct
+record in $F_i(V)$, for an elementary unary
+expression $F_i$. Its children are precisely
+the variable occurrences, with shorter terms
+at those places. The record order gives $<'$.
+There may be additional formation tests.
+\item Let $k_i(t)$ be the set of first returns
+to $i$ through sorts strictly above $i$, as in Definition~\ref{ord:first-returns}. All members are smaller than $t$.
+For $s<t$ in $V_i$ require
+\[
+    (\exists v\in k_i(t))\,s\le v
+       \quad\text{or}\quad s<'t .
+\]
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[Intervening sorts]\label{ord:intervening}
+Under these hypotheses $V_0$ embeds in a
+stack of depth $n$. In particular
+$\otp V_0\le o_n$.
+\end{theorem}
+\begin{proof}
+Use the sorts $T_i$ of Definition~\ref{ord:first-returns} with records
+\[
+ A_{n-1-i}(Y,U)=
+ \begin{cases}
+   F_i(U)+U & i<n-1,\\
+   F_i(Y) & i=n-1 .
+ \end{cases}
+\]
+Call a head in the additional right summand
+a forwarding head. For a term $t$ of sort
+$h$ define $v_i(t)\in T_i$ as follows.
+\begin{definitionparts}
+\item If $h<i$, take the label of $v_{i-1}(t)$.
+\item If $h>i$, take the forwarding head
+with field $v_{i+1}(t)$.
+\item If $h=i$, take the ordinary head, using
+the original record with each child $u$
+replaced by $v_{\min(i+1,n-1)}(u)$.
+\end{definitionparts}
+The first two clauses approach $h$. The third
+decreases tree size. Record validity and
+comparison are verified together below.
+
+For a head representing $h\ge i$, start
+with the children of $t$ and stop each path
+at its first term $u$ of sort at most $i$.
+Its components at $i$ are exactly the $v_i(u)$
+so obtained. Indeed a higher field contributes
+its free labels at $i$. Reading through the
+successive higher fields takes the union of
+these supports, stopping on reaching a label
+from $T_i$. At the top the field is already
+read in $T_i$. This proves the assertion by
+the defining recursion. In particular no
+component is a forwarding head at $i$.
+
+Consequently every translated ordinary head
+at $i$ precedes every translated forwarding
+head there. Induct on the size of the ordinary
+term. Each component is a label or a shorter
+ordinary term, hence precedes the forwarding
+head. The auxiliary summand comparison now
+applies. Between forwarding heads all component
+tests are therefore automatic and comparison
+is exactly comparison of the fields.
+
+For precision, work up to a fixed maximum
+source size. The preceding smaller sizes
+give the child orders, hence valid records
+at the new size. Form the ordinary heads
+and then their labels and forwarding heads.
+The separation argument just given uses
+only already formed terms. At their own sort
+two ordinary heads preserve strict comparison.
+Indeed the first alternative in the definition
+transfers by comparison with a shorter term,
+using literal equality in the equality case.
+In the other alternative the auxiliary sign
+transfers and every same-sort component of
+the left term is smaller than the left term,
+hence than the right one. These comparisons
+use induction on the sum of the two sizes.
+Extra components of lower sorts are labels
+and precede the right head automatically.
+Finally, at any other sort, remove matching
+label or forwarding steps until the sorts
+are separated or the ordinary heads reached.
+Thus $v_i$ preserves the joint order on all
+terms up to this size. This closes the
+induction. Restrict $v_0$ to $V_0$.
+\end{proof}
+
+\begin{example}
+A reference from zero to two is represented
+in $T_1$ by a right head with a $T_2$ field.
+A return inside that field to sort one
+contributes an ordinary component there.
+A return directly to zero contributes a
+label there. Neither can reverse the comparison
+between two right heads.
+\end{example}
+
+\paragraph{A cofinal family of cuts.}
+
+We use the finite cuts of Buchholz's term
+system \cite[pp.~200--202]{buchholz1986new}.
+Within each cut, the highest index can be
+coded using a fixed finite depth of list
+expressions.
+
+\begin{definition}[Buchholz cuts]
+Fix \(n\ge1\). Write \(\delta_i\) for Buchholz's
+principal constructor \(D_i\) and \(G_i\)
+for his coefficient map.
+\begin{definitionparts}
+\item Regard a term as a weakly decreasing
+list of principal terms $\delta_i(a)$.
+Zero is the empty list and a principal term
+is identified with its singleton list.
+Compare lists lexicographically with proper
+prefix first. Compare principals first by
+index and then by argument.
+\item Let \(\mathsf{OT}\) denote Buchholz's
+admitted terms. The formation test
+at $\delta_i(a)$ is $G_i(a)<a$, meaning
+that every member is smaller than $a$.
+On lists take the union over entries, and put
+\[
+ G_i(\delta_j(b))=
+ \begin{cases}
+ \{b\}\cup G_i(b)&j\ge i,\\
+ \varnothing&j<i .
+ \end{cases}
+\]
+\item Put $p_0=0$, $p_{k+1}=\delta_n(p_k)$,
+$c_k=\delta_0(p_k)$, and
+$I_k=\{a\in\mathsf{OT}:a<c_k\}$.
+\end{definitionparts}
+\end{definition}
+
+\begin{lemma}[A bounded expansion]\label{ord:bounded-expansion}
+For each $k\ge1$ there is a system as in
+Definition~\ref{ord:arbitrary-refs} with $n$ sorts whose bottom order
+contains a copy of $I_k$.
+\end{lemma}
+\begin{proof}
+Take $h=k+1$. At sort $i<n$ use all principal
+terms $\delta_i(a)$ such that every argument
+of a principal occurrence in the tree,
+including $a$, is below $p_h$. Keep the
+inherited order. We first verify that sort
+zero suffices for the whole cut.
+
+For \(w\in I_k\) use the map
+\[
+ w\longmapsto \delta_0([p_k]^\frown w),
+\]
+where \([p_k]\) is the singleton list with
+entry \(p_k\).
+Every entry of $w$ has index zero and
+argument below $p_k$. All arguments inside
+such an entry are smaller still than its
+argument by the $G_0$ test at that entry.
+The arguments inside $p_k$ are also below
+$p_k$. Thus the new list is sorted and
+its $G_0$ test holds. Every coefficient tested
+by $G_0$ is strictly below $p_k$, and $p_k$
+is at most the new list. The list is strictly
+below $p_{k+1}$ by its first entry.
+The common prefix preserves and reflects
+order, including the case $w=0$.
+
+Adjoin a separate initial copy of the natural
+numbers at sort zero, written $z_0,z_1,\ldots$.
+Use records for zero and successor preceding
+all the principal records at that sort.
+The sole child of $z_{m+1}$ is $z_m$.
+Let $V$ denote the resulting ordered sum
+of all sorts. Define elementary expressions
+\[
+ A_0(X)=B(X\times X),\qquad
+ A_{s+1}(X)=B((X+A_s(X))\times X).
+\]
+Use $F_0(X)=1+X+A_h(X)$ and $F_i(X)=A_h(X)$
+for $0<i<n$.
+
+To read an argument $a<p_h$ in $A_h(V)$,
+group identical consecutive principals.
+A run of multiplicity $m>0$ gives a pair
+whose second entry is $z_{m-1}$. Its first
+entry is the principal itself for index
+below $n$, in the left summand when present.
+For index $n$ use the right summand and
+read its argument one stage lower.
+Indeed for $b<p_s$ with $s\ge1$ every entry
+of $b$ has index at most $n$, and an entry
+$\delta_n(d)$ satisfies $d<p_{s-1}$.
+At $s=1$ the latter case is impossible.
+This follows by comparison with the singleton
+$p_s$ and the decreasing order of entries.
+A principal of lower index becomes a child
+and starts its own record afresh at $h$,
+by the hereditary bound defining the sorts.
+There is no bound on the total number of
+such restarts.
+
+Inducting on the available expansion depth
+shows that these are strict lists of pairs
+and that the records preserve and reflect
+order. The index $n$ follows all lower
+indices. At the first unequal run length
+the shorter run ends the list or continues
+with a strictly smaller principal. This is
+exactly comparison of the numeral entries.
+The record determines the original argument
+by reversing the grouping. The expanded
+term trees are finite since nonnumerical
+children are proper subterms and numerals
+are finite chains.
+
+Finally, a nonnumerical first return from
+$\delta_i(a)$ to $\delta_i(b)$ passes in the
+original tree only through indices greater
+than $i$, including any expanded occurrences
+of index $n$. Hence $b\in G_i(a)$, so
+$\delta_i(b)<\delta_i(a)$. Numerical returns
+to zero are smaller by the initial summand.
+At a numeral use the predecessor inequality.
+The auxiliary order already agrees with the
+given order at each sort. Both conditions of
+Definition~\ref{ord:arbitrary-refs} follow.
+\end{proof}
+
+\begin{theorem}[Individual stages]\label{ord:individual-stages}
+For each external $n\ge1$,
+\[
+ \boxed{\displaystyle
+ \otp((\partial^{n+1}B)(0))=\otp S_{n+1}(0)
+   =o_n=|\mathsf{ID}_n|_{\rm WO}.}
+\]
+\end{theorem}
+\begin{proof}
+First compare the well-order norm with
+Buchholz's stage norm
+\cite[Appendix, p.~153]{Buchholz1987131}.
+Take a recursive order with provable induction
+for a fresh predicate and adjoin a greatest
+point. Write \(A^+\) for its field and \(<^+\)
+for its order. Use the first-level positive
+rule accepting \(x\in A^+\) when every
+\(y<^+x\) in \(A^+\) has entered. Substitute
+membership in this inductive predicate into
+the given induction proof. Closure makes it
+progressive on the original order. Apply
+induction and then closure at the new point
+to prove that the new point enters.
+
+In the stage interpretation of this rule
+the first entry of a point is the supremum
+of the entry stages of its predecessors
+increased by one. The new point therefore
+enters at the original order type. The rule
+is a first-level arithmetical operator in
+Buchholz's language. The substitution is
+in the induction predicate of the original
+proof and leaves its defining operators
+unchanged. Thus the well-order norm is at
+most his stage norm.
+
+Buchholz \cite[proof of Theorem~3.7,
+equations (1)--(5), p.~206]{buchholz1986new}
+bounds his stage norm at index \(n\) by
+the supremum of the values of the \(c_k\).
+These terms belong to \(\mathsf{OT}\) and are
+below \(\delta_1(0)\) by index. His
+Lemma~2.3(b) identifies their values with
+\(\otp I_k\). The term \(c_0\) precedes
+\(c_1\), so it may be omitted. In particular
+\[
+ |\mathsf{ID}_n|_{\rm WO}
+ \le\sup_{k\ge1}\otp I_k\le o_n ,
+\]
+where the second inequality follows from
+Lemma~\ref{ord:bounded-expansion} and
+Theorem~\ref{ord:intervening}. The upper bound
+is Theorem~\ref{ord:finite-upper}.
+Theorem~\ref{ord:bare-iteration} identifies
+the bare stages.
+\end{proof}
+
+\begin{corollary}[The limit of the bare stages]
+\label{ord:bare-limit}
+\[
+ \sup_{r<\omega}\otp D_r(0)
+ =|\mathsf{ID}_{<\omega}|_{\rm WO}.
+\]
+\end{corollary}
+\begin{proof}
+Every proof in the union uses only finitely
+many levels, and every finite theory is
+contained in the union. Hence its norm is
+the supremum of the finite norms.
+Theorem~\ref{ord:individual-stages} gives
+the corresponding closed orders. The two
+earlier stages have types \(1\) and \(\omega\),
+below the common supremum by
+Theorem~\ref{ord:bare-iteration}.
+\end{proof}
+
+\begin{remark}[Separate well-ordering proofs]
+The upper-bound construction proves
+induction in \(\mathsf{ID}_n\) for each
+fixed stack of depth \(n\). The theorem
+takes the external supremum of their
+order types.
+\end{remark}
+
+\begin{definition}[Two elementary languages]
+\begin{definitionparts}
+\item Let $\mathcal B$ be the least class of
+unary expressions containing the variable
+and closed under $F\mapsto B\circ F$ and
+$F\mapsto J\circ F$, where $B(X)=2^X$
+and $J(X)=X+1$.
+\item For a language $\mathcal C$ of this kind
+write $\mathcal C[\partial]$ for the language
+obtained by also allowing $F\mapsto\partial F$
+at any finite nesting depth. In particular
+$\mathcal A[\partial]$ allows all the operations
+of Section~\ref{ord:algebra} except restrictions,
+and $\mathcal A_{\rm res}[\partial]$ also
+allows the specified Boolean restrictions.
+A closed value is obtained by evaluating
+at the empty order.
+\end{definitionparts}
+\end{definition}
+
+\begin{theorem}[The two elementary limits]
+For each of
+$\mathcal C=\mathcal B,\mathcal A,
+\mathcal A_{\rm res}$ we have
+\begin{align*}
+ \sup_{F\in\mathcal C}\otp((\partial F)(0))
+     &=\mathrm{BH},\\
+ \sup_{F\in\mathcal C[\partial]}\otp F(0)
+     &=|\mathsf{ID}_{<\omega}|_{\rm WO}.
+\end{align*}
+\end{theorem}
+\begin{proof}
+For one collapse, the upper bound follows
+from Section~\ref{ord:algebra}. Already
+$B^k\circ J$ in the smallest language gives
+the lower bound by the preceding tower theorem.
+
+For derivatives, erase each Boolean restriction
+by inclusion into its unrestricted operand.
+Translate elementary operations entrywise,
+and use Lemma~\ref{ord:derivative-transport}
+at each derivative. The resulting expression
+has the same bound on derivative depth as the
+original. Theorem~\ref{ord:bounded-depth}
+bounds its value at zero by \(\otp S_{r+1}(0)\)
+at depth \(r\). For the lower bound, the smallest
+language contains each \(\partial^r B\).
+Their supremum is
+\(|\mathsf{ID}_{<\omega}|_{\rm WO}\) by
+Corollary~\ref{ord:bare-limit}.
+\end{proof}
+
+\begin{corollary}[Strict lists alone]
+For $B(X)=2^X$ we have
+\begin{align*}
+ \sup_{k\ge1}\otp((\partial B^k)(0))&=\omega,\\
+ \sup_{n\ge1}\otp((\partial^n B)(0))
+ &=\sup_{F\in\mathcal B[\partial]}\otp F(0)\\
+ &=|\mathsf{ID}_{<\omega}|_{\rm WO}.
+\end{align*}
+Thus adjoining $X\mapsto X+1$ changes the
+one-collapse limit from $\omega$ to
+$\mathrm{BH}$, but leaves the limit with
+iterated derivatives unchanged.
+\end{corollary}
+\begin{proof}
+For $D=B^k$ at zero the initial segments
+in the proof of the proposition on omitting
+the tag are finite. Their sizes grow strictly
+since $2^m>m$ for finite $m$. Their union
+therefore has type $\omega$ for each $k$.
+For the second equality use the bare
+iteration above and the two elementary
+limits.
+\end{proof}
+
+\section*{Contributions and acknowledgments}
+Setzer introduced ordinal systems and proposed
+the presentation by finite checking and
+comparison tables, structured positions and
+normalization. OpenAI Codex developed the
+translations and proofs in this presentation
+under Setzer's guidance and prepared the draft.
+Setzer proposed comparing numerical inputs,
+weak lists and iterated strict lists. Codex
+developed the tagged cofinal sequence and
+the comparison proofs.
+Coquand proposed retaining the initial order
+as an argument, giving a generator operation
+of type \((O\to O)\to(O\to O)\).
+He pointed out that Freund's Bachmann--Howard
+derivative provides this operation.
+We thank OpenAI for providing access to Codex through
+its ChatGPT for Academic Researchers program.
+We used Codex to assist with developing the finite-table
+translations and proofs and preparing the manuscript.
+The draft is under human review.
+
+\bibliographystyle{plainurl}
+\bibliography{refsOrdinal_Systems}
+\end{document}

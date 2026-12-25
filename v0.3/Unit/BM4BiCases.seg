@@ -1,0 +1,70 @@
+-- Case analysis for the actual two alphabets, keeping the tree
+-- attached to the letter. At colour one the final summand is empty.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Outer (P : Terms) (a : Env) (p : Forest) {
+  module M = Bot[P,a,p] ;
+  A : DP.LO = a.A ; L : DP.LO = M.L ;
+  V : DP.LO = (U0.A A).1.G L ;
+  Y : DP.LO = X.G At[M.higher].b ;
+  module Cases (m t : Nat) (c : Forest) (R : M.H.car -> U l)
+    (old : (x : A.car) -> (LeN (suc m) a.b * a.name m t c x) -> R (inl (inl (inl x))))
+    (low : (x : L.car) -> M.fresh m t c x -> R (inl (inl (inr x))))
+    (up : (x : V.car) -> M.local M.up m t c x -> R (inl (inr x)))
+    (next : (x : Y.car) -> (Id Nat m (suc a.b) * (Id Nat t r * P.top M.higher c x)) -> R (inr x)) {
+    small : (x : (SM.Sm A L).car) -> M.small m t c x -> R (inl (inl x)) = split {
+      inl x -> old x ; inr x -> low x } ;
+    abc : (x : (SM.Sm (SM.Sm A L) V).car) -> M.abc m t c x -> R (inl x) = split {
+      inl x -> small x ; inr x -> up x } ;
+    result : (x : M.H.car) -> M.letter m t c x -> R x = split {
+      inl x -> abc x ; inr x -> next x } ;
+  } ;
+} ;
+-- Eliminate the empty last summand before specializing the alphabet.
+lastEmpty (A : DP.LO) (f : Names A) (m t : Nat) (c : Forest) (R : (SM.Sm A Z).car -> U l)
+    (left : (x : A.car) -> f m t c x -> R (inl x)) :
+    (x : (SM.Sm A Z).car) -> BM4BiTerms[l].add A Z f none m t c x -> R x = split {
+  inl x -> left x ; inr x -> \ h -> efq h } ;
+module Inner (P : Terms) (d : Frame) (p : Forest) {
+  module M = Top1[P,d,p] ; module D0 = At[d] ; open D0 ;
+  V0 : DP.LO = (U0.A A).1.G Y ; V : DP.LO = (S.F b).1.G Z ;
+  V0' : DP.LO = (U0.A A).1.G (SM.Sm Y L) ; V' : DP.LO = (S.F b).1.G L ;
+  module Cases (m t : Nat) (c : Forest) (R : H.car -> U l)
+    (old : (x : B.car) -> (LeN (suc m) d.b * env.name m t c x) -> R (inl (inl (inl x))))
+    (low0 : (x : V0.car) -> M.down env m t c x -> R (inl (inl (inr (inl x)))))
+    (low1 : (x : V.car) -> M.local weak1 m t c x -> R (inl (inl (inr (inr x)))))
+    (up0 : (x : V0'.car) -> M.down M.up m t c x -> R (inl (inr (inl x))))
+    (up1 : (x : V'.car) -> M.local M.higher m t c x -> R (inl (inr (inr x)))) {
+    low : (x : L.car) -> M.fresh m t c x -> R (inl (inl (inr x))) = split {
+      inl x -> low0 x ; inr x -> low1 x } ;
+    small : (x : (SM.Sm B L).car) -> M.small m t c x -> R (inl (inl x)) = split {
+      inl x -> old x ; inr x -> low x } ;
+    high : (x : (SM.Sm V0' V').car) -> M.high m t c x -> R (inl (inr x)) = split {
+      inl x -> up0 x ; inr x -> up1 x } ;
+    abc : (x : (U1.H.A.ABC.G key).car) -> M.abc m t c x -> R (inl x) = split {
+      inl x -> small x ; inr x -> high x } ;
+    result : (x : H.car) -> M.letter m t c x -> R x =
+      lastEmpty (U1.H.A.ABC.G key) M.abc m t c R abc ;
+  } ;
+} ;
+-- Split the names in X+(Y+L) along the old and new levels.
+module Extend (d : Frame) (V : DP.LO) (n : Nat) (h : LeN (suc d.old.b) n)
+    (p : Names V) {
+  module M = At[d] ; e : Frame = M.grow V n h p ;
+  module N = At[e] ;
+  old : M.B.car -> N.B.car = split { inl x -> inl x ; inr y -> inr (inl y) } ;
+  fresh (z : V.car) : N.B.car = inr (inr z) ;
+  module Cases (m t : Nat) (c : Forest) (R : N.B.car -> U l)
+    (prior : (x : M.B.car) -> M.env.name m t c x -> R (old x))
+    (later : (x : V.car) -> p m t c x -> R (fresh x)) {
+    part : (y : e.Y.car) -> N.later m t c y -> R (inr y) = split {
+      inl y -> \ u -> prior (inr y) (u.1,u.2.2) ; inr z -> \ a -> later z a.2 } ;
+    result : (x : N.B.car) -> N.env.name m t c x -> R x = split {
+      inl x -> prior (inl x) ; inr y -> part y } ;
+  } ;
+  keep (m t : Nat) (k : LeN (suc m) d.b) (c : Forest) : (x : M.B.car) -> M.env.name m t c x -> N.env.name m t c (old x) = split {
+    inl x -> \ u -> u ; inr y -> \ u -> (u.1,(k,u.2)) } ;
+} ;

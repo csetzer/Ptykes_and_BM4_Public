@@ -1,0 +1,92 @@
+-- Two colours. A frame retains the last zero-colour context and
+-- candidate, and the block of names added since that candidate.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module U0 = BM4Outer[l].Bound[suc zero] ;
+module Ext = T.Extend[T.Start.tab] ;
+module U1 = Higher[T.Start.tab,T.empty Ext.C] ;
+module O = BM4Open[l] ; module Scan = BM4Scan[l] ; module F = BM4Forest[l] ;
+module J = BM4ToXi[l] ; module Cut = BM4Cut[l] ; module Rows = BM4Rows[l] ;
+module Bld = BM4Build[l] ;
+r : Nat = suc zero ;
+Names (A : DP.LO) : U l+ = Nat -> Nat -> Forest -> A.car -> U l ;
+record Env {
+  A : DP.LO ;
+  b : Nat ;
+  name : Names A ;
+} ;
+add (A B : DP.LO) (f : Names A) (g : Names B) : Names (SM.Sm A B) =
+  \ m t c -> split { inl x -> f m t c x ; inr y -> g m t c y } ;
+none : Names Z = \ m t c x -> Empty ;
+weak (a : Env) : Env = new Env[A := SM.Sm a.A Z,b := a.b,name := add a.A Z a.name none] ;
+record Frame {
+  old : Env ;
+  parent : Forest ;
+  Y : DP.LO ;
+  b : Nat ;
+  part : Names Y ;
+  bound : LeN (suc old.b) b ;
+} ;
+module At (d : Frame) {
+  a : Env = d.old ;
+  A : DP.LO = a.A ;
+  Y : DP.LO = d.Y ;
+  B : DP.LO = SM.Sm A Y ;
+  prior : Names A = \ m t c x -> LeN (suc m) a.b * a.name m t c x ;
+  later : Names Y = \ m t c y -> LeN a.b m * d.part m t c y ;
+  env : Env = new Env[A := B,b := d.b,name := add A Y prior later] ;
+  b : Q.Obj = U1.at (U0.A A) Y ;
+  key : Ext.C.Obj = U1.key (U0.A A) Y ;
+  L : DP.LO = Ext.low.G key ;
+  H : DP.LO = U1.letters.G key ;
+  grow (V : DP.LO) (n : Nat) (h : LeN (suc a.b) n) (p : Names V) : Frame =
+    new Frame[old := a,parent := d.parent,Y := SM.Sm Y V,b := n,bound := h,part := add Y V (\ m t c y -> LeN (suc m) d.b * d.part m t c y) p] ;
+  weak1 : Frame = grow Z d.b d.bound none ;
+} ;
+Test (b i : Nat) (p : Forest) (m : Nat) (c : Forest) : U l =
+  O.LT (O.opened m i c) (O.opened b i p) ;
+record Terms {
+  bot : (a : Env) -> Forest -> (X.G (U0.at a.A)).car -> U l ;
+  top : (d : Frame) -> Forest -> (X.G (At[d].b)).car -> U l ;
+} ;
+module Bot (P : Terms) (a : Env) (p : Forest) {
+  A : DP.LO = a.A ; b : Nat = a.b ;
+  L : DP.LO = U0.L A ; H : DP.LO = U0.H A ;
+  local (d : Env) (m t : Nat) (c : Forest) (x : (X.G (U0.at d.A)).car) : U l =
+    Id Nat m d.b * (Id Nat t zero * (P.bot d c x * Test b zero p d.b c)) ;
+  fresh : Names L = local (weak a) ;
+  higher : Frame = new Frame[old := a,parent := p,Y := L,b := suc b,bound := leN-refl b,part := fresh] ;
+  up : Env = At[higher].env ;
+  small : Names (SM.Sm A L) = add A L (\ m t c x -> LeN (suc m) b * a.name m t c x) fresh ;
+  abc : Names (U0.M.A.ABC.G (U0.A A)) = add (SM.Sm A L) ((U0.A A).1.G L) small (local up) ;
+  letter : Names H = add (U0.M.A.ABC.G (U0.A A)) (X.G At[higher].b) abc
+    (\ m t c y -> Id Nat m (suc b) * (Id Nat t r * P.top higher c y)) ;
+  module M = Rows.List[H,letter] ;
+  Sem (x : (X.G (U0.at A)).car) : U l =
+    (u : M.Rows p) * ((h : M.NF p u) *
+    Id (U0.K A).car ((G.head (U0.at A)).1 x) (U0.body A (M.word p u h))) ;
+} ;
+module Top1 (P : Terms) (d : Frame) (p : Forest) {
+  module D0 = At[d] ; open D0 ;
+  down (e : Env) (m t : Nat) (c : Forest) (x : (X.G (U0.at e.A)).car) : U l =
+    Id Nat m e.b * (Id Nat t zero * (P.bot e c x * Test a.b zero d.parent e.b c)) ;
+  local (e : Frame) (m t : Nat) (c : Forest) (x : (X.G At[e].b).car) : U l =
+    Id Nat m e.b * (Id Nat t r * (P.top e c x * Test d.b r p e.b c)) ;
+  fresh : Names L = add ((U0.A A).1.G Y) ((S.F b).1.G Z) (down env) (local weak1) ;
+  higher : Frame = grow L (suc d.b) (leN-trans _ _ _ d.bound (Bld.more d.b)) fresh ;
+  up : Env = At[higher].env ;
+  high : Names (Ext.tab.calls.G (key,L)) =
+    add ((U0.A A).1.G (SM.Sm Y L)) ((S.F b).1.G L) (down up) (local higher) ;
+  small : Names (SM.Sm B L) = add B L (\ m t c x -> LeN (suc m) d.b * env.name m t c x) fresh ;
+  abc : Names (U1.H.A.ABC.G key) = add (SM.Sm B L) (Ext.tab.calls.G (key,L)) small high ;
+  letter : Names H = add (U1.H.A.ABC.G key) Z abc none ;
+  module M = Rows.List[H,letter] ;
+  Sem (x : (X.G b).car) : U l =
+    (u : M.Rows p) * ((h : M.NF p u) *
+    Id (G.C.obj.G b).car ((G.head b).1 x) (inr (M.word p u h))) ;
+} ;
+step (P : Terms) : Terms = new Terms[bot := \ a p -> Bot[P,a,p].Sem,top := \ d p -> Top1[P,d,p].Sem] ;
+rep : Nat -> Terms = split {
+  zero -> new Terms[bot := \ a p x -> Empty,top := \ d p x -> Empty] ;
+  suc n | ih -> step ih } ;

@@ -1,0 +1,164 @@
+-- Induction on finite stages inside a downward closed family of terms.
+-- In any such family it suffices to prove accessibility for the terms
+-- whose heads have accessible supports in every end extension.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module LW = LOWF[l] ;
+module TC = TruncationCombinators[l] ;
+
+module X = XiTail[l] ; module T = XiTailStages[l] ; module H = XiTailHeight[l] ;
+module R = XiTailArrow[l] ;
+Q : CatEmb[l].CE = X.C ; D : CatEmb[l].CE = R.D ;
+module HD = XiTailHead[l] ; module C = HD.C ; module Ch = XiTailChain[l] ;
+module S = XiSum[l] ; module O = SF.Over[LC.ce] ;
+module Co = XiTailCollect[l] ;
+
+-- Transport a bound by changing just the equality in its image proof.
+change (A : Q.Obj) (z t : (C.obj.G A).car) (b : Co.Bound[A,z]) (e : Id (C.obj.G A).car z t) :
+  Co.Bound[A,t] = new Co.Bound[A,t,E := b.E,i := b.i,safe := b.safe,
+    hit := (b.hit.1,PL.trans _ _ _ _ b.hit.2 e)] ;
+
+LC2 : CatEmb[l].CE = LW.C2 ;
+module Support (s : T.State) (j : HD.J s) (A : Q.Obj) (p : T.Step[s].L.Val A)
+  (w : T.Step[s].L.Witness A p) {
+  module M = R.Lift[s.T,X.joint,j] ;
+  K : D.Obj = D.fin w.1.1 ; Y : D.Obj = M.F.F A ; Z : D.Obj = M.G.F A ;
+  a : D.Mor K Y = w.1.2.1 ; v : (A.1.G K).car = w.1.2.2.1 ;
+  i : O.Mor K.1 Z.1 = LC2.comp K.1 Y.1 Z.1 a.1 (M.k A).1 ;
+  B : D.Obj = (K.1,A.2) ;
+  u : D.Mor K B = (O.idS K.1,a.2) ; g : D.Mor B Z = (i,LC.idMap A.2) ;
+  sq : Id (D.Mor K Z) (D.comp K B Z u g) (D.comp K Y Z a (M.k A)) =
+    XiTailApply[l].Prod.peq K Z _ _ (LC2.id-l K.1 Z.1 i)
+      (LC.map-eq K.2 Z.2 _ _ (\ x -> refl (a.2.1 x))) ;
+  q : (A.1.G Z).car = (M.m A).1 p ;
+  y : (A.1.G B).car = (A.1.arr K B u).1 v ;
+  hit : Id (A.1.G Z).car ((A.1.arr B Z g).1 y) q =
+    PL.trans _ _ _ _ (A.1.arr-comp K B Z u g v)
+      (PL.trans _ _ _ _ (PL.ap (D.Mor K Z) _ (\ h -> (A.1.arr K Z h).1 v) _ _ sq)
+        (PL.trans _ _ _ _ (PL.sym _ _ _ (A.1.arr-comp K Y Z a (M.k A) v))
+          (PL.ap _ _ (M.m A).1 _ _ w.1.2.2.2))) ;
+  bound (safe : Co.Safe K.1 Z.1 i) : Co.Bound[A,inr q] =
+    new Co.Bound[A,inr q,E := K.1,i := i,safe := safe,
+      hit := (inr y,PL.ap (A.1.G Z).car (C.obj.G A).car (\ t -> inr t) _ _ hit)] ;
+} ;
+
+module Fixed (P : X.B.Obj) {
+  A (Y : DP.LO) : Q.Obj = (P,Y) ;
+  F (Y : DP.LO) : DP.LO = X.G (A Y) ;
+  m (Y Z : DP.LO) (f : DP.Map Y Z) : Q.Mor (A Y) (A Z) = (X.B.idm P,f) ;
+  map (Y Z : DP.LO) (f : DP.Map Y Z) : DP.Map (F Y) (F Z) = X.arr (A Y) (A Z) (m Y Z f) ;
+  move (Y Z : DP.LO) (f : DP.Map Y Z) : (F Y).car -> (F Z).car = (map Y Z f).1 ;
+  seq (Y Z V : DP.LO) (f : DP.Map Y Z) (g : DP.Map Z V) (x : (F Y).car) :
+    Id (F V).car (move Z V g (move Y Z f x)) (move Y V (LC.compMap Y Z V f g) x) =
+    (X.xiPlus.G P).arr-comp Y Z V f g x ;
+  Ready (Y : DP.LO) (x : (F Y).car) : U l+ =
+    (Z : DP.LO) -> LW.WF Z -> (f : DP.Map Y Z) -> Ch.Initial Y Z f ->
+      Co.Bound[A Z,(HD.Root[A Z].head).1 (move Y Z f x)] ;
+  Family : U l+ = (Y : DP.LO) -> (F Y).car -> U l ;
+  Down (L : Family) : U l+ = (Y : DP.LO) (x : (F Y).car) -> L Y x ->
+    (Z : DP.LO) (f : DP.Map Y Z) -> Ch.Initial Y Z f -> (y : (F Z).car) ->
+      Ch.Lt (F Z) y (move Y Z f x) -> L Z y ;
+  BaseCase (L : Family) : U l+ = (Y : DP.LO) -> LW.WF Y -> (x : (F Y).car) ->
+    L Y x -> Ready Y x -> Ch.Acc (F Y) x ;
+
+  module Reduce (L : Family) (down : Down L) (base : BaseCase L) {
+    Under (Y : DP.LO) (x : (F Y).car) : U l+ =
+      (Z : DP.LO) (f : DP.Map Y Z) -> Ch.Initial Y Z f -> (y : (F Z).car) ->
+        Ch.Lt (F Z) y (move Y Z f x) -> L Z y ;
+    extend (Y : DP.LO) (x : (F Y).car) (l0 : L Y x) (Z : DP.LO) (f : DP.Map Y Z) (i : Ch.Initial Y Z f)
+      (z : (F Z).car) (e : Id (F Z).car (move Y Z f x) z) : Under Z z = \ V g h y d ->
+      down Y x l0 V (LC.compMap Y Z V f g) (Ch.compose Y Z V f g i h) y
+        (PL.trans _ _ _ _ (PL.ap _ _ ((F V).cmp y) _ _ (PL.sym _ _ _
+          (PL.trans _ _ _ _ (PL.ap _ _ (move Z V g) _ _ (PL.sym _ _ _ e)) (seq Y Z V f g x)))) d) ;
+    Holds (s : T.State) (j : HD.J s) : U l+ = (Y : DP.LO) -> LW.WF Y -> (x : (s.T.G (A Y)).car) ->
+      L Y ((j.m (A Y)).1 x) -> Ch.Acc (F Y) ((j.m (A Y)).1 x) ;
+    Reads (s : T.State) (j : HD.J s) : U l+ =
+      (Y : DP.LO) (x : (s.T.G (A Y)).car) -> Id (C.obj.G (A Y)).car
+        ((HD.Root[A Y].head).1 ((j.m (A Y)).1 x)) ((HD.root s j (A Y)).1 x) ;
+
+    module Step (s : T.State) (j : HD.J s) (k : HD.J (H.next s)) (match : HD.Matches s j k)
+      (read : Reads (H.next s) k) (ih : Holds s j) {
+      module J = T.Step[s] ; module G = J.L ; module M = R.Lift[s.T,X.joint,j] ;
+      module Node (Z : DP.LO) (wz : LW.WF Z) (p : G.Val (A Z)) (v : G.Good (A Z) (inr p))
+        (w : G.Witness (A Z) p) (below : Under Z ((k.m (A Z)).1 (inr p,v))) {
+        B : Q.Obj = A Z ; t : (G.next.G B).car = (inr p,v) ;
+        module Sup = Support[s,j,B,p,w] ;
+        module Fields = XiTailFields[l].Fields[s,B,p] ;
+        module Child (n : W.N) (x : (Sup.K.1.G (LC.ord n)).car)
+          (Y : DP.LO) (wy : LW.WF Y) (u : DP.Map (LC.ord n) Y) {
+          V : DP.LO = S.Sm Z Y ; I : Q.Obj = R.tail B n ; E : Q.Obj = A V ;
+          module Mov = Fields.Move[LC.ord n,Y,u] ;
+          a : (s.T.G I).car = (Sup.a.1.1 n).1 x ;
+          b : (s.T.G E).car = (s.T.arr I E Mov.k).1 a ;
+          r : (F V).car = (j.m E).1 b ;
+          f : DP.Map Z V = Ch.left Z Y ;
+          z : (G.next.G E).car = (G.next.arr B E (Fields.left Y)).1 t ;
+          lt0 : Ch.Lt (G.next.G E) ((J.link.m E).1 b) z = PL.trans _ _ _ _ (Mov.same a) (w.2 n x) ;
+          lt1 : Ch.Lt (F V) r (move Z V f ((k.m B).1 t)) =
+            PL.trans _ _ _ _ (W.ap2 (F V).car (F V).car W.O3 (F V).cmp _ _ _ _
+              (match E b) (k.nat B E (Fields.left Y) t))
+              (Ch.lower (G.next.G E) (F V) (k.m E) _ _ lt0) ;
+          acc : Ch.Acc (F V) r = ih V (ThetaParam[l].wfSm Z Y wz wy) b (below V f (Ch.leftInit Z Y) r lt1) ;
+          target : (F V).car = ((Co.Sec B).arr (LC.ord n) Y u).1 ((Sup.i.1 n).1 x) ;
+          result : Ch.Acc (F V) target = PL.subst _ (Ch.Acc (F V)) r target
+            (PL.sym _ _ _ (j.nat I E Mov.k a)) acc ;
+        } ;
+        bound : Co.Bound[B,inr Sup.q] = Sup.bound (\ n x Y wy u -> Child[n,x,Y,wy,u].result) ;
+      } ;
+
+      Rich (Y : DP.LO) : (x : (G.R.obj.G (A Y)).car) -> U l = split {
+        inl a -> W.Unit ;
+        inr p -> G.Witness (A Y) p } ;
+      rich (Y : DP.LO) : (x : (G.R.obj.G (A Y)).car) -> G.Good (A Y) x -> Ex (Rich Y x) = split {
+        inl a -> \ h -> inc W.Unit tt ;
+        inr p -> \ h -> h } ;
+      push (Y Z : DP.LO) (f : DP.Map Y Z) : (x : (G.R.obj.G (A Y)).car) -> Rich Y x ->
+        Rich Z ((G.R.obj.arr (A Y) (A Z) (m Y Z f)).1 x) = split {
+        inl a -> \ h -> tt ;
+        inr p -> \ h -> G.Move[A Y,A Z,m Y Z f,p].Push[h].result } ;
+      bind (Z : DP.LO) (wz : LW.WF Z) : (x : (G.R.obj.G (A Z)).car) (v : G.Good (A Z) x) -> Rich Z x ->
+        Under Z ((k.m (A Z)).1 (x,v)) -> Co.Bound[A Z,(M.map (A Z)).1 x] = split {
+        inl a -> \ v r d -> Co.atom (A Z) a ;
+        inr p -> \ v r d -> Node[Z,wz,p,v,r,d].bound } ;
+      module Transport (Y : DP.LO) (t : (G.next.G (A Y)).car) (l0 : L Y ((k.m (A Y)).1 t))
+        (r : Rich Y t.1) (Z : DP.LO) (wz : LW.WF Z) (f : DP.Map Y Z) (i : Ch.Initial Y Z f) {
+        B : Q.Obj = A Z ; h : Q.Mor (A Y) B = m Y Z f ;
+        u : (G.next.G B).car = (G.next.arr (A Y) B h).1 t ;
+        z : (F Z).car = move Y Z f ((k.m (A Y)).1 t) ;
+        e : Id (F Z).car z ((k.m B).1 u) = k.nat (A Y) B h t ;
+        b : Co.Bound[B,(M.map B).1 u.1] =
+          bind Z wz u.1 u.2 (push Y Z f t.1 r) (extend Y ((k.m (A Y)).1 t) l0 Z f i _ e) ;
+        eq : Id (C.obj.G B).car ((HD.Root[B].head).1 z) ((M.map B).1 u.1) = PL.trans _ _ _ _
+          (PL.ap _ _ (HD.Root[B].head).1 _ _ e) (PL.trans _ _ _ _ (read Z u)
+            (PL.sym _ _ _ (HD.Link[s,j,k,match,B].mapEq u.1))) ;
+        result : Co.Bound[B,(HD.Root[B].head).1 z] = change B _ _ b (PL.sym _ _ _ eq) ;
+      } ;
+      step : Holds (H.next s) k = \ Y w t l0 -> TC.rec (Rich Y t.1) @l
+        (Ch.Acc (F Y) ((k.m (A Y)).1 t)) (Ch.accProp (F Y) _)
+        (\ r -> base Y w ((k.m (A Y)).1 t) l0 (\ Z wz f i -> Transport[Y,t,l0,r,Z,wz,f,i].result))
+        (rich Y t.1 t.2) ;
+    } ;
+    module Start (Y : DP.LO) (x : Y.car) (Z : DP.LO) (f : DP.Map Y Z) {
+      B : Q.Obj = A Z ; z : (F Z).car = move Y Z f (X.incAt (A Y) zero x) ;
+      eq : Id (C.obj.G B).car ((HD.Root[B].head).1 z) (inl (f.1 x)) = PL.trans _ _ _ _
+        (PL.ap _ _ (HD.Root[B].head).1 _ _ ((HD.inj zero).nat (A Y) B (m Y Z f) x))
+        (HD.Root[B].Read.h-cl (zero,f.1 x)) ;
+      bound : Co.Bound[B,(HD.Root[B].head).1 z] = change B _ _ (Co.atom B (f.1 x)) (PL.sym _ _ _ eq) ;
+    } ;
+    init : Holds T.Start.state (HD.inj zero) = \ Y w x l0 -> base Y w (X.incAt (A Y) zero x) l0
+      (\ Z wz f i -> Start[Y,x,Z,f].bound) ;
+    Laws (s : T.State) (c : HD.Cone[s]) : U l+ = (n : W.N) -> Reads (T.run n s) (c.j n) ;
+    induction : (n : W.N) (s : T.State) (c : HD.Cone[s]) -> Laws s c -> Holds s (c.j zero) ->
+      Holds (T.run n s) (c.j n) = split {
+      zero -> \ s c laws h -> h ;
+      suc n | rec -> \ s c laws h -> rec (H.next s) (HD.shift s c) (\ i -> laws (suc i))
+        Step[s,c.j zero,c.j (suc zero),HD.match s c,laws (suc zero),h].step } ;
+    finite (n : W.N) : Holds (T.run n T.Start.state) (HD.inj n) =
+      induction n T.Start.state HD.cone (\ i Y x -> HD.Root[A Y].Read.h-cl (i,x)) init ;
+    result (Y : DP.LO) (w : LW.WF Y) : (x : (F Y).car) -> L Y x -> Ch.Acc (F Y) x =
+      X.Fiber[A Y].U0.ind (\ x -> L Y x -> Ch.Acc (F Y) x)
+        (\ x -> Axioms[l].FunExtLemmas[fe @l].isProp-Pi (L Y x) (\ _ -> Ch.Acc (F Y) x) (\ _ -> Ch.accProp (F Y) x))
+        (\ u -> finite u.1 Y w u.2) ;
+  } ;
+} ;

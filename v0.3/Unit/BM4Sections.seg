@@ -1,0 +1,99 @@
+-- Fully expanded section arguments. A drop retains the block of its
+-- return and its actual argument. A call records a relative level.
+-- Entries in one list are compared over the same base. The child
+-- context is reset at every call and at every return.
+import Base ; import Prelude ; import Lib ; import XiPlacement ; import BM4View ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+data Route = back (m : Nat) | live (d : Nat) ;
+routeCmp : Cmp Route = split {
+  back m -> split { back n -> indexCmp m n ; live d -> ltW } ;
+  live d -> split { back n -> gtW ; live e -> indexCmp d e } } ;
+route (b m : Nat) : Route = ifB Route (leb b m) (live (distance b m)) (back m) ;
+levelOf (b : Nat) : Route -> Nat = split {
+  back m -> m ; live d -> add b d } ;
+-- Adding an extra earlier block shifts only return addresses.
+bump : Route -> Route = split { back m -> back (suc m) ; live d -> live d } ;
+bumpSign : (x y : Route) -> Id Sign (routeCmp (bump x) (bump y)) (routeCmp x y) = split {
+  back m -> split { back n -> refl (indexCmp m n) ; live e -> refl ltW } ;
+  live d -> split { back n -> refl gtW ; live e -> refl (indexCmp d e) } } ;
+bumpLevel (b : Nat) : (x : Route) ->
+  Id Nat (levelOf (suc b) (bump x)) (suc (levelOf b x)) = split {
+  back m -> refl (suc m) ; live d -> refl (suc (add b d)) } ;
+shiftIf (d m : Nat) : (a : Bool) ->
+  Id Route (ifB Route a (live d) (back (suc m))) (bump (ifB Route a (live d) (back m))) = split {
+  true -> refl (live d) ; false -> refl (back (suc m)) } ;
+shift (b m : Nat) : Id Route (route (suc b) (suc m)) (bump (route b m)) =
+  shiftIf (distance b m) m (leb b m) ;
+restore : (b m : Nat) -> Id Nat (levelOf b (route b m)) m = split {
+  zero -> \ m -> refl m ;
+  suc b | ih -> split {
+    zero -> refl zero ;
+    suc m -> trans Nat _ _ _ (ap Route Nat (levelOf (suc b)) _ _ (shift b m))
+      (trans Nat _ _ _ (bumpLevel b (route b m))
+        (ap Nat Nat (\ k -> suc k) _ _ (ih m))) } } ;
+zeroL : (x : Route) -> Id Sign (routeCmp (back zero) (bump x)) ltW = split {
+  back n -> refl ltW ; live e -> refl ltW } ;
+zeroR : (x : Route) -> Id Sign (routeCmp (bump x) (back zero)) gtW = split {
+  back m -> refl gtW ; live d -> refl gtW } ;
+routeSign : (b m n : Nat) -> Id Sign (routeCmp (route b m) (route b n)) (indexCmp m n) = split {
+  zero -> \ m n -> refl (indexCmp m n) ;
+  suc b | ih -> split {
+    zero -> split {
+      zero -> refl eqW ;
+      suc n -> trans Sign _ _ _ (ap Route Sign (routeCmp (back zero)) _ _ (shift b n))
+        (zeroL (route b n)) } ;
+    suc m -> split {
+      zero -> trans Sign _ _ _ (ap Route Sign (\ x -> routeCmp x (back zero)) _ _ (shift b m))
+        (zeroR (route b m)) ;
+      suc n -> trans Sign _ _ _ (ap Route Sign (\ x -> routeCmp x (route (suc b) (suc n))) _ _ (shift b m))
+        (trans Sign _ _ _ (ap Route Sign (routeCmp (bump (route b m))) _ _ (shift b n))
+          (trans Sign _ _ _ (bumpSign (route b m) (route b n)) (ih m n))) } } } ;
+
+data Body = doneB | entry (x : Route) (t : Nat) (cs rs : Body) ;
+headB : Body -> Body = split {
+  doneB -> doneB ; entry x t c r -> entry x t c doneB } ;
+compare : Cmp Body = split {
+  doneB -> split { doneB -> eqW ; entry y j d s -> ltW } ;
+  entry x i c r | ic ir -> split {
+    doneB -> gtW ;
+    entry y j d s -> chain (thenCmp (routeCmp x y) (indexCmp i j)) (ic d) (ir s) } } ;
+encode : Forest -> Nat -> Body = split {
+  endF -> \ b -> doneB ;
+  tree m i c r | ic ir -> \ b -> entry (route b m) i (ic m) (ir b) } ;
+decode : Body -> Nat -> Forest = split {
+  doneB -> \ b -> endF ;
+  entry x i c r | ic ir -> \ b ->
+    tree (levelOf b x) i (ic (levelOf b x)) (ir b) } ;
+roundtrip : (f : Forest) (b : Nat) -> Id Forest (decode (encode f b) b) f = split {
+  endF -> \ b -> refl endF ;
+  tree m i c r | ic ir -> \ b ->
+    trans Forest _ _ _ (ap Nat Forest
+      (\ n -> tree n i (decode (encode c m) n) (decode (encode r b) b)) _ _ (restore b m))
+      (trans Forest _ _ _ (ap Forest Forest (\ u -> tree m i u (decode (encode r b) b)) _ _ (ic m))
+        (ap Forest Forest (\ u -> tree m i c u) _ _ (ir b))) } ;
+-- Only at equal levels can one use the induction on children.
+follow : (s a b : Sign) -> (Id Sign s eqW -> Id Sign a b) ->
+  Id Sign (thenCmp s a) (thenCmp s b) = split {
+  ltW -> \ a b h -> refl ltW ; eqW -> \ a b h -> h (refl eqW) ;
+  gtW -> \ a b h -> refl gtW ; clashW -> \ a b h -> refl clashW } ;
+idxEq : (m n : Nat) -> Id Sign (indexCmp m n) eqW -> Id Nat m n = split {
+  zero -> split { zero -> \ e -> refl zero ;
+    suc n -> \ e -> efq (subst Sign (\ z -> IsT (isEqual z)) eqW ltW (sym Sign _ _ e) tt) } ;
+  suc m | ih -> split {
+    zero -> \ e -> efq (subst Sign (\ z -> IsT (isEqual z)) eqW gtW (sym Sign _ _ e) tt) ;
+    suc n -> \ e -> ap Nat Nat (\ k -> suc k) _ _ (ih n e) } } ;
+tagEq : (s t : Sign) -> Id Sign (thenCmp s t) eqW -> Id Sign s eqW = split {
+  ltW -> \ t e -> e ; eqW -> \ t e -> refl eqW ;
+  gtW -> \ t e -> e ; clashW -> \ t e -> e } ;
+comparison : (f g : Forest) (b : Nat) ->
+  Id Sign (compare (encode f b) (encode g b)) (native f g) = split {
+  endF -> split { endF -> \ b -> refl eqW ; tree n j d s -> \ b -> refl ltW } ;
+  tree m i c r | ic ir -> split {
+    endF -> \ b -> refl gtW ;
+    tree n j d s -> \ b -> trans Sign _ _ _
+      (ap Sign Sign (\ z -> chain (thenCmp z (indexCmp i j))
+        (compare (encode c m) (encode d n)) (compare (encode r b) (encode s b))) _ _ (routeSign b m n))
+      (follow (tag m i n j) _ _ (\ e -> join _ _ _ _
+        (subst Nat (\ z -> Id Sign (compare (encode c m) (encode d z)) (native c d))
+          m n (idxEq m n (tagEq (indexCmp m n) (indexCmp i j) e)) (ic d m)) (ir s b))) } } ;

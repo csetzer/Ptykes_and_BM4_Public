@@ -1,0 +1,124 @@
+-- Curry in a whole (generator, order) pair. In particular the resulting
+-- map of inputs acts on arbitrary orders by the original joint action.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+open CatEmb[l] ; open BM4Subst[l] ;
+module SD = StabDir[l] ; module SC = StabCode[l] ;
+F0 : CF.CEF = CatEmbFinProd[l].prodLO ;
+D : CE = F0.C ; B : CE = SD.StabCE[F0].ce ;
+module O = SF.Over[D] ;
+module Curry (C : CE) (c : BasePt[C]) (T : SF.SF[prod C D]) {
+  module P = CP.ProdCE[C,D] ;
+  module Row (X : C.Obj) {
+    F (Y : D.Obj) : P.Obj = (X,Y) ;
+    a (Y Z : D.Obj) (g : D.Mor Y Z) : P.Mor (F Y) (F Z) = (C.idm X,g) ;
+    module M = S.Change[D,P.ce,F,a] ;
+    subst : Sub[D,P.ce] = new Sub[D,P.ce,F := F,a := a,unit := \ Y -> refl (P.idm (F Y)),
+      comp := \ Y Z U0 f g -> P.peq (F Y) (F U0) _ _ (C.id-l X X (C.idm X)) (refl (D.comp Y Z U0 f g)),
+      cover := \ Y k i -> inc (M.Cover Y k i) (k.2,(i.2,((i.1,D.idm (D.fin k.2)),
+        P.peq (P.fin k) (F Y) _ i (C.id-r _ _ i.1) (D.id-l _ _ i.2)))),
+      pull := \ Y Z W0 f g -> ((C.p1 X X X (C.idm X) (C.idm X),D.idm (D.pb Y Z W0 f g)),
+        P.peq (P.pb (F Y) (F Z) (F W0) (a Z Y f) (a W0 Y g)) (F Y) _ _
+          (refl (C.comp _ _ _ (C.p1 X X X (C.idm X) (C.idm X)) (C.idm X))) (D.id-l _ _ _))] ;
+    obj : B.Obj = pre D P.ce subst T ;
+  } ;
+  module Col (Y : D.Obj) {
+    F (X : C.Obj) : P.Obj = (X,Y) ;
+    a (X Z : C.Obj) (g : C.Mor X Z) : P.Mor (F X) (F Z) = (g,D.idm Y) ;
+    module M = S.Change[C,P.ce,F,a] ;
+    subst : Sub[C,P.ce] = new Sub[C,P.ce,F := F,a := a,unit := \ X -> refl (P.idm (F X)),
+      comp := \ X Z U0 f g -> P.peq (F X) (F U0) _ _ (refl (C.comp X Z U0 f g)) (D.id-l Y Y (D.idm Y)),
+      cover := \ X k i -> inc (M.Cover X k i) (k.1,(i.1,((C.idm (C.fin k.1),i.2),
+        P.peq (P.fin k) (F X) _ i (C.id-l _ _ i.1) (D.id-r _ _ i.2)))),
+      pull := \ X Z W0 f g -> ((C.idm (C.pb X Z W0 f g),D.p1 Y Y Y (D.idm Y) (D.idm Y)),
+        P.peq (P.pb (F X) (F Z) (F W0) (a Z X f) (a W0 X g)) (F X) _ _
+          (C.id-l _ _ _) (refl (D.comp _ _ _ (D.p1 Y Y Y (D.idm Y) (D.idm Y)) (D.idm Y))))] ;
+    obj : SF.SF[C] = pre C P.ce subst T ;
+  } ;
+  input (X : C.Obj) : B.Obj = Row[X].obj ;
+  module Move (X Y : C.Obj) (f : C.Mor X Y) {
+    m (A : D.Obj) : DP.Map (T.G (X,A)) (T.G (Y,A)) = Col[A].obj.arr X Y f ;
+    module Square (A J : D.Obj) (g : D.Mor A J) {
+      u : P.Mor (X,J) (Y,J) = (f,D.idm J) ; v : P.Mor (Y,A) (Y,J) = (C.idm Y,g) ;
+      h : P.Mor (X,A) (Y,J) = (f,g) ;
+      law (x : (T.G (X,A)).car) : Id (T.G (Y,J)).car
+        ((m J).1 (((input X).arr A J g).1 x)) ((T.arr (X,A) (Y,J) h).1 x) =
+        PL.trans _ _ _ _ (T.arr-comp (X,A) (X,J) (Y,J) (C.idm X,g) u x)
+          (PL.ap (P.Mor (X,A) (Y,J)) _ (\ k -> (T.arr (X,A) (Y,J) k).1 x) _ _ (P.peq (X,A) (Y,J) _ h (C.id-l _ _ f) (D.id-r _ _ g))) ;
+      nat (x : (T.G (X,A)).car) : Id (T.G (Y,J)).car
+        (((input Y).arr A J g).1 ((m A).1 x)) ((m J).1 (((input X).arr A J g).1 x)) =
+        PL.trans _ _ _ _ (T.arr-comp (X,A) (Y,A) (Y,J) (f,D.idm A) v x)
+          (PL.trans _ _ _ _ (PL.ap (P.Mor (X,A) (Y,J)) _ (\ k -> (T.arr (X,A) (Y,J) k).1 x) _ _
+            (P.peq (X,A) (Y,J) _ h (C.id-r _ _ f) (D.id-l _ _ g))) (PL.sym _ _ _ (law x))) ;
+      V : P.Obj = P.pb (Y,J) (X,J) (Y,A) u v ;
+      p : P.Mor V (X,J) = P.p1 (Y,J) (X,J) (Y,A) u v ;
+      q : P.Mor V (Y,A) = P.p2 (Y,J) (X,J) (Y,A) u v ;
+      b : P.Mor V (X,A) = (p.1,q.2) ;
+      eqn : Id (P.Mor V (Y,J)) (P.comp V (X,A) (Y,J) b h) (P.comp V (X,J) (Y,J) p u) =
+        P.peq V (Y,J) _ _ (refl (C.comp V.1 X Y p.1 f)) (PL.sym _ _ _ (D.pb-sq J J A (D.idm J) g)) ;
+      module Back (y : (T.G (X,J)).car)
+        (r : SF.Im (T.G (Y,A)) (T.G (Y,J)) (T.arr (Y,A) (Y,J) v) ((m J).1 y)) {
+        w : SF.Im (T.G V) (T.G (Y,J)) (T.arr V (Y,J) (P.comp V (X,J) (Y,J) p u)) ((m J).1 y) =
+          T.stab (Y,J) (X,J) (Y,A) u v _ (y,refl ((m J).1 y)) r ;
+        x : (T.G (X,A)).car = (T.arr V (X,A) b).1 w.1 ;
+        result : SF.Im (T.G (X,A)) (T.G (X,J)) ((input X).arr A J g) y =
+          (x,DP.map-inj _ _ (m J) _ _ (PL.trans _ _ _ _ (law x)
+            (PL.trans _ _ _ _ (T.arr-comp V (X,A) (Y,J) b h w.1)
+              (PL.trans _ _ _ _ (PL.ap _ _ (\ k -> (T.arr V (Y,J) k).1 w.1) _ _ eqn) w.2)))) ;
+      } ;
+    } ;
+    mor : B.Mor (input X) (input Y) = (\ d -> m (D.fin d),
+      (\ d e g -> Square[D.fin d,D.fin e,g].nat,\ d e g y r -> Square[D.fin d,D.fin e,g].Back[y,r].result)) ;
+    module E = O.Ext[input X,input Y,mor] ;
+    compute (A : D.Obj) (z : (T.G (X,A)).car) : Id (T.G (Y,A)).car (E.f A z) ((m A).1 z) =
+      PL.sym _ _ _ (E.det (\ J -> (m J).1) (\ J V k -> Square[J,V,k].nat) (\ d x -> refl ((m (D.fin d)).1 x)) A z) ;
+    action (A J : D.Obj) (g : D.Mor A J) (z : (T.G (X,A)).car) :
+      Id (T.G (Y,J)).car (((input Y).arr A J g).1 (E.f A z)) ((T.arr (X,A) (Y,J) (f,g)).1 z) =
+      PL.trans _ _ _ _ (PL.ap _ _ ((input Y).arr A J g).1 _ _ (compute A z))
+        (PL.trans _ _ _ _ (Square[A,J,g].nat z) (Square[A,J,g].law z)) ;
+  } ;
+  change (X Y : C.Obj) (f : C.Mor X Y) : B.Mor (input X) (input Y) = Move[X,Y,f].mor ;
+  module M = S.Change[C,B,input,change] ;
+  module Cover (X : C.Obj) (K : B.Fin) (i : B.Mor (B.fin K) (input X)) {
+    module R = Collect[C,c,X] ;
+    module N = SC.Decode[F0,K] ;
+    H : R.Family K.m = \ a h -> Col[D.fin (K.gen a)].obj ;
+    point (a : W.N) (h : CF.Lt a K.m) : N.Pt (D.fin (K.gen a)) = (a,(h,D.idm (D.fin (K.gen a)))) ;
+    x : R.Values K.m H = \ a h -> (i.1 (K.gen a)).1 (point a h) ;
+    module Factor (r : R.All K.m H x) {
+      Y : C.Obj = C.fin r.1 ; m : B.Mor (input Y) (input X) = change Y X r.2.1 ;
+      module Place (d : D.Fin) (p : N.Pt (D.fin d)) {
+        e : D.Fin = K.gen p.1 ; g : D.Mor (D.fin e) (D.fin d) = p.2.2 ;
+        z : N.Pt (D.fin e) = point p.1 p.2.1 ;
+        eqn : Id (N.Pt (D.fin d)) (((B.fin K).arr (D.fin e) (D.fin d) g).1 z) p =
+          N.PP.pt3 (D.fin d) p _ (D.id-l _ _ g) ;
+        w : SF.Im ((input Y).G (D.fin e)) ((input X).G (D.fin e)) (m.1 e) ((i.1 e).1 z) = r.2.2 p.1 p.2.1 ;
+        hit : SF.Im ((input Y).G (D.fin d)) ((input X).G (D.fin d)) (m.1 d) ((i.1 d).1 p) =
+          (((input Y).arr (D.fin e) (D.fin d) g).1 w.1,PL.trans _ _ _ _ (PL.sym _ _ _ (m.2.1 e d g w.1))
+            (PL.trans _ _ _ _ (PL.ap _ _ ((input X).arr (D.fin e) (D.fin d) g).1 _ _ w.2)
+              (PL.trans _ _ _ _ (i.2.1 e d g z) (PL.ap _ _ (i.1 d).1 _ _ eqn)))) ;
+      } ;
+      module L = SD.Lift[D,B.fin K,input Y,input X,i,m,\ d p -> Place[d,p].hit] ;
+      result : M.Cover X K i = (r.1,(r.2.1,(L.mor,L.eq))) ;
+    } ;
+    result : Ex (M.Cover X K i) =
+      TC.map (R.All K.m H x) (M.Cover X K i) (\ r -> Factor[r].result) (R.cover K.m H x) ;
+  } ;
+  module Pull (X Y Z : C.Obj) (f : C.Mor Y X) (g : C.Mor Z X) {
+    U0 : C.Obj = C.pb X Y Z f g ; k : C.Mor U0 X = C.comp U0 Y X (C.p1 X Y Z f g) f ;
+    m : B.Mor (input Y) (input X) = change Y X f ; n : B.Mor (input Z) (input X) = change Z X g ;
+    module V = StabPb[l].Pull[D,input X,input Y,input Z,m,n] ;
+    j : B.Mor V.obj (input X) = B.comp V.obj (input Y) (input X) V.pr1 m ;
+    hit (d : D.Fin) (p : V.Car (D.fin d)) :
+      SF.Im ((input U0).G (D.fin d)) ((input X).G (D.fin d)) ((change U0 X k).1 d) ((j.1 d).1 p) =
+      Col[D.fin d].obj.stab X Y Z f g _ (p.1,refl ((j.1 d).1 p))
+        (p.2.1,PL.trans _ _ _ _ (PL.sym _ _ _ (V.E'.fin-eq d p.2.1))
+          (PL.trans _ _ _ _ (PL.sym _ _ _ p.2.2) (V.E.fin-eq d p.1))) ;
+    module L = SD.Lift[D,V.obj,input U0,input X,j,change U0 X k,hit] ;
+    result : M.Pull X Y Z f g = (L.mor,L.eq) ;
+  } ;
+  obj : Sub[C,B] = new Sub[C,B,F := input,a := change,
+    unit := \ X -> O.mor-eq (input X) (input X) _ _ (\ d -> Col[D.fin d].obj.arr-id X),
+    comp := \ X Y Z f g -> O.mor-eq (input X) (input Z) _ _ (\ d -> Col[D.fin d].obj.arr-comp X Y Z f g),
+    cover := \ X K i -> Cover[X,K,i].result,pull := \ X Y Z f g -> Pull[X,Y,Z,f,g].result] ;
+} ;

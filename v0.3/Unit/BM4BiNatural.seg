@@ -1,0 +1,71 @@
+-- Comparison across two different derivation depths gives both
+-- uniqueness and naturality under compatible changes of names.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Ord = BM4BiTop[l] ;
+module E = BM4One[l] ; module D0 = BM4Domain[l] ;
+same (b d : Nat) (h : Id Nat b d) (c : Forest) : Id W.O3 (J.sign (Cut.ord native b d c c)) eq =
+  ap _ _ J.sign _ _ (trans _ _ _ _ (ap _ _ (\ m -> Cut.ord native m d c c) _ _ h)
+    (trans _ _ _ _ (O.sameBase d c c) (D0.same c))) ;
+module Bottom (a d : Env) (f : DP.Map a.A d.A) (h : Id Nat a.b d.b)
+    (o : CrossBi a d d.A f (LC.idMap d.A) native) {
+  A : DP.LO = X.G (U0.at d.A) ;
+  move : DP.Map (X.G (U0.at a.A)) A = U0.M.U0.arr a.A d.A f ;
+  natural (n k : Nat) (c : Forest) (x : (X.G (U0.at a.A)).car) (y : A.car)
+      (u : (rep n).bot a c x) (v : (rep k).bot d c y) : Id A.car (move.1 x) y =
+    A.ceq _ _ (trans _ _ _ _ (sym _ _ _ (ap _ _ (A.cmp (move.1 x)) _ _ (U0.M.U0.arr-id d.A y)))
+      (trans _ _ _ _ ((Ord.both n k).bot a d d.A f (LC.idMap d.A) native o c c x y u v)
+        (same a.b d.b h c))) ;
+} ;
+module Higher1 (d e : Frame) (f : DP.Map d.old.A e.old.A) (i : DP.Map d.Y e.Y)
+    (h : Id Nat d.b e.b) (o : Joint[d,e,e.old.A,e.Y,f,LC.idMap e.old.A,i,LC.idMap e.Y,native].ok) {
+  module M = Move[d,e.old.A,e.Y,f,i] ; module N = Move[e,e.old.A,e.Y,LC.idMap e.old.A,LC.idMap e.Y] ;
+  A : DP.LO = X.G At[e].b ;
+  unit (y : A.car) : Id A.car (N.a.1 y) y = trans _ _ _ _
+    (ap _ _ (\ g -> (X.arr At[e].b At[e].b g).1 y) _ _
+      (BM4BiGuardOne[l].Identity[e.old.A].law e.Y e.Y (LC.idMap e.Y))) (X.joint.arr-id At[e].b y) ;
+  natural (n k : Nat) (c : Forest) (x : (X.G At[d].b).car) (y : A.car)
+      (u : (rep n).top d c x) (v : (rep k).top e c y) : Id A.car (M.a.1 x) y =
+    A.ceq _ _ (trans _ _ _ _ (sym _ _ _ (ap _ _ (A.cmp (M.a.1 x)) _ _ (unit y)))
+      (trans _ _ _ _ ((Ord.both n k).top d e e.old.A e.Y f (LC.idMap e.old.A) i (LC.idMap e.Y) native o c c x y u v)
+        (same d.b e.b h c))) ;
+} ;
+
+-- Any realization of a root word by the representation relation
+-- gives exactly the point computed from the accepted forest.
+module Unique (f : E.Source) (n : Nat) (u : E.Roots[n].M.Rows f.1) (h : E.Roots[n].M.NF f.1 u) {
+  module R = E.Into[f] ;
+  w : (pow.G (E.L Z)).car = E.Roots[n].M.word f.1 u h ;
+  law : Id W.O3 ((pow.G (E.L Z)).cmp R.w w) eq =
+    trans _ _ _ _ (E.Pair0[R.n,n].words f.1 f.1 R.u.1 u R.h h) (ap _ _ J.sign _ _ (D0.same f.1)) ;
+  result (x : E.C1.car) (z : Id (U0.K Z).car ((G.head (U0.at Z)).1 x) (inr (inr w))) :
+    Id E.C1.car (E.image f) x = E.C1.ceq _ _ (trans _ _ _ _
+      (sym _ _ _ ((G.head (U0.at Z)).2 (E.image f) x))
+      (trans _ _ _ _ (W.ap2 (U0.K Z).car (U0.K Z).car W.O3 (U0.K Z).cmp _ _ _ _ R.image.2 z) law)) ;
+} ;
+module Section5 {
+  module D1 = BM4OneExample[l] ;
+  a : Forest = root zero zero endF ;
+  v : Forest = root (suc r) zero a ;
+  x : Forest = root r r v ;
+  n : Nat = suc (suc (suc r)) ;
+  module Root = Bot[rep (suc (suc r)),E.start,x] ;
+  module Child = Top1[rep (suc r),Root.higher,v] ;
+  module Drop = Bot[rep r,Child.up,a] ;
+  leaf : (rep (suc (suc r))).bot (weak E.start) endF D1.a =
+    (tt,(refl true,(U0.leaf (SM.Sm D1.X0 Z)).2)) ;
+  name : Root.fresh zero zero endF D1.a = (refl zero,(refl zero,(leaf,refl ltW))) ;
+  row : Drop.M.Item zero zero endF =
+    (U0.exit Child.up.A (inr (inl D1.a)),(tt,(tt,(tt,name)))) ;
+  drop : (rep (suc r)).bot Child.up a D1.v = ((row,tt),(refl true,D1.V.result.2)) ;
+  child : (rep (suc (suc r))).top Root.higher v D1.x =
+    (((D1.drop,(refl (suc r),(refl zero,(drop,refl ltW)))),tt),(refl true,D1.AtX.admit.2)) ;
+  root0 : (rep n).bot E.start x D1.u =
+    (((inr D1.x,(refl r,(refl r,child))),tt),(refl true,D1.AtU.admit.2)) ;
+  rows : E.Roots[n].M.Rows D1.branch = ((D1.u,(refl zero,(refl zero,root0))),tt) ;
+  agrees : Id E.C1.car (E.image D1.source) D1.image =
+    Unique[D1.source,n,rows,refl true].result D1.image D1.read ;
+} ;

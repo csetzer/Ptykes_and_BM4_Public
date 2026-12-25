@@ -1,0 +1,660 @@
+-- Injectivity of img (PLAN-XI.md, semantic lemma, step 3), and the order
+-- laws of Xi at every level.
+--
+-- The normal-form condition NFP K c z is chosen here:
+--   * MinF: z is minimal in the Y-argument (every finite support of z has
+--     a section), so (c, iota_ys) is the least support of img t;
+--   * Dfull: z has full support in the D-argument: whenever z comes from
+--     some code K3 along g : Decode K3 -> Decode K, every generator of K
+--     is in the image of g;
+--   * Junk: the generator arities of K beyond K.m are 0 (so K is
+--     determined by its first K.m arities).
+-- Together with the increasing order of the ts (XiGood.srtL) this makes the
+-- code K canonical.  Hypothesis on P (besides PmComp, used for the PAR
+-- equation): PmStab, Pm preserves pull-backs of finite sub-functors (in the
+-- weak form: two elements with the same image come from a common code).
+--
+-- inj: img s = img t gives c = c' and iota_ys = iota_ys' (StabDir.Collide
+-- both ways, LOCEF.rigid), hence ys = ys' and the same element x of
+-- P(X_k)([c]); then PmStab + Dfull give that ts and ts' have the same
+-- members, hence ts = ts' (sorted lists); then K = K' (componentwise: CdS
+-- is a Sigma type), and z = z' (Pm e_K is injective).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module PF = PtyxFinite[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module SC = StabCode[l] ;
+module SDi = StabDir[l] ;
+module LC = LOCat[l] ;
+module LW = LOWF[l] ;
+module LF = LOFin[l] ;
+module FO = FinOrd[l] ;
+module PL = Prelude[l] ;
+module LT = LabTree[l] ;
+module TT = ThetaTerm[l] ;
+module T2 = ThetaLO2[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XF = XiFuel[l] ;
+module XO = XiOrd[l] ;
+module XN = XiNat[l] ;
+module XGd = XiGood[l] ;
+module XXm = XiX[l] ;
+module XIm = XiImg[l] ;
+module XSd = XiSound[l] ;
+module O = SF.Over[LC.ce] ;
+module TC = TruncationCombinators[l] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ;
+
+BT (b : W.Bool) : U l = Id W.Bool b true ;
+
+----------------------------------------------------------------------
+-- natural numbers and lists of naturals
+nSet (x y : W.N) : PL.isProp (Id W.N x y) =
+  PL.Hedberg[W.N,x,\ y0 -> Id W.Bool (W.eqN x y0) true,\ y0 -> W.HB.uip (W.eqN x y0) true,W.eqN-refl x,\ y0 h -> W.eqN-sound x y0 h].hedberg y ;
+natAnti : (a b : W.N) -> Id W.Bool (W.ltN a b) false -> Id W.Bool (W.ltN b a) false -> Id W.N a b = split {
+  zero -> split {
+    zero -> \ h h' -> refl zero ;
+    suc b -> \ h h' -> W.absurdB (Id W.N zero (suc b)) (PL.sym W.Bool true false h) } ;
+  suc a | r -> split {
+    zero -> \ h h' -> W.absurdB (Id W.N (suc a) zero) (PL.sym W.Bool true false h') ;
+    suc b -> \ h h' -> W.ap W.N W.N (\ x -> suc x) a b (r b h h') } } ;
+-- an embedding [c] -> [d] gives c <= d
+mapLe (c d : W.N) (h : DP.Map (LC.ord c) (LC.ord d)) : Id W.Bool (W.ltN d c) false =
+  PL.subst W.N (\ y -> Id W.Bool (W.ltN d y) false) (W.ones (LF.psi c d h).1) c (LF.psi c d h).2.2
+    (PL.subst W.N (\ y -> Id W.Bool (W.ltN y (W.ones (LF.psi c d h).1)) false) (W.len (LF.psi c d h).1) d (LF.psi c d h).2.1
+      (FO.ones-le (LF.psi c d h).1)) ;
+nthN : W.List W.N -> W.N -> W.N = XT.nthN ;
+lenN : W.List W.N -> W.N = XN.lenN ;
+listEqN : (as bs : W.List W.N) -> Id W.N (lenN as) (lenN bs) ->
+    ((i : W.N) -> XF.LtN i (lenN as) -> Id W.N (nthN as i) (nthN bs i)) -> Id (W.List W.N) as bs = split {
+  nilL -> split {
+    nilL -> \ e h -> refl nilL ;
+    consL b bs -> \ e h -> W.absurdN (Id (W.List W.N) nilL (consL b bs)) (lenN bs) e } ;
+  consL a as | r -> split {
+    nilL -> \ e h -> W.absurdN (Id (W.List W.N) (consL a as) nilL) (lenN as) (PL.sym W.N (suc (lenN as)) zero e) ;
+    consL b bs -> \ e h -> W.ap2 W.N (W.List W.N) (W.List W.N) (\ x y -> consL x y) a b as bs (h zero (refl true))
+      (r bs (W.sucInj (lenN as) (lenN bs) e) (\ i hi -> h (suc i) hi)) } } ;
+
+----------------------------------------------------------------------
+-- sorted lists with the same members are equal (laws on a predicate G)
+eqF : W.O3 -> W.Bool = split { lt -> false ; eq -> true ; gt -> false } ;
+eqFs : (o : W.O3) -> BT (eqF o) -> Id W.O3 o eq = split {
+  lt -> \ h -> W.absurdB (Id W.O3 lt eq) h ; eq -> \ h -> refl eq ; gt -> \ h -> W.absurdB (Id W.O3 gt eq) h } ;
+orR : (c d : W.Bool) -> BT (W.orB c d) -> Id W.Bool c false -> BT d = split {
+  false -> \ d h e -> h ; true -> \ d h e -> W.absurdB (BT d) (PL.sym W.Bool true false e) } ;
+geBoth : (o : W.O3) -> BT (TT.geB o) -> BT (TT.geB (W.flip o)) -> Id W.O3 o eq = split {
+  lt -> \ h h' -> W.absurdB (Id W.O3 lt eq) h ; eq -> \ h h' -> refl eq ; gt -> \ h h' -> W.absurdB (Id W.O3 gt eq) h' } ;
+ltS : (o : W.O3) -> BT (W.isLt o) -> Id W.O3 o lt = W.isLt-sound ;
+
+module SortEq (T : U l) (cmp : T -> T -> W.O3) (G : T -> U l)
+  (tr : (a b d : T) -> G a -> G b -> G d -> Id W.O3 (cmp a b) lt -> Id W.O3 (cmp b d) lt -> Id W.O3 (cmp a d) lt)
+  (fl : (a b : T) -> G a -> G b -> Id W.O3 (cmp b a) (W.flip (cmp a b)))
+  (eqL : (a b : T) -> G a -> G b -> Id W.O3 (cmp a b) eq -> Id T a b) {
+  LL : U l = W.List T ;
+  AllM (P : T -> U l) (xs : LL) : U l = (x : T) -> LT.memG T x xs -> P x ;
+  consAll (P : T -> U l) (y : T) (ys : LL) (h : AllM P (consL y ys)) : AllM P ys = \ x m -> h x (inr m) ;
+  srtC (x : T) : LL -> W.Bool = split { nilL -> true ; consL y ys -> W.isLt (cmp x y) } ;
+  srtL : LL -> W.Bool = split { nilL -> true ; consL x xs | r -> W.andB (srtC x xs) r } ;
+  memB (u : T) : LL -> W.Bool = split { nilL -> false ; consL v vs | r -> W.orB (eqF (cmp u v)) r } ;
+  MemEx (u : T) (vs : LL) : U l = (w : T) * (LT.memG T w vs * Id W.O3 (cmp u w) eq) ;
+  memCh (u v : T) (vs : LL) (r : BT (memB u vs) -> MemEx u vs) :
+      (b : W.Bool) -> Id W.Bool (eqF (cmp u v)) b -> BT (W.orB b (memB u vs)) -> MemEx u (consL v vs) = split {
+    true -> \ e h -> (v,(inl (refl v),eqFs (cmp u v) e)) ;
+    false -> \ e h -> ((r h).1,(inr (r h).2.1,(r h).2.2)) } ;
+  memEx (u : T) : (vs : LL) -> BT (memB u vs) -> MemEx u vs = split {
+    nilL -> \ h -> W.absurdB (MemEx u nilL) h ;
+    consL v vs | r -> \ h -> memCh u v vs r (eqF (cmp u v)) (refl (eqF (cmp u v)))
+      (PL.subst W.Bool (\ b -> BT (W.orB b (memB u vs))) (eqF (cmp u v)) (eqF (cmp u v)) (refl (eqF (cmp u v))) h) } ;
+  -- the head of a sorted list is below its tail
+  HL (xs : LL) : U l = (x : T) -> G x -> AllM G xs -> BT (srtL (consL x xs)) -> AllM (\ u -> Id W.O3 (cmp x u) lt) xs ;
+  hl : (xs : LL) -> HL xs = split {
+    nilL -> \ x gx ga hs u m -> CF.efq (Id W.O3 (cmp x u) lt) m ;
+    consL y ys | r -> \ x gx ga hs u -> split {
+      inl e -> PL.subst T (\ v -> Id W.O3 (cmp x v) lt) y u e (ltS (cmp x y) (W.andB-l (W.isLt (cmp x y)) (srtL (consL y ys)) hs)) ;
+      inr m -> tr x y u gx (ga y (inl (refl y))) (ga u (inr m))
+        (ltS (cmp x y) (W.andB-l (W.isLt (cmp x y)) (srtL (consL y ys)) hs))
+        (r y (ga y (inl (refl y))) (consAll G y ys ga) (W.andB-r (W.isLt (cmp x y)) (srtL (consL y ys)) hs) u m) } } ;
+  headLt (x : T) (xs : LL) (gx : G x) (ga : AllM G xs) (hs : BT (srtL (consL x xs))) : AllM (\ u -> Id W.O3 (cmp x u) lt) xs =
+    hl xs x gx ga hs ;
+  srtTl (x : T) (xs : LL) (hs : BT (srtL (consL x xs))) : BT (srtL xs) = W.andB-r (srtC x xs) (srtL xs) hs ;
+  -- a member of a sorted list is >= its head
+  module GeM (x y : T) (ys : LL) (gx : G x) (gy : G y) (ga : AllM G ys) (hs : BT (srtL (consL y ys))) {
+    fromTail (h : BT (memB x ys)) : BT (TT.geB (cmp x y)) =
+      PL.subst W.O3 (\ o -> BT (TT.geB o)) gt (cmp x y)
+        (PL.sym W.O3 (cmp x y) gt
+          (PL.trans W.O3 (cmp x y) (W.flip (cmp y x)) gt (fl y x gy gx)
+            (PL.ap W.O3 W.O3 W.flip (cmp y x) lt
+              (PL.subst T (\ v -> Id W.O3 (cmp y v) lt) (memEx x ys h).1 x
+                (PL.sym T x (memEx x ys h).1 (eqL x (memEx x ys h).1 gx (ga (memEx x ys h).1 (memEx x ys h).2.1) (memEx x ys h).2.2))
+                (headLt y ys gy ga hs (memEx x ys h).1 (memEx x ys h).2.1)))))
+        (refl true) ;
+    res : (b : W.Bool) -> Id W.Bool (eqF (cmp x y)) b -> BT (W.orB b (memB x ys)) -> BT (TT.geB (cmp x y)) = split {
+      true -> \ e h -> PL.subst W.O3 (\ o -> BT (TT.geB o)) eq (cmp x y) (PL.sym W.O3 (cmp x y) eq (eqFs (cmp x y) e)) (refl true) ;
+      false -> \ e h -> fromTail h } ;
+  } ;
+  geMem (x y : T) (ys : LL) (gx : G x) (gy : G y) (ga : AllM G ys) (hs : BT (srtL (consL y ys))) (h : BT (memB x (consL y ys))) :
+      BT (TT.geB (cmp x y)) = GeM[x,y,ys,gx,gy,ga,hs].res (eqF (cmp x y)) (refl (eqF (cmp x y))) h ;
+  -- passing to the tails
+  tailMem (x y : T) (xs ys : LL) (exy : Id T x y) (gx : G x) (ga : AllM G xs) (hs : BT (srtL (consL x xs)))
+      (h : AllM (\ u -> BT (memB u (consL y ys))) xs) : AllM (\ u -> BT (memB u ys)) xs = \ u m ->
+    orR (eqF (cmp u y)) (memB u ys) (h u m)
+      (PL.ap W.O3 W.Bool eqF (cmp u y) gt
+        (PL.subst T (\ v -> Id W.O3 (cmp u v) gt) x y exy
+          (PL.trans W.O3 (cmp u x) (W.flip (cmp x u)) gt (fl x u gx (ga u m))
+            (PL.ap W.O3 W.O3 W.flip (cmp x u) lt (headLt x xs gx ga hs u m))))) ;
+  Main (xs : LL) : U l = (ys : LL) -> AllM G xs -> AllM G ys -> BT (srtL xs) -> BT (srtL ys) ->
+    AllM (\ u -> BT (memB u ys)) xs -> AllM (\ v -> BT (memB v xs)) ys -> Id LL xs ys ;
+  module Cons (x : T) (xs : LL) (r : Main xs) (y : T) (ys : LL) (gxs : AllM G (consL x xs)) (gys : AllM G (consL y ys))
+    (sx : BT (srtL (consL x xs))) (sy : BT (srtL (consL y ys)))
+    (hx : AllM (\ u -> BT (memB u (consL y ys))) (consL x xs)) (hy : AllM (\ v -> BT (memB v (consL x xs))) (consL y ys)) {
+    gx : G x = gxs x (inl (refl x)) ;
+    gy : G y = gys y (inl (refl y)) ;
+    ge1 : BT (TT.geB (cmp x y)) = geMem x y ys gx gy (consAll G y ys gys) sy (hx x (inl (refl x))) ;
+    ge2 : BT (TT.geB (W.flip (cmp x y))) =
+      PL.subst W.O3 (\ o -> BT (TT.geB o)) (cmp y x) (W.flip (cmp x y)) (fl x y gx gy)
+        (geMem y x xs gy gx (consAll G x xs gxs) sx (hy y (inl (refl y)))) ;
+    exy : Id T x y = eqL x y gx gy (geBoth (cmp x y) ge1 ge2) ;
+    res : Id LL (consL x xs) (consL y ys) =
+      W.ap2 T LL LL (\ a b -> consL a b) x y xs ys exy
+        (r ys (consAll G x xs gxs) (consAll G y ys gys) (srtTl x xs sx) (srtTl y ys sy)
+          (tailMem x y xs ys exy gx (consAll G x xs gxs) sx (consAll (\ u -> BT (memB u (consL y ys))) x xs hx))
+          (tailMem y x ys xs (PL.sym T x y exy) gy (consAll G y ys gys) sy (consAll (\ v -> BT (memB v (consL x xs))) y ys hy))) ;
+  } ;
+  main : (xs : LL) -> Main xs = split {
+    nilL -> split {
+      nilL -> \ a b c d e f -> refl nilL ;
+      consL y ys -> \ a b c d e f -> W.absurdB (Id LL nilL (consL y ys)) (f y (inl (refl y))) } ;
+    consL x xs | r -> split {
+      nilL -> \ a b c d e f -> W.absurdB (Id LL (consL x xs) nilL) (e x (inl (refl x))) ;
+      consL y ys -> \ a b c d e f -> Cons[x,xs,r,y,ys,a,b,c,d,e,f].res } } ;
+} ;
+
+module MOm = XiMerge[l].MO[LW.omega] ;
+nthPN : (a : W.List W.N) (k : W.N) (h : CF.Lt k (MOm.LX.lenL a)) -> Id W.N (MOm.S.nthP a k h) (nthN a k) = split {
+  nilL -> \ k h -> W.ltN-zero-abs (Id W.N (MOm.S.nthP nilL k h) (nthN nilL k)) k h ;
+  consL x a | r -> split { zero -> \ h -> refl x ; suc k -> \ h -> r k h } } ;
+orT : (c d : W.Bool) -> BT d -> BT (W.orB c d) = split { false -> \ d h -> h ; true -> \ d h -> refl true } ;
+
+----------------------------------------------------------------------
+module XiInj (PG : T3.DL3 -> T3.DL3) (Pm : (D D' : T3.DL3) -> O.Mor D D' -> O.Mor (PG D) (PG D')) {
+  module X = XT.Xi[PG,Pm] ;
+  module XNm = XN.XiNat[PG,Pm] ;
+  Tm : U l = X.Tm ;
+  Fc (d : W.N) : DP.LO = T3.F3.C.fin d ;
+
+  --------------------------------------------------------------------
+  -- the normal-form condition
+  -- Y-minimality, quantifying over finite objects only (small)
+  MinF (Y : T3.DL3) (c : W.N) (y : (Y.G (Fc c)).car) : U l =
+    (d : W.N) (g : T3.F3.C.Mor (Fc d) (Fc c)) -> SF.Im (Y.G (Fc d)) (Y.G (Fc c)) (Y.arr (Fc d) (Fc c) g) y ->
+      Ex ((h : T3.F3.C.Mor (Fc c) (Fc d)) * Id (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.comp (Fc c) (Fc d) (Fc c) h g) (T3.F3.C.idm (Fc c))) ;
+  minFP (Y : T3.DL3) (c : W.N) (y : (Y.G (Fc c)).car) : PL.isProp (MinF Y c y) =
+    FE.isProp-Pi W.N (\ d -> (g : T3.F3.C.Mor (Fc d) (Fc c)) -> SF.Im (Y.G (Fc d)) (Y.G (Fc c)) (Y.arr (Fc d) (Fc c) g) y ->
+        Ex ((h : T3.F3.C.Mor (Fc c) (Fc d)) * Id (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.comp (Fc c) (Fc d) (Fc c) h g) (T3.F3.C.idm (Fc c))))
+      (\ d -> FE.isProp-Pi (T3.F3.C.Mor (Fc d) (Fc c)) (\ g -> SF.Im (Y.G (Fc d)) (Y.G (Fc c)) (Y.arr (Fc d) (Fc c) g) y ->
+          Ex ((h : T3.F3.C.Mor (Fc c) (Fc d)) * Id (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.comp (Fc c) (Fc d) (Fc c) h g) (T3.F3.C.idm (Fc c))))
+        (\ g -> FE.isProp-Pi (SF.Im (Y.G (Fc d)) (Y.G (Fc c)) (Y.arr (Fc d) (Fc c) g) y) (\ r ->
+            Ex ((h : T3.F3.C.Mor (Fc c) (Fc d)) * Id (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.comp (Fc c) (Fc d) (Fc c) h g) (T3.F3.C.idm (Fc c))))
+          (\ r -> prop ((h : T3.F3.C.Mor (Fc c) (Fc d)) * Id (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.comp (Fc c) (Fc d) (Fc c) h g) (T3.F3.C.idm (Fc c)))))) ;
+  -- D-full support: every generator of K is hit
+  GHit (K3 : T3.Cd3) (K : XT.CdS) (g : O.Mor (X.DecR K3) (X.Dec K)) (j : W.N) (hj : CF.Lt j K.1) : U l =
+    (q : ((X.DecR K3).G (Fc (K.2.1 j))).car) *
+      Id ((X.Dec K).G (Fc (K.2.1 j))).car ((g.1 (K.2.1 j)).1 q) (j,(hj,T3.F3.C.idm (Fc (K.2.1 j)))) ;
+  DHyp (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (K3 : T3.Cd3) : U l =
+    (g : O.Mor (X.DecR K3) (X.Dec K)) (z3 : ((PG (X.DecR K3)).G (Fc c)).car) ->
+      Id (X.PGK K c).car z (((Pm (X.DecR K3) (X.Dec K) g).1 c).1 z3) ->
+      (j : W.N) (hj : CF.Lt j K.1) -> Ex (GHit K3 K g j hj) ;
+  Dfull (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) : U l = (K3 : T3.Cd3) -> DHyp K c z K3 ;
+  dfullP (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) : PL.isProp (Dfull K c z) =
+    FE.isProp-Pi T3.Cd3 (DHyp K c z) (\ K3 ->
+      FE.isProp-Pi (O.Mor (X.DecR K3) (X.Dec K)) (\ g -> (z3 : ((PG (X.DecR K3)).G (Fc c)).car) ->
+          Id (X.PGK K c).car z (((Pm (X.DecR K3) (X.Dec K) g).1 c).1 z3) -> (j : W.N) (hj : CF.Lt j K.1) -> Ex (GHit K3 K g j hj))
+        (\ g -> FE.isProp-Pi ((PG (X.DecR K3)).G (Fc c)).car (\ z3 ->
+            Id (X.PGK K c).car z (((Pm (X.DecR K3) (X.Dec K) g).1 c).1 z3) -> (j : W.N) (hj : CF.Lt j K.1) -> Ex (GHit K3 K g j hj))
+          (\ z3 -> FE.isProp-Pi (Id (X.PGK K c).car z (((Pm (X.DecR K3) (X.Dec K) g).1 c).1 z3)) (\ e ->
+              (j : W.N) (hj : CF.Lt j K.1) -> Ex (GHit K3 K g j hj))
+            (\ e -> FE.isProp-Pi W.N (\ j -> (hj : CF.Lt j K.1) -> Ex (GHit K3 K g j hj))
+              (\ j -> FE.isProp-Pi (CF.Lt j K.1) (\ hj -> Ex (GHit K3 K g j hj)) (\ hj -> prop (GHit K3 K g j hj))))))) ;
+  -- arities beyond K.m vanish
+  Junk (K : XT.CdS) : U l = (j : W.N) -> Id W.Bool (W.ltN j K.1) false -> Id W.N (K.2.1 j) zero ;
+  junkP (K : XT.CdS) : PL.isProp (Junk K) =
+    FE.isProp-Pi W.N (\ j -> Id W.Bool (W.ltN j K.1) false -> Id W.N (K.2.1 j) zero)
+      (\ j -> FE.isProp-Pi (Id W.Bool (W.ltN j K.1) false) (\ h -> Id W.N (K.2.1 j) zero) (\ h -> nSet (K.2.1 j) zero)) ;
+  NFP (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) : U l = MinF (PG (X.Dec K)) c z * (Dfull K c z * Junk K) ;
+  nfpP (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) : PL.isProp (NFP K c z) =
+    T2.prodProp (MinF (PG (X.Dec K)) c z) (Dfull K c z * Junk K) (minFP (PG (X.Dec K)) c z)
+      (T2.prodProp (Dfull K c z) (Junk K) (dfullP K c z) (junkP K)) ;
+
+  module XX = XXm.XiX[PG,Pm,NFP,nfpP] ;
+  module XG = XX.XG ;
+  module XI = XIm.XiImg[PG,Pm,NFP,nfpP] ;
+  module XS = XSd.XiSound[PG,Pm,NFP,nfpP] ;
+
+  --------------------------------------------------------------------
+  -- term lemmas
+  LTm : U l = W.List Tm ;
+  headT (d : Tm) : LTm -> Tm = split { nilL -> d ; consL x xs -> x } ;
+  tailT : LTm -> LTm = split { nilL -> nilL ; consL x xs -> xs } ;
+  isNilL : LTm -> W.Bool = split { nilL -> true ; consL x xs -> false } ;
+  nlCs (t r : Tm) (e : Id LTm nilL (consL t (X.elemsT r))) : W.Empty =
+    W.absurdB W.Empty (PL.sym W.Bool true false (PL.ap LTm W.Bool isNilL nilL (consL t (X.elemsT r)) e)) ;
+  lstExt : (ts ts' : Tm) -> BT (XG.isLst ts) -> BT (XG.isLst ts') -> Id LTm (X.elemsT ts) (X.elemsT ts') -> Id Tm ts ts' = split {
+    at n -> \ ts' h -> W.absurdB (BT (XG.isLst ts') -> Id LTm nilL (X.elemsT ts') -> Id Tm (at n) ts') h ;
+    th K c z ys ts -> \ ts' h -> W.absurdB (BT (XG.isLst ts') -> Id LTm nilL (X.elemsT ts') -> Id Tm (th K c z ys ts) ts') h ;
+    nl -> split {
+      at n -> \ h h' -> W.absurdB (Id LTm nilL nilL -> Id Tm nl (at n)) h' ;
+      th K c z ys ts -> \ h h' -> W.absurdB (Id LTm nilL nilL -> Id Tm nl (th K c z ys ts)) h' ;
+      nl -> \ h h' e -> refl nl ;
+      cs t r -> \ h h' e -> CF.efq (Id Tm nl (cs t r)) (nlCs t r e) } ;
+    cs t r | rt rr -> split {
+      at n -> \ h h' -> W.absurdB (Id LTm (consL t (X.elemsT r)) nilL -> Id Tm (cs t r) (at n)) h' ;
+      th K c z ys ts -> \ h h' -> W.absurdB (Id LTm (consL t (X.elemsT r)) nilL -> Id Tm (cs t r) (th K c z ys ts)) h' ;
+      nl -> \ h h' e -> CF.efq (Id Tm (cs t r) nl) (nlCs t r (PL.sym LTm (consL t (X.elemsT r)) nilL e)) ;
+      cs t' r' -> \ h h' e -> W.ap2 Tm Tm Tm (\ a b -> cs a b) t t' r r'
+        (PL.ap LTm Tm (headT t) (consL t (X.elemsT r)) (consL t' (X.elemsT r')) e)
+        (rr r' h h' (PL.ap LTm LTm tailT (consL t (X.elemsT r)) (consL t' (X.elemsT r')) e)) } } ;
+  allNth (P : Tm -> U l) : (ts : Tm) -> BT (XG.isLst ts) -> ((j : W.N) -> XF.LtN j (XG.lenT ts) -> P (X.nthT ts j)) ->
+      (x : Tm) -> LT.memG Tm x (X.elemsT ts) -> P x = split {
+    at n -> \ l h x m -> CF.efq (P x) m ;
+    th K c z ys ts -> \ l h x m -> CF.efq (P x) m ;
+    nl -> \ l h x m -> CF.efq (P x) m ;
+    cs t r | rt rr -> \ l h x -> split {
+      inl e -> PL.subst Tm P t x e (h zero (refl true)) ;
+      inr m -> rr l (\ j hj -> h (suc j) hj) x m } } ;
+  isAtEq : (t : Tm) -> BT (XNm.isAt t) -> Id Tm t (at (X.atomN t)) = split {
+    at n -> \ h -> refl (at n) ;
+    th K c z ys ts -> \ h -> W.absurdB (Id Tm (th K c z ys ts) (at zero)) h ;
+    nl -> \ h -> W.absurdB (Id Tm nl (at zero)) h ;
+    cs t r -> \ h -> W.absurdB (Id Tm (cs t r) (at zero)) h } ;
+  LN : U l = W.List W.N ;
+  isNilN : LN -> W.Bool = split { nilL -> true ; consL x xs -> false } ;
+  headN : LN -> W.N = split { nilL -> zero ; consL x xs -> x } ;
+  tailN : LN -> LN = split { nilL -> nilL ; consL x xs -> xs } ;
+  atomsExt : (ys ys' : Tm) -> BT (XNm.atL ys) -> BT (XNm.atL ys') -> Id LN (X.atomsL ys) (X.atomsL ys') -> Id Tm ys ys' = split {
+    at n -> \ ys' h -> W.absurdB (BT (XNm.atL ys') -> Id LN nilL (X.atomsL ys') -> Id Tm (at n) ys') h ;
+    th K c z ys ts -> \ ys' h -> W.absurdB (BT (XNm.atL ys') -> Id LN nilL (X.atomsL ys') -> Id Tm (th K c z ys ts) ys') h ;
+    nl -> split {
+      at n -> \ h h' -> W.absurdB (Id LN nilL nilL -> Id Tm nl (at n)) h' ;
+      th K c z ys ts -> \ h h' -> W.absurdB (Id LN nilL nilL -> Id Tm nl (th K c z ys ts)) h' ;
+      nl -> \ h h' e -> refl nl ;
+      cs t r -> \ h h' e -> W.absurdB (Id Tm nl (cs t r))
+        (PL.sym W.Bool true false (PL.ap LN W.Bool isNilN nilL (X.atomsL (cs t r)) e)) } ;
+    cs t r | rt rr -> split {
+      at n -> \ h h' -> W.absurdB (Id LN (X.atomsL (cs t r)) nilL -> Id Tm (cs t r) (at n)) h' ;
+      th K c z ys ts -> \ h h' -> W.absurdB (Id LN (X.atomsL (cs t r)) nilL -> Id Tm (cs t r) (th K c z ys ts)) h' ;
+      nl -> \ h h' e -> W.absurdB (Id Tm (cs t r) nl)
+        (PL.ap LN W.Bool isNilN (X.atomsL (cs t r)) nilL e) ;
+      cs t' r' -> \ h h' e -> W.ap2 Tm Tm Tm (\ a b -> cs a b) t t' r r'
+        (PL.trans Tm t (at (X.atomN t)) t' (isAtEq t (W.andB-l (XNm.isAt t) (XNm.atL r) h))
+          (PL.trans Tm (at (X.atomN t)) (at (X.atomN t')) t'
+            (PL.ap W.N Tm (\ q -> at q) (X.atomN t) (X.atomN t') (PL.ap LN W.N headN (X.atomsL (cs t r)) (X.atomsL (cs t' r')) e))
+            (PL.sym Tm t' (at (X.atomN t')) (isAtEq t' (W.andB-l (XNm.isAt t') (XNm.atL r') h')))))
+        (rr r' (W.andB-r (XNm.isAt t) (XNm.atL r) h) (W.andB-r (XNm.isAt t') (XNm.atL r') h')
+          (PL.ap LN LN tailN (X.atomsL (cs t r)) (X.atomsL (cs t' r')) e)) } } ;
+  -- the arity of a full-support term is unique
+  fsUniq (n n' : W.N) (t : Tm) (h : BT (XG.FS n t)) (h' : BT (XG.FS n' t)) : Id W.N n n' =
+    natAnti n n'
+      (ThetaLO3[l].bcase (\ x -> Id W.Bool x false) (W.ltN n n')
+        (\ e -> W.ltN-irr (Id W.Bool true false) n (XX.occBnd n n t (XX.fsOcc n' t h' n e) (XG.fsBnd n t h)))
+        (\ e -> refl false))
+      (ThetaLO3[l].bcase (\ x -> Id W.Bool x false) (W.ltN n' n)
+        (\ e -> W.ltN-irr (Id W.Bool true false) n' (XX.occBnd n' n' t (XX.fsOcc n t h n' e) (XG.fsBnd n' t h')))
+        (\ e -> refl false)) ;
+
+  --------------------------------------------------------------------
+  -- equality of codes: CdS is a Sigma type, the laws are propositions
+  ptSet (m : W.N) (gen : W.N -> W.N) (d : W.N) : PL.isSet (XT.PtF[m,gen].Pt d) =
+    PL.isSet-Sigma W.N (\ i -> CF.Lt i m * T3.F3.C.Mor (Fc (gen i)) (Fc d)) nSet
+      (\ i -> PL.isSet-Sigma (CF.Lt i m) (\ h -> T3.F3.C.Mor (Fc (gen i)) (Fc d))
+        (PL.prop-to-set (CF.Lt i m) (W.HB.uip (W.ltN i m) true)) (\ h -> T3.F3.mor-set (Fc (gen i)) (Fc d))) ;
+  module LawP (m : W.N) (gen : W.N -> W.N) (ord : XT.PtF[m,gen].OrdT) {
+    module P = XT.PtF[m,gen] ;
+    Mo (d d' : W.N) : U l = T3.F3.C.Mor (Fc d) (Fc d') ;
+    iP : PL.isProp (P.InvT ord) =
+      FE.isProp-Pi W.N (\ d -> (d' : W.N) (l0 : Mo d d') (p q : P.Pt d) -> Id W.O3 (ord d' (P.post d d' l0 p) (P.post d d' l0 q)) (ord d p q)) (\ d ->
+      FE.isProp-Pi W.N (\ d' -> (l0 : Mo d d') (p q : P.Pt d) -> Id W.O3 (ord d' (P.post d d' l0 p) (P.post d d' l0 q)) (ord d p q)) (\ d' ->
+      FE.isProp-Pi (Mo d d') (\ l0 -> (p q : P.Pt d) -> Id W.O3 (ord d' (P.post d d' l0 p) (P.post d d' l0 q)) (ord d p q)) (\ l0 ->
+      FE.isProp-Pi (P.Pt d) (\ p -> (q : P.Pt d) -> Id W.O3 (ord d' (P.post d d' l0 p) (P.post d d' l0 q)) (ord d p q)) (\ p ->
+      FE.isProp-Pi (P.Pt d) (\ q -> Id W.O3 (ord d' (P.post d d' l0 p) (P.post d d' l0 q)) (ord d p q)) (\ q ->
+        PF.o3-set (ord d' (P.post d d' l0 p) (P.post d d' l0 q)) (ord d p q)))))) ;
+    rP : PL.isProp (P.ReflT ord) =
+      FE.isProp-Pi W.N (\ d -> (p : P.Pt d) -> Id W.O3 (ord d p p) eq) (\ d ->
+      FE.isProp-Pi (P.Pt d) (\ p -> Id W.O3 (ord d p p) eq) (\ p -> PF.o3-set (ord d p p) eq)) ;
+    fP : PL.isProp (P.FlipT ord) =
+      FE.isProp-Pi W.N (\ d -> (p q : P.Pt d) -> Id W.O3 (ord d q p) (W.flip (ord d p q))) (\ d ->
+      FE.isProp-Pi (P.Pt d) (\ p -> (q : P.Pt d) -> Id W.O3 (ord d q p) (W.flip (ord d p q))) (\ p ->
+      FE.isProp-Pi (P.Pt d) (\ q -> Id W.O3 (ord d q p) (W.flip (ord d p q))) (\ q -> PF.o3-set (ord d q p) (W.flip (ord d p q))))) ;
+    tP : PL.isProp (P.TransT ord) =
+      FE.isProp-Pi W.N (\ d -> (p q r : P.Pt d) -> Id W.O3 (ord d p q) lt -> Id W.O3 (ord d q r) lt -> Id W.O3 (ord d p r) lt) (\ d ->
+      FE.isProp-Pi (P.Pt d) (\ p -> (q r : P.Pt d) -> Id W.O3 (ord d p q) lt -> Id W.O3 (ord d q r) lt -> Id W.O3 (ord d p r) lt) (\ p ->
+      FE.isProp-Pi (P.Pt d) (\ q -> (r : P.Pt d) -> Id W.O3 (ord d p q) lt -> Id W.O3 (ord d q r) lt -> Id W.O3 (ord d p r) lt) (\ q ->
+      FE.isProp-Pi (P.Pt d) (\ r -> Id W.O3 (ord d p q) lt -> Id W.O3 (ord d q r) lt -> Id W.O3 (ord d p r) lt) (\ r ->
+      FE.isProp-Pi (Id W.O3 (ord d p q) lt) (\ h1 -> Id W.O3 (ord d q r) lt -> Id W.O3 (ord d p r) lt) (\ h1 ->
+      FE.isProp-Pi (Id W.O3 (ord d q r) lt) (\ h2 -> Id W.O3 (ord d p r) lt) (\ h2 -> PF.o3-set (ord d p r) lt)))))) ;
+    eP : PL.isProp (P.EqT ord) =
+      FE.isProp-Pi W.N (\ d -> (p q : P.Pt d) -> Id W.O3 (ord d p q) eq -> Id (P.Pt d) p q) (\ d ->
+      FE.isProp-Pi (P.Pt d) (\ p -> (q : P.Pt d) -> Id W.O3 (ord d p q) eq -> Id (P.Pt d) p q) (\ p ->
+      FE.isProp-Pi (P.Pt d) (\ q -> Id W.O3 (ord d p q) eq -> Id (P.Pt d) p q) (\ q ->
+      FE.isProp-Pi (Id W.O3 (ord d p q) eq) (\ h -> Id (P.Pt d) p q) (\ h -> ptSet m gen d p q)))) ;
+    res : PL.isProp (P.LawT ord) =
+      T2.prodProp (P.InvT ord) (P.ReflT ord * (P.FlipT ord * (P.TransT ord * P.EqT ord))) iP
+        (T2.prodProp (P.ReflT ord) (P.FlipT ord * (P.TransT ord * P.EqT ord)) rP
+          (T2.prodProp (P.FlipT ord) (P.TransT ord * P.EqT ord) fP (T2.prodProp (P.TransT ord) (P.EqT ord) tP eP))) ;
+  } ;
+  module CEq (ts : Tm) {
+    ordOf (m : W.N) (gen : W.N -> W.N) : XT.PtF[m,gen].OrdT = \ d p q ->
+      X.cmp (X.rn (XGd.mext (gen p.1) d p.2.2) (X.nthT ts p.1)) (X.rn (XGd.mext (gen q.1) d q.2.2) (X.nthT ts q.1)) ;
+    RO (m : W.N) (gen : W.N -> W.N) (ord : XT.PtF[m,gen].OrdT) : U l =
+      (d : W.N) (p q : XT.PtF[m,gen].Pt d) -> Id W.O3 (ord d p q) (ordOf m gen d p q) ;
+    Tgt (m m' : W.N) (gen gen' : W.N -> W.N) (ord : XT.PtF[m,gen].OrdT) (law : XT.PtF[m,gen].LawT ord)
+      (ord' : XT.PtF[m',gen'].OrdT) (law' : XT.PtF[m',gen'].LawT ord') : U l =
+      Id XT.CdS (m,(gen,(ord,law))) (m',(gen',(ord',law'))) ;
+    step2 (m : W.N) (gen : W.N -> W.N) (ord ord' : XT.PtF[m,gen].OrdT) (law : XT.PtF[m,gen].LawT ord) (law' : XT.PtF[m,gen].LawT ord')
+        (h : RO m gen ord) (h' : RO m gen ord') : Tgt m m gen gen ord law ord' law' =
+      PL.ap ((o : XT.PtF[m,gen].OrdT) * XT.PtF[m,gen].LawT o) XT.CdS (\ u -> (m,(gen,u))) (ord,law) (ord',law')
+        (PL.Sigma-eq XT.PtF[m,gen].OrdT (\ o -> XT.PtF[m,gen].LawT o) ord ord' law law'
+          (FE.funext W.N (\ d -> XT.PtF[m,gen].Pt d -> XT.PtF[m,gen].Pt d -> W.O3) ord ord' (\ d ->
+            FE.funext (XT.PtF[m,gen].Pt d) (\ p -> XT.PtF[m,gen].Pt d -> W.O3) (ord d) (ord' d) (\ p ->
+              FE.funext (XT.PtF[m,gen].Pt d) (\ q -> W.O3) (ord d p) (ord' d p) (\ q ->
+                PL.trans W.O3 (ord d p q) (ordOf m gen d p q) (ord' d p q) (h d p q) (PL.sym W.O3 (ord' d p q) (ordOf m gen d p q) (h' d p q))))))
+          (LawP[m,gen,ord'].res)) ;
+    step1 (m : W.N) (gen gen' : W.N -> W.N) (eg : Id (W.N -> W.N) gen gen') :
+        (ord : XT.PtF[m,gen].OrdT) (law : XT.PtF[m,gen].LawT ord) (ord' : XT.PtF[m,gen'].OrdT) (law' : XT.PtF[m,gen'].LawT ord') ->
+        RO m gen ord -> RO m gen' ord' -> Tgt m m gen gen' ord law ord' law' =
+      idJ (W.N -> W.N) gen (\ g2 e -> (ord : XT.PtF[m,gen].OrdT) (law : XT.PtF[m,gen].LawT ord) (ord' : XT.PtF[m,g2].OrdT) (law' : XT.PtF[m,g2].LawT ord') ->
+          RO m gen ord -> RO m g2 ord' -> Tgt m m gen g2 ord law ord' law')
+        (\ ord law ord' law' h h' -> step2 m gen ord ord' law law' h h') gen' eg ;
+    step0 (m m' : W.N) (em : Id W.N m m') :
+        (gen gen' : W.N -> W.N) -> ((j : W.N) -> Id W.N (gen j) (gen' j)) ->
+        (ord : XT.PtF[m,gen].OrdT) (law : XT.PtF[m,gen].LawT ord) (ord' : XT.PtF[m',gen'].OrdT) (law' : XT.PtF[m',gen'].LawT ord') ->
+        RO m gen ord -> RO m' gen' ord' -> Tgt m m' gen gen' ord law ord' law' =
+      idJ W.N m (\ m2 e -> (gen gen' : W.N -> W.N) -> ((j : W.N) -> Id W.N (gen j) (gen' j)) ->
+          (ord : XT.PtF[m,gen].OrdT) (law : XT.PtF[m,gen].LawT ord) (ord' : XT.PtF[m2,gen'].OrdT) (law' : XT.PtF[m2,gen'].LawT ord') ->
+          RO m gen ord -> RO m2 gen' ord' -> Tgt m m2 gen gen' ord law ord' law')
+        (\ gen gen' eg -> step1 m gen gen' (FE.funext W.N (\ j -> W.N) gen gen' eg)) m' em ;
+    cdsEq (K K' : XT.CdS) (em : Id W.N K.1 K'.1) (eg : (j : W.N) -> Id W.N (K.2.1 j) (K'.2.1 j))
+        (h : XG.Real K ts) (h' : XG.Real K' ts) : Id XT.CdS K K' =
+      step0 K.1 K'.1 em K.2.1 K'.2.1 eg K.2.2.1 K.2.2.2 K'.2.2.1 K'.2.2.2 h h' ;
+  } ;
+
+  --------------------------------------------------------------------
+  -- Y-minimality: from finite objects to all objects, and along Pm e
+  module MinOf (Y : T3.DL3) (c : W.N) (y : (Y.G (Fc c)).car) (mf : MinF Y c y) {
+    Sec (B : T3.F3.C.Obj) (g : T3.F3.C.Mor B (Fc c)) : U l =
+      (h : T3.F3.C.Mor (Fc c) B) * Id (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.comp (Fc c) B (Fc c) h g) (T3.F3.C.idm (Fc c)) ;
+    module W1 (B : T3.F3.C.Obj) (g : T3.F3.C.Mor B (Fc c)) (r : SF.Im (Y.G B) (Y.G (Fc c)) (Y.arr B (Fc c) g) y)
+      (w : (d : W.N) * ((i : T3.F3.C.Mor (Fc d) B) * SF.Im (Y.G (Fc d)) (Y.G B) (Y.arr (Fc d) B i) r.1)) {
+      d : W.N = w.1 ;
+      i : T3.F3.C.Mor (Fc d) B = w.2.1 ;
+      ig : T3.F3.C.Mor (Fc d) (Fc c) = T3.F3.C.comp (Fc d) B (Fc c) i g ;
+      im : SF.Im (Y.G (Fc d)) (Y.G (Fc c)) (Y.arr (Fc d) (Fc c) ig) y =
+        (w.2.2.1,PL.trans (Y.G (Fc c)).car ((Y.arr (Fc d) (Fc c) ig).1 w.2.2.1) ((Y.arr B (Fc c) g).1 ((Y.arr (Fc d) B i).1 w.2.2.1)) y
+          (PL.sym (Y.G (Fc c)).car ((Y.arr B (Fc c) g).1 ((Y.arr (Fc d) B i).1 w.2.2.1)) ((Y.arr (Fc d) (Fc c) ig).1 w.2.2.1)
+            (Y.arr-comp (Fc d) B (Fc c) i g w.2.2.1))
+          (PL.trans (Y.G (Fc c)).car ((Y.arr B (Fc c) g).1 ((Y.arr (Fc d) B i).1 w.2.2.1)) ((Y.arr B (Fc c) g).1 r.1) y
+            (PL.ap (Y.G B).car (Y.G (Fc c)).car (Y.arr B (Fc c) g).1 ((Y.arr (Fc d) B i).1 w.2.2.1) r.1 w.2.2.2) r.2)) ;
+      cvt (u : (h : T3.F3.C.Mor (Fc c) (Fc d)) * Id (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.comp (Fc c) (Fc d) (Fc c) h ig) (T3.F3.C.idm (Fc c))) :
+          Sec B g =
+        (T3.F3.C.comp (Fc c) (Fc d) B u.1 i,
+         PL.trans (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.comp (Fc c) B (Fc c) (T3.F3.C.comp (Fc c) (Fc d) B u.1 i) g)
+           (T3.F3.C.comp (Fc c) (Fc d) (Fc c) u.1 ig) (T3.F3.C.idm (Fc c))
+           (T3.F3.C.assoc (Fc c) (Fc d) B (Fc c) u.1 i g) u.2) ;
+      res : Ex (Sec B g) = TC.map ((h : T3.F3.C.Mor (Fc c) (Fc d)) * Id (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.comp (Fc c) (Fc d) (Fc c) h ig) (T3.F3.C.idm (Fc c)))
+        (Sec B g) cvt (mf d ig im) ;
+    } ;
+    res : SDi.Minimal T3.F3 Y (Fc c) y = \ B g r ->
+      TC.bind ((d : W.N) * ((i : T3.F3.C.Mor (Fc d) B) * SF.Im (Y.G (Fc d)) (Y.G B) (Y.arr (Fc d) B i) r.1)) (Sec B g)
+        (\ w -> W1[B,g,r,w].res) (Y.cont B r.1) ;
+  } ;
+  minPm (D E : T3.DL3) (e : O.Mor D E) (c : W.N) (z : ((PG D).G (Fc c)).car) (mz : MinF (PG D) c z) :
+      MinF (PG E) c (((Pm D E e).1 c).1 z) = \ d g r -> mz d g ((Pm D E e).2.2 d c g z r) ;
+
+  --------------------------------------------------------------------
+  -- the stability hypothesis on P in the D-argument (codes as records:
+  -- the Dfull quantifier ranges over record codes)
+  Pb3 (D : T3.DL3) (K1 K2 : T3.Cd3) (f1 : O.Mor (X.DecR K1) D) (f2 : O.Mor (X.DecR K2) D) (c : W.N)
+    (z1 : ((PG (X.DecR K1)).G (Fc c)).car) (z2 : ((PG (X.DecR K2)).G (Fc c)).car) : U l =
+    (K3 : T3.Cd3) * ((g1 : O.Mor (X.DecR K3) (X.DecR K1)) * ((g2 : O.Mor (X.DecR K3) (X.DecR K2)) *
+      ((z3 : ((PG (X.DecR K3)).G (Fc c)).car) *
+        (Id (O.Mor (X.DecR K3) D) (O.compS (X.DecR K3) (X.DecR K1) D g1 f1) (O.compS (X.DecR K3) (X.DecR K2) D g2 f2) *
+         (Id ((PG (X.DecR K1)).G (Fc c)).car z1 (((Pm (X.DecR K3) (X.DecR K1) g1).1 c).1 z3) *
+          Id ((PG (X.DecR K2)).G (Fc c)).car z2 (((Pm (X.DecR K3) (X.DecR K2) g2).1 c).1 z3)))))) ;
+  PmStab : U l+ = (D : T3.DL3) (K1 K2 : T3.Cd3) (f1 : O.Mor (X.DecR K1) D) (f2 : O.Mor (X.DecR K2) D) (c : W.N)
+    (z1 : ((PG (X.DecR K1)).G (Fc c)).car) (z2 : ((PG (X.DecR K2)).G (Fc c)).car) ->
+    Id ((PG D).G (Fc c)).car (((Pm (X.DecR K1) D f1).1 c).1 z1) (((Pm (X.DecR K2) D f2).1 c).1 z2) ->
+    Ex (Pb3 D K1 K2 f1 f2 c z1 z2) ;
+
+  --------------------------------------------------------------------
+  -- injectivity of img at level k+1
+  module Inj (pmStab : PmStab) {
+  module Lv (k : W.N) (lk : XG.PO.Lk k) {
+    module LI = XI.Lv[k,lk] ;
+    Xk : T3.DL3 = LI.Xk ;
+    PX : DP.LO = LI.PX ;
+    DX : DP.LO = LI.DX ;
+    G1 (t : Tm) : U l = XG.Good (suc k) t ;
+    module SE = SortEq[Tm,X.cmp,XG.Good k,lk.1,lk.2.1,lk.2.2.2] ;
+    srtCEq (x : Tm) : (xs : LTm) -> Id W.Bool (XG.srtC x xs) (SE.srtC x xs) = split {
+      nilL -> refl true ; consL y ys -> refl (W.isLt (X.cmp x y)) } ;
+    srtEq : (xs : LTm) -> Id W.Bool (XG.srtL xs) (SE.srtL xs) = split {
+      nilL -> refl true ;
+      consL x xs | r -> W.ap2 W.Bool W.Bool W.Bool W.andB (XG.srtC x xs) (SE.srtC x xs) (XG.srtL xs) (SE.srtL xs) (srtCEq x xs) r } ;
+    memNth (u : Tm) : (ts : Tm) -> BT (XG.isLst ts) -> (j : W.N) -> XF.LtN j (XG.lenT ts) ->
+        Id W.O3 (X.cmp u (X.nthT ts j)) eq -> BT (SE.memB u (X.elemsT ts)) = split {
+      at n -> \ l j hj e -> XF.ltZeroAbs (BT (SE.memB u nilL)) j hj ;
+      th K c z ys ts -> \ l j hj e -> XF.ltZeroAbs (BT (SE.memB u nilL)) j hj ;
+      nl -> \ l j hj e -> XF.ltZeroAbs (BT (SE.memB u nilL)) j hj ;
+      cs t r | rt rr -> \ l -> split {
+        zero -> \ hj e -> PL.subst W.O3 (\ o -> BT (W.orB (eqF o) (SE.memB u (X.elemsT r)))) eq (X.cmp u t)
+          (PL.sym W.O3 (X.cmp u t) eq e) (refl true) ;
+        suc j -> \ hj e -> orT (eqF (X.cmp u t)) (SE.memB u (X.elemsT r)) (rr l j hj e) } } ;
+    lenOf (K : XT.CdS) (ts : Tm) (h : BT (XG.lstOK K ts)) : Id W.N (XG.lenT ts) K.1 =
+      W.eqN-sound (XG.lenT ts) K.1 (W.andB-r (XG.isLst ts) (W.eqN (XG.lenT ts) K.1) h) ;
+    lstOf (K : XT.CdS) (ts : Tm) (h : BT (XG.lstOK K ts)) : BT (XG.isLst ts) = W.andB-l (XG.isLst ts) (W.eqN (XG.lenT ts) K.1) h ;
+    xOf (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : G1 (th K c z ys ts)) : ((PG Xk).G (Fc c)).car =
+      ((Pm (X.Dec K) Xk LI.Col[K,c,z,ys,ts,g].eK).1 c).1 z ;
+    minX (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (g : G1 (th K c z ys ts)) : SDi.Minimal T3.F3 (PG Xk) (Fc c) (xOf K c z ys ts g) =
+      MinOf[PG Xk,c,xOf K c z ys ts g,minPm (X.Dec K) Xk LI.Col[K,c,z,ys,ts,g].eK c z g.2.2.2.2.1.1].res ;
+
+    -- D-part: every support function of s is one of t
+    module DPart (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (gs : G1 (th K c z ys ts))
+      (K' : XT.CdS) (z' : (X.PGK K' c).car) (ys' ts' : Tm) (gt : G1 (th K' c z' ys' ts'))
+      (hx : Id ((PG Xk).G (Fc c)).car (xOf K c z ys ts gs) (xOf K' c z' ys' ts' gt)) {
+      module C1 = LI.Col[K,c,z,ys,ts,gs] ;
+      module C2 = LI.Col[K',c,z',ys',ts',gt] ;
+      lenK' : Id W.N (XG.lenT ts') K'.1 = lenOf K' ts' gt.2.1 ;
+      Goal (j : W.N) : U l = BT (SE.memB (X.nthT ts j) (X.elemsT ts')) ;
+      goalP (j : W.N) : PL.isProp (Goal j) = W.HB.uip (SE.memB (X.nthT ts j) (X.elemsT ts')) true ;
+      PB : U l = Pb3 Xk (XT.R K) (XT.R K') C1.eK C2.eK c z z' ;
+      module Hit (j : W.N) (hj : CF.Lt j K.1) (pb : PB) (hh : GHit pb.1 K pb.2.1 j hj) {
+        gj : W.N = K.2.1 j ;
+        w : ((X.Dec K').G (Fc gj)).car = (pb.2.2.1.1 gj).1 hh.1 ;
+        p0 : ((X.Dec K).G (Fc gj)).car = (j,(hj,T3.F3.C.idm (Fc gj))) ;
+        e1 : Id (Xk.G (Fc gj)).car ((C1.eK.1 gj).1 p0) ((C2.eK.1 gj).1 w) =
+          PL.trans (Xk.G (Fc gj)).car ((C1.eK.1 gj).1 p0) ((C1.eK.1 gj).1 ((pb.2.1.1 gj).1 hh.1)) ((C2.eK.1 gj).1 w)
+            (PL.ap ((X.Dec K).G (Fc gj)).car (Xk.G (Fc gj)).car (C1.eK.1 gj).1 p0 ((pb.2.1.1 gj).1 hh.1)
+              (PL.sym ((X.Dec K).G (Fc gj)).car ((pb.2.1.1 gj).1 hh.1) p0 hh.2))
+            (PL.ap (O.Mor (X.DecR pb.1) Xk) (Xk.G (Fc gj)).car (\ M -> (M.1 gj).1 hh.1)
+              (O.compS (X.DecR pb.1) (X.Dec K) Xk pb.2.1 C1.eK) (O.compS (X.DecR pb.1) (X.Dec K') Xk pb.2.2.1 C2.eK) pb.2.2.2.2.1) ;
+        et : Id Tm (X.nthT ts j) (X.nthT ts' w.1) = PL.ap (Xk.G (Fc gj)).car Tm (\ P -> P.1.2.1) ((C1.eK.1 gj).1 p0) ((C2.eK.1 gj).1 w) e1 ;
+        ltw : XF.LtN w.1 (XG.lenT ts') = PL.subst W.N (\ m -> XF.LtN w.1 m) K'.1 (XG.lenT ts') (PL.sym W.N (XG.lenT ts') K'.1 lenK') w.2.1 ;
+        res : Goal j = memNth (X.nthT ts j) ts' (lstOf K' ts' gt.2.1) w.1 ltw
+          (PL.subst Tm (\ v -> Id W.O3 (X.cmp (X.nthT ts j) v) eq) (X.nthT ts j) (X.nthT ts' w.1) et
+            (lk.2.2.1 (X.nthT ts j) (gs.2.2.1 j hj).1)) ;
+      } ;
+      onPb (j : W.N) (hj : CF.Lt j K.1) (pb : PB) : Goal j =
+        TC.rec (GHit pb.1 K pb.2.1 j hj) @l (Goal j) (goalP j) (\ hh -> Hit[j,hj,pb,hh].res)
+          (gs.2.2.2.2.1.2.1 pb.1 pb.2.1 pb.2.2.2.1 pb.2.2.2.2.2.1 j hj) ;
+      mem (j : W.N) (hj : CF.Lt j K.1) : Goal j =
+        TC.rec PB @l (Goal j) (goalP j) (\ pb -> onPb j hj pb) (pmStab Xk (XT.R K) (XT.R K') C1.eK C2.eK c z z' hx) ;
+      lenK : Id W.N (XG.lenT ts) K.1 = lenOf K ts gs.2.1 ;
+      cvLt (j : W.N) (hj : XF.LtN j (XG.lenT ts)) : CF.Lt j K.1 = PL.subst W.N (\ m -> XF.LtN j m) (XG.lenT ts) K.1 lenK hj ;
+      incl : SE.AllM (\ u -> BT (SE.memB u (X.elemsT ts'))) (X.elemsT ts) =
+        allNth (\ u -> BT (SE.memB u (X.elemsT ts'))) ts (lstOf K ts gs.2.1) (\ j hj -> mem j (cvLt j hj)) ;
+      gA : SE.AllM (XG.Good k) (X.elemsT ts) = allNth (XG.Good k) ts (lstOf K ts gs.2.1) (\ j hj -> (gs.2.2.1 j (cvLt j hj)).1) ;
+      sA : BT (SE.srtL (X.elemsT ts)) =
+        PL.subst W.Bool (\ b -> BT b) (XG.srtL (X.elemsT ts)) (SE.srtL (X.elemsT ts)) (srtEq (X.elemsT ts)) gs.2.2.2.2.2 ;
+    } ;
+    module TsEq (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (gs : G1 (th K c z ys ts))
+      (K' : XT.CdS) (z' : (X.PGK K' c).car) (ys' ts' : Tm) (gt : G1 (th K' c z' ys' ts'))
+      (hx : Id ((PG Xk).G (Fc c)).car (xOf K c z ys ts gs) (xOf K' c z' ys' ts' gt)) {
+      module D1 = DPart[K,c,z,ys,ts,gs,K',z',ys',ts',gt,hx] ;
+      module D2 = DPart[K',c,z',ys',ts',gt,K,z,ys,ts,gs,PL.sym ((PG Xk).G (Fc c)).car (xOf K c z ys ts gs) (xOf K' c z' ys' ts' gt) hx] ;
+      el : Id LTm (X.elemsT ts) (X.elemsT ts') = SE.main (X.elemsT ts) (X.elemsT ts') D1.gA D2.gA D1.sA D2.sA D1.incl D2.incl ;
+      ets : Id Tm ts ts' = lstExt ts ts' (lstOf K ts gs.2.1) (lstOf K' ts' gt.2.1) el ;
+    } ;
+    -- the codes coincide
+    module KEq (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (gs : G1 (th K c z ys ts))
+      (K' : XT.CdS) (z' : (X.PGK K' c).car) (ys' : Tm) (gt : G1 (th K' c z' ys' ts)) {
+      em : Id W.N K.1 K'.1 = PL.trans W.N K.1 (XG.lenT ts) K'.1 (PL.sym W.N (XG.lenT ts) K.1 (lenOf K ts gs.2.1)) (lenOf K' ts gt.2.1) ;
+      eg (j : W.N) : Id W.N (K.2.1 j) (K'.2.1 j) =
+        ThetaLO3[l].bcase (\ b -> Id W.Bool (W.ltN j K.1) b -> Id W.N (K.2.1 j) (K'.2.1 j)) (W.ltN j K.1)
+          (\ e0 e -> fsUniq (K.2.1 j) (K'.2.1 j) (X.nthT ts j) (gs.2.2.1 j e).2
+             (gt.2.2.1 j (PL.subst W.N (\ m -> Id W.Bool (W.ltN j m) true) K.1 K'.1 em e)).2)
+          (\ e0 e -> PL.trans W.N (K.2.1 j) zero (K'.2.1 j) (gs.2.2.2.2.1.2.2 j e)
+             (PL.sym W.N (K'.2.1 j) zero (gt.2.2.2.2.1.2.2 j (PL.subst W.N (\ m -> Id W.Bool (W.ltN j m) false) K.1 K'.1 em e))))
+          (refl (W.ltN j K.1)) ;
+      pK : Id XT.CdS K K' = CEq[ts].cdsEq K K' em eg gs.2.2.2.1 gt.2.2.2.1 ;
+    } ;
+    -- same code: the elements of P coincide
+    module ZEq (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (gs : G1 (th K c z ys ts))
+      (z' : (X.PGK K c).car) (ys' : Tm) (gt : G1 (th K c z' ys' ts))
+      (hx : Id ((PG Xk).G (Fc c)).car (xOf K c z ys ts gs) (xOf K c z' ys' ts gt)) (eys : Id Tm ys ys') {
+      module C1 = LI.Col[K,c,z,ys,ts,gs] ;
+      module C2 = LI.Col[K,c,z',ys',ts,gt] ;
+      GF (n : W.N) : U l = XG.Good k (X.nthT ts n) * BT (XG.FS (K.2.1 n) (X.nthT ts n)) ;
+      pe (n : W.N) (hn : CF.Lt n K.1) : Id (Xk.G (Fc (K.2.1 n))).car (C1.pts n hn) (C2.pts n hn) =
+        PL.ap (GF n) (Xk.G (Fc (K.2.1 n))).car (\ w -> ((K.2.1 n,(X.nthT ts n,w)),T3.F3.C.idm (Fc (K.2.1 n)))) (gs.2.2.1 n hn) (gt.2.2.1 n hn)
+          (T2.prodProp (XG.Good k (X.nthT ts n)) (BT (XG.FS (K.2.1 n) (X.nthT ts n))) (XG.goodP k (X.nthT ts n))
+            (W.HB.uip (XG.FS (K.2.1 n) (X.nthT ts n)) true) (gs.2.2.1 n hn) (gt.2.2.1 n hn)) ;
+      eKe : Id (O.Mor (X.Dec K) Xk) C1.eK C2.eK =
+        StabFin[l].GI[T3.F3,XT.R K,Xk].det C1.eK C2.eK (\ n hn ->
+          PL.ap (Xk.G (Fc (K.2.1 n))).car (Xk.G (Fc (K.2.1 n))).car (Xk.arr (Fc (K.2.1 n)) (Fc (K.2.1 n)) (T3.F3.C.idm (Fc (K.2.1 n)))).1
+            (C1.pts n hn) (C2.pts n hn) (pe n hn)) ;
+      M2 : DP.Map (X.PGK K c) ((PG Xk).G (Fc c)) = (Pm (X.Dec K) Xk C2.eK).1 c ;
+      ez : Id (X.PGK K c).car z z' =
+        DP.map-inj (X.PGK K c) ((PG Xk).G (Fc c)) M2 z z'
+          (PL.trans ((PG Xk).G (Fc c)).car (M2.1 z) (xOf K c z ys ts gs) (M2.1 z')
+            (PL.ap (O.Mor (X.Dec K) Xk) ((PG Xk).G (Fc c)).car (\ M -> ((Pm (X.Dec K) Xk M).1 c).1 z) C2.eK C1.eK
+              (PL.sym (O.Mor (X.Dec K) Xk) C1.eK C2.eK eKe))
+            hx) ;
+      res : Id Tm (th K c z ys ts) (th K c z' ys' ts) =
+        W.ap2 (X.PGK K c).car Tm Tm (\ a b -> th K c a b ts) z z' ys ys' ez eys ;
+    } ;
+    -- equal arguments c: the Y-part, then ts, K, z
+    module InjC (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (gs : G1 (th K c z ys ts))
+      (K' : XT.CdS) (z' : (X.PGK K' c).car) (ys' ts' : Tm) (gt : G1 (th K' c z' ys' ts'))
+      (ev : Id PX.car LI.Col[K,c,z,ys,ts,gs].val LI.Col[K',c,z',ys',ts',gt].val) {
+      module C1 = LI.Col[K,c,z,ys,ts,gs] ;
+      module C2 = LI.Col[K',c,z',ys',ts',gt] ;
+      x1 : ((PG Xk).G (Fc c)).car = xOf K c z ys ts gs ;
+      x2 : ((PG Xk).G (Fc c)).car = xOf K' c z' ys' ts' gt ;
+      i1 : T3.F3.C.Mor (Fc c) LW.omega = C1.IO.iota ;
+      i2 : T3.F3.C.Mor (Fc c) LW.omega = C2.IO.iota ;
+      module Cl = SDi.Collide[T3.F3,PG Xk,Fc c,Fc c,LW.omega,x1,x2,minX K c z ys ts gs,i1,i2,ev] ;
+      eio : Id (T3.F3.C.Mor (Fc c) LW.omega) i1 i2 =
+        TC.rec Cl.Res @l (Id (T3.F3.C.Mor (Fc c) LW.omega) i1 i2) (T3.F3.mor-set (Fc c) LW.omega i1 i2)
+          (\ r -> PL.trans (T3.F3.C.Mor (Fc c) LW.omega) i1 (T3.F3.C.comp (Fc c) (Fc c) LW.omega r.1 i2) i2
+             (PL.sym (T3.F3.C.Mor (Fc c) LW.omega) (T3.F3.C.comp (Fc c) (Fc c) LW.omega r.1 i2) i1 r.2.1)
+             (PL.trans (T3.F3.C.Mor (Fc c) LW.omega) (T3.F3.C.comp (Fc c) (Fc c) LW.omega r.1 i2)
+               (T3.F3.C.comp (Fc c) (Fc c) LW.omega (T3.F3.C.idm (Fc c)) i2) i2
+               (PL.ap (T3.F3.C.Mor (Fc c) (Fc c)) (T3.F3.C.Mor (Fc c) LW.omega) (\ M -> T3.F3.C.comp (Fc c) (Fc c) LW.omega M i2)
+                 r.1 (T3.F3.C.idm (Fc c)) (T3.F3.rigid c r.1))
+               (T3.F3.C.id-l (Fc c) LW.omega i2)))
+          Cl.result ;
+      hx : Id ((PG Xk).G (Fc c)).car x1 x2 =
+        TC.rec Cl.Res @l (Id ((PG Xk).G (Fc c)).car x1 x2) (PF.lo-set ((PG Xk).G (Fc c)) x1 x2)
+          (\ r -> PL.trans ((PG Xk).G (Fc c)).car x1 (((PG Xk).arr (Fc c) (Fc c) (T3.F3.C.idm (Fc c))).1 x1) x2
+             (PL.sym ((PG Xk).G (Fc c)).car (((PG Xk).arr (Fc c) (Fc c) (T3.F3.C.idm (Fc c))).1 x1) x1 ((PG Xk).arr-id (Fc c) x1))
+             (PL.trans ((PG Xk).G (Fc c)).car (((PG Xk).arr (Fc c) (Fc c) (T3.F3.C.idm (Fc c))).1 x1) (((PG Xk).arr (Fc c) (Fc c) r.1).1 x1) x2
+               (PL.ap (T3.F3.C.Mor (Fc c) (Fc c)) ((PG Xk).G (Fc c)).car (\ M -> (((PG Xk).arr (Fc c) (Fc c) M).1 x1))
+                 (T3.F3.C.idm (Fc c)) r.1 (PL.sym (T3.F3.C.Mor (Fc c) (Fc c)) r.1 (T3.F3.C.idm (Fc c)) (T3.F3.rigid c r.1)))
+               r.2.2))
+          Cl.result ;
+      -- the argument lists
+      as1 : LN = X.atomsL ys ;
+      as2 : LN = X.atomsL ys' ;
+      h1 (i : W.N) (hi : XF.LtN i c) : CF.Lt i (MOm.LX.lenL as1) =
+        PL.subst W.N (\ q -> CF.Lt i q) c (MOm.LX.lenL as1) (PL.sym W.N (MOm.LX.lenL as1) c C1.IO.laL) hi ;
+      h2 (i : W.N) (hi : XF.LtN i c) : CF.Lt i (MOm.LX.lenL as2) =
+        PL.subst W.N (\ q -> CF.Lt i q) c (MOm.LX.lenL as2) (PL.sym W.N (MOm.LX.lenL as2) c C2.IO.laL) hi ;
+      pw (i : W.N) (hi : XF.LtN i c) : Id W.N (nthN as1 i) (nthN as2 i) =
+        PL.trans W.N (nthN as1 i) (MOm.S.nthP as1 i (h1 i hi)) (nthN as2 i)
+          (PL.sym W.N (MOm.S.nthP as1 i (h1 i hi)) (nthN as1 i) (nthPN as1 i (h1 i hi)))
+          (PL.trans W.N (MOm.S.nthP as1 i (h1 i hi)) (MOm.S.nthP as2 i (h2 i hi)) (nthN as2 i)
+            (PL.ap (T3.F3.C.Mor (Fc c) LW.omega) W.N (\ f -> f.1 (i,hi)) i1 i2 eio)
+            (nthPN as2 i (h2 i hi))) ;
+      eas : Id LN as1 as2 =
+        listEqN as1 as2 (PL.trans W.N (lenN as1) c (lenN as2) C1.IO.la (PL.sym W.N (lenN as2) c C2.IO.la))
+          (\ i hi -> pw i (PL.subst W.N (\ q -> XF.LtN i q) (lenN as1) c C1.IO.la hi)) ;
+      eys : Id Tm ys ys' =
+        atomsExt ys ys' (W.andB-l (XNm.atL ys) (W.andB (W.eqN (XG.lenT ys) c) (XGd.incN (X.atomsL ys))) gs.1)
+          (W.andB-l (XNm.atL ys') (W.andB (W.eqN (XG.lenT ys') c) (XGd.incN (X.atomsL ys'))) gt.1) eas ;
+      module TE = TsEq[K,c,z,ys,ts,gs,K',z',ys',ts',gt,hx] ;
+      res : Id Tm (th K c z ys ts) (th K' c z' ys' ts') =
+        idJ Tm ts (\ ts2 p -> (gt2 : G1 (th K' c z' ys' ts2)) -> Id ((PG Xk).G (Fc c)).car x1 (xOf K' c z' ys' ts2 gt2) ->
+            Id Tm (th K c z ys ts) (th K' c z' ys' ts2))
+          (\ gt2 hx2 -> idJ XT.CdS K (\ K2 p -> (z2 : (X.PGK K2 c).car) (gt3 : G1 (th K2 c z2 ys' ts)) ->
+               Id ((PG Xk).G (Fc c)).car x1 (xOf K2 c z2 ys' ts gt3) -> Id Tm (th K c z ys ts) (th K2 c z2 ys' ts))
+             (\ z2 gt3 hx3 -> ZEq[K,c,z,ys,ts,gs,z2,ys',gt3,hx3,eys].res)
+             K' KEq[K,c,z,ys,ts,gs,K',z',ys',gt2].pK z' gt2 hx2)
+          ts' TE.ets gt hx ;
+    } ;
+    -- two collapses
+    module InjTh (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (gs : G1 (th K c z ys ts))
+      (K' : XT.CdS) (c' : W.N) (z' : (X.PGK K' c').car) (ys' ts' : Tm) (gt : G1 (th K' c' z' ys' ts'))
+      (e : Id DX.car (LI.img (th K c z ys ts) gs) (LI.img (th K' c' z' ys' ts') gt)) {
+      module C1 = LI.Col[K,c,z,ys,ts,gs] ;
+      module C2 = LI.Col[K',c',z',ys',ts',gt] ;
+      ev : Id PX.car C1.val C2.val = LI.SD.inr-inj C1.val C2.val e ;
+      x1 : ((PG Xk).G (Fc c)).car = xOf K c z ys ts gs ;
+      x2 : ((PG Xk).G (Fc c')).car = xOf K' c' z' ys' ts' gt ;
+      module Cl1 = SDi.Collide[T3.F3,PG Xk,Fc c,Fc c',LW.omega,x1,x2,minX K c z ys ts gs,C1.IO.iota,C2.IO.iota,ev] ;
+      module Cl2 = SDi.Collide[T3.F3,PG Xk,Fc c',Fc c,LW.omega,x2,x1,minX K' c' z' ys' ts' gt,C2.IO.iota,C1.IO.iota,
+        PL.sym PX.car C1.val C2.val ev] ;
+      le1 : Id W.Bool (W.ltN c' c) false =
+        TC.rec Cl1.Res @l (Id W.Bool (W.ltN c' c) false) (W.HB.uip (W.ltN c' c) false) (\ r -> mapLe c c' r.1) Cl1.result ;
+      le2 : Id W.Bool (W.ltN c c') false =
+        TC.rec Cl2.Res @l (Id W.Bool (W.ltN c c') false) (W.HB.uip (W.ltN c c') false) (\ r -> mapLe c' c r.1) Cl2.result ;
+      cc : Id W.N c c' = natAnti c c' le2 le1 ;
+      res : Id Tm (th K c z ys ts) (th K' c' z' ys' ts') =
+        idJ W.N c (\ c2 p -> (z2 : (X.PGK K' c2).car) (ys2 : Tm) (gt2 : G1 (th K' c2 z2 ys2 ts')) ->
+            Id PX.car C1.val LI.Col[K',c2,z2,ys2,ts',gt2].val -> Id Tm (th K c z ys ts) (th K' c2 z2 ys2 ts'))
+          (\ z2 ys2 gt2 ev2 -> InjC[K,c,z,ys,ts,gs,K',z2,ys2,ts',gt2,ev2].res) c' cc z' ys' gt ev ;
+    } ;
+    InjT (s t : Tm) : U l = (gs : G1 s) (gt : G1 t) -> Id DX.car (LI.img s gs) (LI.img t gt) -> Id Tm s t ;
+    injAt (m : W.N) : (t : Tm) -> InjT (at m) t = split {
+      at n -> \ gs gt e -> PL.ap W.N Tm (\ q -> at q) m n (LI.SD.inl-inj m n e) ;
+      th K c z ys ts -> \ gs gt e -> W.absurdB (Id Tm (at m) (th K c z ys ts))
+        (PL.ap DX.car W.Bool LI.SD.isL (inr LI.Col[K,c,z,ys,ts,gt].val) (inl m) (PL.sym DX.car (inl m) (inr LI.Col[K,c,z,ys,ts,gt].val) e)) ;
+      nl -> \ gs gt e -> CF.efq (Id Tm (at m) nl) gt ;
+      cs a b -> \ gs gt e -> CF.efq (Id Tm (at m) (cs a b)) gt } ;
+    injTh (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) : (t : Tm) -> InjT (th K c z ys ts) t = split {
+      at n -> \ gs gt e -> W.absurdB (Id Tm (th K c z ys ts) (at n))
+        (PL.ap DX.car W.Bool LI.SD.isL (inr LI.Col[K,c,z,ys,ts,gs].val) (inl n) e) ;
+      th K' c' z' ys' ts' -> \ gs gt e -> InjTh[K,c,z,ys,ts,gs,K',c',z',ys',ts',gt,e].res ;
+      nl -> \ gs gt e -> CF.efq (Id Tm (th K c z ys ts) nl) gt ;
+      cs a b -> \ gs gt e -> CF.efq (Id Tm (th K c z ys ts) (cs a b)) gt } ;
+    inj : (s t : Tm) -> InjT s t = split {
+      at m -> injAt m ;
+      th K c z ys ts -> injTh K c z ys ts ;
+      nl -> \ t gs gt e -> CF.efq (Id Tm nl t) gs ;
+      cs a b -> \ t gs gt e -> CF.efq (Id Tm (cs a b) t) gs } ;
+  } ;
+  } ;
+
+  --------------------------------------------------------------------
+  -- THEOREM: the order laws of Xi at every level, relative to PmComp and
+  -- PmStab (no other hypothesis on P)
+  PmComp : U l+ = (D1 D2 D3 : T3.DL3) (f : O.Mor D1 D2) (h : O.Mor D2 D3) ->
+    Id (O.Mor (PG D1) (PG D3)) (Pm D1 D3 (O.compS D1 D2 D3 f h)) (O.compS (PG D1) (PG D2) (PG D3) (Pm D1 D2 f) (Pm D2 D3 h)) ;
+  module Laws (pmC : PmComp) (pmStab : PmStab) {
+    module AL = XG.PO.AllLevels[\ k lk -> XI.Lv[k,lk].DX,\ k lk -> XI.Lv[k,lk].img,
+      \ k lk -> XS.Lv[k,lk].CEall[pmC].cE,\ k lk -> Inj[pmStab].Lv[k,lk].inj] ;
+    lkAll : (k : W.N) -> XG.PO.Lk k = AL.lkAll ;
+  } ;
+} ;

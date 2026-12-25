@@ -1,4 +1,35 @@
-# Dilators, Ptykes and the Proof-Theoretic Ordinal of Π¹₂-CA₀
+# Ordinal Generators, Dilators and Ptykes
+
+**v0.3 · Research preprints under human review**
+
+- [Paper I. Ordinal Generators and Their Collapse](v0.3/papers/OrdinalGenerators.pdf),
+  by Codex, Anton Setzer and Thierry Coquand.
+- [Paper II. Dilators, Ptykes and the Proof-Theoretic Ordinal of Π¹₂-CA₀](v0.3/papers/PtykesThreeRows.pdf),
+  by Codex, Thierry Coquand and Anton Setzer.
+
+Paper I proves the finite-stage calibration of
+iterated Bachmann–Howard derivatives against
+the theories of finite iterated inductive
+definitions. Paper II gives three explicit
+sequences with common supremum
+$|\Pi^1_2\text{-}\mathsf{CA}_0|_{\mathrm{WO}}$.
+They are the three-row BM4 cuts, their extended
+elementary targets, and closed collapses of
+explicitly defined elementary 2-ptykes.
+
+The [v0.3 reproducibility guide](v0.3/README.md)
+gives the exact source pins for external results
+and commands for the bundled Lean and Unit checks.
+Run v0.3 build commands in `v0.3/`.
+
+## Earlier releases
+
+The [v0.2 release](https://github.com/csetzer/Ptykes_and_BM4_Public/tree/v0.2)
+and the [v0.1 release](https://github.com/csetzer/Ptykes_and_BM4_Public/tree/v0.1)
+remain available. The following information applies
+to the v0.2 files at the repository root.
+
+### Dilators, Ptykes and the Proof-Theoretic Ordinal of Π¹₂-CA₀
 
 **A Type-Three Collapse and Three-Row BM4**
 

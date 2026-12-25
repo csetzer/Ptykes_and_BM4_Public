@@ -1,0 +1,56 @@
+-- Read a closed stage at any subinput Q -> P_D in the ordinary raw order.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ; module PL = Prelude[l] ;
+module RG = XiRankGuard[l] ; module R = XiRanked[l] ; module RS = XiRankStages[l] ;
+module L = XiRankLimit[l] ; module C0 = XiRankClosed[l] ; module PG = PtyxGerm[l] ;
+module HT = XiRankHeight[l] ; module SF = StabFun[l] ; module O = SF.Over[LC.ce] ;
+module TC = TruncationCombinators[l] ; module CF = CatEmbFin[l] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module At (D : RS.DL) (Q : RS.Input) (m : XiRankIteration[l].C.Mor Q C0.Family[D].P) {
+  module F = C0.Family[D] ; module C = XiPsiRaw[l].Compare[D] ;
+  module B = C.B ; module S = XiPsiGuard[l].Terms[D] ; module T = R.Terms[Q] ;
+  module Ch = HT.Along[Q,F.P,m] ; module E = RS.Ops.Ext[Q,F.P,m] ;
+  X (n : W.N) : DP.LO = (T.X n).G C0.Z ;
+  ch (n : W.N) : DP.Map (X n) (F.X n) = (Ch.a n).1 zero ;
+  coord (n : W.N) : DP.Map (X n) (B.V n) = LC.compMap (X n) (F.X n) (B.V n) (ch n) (C.dec n) ;
+  j (n : W.N) : DP.Map (X n) S.A = LC.compMap (X n) (B.V n) S.A (coord n) (B.Union.iota n) ;
+  rawAt (n : W.N) (x : (X n).car) : Id (L.G C.J).car (C.raw.1 ((j n).1 x)) (L.incAt C.J n ((ch n).1 x)) =
+    PL.trans _ _ _ _ (C.Into.fm-cl (n,(coord n).1 x)) (PL.ap _ _ (L.incAt C.J n) _ _ (C.ret n ((ch n).1 x))) ;
+  module Step (n : W.N) {
+    module N = T.Next[n,T.evidence n] ;
+    t : PG.LeN n (suc n) = W.ltN-sucR n (suc n) (PG.le-refl n) ;
+    u : DP.Map (X n) (X (suc n)) = N.next.1 zero ;
+    sq (x : (X n).car) : Id (F.X (suc n)).car ((C.fup n (suc n) t).1 ((ch n).1 x)) ((ch (suc n)).1 (u.1 x)) =
+      PL.ap (HT.D.Mor (T.X n) (F.T.X (suc n))) (F.X (suc n)).car (\ g -> (g.1 zero).1 x) _ _ (Ch.square n (suc n) t) ;
+    height (x : (X n).car) : Id S.A.car ((j (suc n)).1 (u.1 x)) ((j n).1 x) =
+      DP.map-inj S.A (L.G C.J) C.raw _ _ (PL.trans _ _ _ _ (rawAt (suc n) (u.1 x))
+        (PL.trans _ _ _ _ (PL.ap _ _ (L.incAt C.J (suc n)) _ _ (PL.sym _ _ _ (PL.trans _ _ _ _
+          (O.Ext[F.T.X n,F.T.X (suc n),C.X.H.up n (suc n) t].fin-eq zero ((ch n).1 x)) (sq x))))
+          (PL.trans _ _ _ _ (PL.sym _ _ _ (C.X.U0.cl-push (n,(ch n).1 x) (suc n) t)) (PL.sym _ _ _ (rawAt n x))))) ;
+  } ;
+  image (n b : W.N) : DP.Map ((T.D n).G (Ord b)) (D.G (X n)) = E.map (T.X n,Ord b) ;
+  value (n : W.N) (p : RG.Profile[T.D n].Label) : S.H.car =
+    (D.arr (X n) S.A (j n)).1 ((image n p.1).1 p.2) ;
+  module Meaning (n : W.N) {
+    module G = RG.Profile[T.D n] ;
+    module Read = XiPsiForest[l].Read[T.D n,S.H,value n] ;
+    placed (p : G.Label) (b : W.N) (i : DP.Map (Ord p.1) (Ord b)) : Id S.H.car (value n (b,G.place p b i)) (value n p) =
+      PL.ap _ _ (D.arr (X n) S.A (j n)).1 _ _ (PL.trans _ _ _ _
+        (PL.sym _ _ _ ((Ch.M.fam (T.X n)).2.1 p.1 b i p.2)) (D.arr-id (X n) ((image n p.1).1 p.2))) ;
+    strict (p q : G.Label) (e : Id W.O3 (S.H.cmp (value n p) (value n q)) lt) : G.Below p q = \ i k ->
+      PL.trans _ _ _ _ (PL.sym _ _ _ ((LC.compMap ((T.D n).G (Ord (W.plus p.1 q.1))) (D.G (X n)) S.H
+        (image n (W.plus p.1 q.1)) (D.arr (X n) S.A (j n))).2 (G.place p (W.plus p.1 q.1) i) (G.place q (W.plus p.1 q.1) k)))
+        (PL.trans _ _ _ _ (W.ap2 S.H.car S.H.car W.O3 S.H.cmp _ _ _ _ (placed p (W.plus p.1 q.1) i) (placed q (W.plus p.1 q.1) k)) e) ;
+    module Back = Read.Reflect[strict] ;
+  } ;
+  module Raise (n : W.N) {
+    module N = Step[n].N ; module M = N.Transport ;
+    eq (p : M.S.Label) : Id S.H.car (value (suc n) (M.label p)) (value n p) =
+      PL.trans _ _ _ _ (PL.ap _ _ (D.arr (X (suc n)) S.A (j (suc n))).1 _ _
+        (PL.sym _ _ _ (Ch.M.mor.2.1 (T.X n) (T.X (suc n)) N.next p.1 p.2)))
+        (PL.trans _ _ _ _ (D.arr-comp (X n) (X (suc n)) S.A Step[n].u (j (suc n)) ((image n p.1).1 p.2))
+          (B.EA.eqArr (X n) S.A (LC.compMap (X n) (X (suc n)) S.A Step[n].u (j (suc n))) (j n) Step[n].height ((image n p.1).1 p.2))) ;
+    module Move = XiPsiForest[l].Move[T.D n,T.D (suc n),T.K.Pm (T.X n) (T.X (suc n)) N.next,S.H,value n,value (suc n),eq] ;
+  } ;
+} ;

@@ -1,0 +1,25 @@
+-- The general forward embedding. The classical principles are
+-- parameters only of the final well-foundedness corollary.
+import BM4ToXiCheck ; open BM4ToXiCheck ;
+open XiTailUpperCheck.XiRankCheck.XiCurryDev ;
+module Theory
+ (ua : [l] Axioms[l].Univalence)
+ (images : [l] [k] Replacement[l,k].Images)
+ (surjections : [l] [k] [j] (Replacement[l,k].Surjectivity (images @l @k)) @j) {
+ open XiTailUpperCheck.XiRankCheck.XiCurryDev.Theory[ua,images,surjections] ;
+ open XiTailUpperCheck.XiRankCheck.Theory[ua,images,surjections] ;
+ open XiTailUpperCheck.Theory[ua,images,surjections] ;
+ open BM4ToXiCheck.Theory[ua,images,surjections] ;
+ import XiTailImage ;
+ import BM4Action ;
+ import BM4Cut ;
+ import BM4Rows ;
+ import BM4Terms ;
+ import BM4Compare ;
+ import BM4Lift ;
+ import BM4Guard ;
+ import BM4Build ;
+ import BM4Domain ;
+ import BM4Zero ;
+ import BM4ZeroExamples ;
+} ;

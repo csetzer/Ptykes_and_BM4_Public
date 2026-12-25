@@ -1,0 +1,131 @@
+-- Joint comparison at one node. L is computed first. Both H and
+-- J compare over exactly that same enlarged order of names.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ; module Joint = BM4BiJoint[l] ;
+module CS = BM4BiCross[l] ;
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+open BM4Across[l] ;
+
+module CO = BM4CallOrder[l] ;
+module Pair0 (P R : Terms) (i s : Nat) (a d z : (stack i s).St)
+    (f : (stack i s).Map a z) (g : (stack i s).Map d z) (p q : Forest) (j : Cmp Forest) {
+  open Level[i,s] ; module M = Span[i,s,a,d,z,f,g] ;
+  module U0 = Body[P,i,s,a,p] ; module U1 = Body[R,i,s,d,q] ;
+  module New = M.Plus0[U0.w,U1.w,L z,M.M.low,M.N.low] ;
+  next : Cmp Forest = Cut.Lift[j].next U0.b U1.b ;
+  N : SF.SF[t.C] = T.next (num s) t ;
+  h : DP.Map U0.N (N.G (K.key z)) = N.arr (K.key a) (K.key z) M.M.h ;
+  k : DP.Map U1.N (N.G (K.key z)) = N.arr (K.key d) (K.key z) M.N.h ;
+  JumpLaw : U l = New.cross next -> (c e : Forest) (x : U0.N.car) (y : U1.N.car) ->
+    jump P i s a p U0.fresh c x -> jump R i s d q U1.fresh e y ->
+    Id W.O3 ((N.G (K.key z)).cmp (h.1 x) (k.1 y)) (J.sign (Cut.ord next (suc U0.b) (suc U1.b) c e)) ;
+} ;
+module AsJump (t : T.Table) (r : W.N) (A B C : t.C.Obj) (f : t.C.Mor A C) (g : t.C.Mor B C) {
+  module H = BM4Higher[l].Above[t,r].H ;
+  N : SF.SF[t.C] = T.next (suc r) t ;
+  pt (D0 : t.C.Obj) : Q.Obj = H.at D0 (t.low.G D0) ;
+  l0 : DP.Map (X.G (pt A)) (X.G (pt C)) = X.arr (pt A) (pt C) H.Move[A,C,f,t.low.G A,t.low.G C,t.low.arr A C f].k ;
+  r0 : DP.Map (X.G (pt B)) (X.G (pt C)) = X.arr (pt B) (pt C) H.Move[B,C,g,t.low.G B,t.low.G C,t.low.arr B C g].k ;
+  law (x : (N.G A).car) (y : (N.G B).car) (z : W.O3)
+      (u : Id W.O3 ((X.G (pt C)).cmp (l0.1 x) (r0.1 y)) z) :
+      Id W.O3 ((N.G C).cmp ((N.arr A C f).1 x) ((N.arr B C g).1 y)) z = u ;
+} ;
+module Rise (P R : Terms) (ih : Compares P R) (i s : Nat) (a d z : (stack i (suc s)).St)
+    (f : (stack i (suc s)).Map a z) (g : (stack i (suc s)).Map d z) (p q : Forest) (j : Cmp Forest) {
+  open Pair0[P,R,i,suc s,a,d,z,f,g,p,q,j] ; open Level[i,suc s] ;
+  module A0 = AsJump[t,num s,K.key a,K.key d,K.key z,M.M.h,M.N.h] ;
+  a' : (stack (suc i) s).St = Jump[i,s,a,p,U0.fresh].up ;
+  d' : (stack (suc i) s).St = Jump[i,s,d,q,U1.fresh].up ;
+  z' : (stack (suc i) s).St = Jump[i,s,z,p,\ m t c x -> Empty].up ;
+  result : JumpLaw = \ o c e x y r u -> A0.law x y _
+    (ih (suc i) s a' d' z' (f,M.M.low) (g,M.N.low) next o c e x y r u) ;
+} ;
+jumpLaw (P R : Terms) (ih : Compares P R) (i : Nat) :
+    (s : Nat) (a d z : (stack i s).St) (f : (stack i s).Map a z) (g : (stack i s).Map d z)
+    (p q : Forest) (j : Cmp Forest) -> Pair0[P,R,i,s,a,d,z,f,g,p,q,j].JumpLaw = split {
+  zero -> \ a d z f g p q j o c e x y h -> efq h ;
+  suc s -> \ a d z f g p q j -> Rise[P,R,ih,i,s,a,d,z,f,g,p,q,j].result } ;
+module Cases (P : Terms) (i s : Nat) (a : (stack i s).St) (p : Forest) {
+  module M = Body[P,i,s,a,p] ; open Level[i,s] ;
+  module At (m t0 : Nat) (c : Forest) (R : (H a).car -> U l)
+      (old : (x : M.Y.car) -> M.old m t0 c x -> R (inl (inl (inl x))))
+      (low : (x : M.V.car) -> M.fresh m t0 c x -> R (inl (inl (inr x))))
+      (hi : (x : M.W0.car) -> M.high m t0 c x -> R (inl (inr x)))
+      (up : (x : M.N.car) -> M.new0 m t0 c x -> R (inr x)) {
+    small0 : (x : (SM.Sm M.Y M.V).car) -> M.small m t0 c x -> R (inl (inl x)) = split {
+      inl x -> old x ; inr x -> low x } ;
+    abc : (x : (A.ABC.G (K.key a)).car) -> M.abc m t0 c x -> R (inl x) = split {
+      inl x -> small0 x ; inr x -> hi x } ;
+    result : (x : (H a).car) -> M.letter m t0 c x -> R x = split {
+      inl x -> abc x ; inr x -> up x } ;
+  } ;
+} ;
+module Compare (P R : Terms) (ih : Compares P R) (i s : Nat) (a d z : (stack i s).St)
+    (f : (stack i s).Map a z) (g : (stack i s).Map d z) (j : Cmp Forest)
+    (cross : Span[i,s,a,d,z,f,g].Cross j) (p q : Forest) {
+  open Level[i,s] ; open Pair0[P,R,i,s,a,d,z,f,g,p,q,j] ;
+  module L0 = Cases[P,i,s,a,p] ; module R0 = Cases[R,i,s,d,q] ;
+  module G0 = CS.Grow[env a,env d,B z,M.M.names,M.N.names,j,cross,L a,L d,L z,M.M.low,M.N.low,U0.fresh,U1.fresh] ;
+  lower : CO.Laws[P,R,i,s,a,d,z,f,g,p,q].Order = CO.orders P R ih i s a d z f g p q ;
+  fresh : G0.Law = \ m t0 c x u n v e y r -> lower.low j cross t0 c x u.2 v e y r.2 ;
+  module Growth = G0.Step[\ m t0 c x u -> u.1,\ m t0 c x u -> u.1,fresh] ;
+  forget (b : K.St) (l0 : Bi.Names (L b)) (m t0 : Nat) (c : Forest) :
+      (x : (SM.Sm (B b) (L b)).car) -> Append[env b,rise (env b) (L b) l0].env.name m t0 c x ->
+      CS.Add[env b,L b,l0].env.name m t0 c x = split {
+    inl x -> \ u -> u ; inr y -> \ u -> u.2 } ;
+  up : New.cross next = \ m t0 c x b u n v e y b' r ->
+    Growth.result m t0 c x b (forget a U0.fresh m t0 c x u) n v e y b' (forget d U1.fresh n v e y r) ;
+  high : Law U0.W0 U1.W0 (C z (L z)) (M.M.call U0.V (L z) M.M.low) (M.N.call U1.V (L z) M.N.low)
+      (U0.r.calls U0.w) (U1.r.calls U1.w) next (suc U0.b) (suc U1.b) =
+    lower.calls U0.w U1.w (L z) M.M.low M.N.low next up ;
+  jumps : JumpLaw = jumpLaw P R ih i s a d z f g p q j ;
+  module Letters (m t0 : Nat) (c : Forest) (n v : Nat) (e : Forest) {
+    module D0 = Joint.Pair[j,U0.b,U1.b,m,t0,n,v,c,e] ;
+    module A0 = Tags[next,suc U0.b,suc U1.b,t0,v,c,e] ;
+    lx : O.V = exitV D0.L.x nilV ; rx : O.V = exitV D0.R.x nilV ;
+    ll : O.V = O.opened U0.b t0 c ; rl : O.V = O.opened U1.b v e ;
+    lh : O.V = showV (suc zero) t0 (O.ordinary U0.b c) nilV ;
+    rh : O.V = showV (suc zero) v (O.ordinary U1.b e) nilV ;
+    Law0 (x : (H a).car) (y : (H d).car) : U l =
+      Id W.O3 ((H z).cmp (M.M.letters.1 x) (M.N.letters.1 y)) (J.sign (Cut.ord j U0.b U1.b D0.L.x D0.R.x)) ;
+    Right (x : (H a).car) : U l = (y : (H d).car) -> U1.letter n v e y -> Law0 x y ;
+    higher (w : W.O3) (r : Id W.O3 w (read next (suc U0.b) (suc U1.b) t0 v c e)) :
+        Id W.O3 w (read j U0.b U1.b t0 v c e) =
+      trans _ _ _ _ r (ap _ _ (\ s0 -> J.sign (chain (indexCmp t0 v) s0 eqW)) _ _ (D0.D0.law U0.b U1.b c e)) ;
+    old (x : U0.Y.car) (r : U0.old m t0 c x) : Right (inl (inl (inl x))) =
+      R0.At[n,v,e,Law0 (inl (inl (inl x))),
+        \ y u -> D0.letter _ lx rx (D0.L.old r.1) (D0.R.old u.1)
+          (trans _ _ _ _ (cross m t0 c x r.1 r.2 n v e y u.1 u.2) (sym _ _ _ (ap _ _ J.sign _ _ (suffix (j D0.L.x D0.R.x))))),
+        \ y u -> D0.letter lt lx rl (D0.L.old r.1) (D0.R.here v u.1 (refl v)) (refl lt),
+        \ y u -> D0.letter lt lx rh (D0.L.old r.1) (D0.R.high v u.1 (refl v)) (refl lt),
+        \ y u -> D0.letter lt lx rh (D0.L.old r.1) (D0.R.high v u.1 (refl v)) (refl lt)].result ;
+    low (x : U0.V.car) (r : U0.fresh m t0 c x) : Right (inl (inl (inr x))) =
+      R0.At[n,v,e,Law0 (inl (inl (inr x))),
+        \ y u -> D0.letter gt ll rx (D0.L.here t0 r.1 (refl t0)) (D0.R.old u.1) (refl gt),
+        \ y u -> D0.letter _ ll rl (D0.L.here t0 r.1 (refl t0)) (D0.R.here v u.1 (refl v)) (fresh m t0 c x r n v e y u),
+        \ y u -> D0.letter lt ll rh (D0.L.here t0 r.1 (refl t0)) (D0.R.high v u.1 (refl v)) (refl lt),
+        \ y u -> D0.letter lt ll rh (D0.L.here t0 r.1 (refl t0)) (D0.R.high v u.1 (refl v)) (refl lt)].result ;
+    hi (x : U0.W0.car) (r : U0.high m t0 c x) : Right (inl (inr x)) =
+      R0.At[n,v,e,Law0 (inl (inr x)),
+        \ y u -> D0.letter gt lh rx (D0.L.high t0 r.1 (refl t0)) (D0.R.old u.1) (refl gt),
+        \ y u -> D0.letter gt lh rl (D0.L.high t0 r.1 (refl t0)) (D0.R.here v u.1 (refl v)) (refl gt),
+        \ y u -> D0.letter _ lh rh (D0.L.high t0 r.1 (refl t0)) (D0.R.high v u.1 (refl v))
+          (higher _ (high t0 c x r.2.2 v e y u.2.2)),
+        \ y u -> D0.letter lt lh rh (D0.L.high t0 r.1 (refl t0)) (D0.R.high v u.1 (refl v))
+          (higher lt (A0.lt0 i r.2.1 u.2.1))].result ;
+    new0 (x : U0.N.car) (r : U0.new0 m t0 c x) : Right (inr x) =
+      R0.At[n,v,e,Law0 (inr x),
+        \ y u -> D0.letter gt lh rx (D0.L.high t0 r.1 (refl t0)) (D0.R.old u.1) (refl gt),
+        \ y u -> D0.letter gt lh rl (D0.L.high t0 r.1 (refl t0)) (D0.R.here v u.1 (refl v)) (refl gt),
+        \ y u -> D0.letter gt lh rh (D0.L.high t0 r.1 (refl t0)) (D0.R.high v u.1 (refl v))
+          (higher gt (A0.gt0 i r.2.1 u.2.1)),
+        \ y u -> D0.letter _ lh rh (D0.L.high t0 r.1 (refl t0)) (D0.R.high v u.1 (refl v))
+          (higher _ (A0.same (suc i) r.2.1 u.2.1 _ (jumps up c e x y r.2.2 u.2.2)))].result ;
+    result : (x : (H a).car) -> U0.letter m t0 c x -> Right x = L0.At[m,t0,c,Right,old,low,hi,new0].result ;
+  } ;
+  module Row = Rows.Compare[H a,H d,H z,M.M.letters,M.N.letters,U0.letter,U1.letter,j,U0.b,U1.b] ;
+  law : Row.Law = \ m t0 c x n v e y -> Letters[m,t0,c,n,v,e].result x.1 x.2 y.1 y.2 ;
+} ;

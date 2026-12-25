@@ -1,0 +1,60 @@
+-- Uniform embedding into the full finite seed restriction of the ranked Xi.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ; module PL = Prelude[l] ;
+module SF = StabFun[l] ; module O = SF.Over[LC.ce] ; module TC = TruncationCombinators[l] ;
+module I = XiRankIteration[l] ; module L = XiRankLimit[l] ; module R = XiRanked[l] ;
+module RS = XiRankStages[l] ; module C0 = XiRankClosed[l] ; module LW = LOWF[l] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module Uniform (D : RS.DL) {
+  module S = XiPsiGuard[l].Terms[D] ; module F = C0.Family[D] ; module C = XiPsiRaw[l].Compare[D] ;
+  module Closed (Q : RS.Input) (m : I.C.Mor Q F.P) (f : DP.Map C0.Z C0.Z) {
+    J : L.C.Obj = (Q,C0.Z) ; k : L.C.Mor J C.J = (m,f) ;
+    module A = XiPsiInterpret[l].At[D,Q,m] ;
+    module Ad = XiPsiAdmission[l].At[D,Q,m] ;
+    stage (n : W.N) (q : (A.X n).car) : Id (F.X n).car (((L.S n).arr J C.J k).1 q) ((A.ch n).1 q) =
+      PL.trans _ _ _ _ (PL.ap _ _ ((F.T.X n).arr C0.Z C0.Z f).1 _ _ (O.Ext[A.T.X n,F.T.X n,A.Ch.a n].fin-eq zero q))
+        (PL.trans _ _ _ _ (PL.ap (DP.Map C0.Z C0.Z) (F.X n).car (\ t -> ((F.T.X n).arr C0.Z C0.Z t).1 ((A.ch n).1 q))
+          _ _ (C0.Constants[zero].emptyEq C0.Z f (LC.idMap C0.Z))) ((F.T.X n).arr-id C0.Z ((A.ch n).1 q))) ;
+    coincide (n : W.N) (q : (A.X n).car) : Id (L.G C.J).car ((L.arr J C.J k).1 (L.incAt J n q)) (C.raw.1 ((A.j n).1 q)) =
+      PL.trans _ _ _ _ (L.Move[J,C.J,k].M.fm-cl (n,q))
+        (PL.trans _ _ _ _ (PL.ap _ _ (L.incAt C.J n) _ _ (stage n q)) (PL.sym _ _ _ (A.rawAt n q))) ;
+    admit (x : S.A.car) (g : S.Hered x) (n : W.N) (q : (A.X n).car)
+      (h : Id (L.G C.J).car ((L.arr J C.J k).1 (L.incAt J n q)) (C.raw.1 x)) : Ex (A.T.admitted n zero q) =
+      Ad.admitted n q (PL.subst S.A.car S.Hered x ((A.j n).1 q)
+        (DP.map-inj S.A (L.G C.J) C.raw _ _ (PL.trans _ _ _ _ (PL.sym _ _ _ h) (coincide n q))) g) ;
+  } ;
+  finite (x : S.A.car) (g : S.Hered x) (c : I.C.Fin) : (b : W.N) (k : L.C.Mor (L.C.fin (c,b)) C.J)
+    (n : W.N) (q : ((L.S n).G (L.C.fin (c,b))).car) ->
+    Id (L.G C.J).car ((L.arr (L.C.fin (c,b)) C.J k).1 (L.incAt (L.C.fin (c,b)) n q)) (C.raw.1 x) ->
+    Ex (R.Terms[I.C.fin c].admitted n b q) = split {
+    zero -> \ k n q h -> Closed[I.C.fin c,k.1,k.2].admit x g n q h ;
+    suc b -> \ k n q h -> W.ltN-zero-abs _ (k.2.1 (zero,refl true)).1 (k.2.1 (zero,refl true)).2 } ;
+  module Cover (x : S.A.car) (g : S.Hered x) (w : SF.Over[L.C].Wit L.raw C.J (C.raw.1 x)) {
+    module M = XiRankChecks[l].LeastRaw[C.J,w.1,w.2.1,w.2.2.1] ;
+    hit : Id (L.G C.J).car ((L.arr M.J C.J M.k).1 M.LS.x0) (C.raw.1 x) = PL.trans _ _ _ _ M.hit w.2.2.2 ;
+    module Rep (v : L.Fiber[M.J].U0.Rep M.LS.x0.1) {
+      n : W.N = v.1.1 ; q : ((L.S n).G M.J).car = v.1.2 ;
+      atStage : Id (L.G M.J).car (L.incAt M.J n q) M.LS.x0 = L.Fiber[M.J].U0.cl-rep M.LS.x0 v ;
+      evidence : Ex (R.Terms[M.J.1].admitted n M.d.2 q) = finite x g M.d.1 M.d.2 M.k n q
+        (PL.trans _ _ _ _ (PL.ap _ _ (L.arr M.J C.J M.k).1 _ _ atStage) hit) ;
+      present (p : R.Terms[M.J.1].admitted n M.d.2 q) : R.Seeds.Present C.J (C.raw.1 x) =
+        (M.d,(M.LS.x0,(M.full,((n,(q,(atStage,p))),(M.k,hit))))) ;
+      result : R.Seeds.Good C.J (C.raw.1 x) = TC.map (R.Terms[M.J.1].admitted n M.d.2 q) (R.Seeds.Present C.J (C.raw.1 x)) present evidence ;
+    } ;
+    result : R.Seeds.Good C.J (C.raw.1 x) = TC.bind (L.Fiber[M.J].U0.Rep M.LS.x0.1) (R.Seeds.Present C.J (C.raw.1 x))
+      (\ v -> Rep[v].result) M.LS.x0.2 ;
+  } ;
+  member (x : S.A.car) (g : S.Hered x) : R.Seeds.Good C.J (C.raw.1 x) =
+    TC.bind (SF.Over[L.C].Wit L.raw C.J (C.raw.1 x)) (R.Seeds.Present C.J (C.raw.1 x))
+      (\ w -> Cover[x,g,w].result) (L.raw.cont C.J (C.raw.1 x)) ;
+  point (x : S.RankTerm) : F.target.car = (C.raw.1 x.1,member x.1 x.2) ;
+  embedding : DP.Map S.psi F.target = (point,\ x y -> C.raw.2 x.1 y.1) ;
+  strict (x y : S.RankTerm) (e : Id W.Bool (W.ltO S.RankTerm S.psi.cmp x y) true) :
+    Id W.Bool (W.ltO F.target.car F.target.cmp (point x) (point y)) true =
+    PL.trans _ _ _ _ (PL.ap W.O3 W.Bool W.isLt _ _ (embedding.2 x y)) e ;
+  module Pull = W.Pull[S.RankTerm,W.ltO S.RankTerm S.psi.cmp,F.target.car,W.ltO F.target.car F.target.cmp,point,strict] ;
+  wf (h : C0.XiPtyx) (d : LW.IsDil D) : LW.WF S.psi = Pull.pullWF (F.closedWF h d) ;
+} ;
+wellOrdering (h : C0.XiPtyx) (D : RS.DL) (d : LW.IsDil D) : LW.WF XiPsiGuard[l].Terms[D].psi =
+  Uniform[D].wf h d ;

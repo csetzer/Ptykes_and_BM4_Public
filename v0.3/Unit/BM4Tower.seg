@@ -1,0 +1,55 @@
+-- The tables at every bound are the actual iterated inputs. Separate
+-- the order-theoretic hypothesis on Xi+ from the constructive lifts.
+level l ;
+open Base ; open Prelude[l+] ;
+open BM4Relative[l] ;
+module LW = LOWF[l] ; module C = XiRankClosed[l] ; module U0 = XiTailUpper[l] ;
+module Desc = XiTailDescent[l] ;
+sum : (A B : DP.LO) -> LW.WF A -> LW.WF B -> LW.WF (SM.Sm A B) = ThetaParam[l].wfSm ;
+record Good (t : T.Table) (B : t.C.Obj) {
+  names : LW.WF (t.names.G B) ;
+  low : LW.WF (t.low.G B) ;
+  calls : (Y : DP.LO) -> LW.WF Y -> LW.WF (t.calls.G (B,Y)) ;
+} ;
+first (E : T.K.Obj) (Y : DP.LO) (d : LW.IsDil E) (w : LW.WF Y) : Good[T.Start.tab,(E,Y)] =
+  new Good[T.Start.tab,(E,Y),names := w,low := d Z C.wfZ,calls := d] ;
+module More (t : T.Table) (B : t.C.Obj) (g : Good[t,B]) (E : T.K.Obj) (Y : DP.LO)
+  (d : LW.IsDil E) (w : LW.WF Y) {
+  t' : T.Table = T.Extend[t].tab ;
+  result : Good[t',(B,(E,Y))] = new Good[t',(B,(E,Y)),
+    names := sum (t.names.G B) Y g.names w,
+    low := sum (t.calls.G (B,Y)) (E.G Z) (g.calls Y w) (d Z C.wfZ),
+    calls := \ A h -> sum (t.calls.G (B,SM.Sm Y A)) (E.G A)
+      (g.calls (SM.Sm Y A) (sum Y A w h)) (d A h)] ;
+} ;
+module Body (t : T.Table) (B : t.C.Obj) (g : Good[t,B]) (J : SF.SF[t.C]) (j : LW.WF (J.G B)) {
+  module M = T.Letters[t] ;
+  terms : LW.WF (M.ABC.G B) =
+    sum (SM.Sm (t.names.G B) (t.low.G B)) (M.high.G B)
+      (sum (t.names.G B) (t.low.G B) g.names g.low) (g.calls (t.low.G B) g.low) ;
+  result : LW.WF ((M.body J).G B) =
+    I.Words.dil ((M.alphabet J).G B) (sum (M.ABC.G B) (J.G B) terms j) ;
+} ;
+Law (r : W.N) : U l++ = (t : T.Table) (B : t.C.Obj) -> Good[t,B] -> LW.WF ((T.next r t).G B) ;
+module Step (r : W.N) (ih : Law r) (t : T.Table) (B : t.C.Obj) (g : Good[t,B]) {
+  t' : T.Table = T.Extend[t].tab ;
+  J : SF.SF[t'.C] = T.next r t' ;
+  module M = T.Inner[t,J] ;
+  input : C.Ptyx (M.P.input B) = \ E d Y w ->
+    Body[t',(B,(E,Y)),More[t,B,g,E,Y,d,w].result,J,ih t' (B,(E,Y)) More[t,B,g,E,Y,d,w].result].result ;
+  result (h : Desc.Ptyx3) : LW.WF ((T.next (suc r) t).G B) =
+    h (M.P.input B) input (t.low.G B) g.low ;
+} ;
+law (h : Desc.Ptyx3) : (r : W.N) -> Law r = split {
+  zero -> \ t B g -> C.wfZ ;
+  suc r | ih -> \ t B g -> Step[r,ih,t,B,g].result h } ;
+module Bound (r : W.N) {
+  module M = T.Outer[r] ;
+  t : T.Table = T.Start.tab ;
+  ptyx (h : Desc.Ptyx3) : C.Ptyx M.P = \ E d Y w ->
+    sum ((M.A.body M.J0).G (E,Y)) (I.Roots.P.G (E,Y))
+      Body[t,(E,Y),first E Y d w,M.J0,law h r t (E,Y) (first E Y d w)].result
+      (I.Words.dil (E.G Z) (d Z C.wfZ)) ;
+  closed (h : Desc.Ptyx3) : LW.WF M.closed = Desc.closed h M.P (ptyx h) ;
+  classical (lem : U0.LEM2) (dc : U0.DC2) : LW.WF M.closed = closed U0.Classical[lem,dc].ptyx ;
+} ;

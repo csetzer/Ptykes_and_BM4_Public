@@ -1,0 +1,38 @@
+-- The common comparison also proves naturality at every colour and
+-- uniqueness of the point independent of the two depth bounds.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+module Across = BM4Across[l] ; module Order = BM4Order[l] ;
+
+unit : (i s : Nat) (a : (stack i s).St) ->
+    Id (Q.Mor ((stack i s).at a) ((stack i s).at a))
+      (Across.action i s a a ((stack i s).id a)) (Q.idm ((stack i s).at a)) = split {
+  zero -> \ s a -> refl (Q.idm ((stack zero s).at a)) ;
+  suc i -> \ s a -> Pos[i,s].P.Self[a].law a.Y a.Y (LC.idMap a.Y) } ;
+module Rename (i s : Nat) (a d : (stack i s).St) (f : (stack i s).Map a d)
+    (base : Id Nat ((stack i s).base a) ((stack i s).base d))
+    (cross : Across.Span[i,s,a,d,d,f,(stack i s).id d].Cross native) {
+  open Level[i,s] ; module M = Across.Span[i,s,a,d,d,f,K.id d] ;
+  id (y : (Pt d).car) : Id (Pt d).car (M.right.1 y) y = trans _ _ _ _
+    (ap _ _ (\ g -> (X.arr (K.at d) (K.at d) g).1 y) _ _ (unit i s d)) (X.joint.arr-id (K.at d) y) ;
+  natural (n k : Nat) (p : Forest) (x : (Pt a).car) (y : (Pt d).car)
+      (u : rep n i s a p x) (v : rep k i s d p y) : Id (Pt d).car (M.left.1 x) y =
+    (Pt d).ceq _ _ (trans _ _ _ _ (sym _ _ _ (ap _ _ ((Pt d).cmp (M.left.1 x)) _ _ (id y)))
+      (trans _ _ _ _ (Order.both n k i s a d d f (K.id d) native cross p p x y u v)
+        (BM4BiNatural[l].same (K.base a) (K.base d) base p))) ;
+} ;
+module Unique (r : Nat) (f : BM4All[l].Bound[r].Source) (n : Nat) (u : BM4All[l].Bound[r].Roots[n].M.Rows f.1)
+    (h : BM4All[l].Bound[r].Roots[n].M.NF f.1 u) {
+  module E = BM4All[l].Bound[r] ; module R = E.Into[f] ;
+  w : (pow.G (E.L Z)).car = E.Roots[n].M.word f.1 u h ;
+  law : Id W.O3 ((pow.G (E.L Z)).cmp R.w w) eq =
+    trans _ _ _ _ (E.Pair0[R.n,n].words f.1 f.1 R.u.1 u R.h h) (ap _ _ J.sign _ _ (BM4Domain[l].same f.1)) ;
+  result (x : E.Cr.car) (z : Id (E.U0.K Z).car ((G.head (E.U0.at Z)).1 x) (inr (inr w))) :
+    Id E.Cr.car (E.image f) x = E.Cr.ceq _ _ (trans _ _ _ _
+      (sym _ _ _ ((G.head (E.U0.at Z)).2 (E.image f) x))
+      (trans _ _ _ _ (W.ap2 (E.U0.K Z).car (E.U0.K Z).car W.O3 (E.U0.K Z).cmp _ _ _ _ R.image.2 z) law)) ;
+} ;

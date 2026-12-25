@@ -1,0 +1,117 @@
+-- Decomposition of the guarded order into a rank and an argument in D(psi).
+-- Its range on a full trace is exactly the Freund--Rathjen cutoff condition.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ; module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ; module PF = PtyxFinite[l] ; module SF = StabFun[l] ;
+module PG = PtyxGerm[l] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ;
+module Fixed (D : SF.SF[LC.ce]) {
+  module R = XiPsiRules[l].Rules[D] ; module S = R.S ; module B = S.B ; module C = R.C ;
+  -- Decompose raw representatives, moving the payload into the common union.
+  headAt : (n : W.N) (x : (B.V n).car) -> R.Tag.car = split {
+    zero -> \ x -> W.ltN-zero-abs _ x.1 x.2 ;
+    suc n -> (B.lift (B.V n) S.A (C.iota n)).1 } ;
+  hd (g : C.G) : R.Tag.car = headAt g.1 g.2 ;
+  stable : (i j : W.N) (h : PG.LeN i j) (x : (B.V i).car) -> Id R.Tag.car (hd (j,(B.up i j h).1 x)) (hd (i,x)) = split {
+    zero -> \ j h x -> W.ltN-zero-abs _ x.1 x.2 ;
+    suc i -> split { zero -> \ h x -> W.ltN-zero-abs _ i h ;
+      suc j -> \ h x -> PL.ap S.H.car R.Tag.car (\ t -> (x.1,t)) _ _ (PL.trans _ _ _ _
+        (D.arr-comp (B.V i) (B.V j) S.A (B.up i j h) (C.iota j) x.2)
+        (B.EA.eqArr (B.V i) S.A (LC.compMap (B.V i) (B.V j) S.A (B.up i j h) (C.iota j)) (C.iota i)
+          (\ y -> PL.sym _ _ _ (C.cl-push (i,y) j h)) x.2)) } } ;
+  compatible (g t : C.G) (eq : Id W.O3 (C.cmpG g t) eq) : Id R.Tag.car (hd g) (hd t) =
+    PL.trans _ _ _ _ (PL.sym _ _ _ (stable g.1 n h g.2)) (PL.trans _ _ _ _ (PL.ap _ _ (headAt n) _ _
+      ((B.V n).ceq (C.push g n h) (C.push t n k) eq)) (stable t.1 n k t.2))
+    where { n : W.N = W.plus g.1 t.1 ; h : PG.LeN g.1 n = PG.leL g.1 t.1 ; k : PG.LeN t.1 n = PG.leR g.1 t.1 ; } ;
+  module Head = C.Desc[R.Tag.car,PF.lo-set R.Tag,hd,compatible] ;
+  head (v : S.View) : Id R.Tag.car (Head.h (S.root v)) (R.tag v) = Head.h-cl (R.germ v) ;
+  sign (x y : S.A.car) : Id W.O3 (R.Tag.cmp (Head.h x) (Head.h y)) (S.A.cmp x y) =
+    TC.rec (R.Represents x) @l _ (PF.o3-set _ _) (\ u -> TC.rec (R.Represents y) @l _ (PF.o3-set _ _)
+      (\ v -> PL.trans _ _ _ _ (W.ap2 R.Tag.car R.Tag.car W.O3 R.Tag.cmp _ _ _ _
+          (PL.trans _ _ _ _ (PL.ap _ _ Head.h _ _ (PL.sym _ _ _ u.2)) (head u.1))
+          (PL.trans _ _ _ _ (PL.ap _ _ Head.h _ _ (PL.sym _ _ _ v.2)) (head v.1)))
+        (PL.trans _ _ _ _ (PL.sym _ _ _ R.Pair[u.1,v.1].compare) (W.ap2 S.A.car S.A.car W.O3 S.A.cmp _ _ _ _ u.2 v.2))) (R.covered y)) (R.covered x) ;
+  rawHead : DP.Map S.A R.Tag = (Head.h,sign) ;
+  incl : DP.Map S.psi S.A = (\ x -> x.1,\ x y -> refl (S.A.cmp x.1 y.1)) ;
+  PT : DP.LO = B.layer S.psi ;
+  forget : DP.Map PT R.Tag = B.lift S.psi S.A incl ;
+  Pre (x : S.RankTerm) : U l = SF.Im PT R.Tag forget (Head.h x.1) ;
+  module At (x : S.RankTerm) (u : R.Represents x.1) {
+    v : S.View = u.1 ;
+    e : DP.Map (Ord (S.size v)) S.psi = (\ i -> (S.kid v i,S.childGood x.1 x.2 v u.2 i),(R.kids v).2) ;
+    arg : (D.G S.psi).car = (D.arr (Ord (S.size v)) S.psi e).1 (R.symbol v) ;
+    eq : Id S.H.car ((D.arr S.psi S.A incl).1 arg) (S.payload v) =
+      PL.trans _ _ _ _ (D.arr-comp (Ord (S.size v)) S.psi S.A e incl (R.symbol v))
+        (PL.trans _ _ _ _ (B.EA.eqArr (Ord (S.size v)) S.A (LC.compMap (Ord (S.size v)) S.psi S.A e incl) (R.kids v) (\ i -> refl (S.kid v i)) (R.symbol v)) (R.onKids v)) ;
+    lift : Pre x = ((S.rank v,arg),PL.trans _ _ _ _ (PL.ap S.H.car R.Tag.car (\ p -> (S.rank v,p)) _ _ eq)
+      (PL.trans _ _ _ _ (PL.sym _ _ _ (head v)) (PL.ap _ _ Head.h _ _ u.2))) ;
+  } ;
+  pre (x : S.RankTerm) : Pre x = TC.rec (R.Represents x.1) @l (Pre x) (SF.im-prop PT R.Tag forget (Head.h x.1))
+    (\ u -> At[x,u].lift) (R.covered x.1) ;
+  pi : DP.Map S.psi PT = (\ x -> (pre x).1,\ x y -> PL.trans _ _ _ _ (PL.sym _ _ _ (forget.2 (pre x).1 (pre y).1))
+    (PL.trans _ _ _ _ (W.ap2 R.Tag.car R.Tag.car W.O3 R.Tag.cmp _ _ _ _ (pre x).2 (pre y).2) (sign x.1 y.1))) ;
+  -- For any presentation of sigma by its full trace, membership in rng(pi)
+  -- is equivalent to G_r(sigma) being strictly below sigma.
+  module Range (r m : W.N) (e : DP.Map (Ord m) S.psi) (s : (D.G (Ord m)).car) (full : S.Full m s) {
+    a : (D.G S.psi).car = (D.arr (Ord m) S.psi e).1 s ;
+    target : S.H.car = (D.arr S.psi S.A incl).1 a ;
+    t : PT.car = (r,a) ;
+    f : DP.Map (Ord m) S.A = LC.compMap (Ord m) S.psi S.A e incl ;
+    eq : Id S.H.car target ((D.arr (Ord m) S.A f).1 s) = D.arr-comp (Ord m) S.psi S.A e incl s ;
+    Admissible : U l = (i : (Ord m).car) -> S.Below r target (f.1 i) ;
+    Hit : U l = SF.Im S.psi PT pi t ;
+    module Witness (h : R.Tuple[m,f].Factor) {
+      module K = R.Tuple[m,f].Form[r,s,full].Make[h] ; v : S.View = K.v ;
+      payload : Id S.H.car (S.payload v) target = PL.trans _ _ _ _ (PL.ap R.Tag.car S.H.car (\ p -> p.2) _ _ K.tagEq) (PL.sym _ _ _ eq) ;
+      forgetRoot : Id R.Tag.car (Head.h (S.root v)) (forget.1 t) =
+        PL.trans _ _ _ _ (head v) (PL.ap S.H.car R.Tag.car (\ p -> (r,p)) _ _ payload) ;
+      local (ad : Admissible) : R.Local v = \ i -> (hered i,
+        PL.subst S.A.car (S.Below r (S.payload v)) _ _ (PL.sym _ _ _ (h.2.2 i))
+          (PL.subst S.H.car (\ p -> S.Below r p (f.1 i)) _ _ (PL.sym _ _ _ payload) (ad i)))
+        where { hered (i : (Ord m).car) : S.Hered (S.kid v i) = PL.subst S.A.car S.Hered _ _ (PL.sym _ _ _ (h.2.2 i)) (e.1 i).2 ; } ;
+      make (ad : Admissible) : Hit = (z,DP.map-inj PT R.Tag forget (pi.1 z) t (PL.trans _ _ _ _ (pre z).2 forgetRoot))
+        where { z : S.RankTerm = (S.root v,R.introduce v (local ad)) ; } ;
+      rootEq (u : Hit) : Id S.A.car (S.root v) u.1.1 = DP.map-inj S.A R.Tag rawHead _ _
+        (PL.trans _ _ _ _ forgetRoot (PL.trans _ _ _ _ (PL.ap _ _ forget.1 _ _ (PL.sym _ _ _ u.2)) (pre u.1).2)) ;
+      read (u : Hit) : Admissible = \ i -> PL.subst S.A.car (S.Below r target) _ _ (h.2.2 i)
+        (PL.subst S.H.car (\ b -> S.Below r b (S.kid v i)) _ _ payload
+          (S.childBound u.1.1 u.1.2 v (rootEq u) i)) ;
+    } ;
+    fromGuard (a0 : Admissible) : Hit = TC.rec R.Tuple[m,f].Factor @l Hit (SF.im-prop S.psi PT pi t)
+      (\ h -> Witness[h].make a0) R.Tuple[m,f].factor ;
+    toGuard (u : Hit) : Admissible = TC.rec R.Tuple[m,f].Factor @l Admissible (FE.isProp-Pi (Ord m).car (\ i -> S.Below r target (f.1 i)) (\ i -> S.belowProp r target (f.1 i)))
+      (\ h -> Witness[h].read u) R.Tuple[m,f].factor ;
+  } ;
+  -- The structural subterm relation uses the support of the actual pi payload.
+  Names (x y : S.RankTerm) : U l = (w : S.Normal S.psi (pi.1 y).2) *
+    SF.Im (Ord w.1) S.psi w.2.1 x ;
+  Child (x y : S.RankTerm) : U l = Ex (Names x y) ;
+  module TraceChild (x y : S.RankTerm) (v : S.View) (root : Id S.A.car (S.root v) y.1) (a : Names x y) {
+    w : S.Normal S.psi (pi.1 y).2 = a.1 ; m : W.N = w.1 ;
+    e : DP.Map (Ord m) S.psi = w.2.1 ; s : (D.G (Ord m)).car = w.2.2.1 ; r : W.N = (pi.1 y).1 ;
+    module G = Range[r,m,e,s,w.2.2.2.1] ;
+    hit : G.Hit = (y,PL.ap (D.G S.psi).car PT.car (\ b -> (r,b)) _ _ (PL.sym _ _ _ w.2.2.2.2)) ;
+    In : U l = SF.Im (Ord (S.size v)) S.A (R.kids v) x.1 ;
+    module AtFactor (t : R.Tuple[m,G.f].Factor) {
+      module K = G.Witness[t] ; module M = R.Match[K.v,v,PL.trans _ _ _ _ (K.rootEq hit) (PL.sym _ _ _ root)] ;
+      i : (Ord m).car = a.2.1 ;
+      result : In = ((M.child i).1,PL.trans _ _ _ _ (M.child i).2
+        (PL.trans _ _ _ _ (t.2.2 i) (PL.ap S.RankTerm S.A.car incl.1 _ _ a.2.2))) ;
+    } ;
+    result : In = TC.rec R.Tuple[m,G.f].Factor @l In (SF.im-prop (Ord (S.size v)) S.A (R.kids v) x.1)
+      (\ t -> AtFactor[t].result) R.Tuple[m,G.f].factor ;
+  } ;
+  module SubtermInduction (P : S.RankTerm -> U l) (propP : (y : S.RankTerm) -> PL.isProp (P y))
+    (step : (y : S.RankTerm) -> ((x : S.RankTerm) -> Child x y -> P x) -> P y) {
+    Over (t : S.A.car) : U l = (y : S.RankTerm) -> Id S.A.car t y.1 -> P y ;
+    overProp (t : S.A.car) : PL.isProp (Over t) = FE.isProp-Pi S.RankTerm (\ y -> Id S.A.car t y.1 -> P y)
+      (\ y -> S.implProp (Id S.A.car t y.1) (P y) (propP y)) ;
+    atNode (v : S.View) (ih : (i : (Ord (S.size v)).car) -> Over (S.kid v i)) : Over (S.root v) = \ y root ->
+      step y (\ x h -> TC.rec (Names x y) @l (P x) (propP x)
+        (\ a -> ih TraceChild[x,y,v,root,a].result.1 x TraceChild[x,y,v,root,a].result.2) h) ;
+    module Raw = R.Induction[Over,overProp,atNode] ;
+    all (y : S.RankTerm) : P y = Raw.all y.1 y (refl y.1) ;
+  } ;
+} ;
