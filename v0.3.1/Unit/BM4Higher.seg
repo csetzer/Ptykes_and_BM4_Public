@@ -1,0 +1,109 @@
+-- Relative lifting for arbitrary branching and an arbitrary number
+-- of colours. Induct on the depth of the exposed open terms. Passing
+-- to a higher colour binds its generator, with the old tests retained.
+level l ;
+open Base ; open Prelude[l] ; open BM4Relative[l] ; open BM4Support[l] ; open BM4Blocks[l] ;
+
+-- A higher point can be used at any exit order Y, including an
+-- extension X_i + Y_ij + L_j on a subsequent drop back to i.
+module Above (t : T.Table) (r : W.N) {
+  t' : T.Table = T.Extend[t].tab ;
+  module H = Higher[t,T.next r t'] ;
+  record Rule {
+    test : (B : t.C.Obj) -> Tests[t,B] -> (Y : DP.LO) -> Pred Y -> Pred (X.G (H.at B Y)) ;
+    lift : (A B : t.C.Obj) (f : t.C.Mor A B) (p : Tests[t,B]) -> Covered[t,A,B,f,p] ->
+      (V Y : DP.LO) (i : DP.Map V Y) (q : Pred Y) -> Cover V Y i q ->
+      Cover (X.G (H.at A V)) (X.G (H.at B Y)) (X.arr (H.at A V) (H.at B Y) (H.Move[A,B,f,V,Y,i].k))
+        (test B p Y q) ;
+  } ;
+  none : Rule = new Rule[test := \ B p Y q x -> W.Empty,
+    lift := \ A B f p c V Y i q h x u -> W.absurdE _ u] ;
+} ;
+record Jump (t : T.Table) (r : W.N) {
+  test : (B : t.C.Obj) -> Tests[t,B] -> Pred ((T.next r t).G B) ;
+  lift : (A B : t.C.Obj) (f : t.C.Mor A B) (p : Tests[t,B]) -> Covered[t,A,B,f,p] ->
+    Cover ((T.next r t).G A) ((T.next r t).G B) ((T.next r t).arr A B f) (test B p) ;
+} ;
+Rules : U l++ = (r : W.N) (t : T.Table) -> Above[t,r].Rule ;
+jump (ih : Rules) : (r : W.N) (t : T.Table) -> Jump[t,r] = split {
+  zero -> \ t -> new Jump[t,zero,test := \ B p -> all Z,
+    lift := \ A B f p c x h -> (x,refl x)] ;
+  suc r -> \ t -> new Jump[t,suc r,test := \ B p -> (ih r t).test B p (t.low.G B) p.low,
+    lift := \ A B f p c -> (ih r t).lift A B f p c (t.low.G A) (t.low.G B) (t.low.arr A B f) p.low c.low] } ;
+
+-- B, L, H, J in that order. In H and J the argument predicate
+-- is exactly the predicate of the equal returns in L.
+module Body (t : T.Table) (r : W.N) (j : Jump[t,r]) (B : t.C.Obj) (p : Tests[t,B]) {
+  module M = T.Letters[t] ;
+  abc : SF.SF[t.C] = M.ABC ; next : SF.SF[t.C] = T.next r t ;
+  alph : SF.SF[t.C] = M.alphabet next ;
+  bl (A : t.C.Obj) : DP.LO = SM.Sm (t.names.G A) (t.low.G A) ;
+  small : Pred (bl B) = join (t.names.G B) (t.low.G B) p.names p.low ;
+  high : Pred (M.high.G B) = p.calls (t.low.G B) p.low ;
+  old : Pred (abc.G B) = join (bl B) (M.high.G B) small high ;
+  letter : Pred (alph.G B) = join (abc.G B) (next.G B) old (j.test B p) ;
+  module Words = Word[alph.G B,letter] ;
+  module Move (A : t.C.Obj) (f : t.C.Mor A B) (c : Covered[t,A,B,f,p]) {
+    low : DP.Map (t.low.G A) (t.low.G B) = t.low.arr A B f ;
+    g : DP.Map (bl A) (bl B) = SM.smap (t.names.G A) (t.low.G A) (t.names.G B) (t.low.G B) (t.names.arr A B f) low ;
+    cover : Cover (bl A) (bl B) g small =
+      pair (t.names.G A) (t.low.G A) (t.names.G B) (t.low.G B) (t.names.arr A B f) low p.names p.low c.names c.low ;
+    rises : Cover (M.high.G A) (M.high.G B) (M.high.arr A B f) high =
+      c.calls (t.low.G A) (t.low.G B) low p.low c.low ;
+    same : Cover (abc.G A) (abc.G B) (abc.arr A B f) old =
+      pair (bl A) (M.high.G A) (bl B) (M.high.G B) g (M.high.arr A B f) small high cover rises ;
+    letters : Cover (alph.G A) (alph.G B) (alph.arr A B f) letter =
+      pair (abc.G A) (next.G A) (abc.G B) (next.G B) (abc.arr A B f) (next.arr A B f)
+        old (j.test B p) same (j.lift A B f p c) ;
+    module Back = Words.Move[alph.G A,alph.arr A B f,letters] ;
+  } ;
+} ;
+
+module Step (t : T.Table) (r : W.N) (ih : Above[t,r].Rule) (j : Jump[T.Extend[t].tab,r]) {
+  module L = Above[t,r] ; module H = L.H ;
+  module At (B : t.C.Obj) (p : Tests[t,B]) (Y : DP.LO) (q : Pred Y) {
+    b : Q.Obj = H.at B Y ;
+    -- A bound section is transparent. Recur at Y + D for its body.
+    rec : Calls (S.F b).1 = \ D0 s -> ih.test B p (SM.Sm Y D0) (join Y D0 q s) ;
+    module Push = More[t,B,p,S.F b,rec,q] ;
+    module W0 = Body[L.t',r,j,H.key B Y,Push.tests] ;
+    M : DP.LO = H.letters.G (H.key B Y) ;
+    test : Pred (X.G b) = \ x -> (w : (pow.G M).car) *
+      (Id (G.C.obj.G b).car ((G.head b).1 x) (inr w) * W0.Words.ok w) ;
+    module Move (A : t.C.Obj) (f : t.C.Mor A B) (c : Covered[t,A,B,f,p])
+      (V : DP.LO) (i : DP.Map V Y) (h : Cover V Y i q) {
+      module N = H.Move[A,B,f,V,Y,i] ;
+      a : Q.Obj = N.a ;
+      module Extra (U0 D0 : DP.LO) (k : DP.Map U0 D0) (s : Pred D0) (u : Cover U0 D0 k s) {
+        module R = Section[a,b,N.k,U0,D0,k] ;
+        m : DP.Map (SM.Sm V U0) (SM.Sm Y D0) = SM.smap V U0 Y D0 i k ;
+        down : Cover (R.E.G U0) (R.H.G D0) R.m (rec D0 s) =
+          ih.lift A B f p c (SM.Sm V U0) (SM.Sm Y D0) m (join Y D0 q s) (pair V U0 Y D0 i k q s h u) ;
+        result : Cover (R.E.G U0) (R.H.G D0) R.h (rec D0 s) = \ x z -> R.hit x (down x z) ;
+      } ;
+      section : CallLift (S.F a).1 (S.F b).1 (S.a a b N.k).1 rec =
+        \ U0 D0 k s u -> Extra[U0,D0,k,s,u].result ;
+      module Cases = W0.Move[N.u,N.j,Push.Move[A,f,c,S.F a,S.a a b N.k,section,h].result] ;
+      lift : Cover (X.G a) (X.G b) (X.arr a b N.k) test =
+        \ x z -> N.lift x z.1 z.2.1 (Cases.Back.lift z.1 z.2.2) ;
+    } ;
+  } ;
+  rule : L.Rule = new L.Rule[test := \ B p Y q -> At[B,p,Y,q].test,
+    lift := \ A B f p c V Y i q h -> At[B,p,Y,q].Move[A,f,c,V,i,h].lift] ;
+} ;
+-- The first index bounds term depth, independently of r and stage
+-- height. Both a new colour and a local recursive call decrease it.
+rules : W.N -> Rules = split {
+  zero -> \ r t -> Above[t,r].none ;
+  suc n | ih -> \ r t -> Step[t,r,ih r t,jump ih r T.Extend[t].tab].rule } ;
+
+-- Expose the conversion from a point at an arbitrary stack to its
+-- J summand before specializing to large concrete towers.
+module AsJ (t : T.Table) (r : W.N) (B : t.C.Obj) {
+  module L = Above[t,r] ;
+  b : Q.Obj = L.H.at B (t.low.G B) ;
+  value (x : (X.G b).car) : ((T.next (suc r) t).G B).car = x ;
+  test (ih : Rules) (p : Tests[t,B]) (x : (X.G b).car)
+    (u : (ih r t).test B p (t.low.G B) p.low x) :
+    (jump ih (suc r) t).test B p (value x) = u ;
+} ;

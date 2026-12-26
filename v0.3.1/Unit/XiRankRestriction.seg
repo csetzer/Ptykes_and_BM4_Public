@@ -1,0 +1,85 @@
+-- Minimal supports and restriction of a stable functor by a hereditary
+-- predicate. Both statements use the same category of embeddings as Xi.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CE = CatEmb[l] ;
+module SF = StabFun[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+module LC = LOCat[l] ;
+
+-- If u is a least support for z, h u is a least support after simultaneously
+-- extending the functor by eta and the ambient object by h.
+module Least (C : CE.CE) (P Q : SF.SF[C]) (eta : SF.Over[C].Mor P Q)
+  (J A B : C.Obj) (u : C.Mor J A) (h : C.Mor A B) (z : (P.G A).car)
+  (hit : SF.Im (P.G J) (P.G A) (P.arr J A u) z)
+  (least : (K : C.Obj) (k : C.Mor K A) -> SF.Im (P.G K) (P.G A) (P.arr K A k) z ->
+    (v : C.Mor J K) * Id (C.Mor J A) (C.comp J K A v k) u) {
+  module E = SF.Over[C].Ext[P,Q,eta] ;
+  arg : (Q.G A).car = E.f A z ;
+  image : (Q.G B).car = (Q.arr A B h).1 arg ;
+  hu : C.Mor J B = C.comp J A B u h ;
+  support : SF.Im (Q.G J) (Q.G B) (Q.arr J B hu) image =
+    (E.f J hit.1,PL.trans (Q.G B).car ((Q.arr J B hu).1 (E.f J hit.1))
+      ((Q.arr A B h).1 ((Q.arr J A u).1 (E.f J hit.1))) image
+      (PL.sym (Q.G B).car ((Q.arr A B h).1 ((Q.arr J A u).1 (E.f J hit.1)))
+        ((Q.arr J B hu).1 (E.f J hit.1)) (Q.arr-comp J A B u h (E.f J hit.1)))
+      (PL.ap (Q.G A).car (Q.G B).car (Q.arr A B h).1 ((Q.arr J A u).1 (E.f J hit.1)) arg
+        (PL.trans (Q.G A).car ((Q.arr J A u).1 (E.f J hit.1)) (E.f A ((P.arr J A u).1 hit.1)) arg
+          (E.nat-all J A u hit.1) (PL.ap (P.G A).car (Q.G A).car (E.f A) ((P.arr J A u).1 hit.1) z hit.2)))) ;
+  module Factor (K : C.Obj) (k : C.Mor K B) (r : SF.Im (Q.G K) (Q.G B) (Q.arr K B k) image) {
+    L : C.Obj = C.pb B A K h k ;
+    a : C.Mor L A = C.p1 B A K h k ;
+    b : C.Mor L K = C.p2 B A K h k ;
+    ab : C.Mor L B = C.comp L A B a h ;
+    witness : SF.Im (Q.G L) (Q.G B) (Q.arr L B ab) image =
+      Q.stab B A K h k image (arg,refl image) r ;
+    before : SF.Im (Q.G L) (Q.G A) (Q.arr L A a) arg =
+      (witness.1,DP.map-inj (Q.G A) (Q.G B) (Q.arr A B h) ((Q.arr L A a).1 witness.1) arg
+        (PL.trans (Q.G B).car ((Q.arr A B h).1 ((Q.arr L A a).1 witness.1))
+          ((Q.arr L B ab).1 witness.1) image (Q.arr-comp L A B a h witness.1) witness.2)) ;
+    fac : (v : C.Mor J L) * Id (C.Mor J A) (C.comp J L A v a) u = least L a (E.cart-all A L a z before) ;
+    v : C.Mor J K = C.comp J L K fac.1 b ;
+    eq : Id (C.Mor J B) (C.comp J K B v k) hu =
+      PL.trans (C.Mor J B) (C.comp J K B v k) (C.comp J L B fac.1 (C.comp L K B b k)) hu
+        (C.assoc J L K B fac.1 b k)
+        (PL.trans (C.Mor J B) (C.comp J L B fac.1 (C.comp L K B b k)) (C.comp J L B fac.1 ab) hu
+          (PL.ap (C.Mor L B) (C.Mor J B) (C.comp J L B fac.1) (C.comp L K B b k) ab
+            (PL.sym (C.Mor L B) ab (C.comp L K B b k) (C.pb-sq B A K h k)))
+          (PL.trans (C.Mor J B) (C.comp J L B fac.1 ab) (C.comp J A B (C.comp J L A fac.1 a) h) hu
+            (PL.sym (C.Mor J B) (C.comp J A B (C.comp J L A fac.1 a) h) (C.comp J L B fac.1 ab) (C.assoc J L A B fac.1 a h))
+            (PL.ap (C.Mor J A) (C.Mor J B) (\ t -> C.comp J A B t h) (C.comp J L A fac.1 a) u fac.2))) ;
+  } ;
+} ;
+
+module Restrict (C : CE.CE) (F : SF.SF[C]) (G : (A : C.Obj) -> (F.G A).car -> U l)
+  (prop : (A : C.Obj) (x : (F.G A).car) -> PL.isProp (G A x))
+  (push : (A B : C.Obj) (f : C.Mor A B) (x : (F.G A).car) -> G A x -> G B ((F.arr A B f).1 x))
+  (back : (A B : C.Obj) (f : C.Mor A B) (x : (F.G A).car) -> G B ((F.arr A B f).1 x) -> G A x) {
+  Car (A : C.Obj) : U l = (x : (F.G A).car) * G A x ;
+  eqPt (A : C.Obj) (p q : Car A) (e : Id (F.G A).car p.1 q.1) : Id (Car A) p q =
+    PL.Sigma-eq (F.G A).car (G A) p.1 q.1 p.2 q.2 e (prop A q.1) ;
+  lo (A : C.Obj) : DP.LO = new DP.LO[car := Car A, cmp := \ p q -> (F.G A).cmp p.1 q.1,
+    ceq := \ p q e -> eqPt A p q ((F.G A).ceq p.1 q.1 e), crefl := \ p -> (F.G A).crefl p.1,
+    cflip := \ p q -> (F.G A).cflip p.1 q.1, ctrans := \ p q r -> (F.G A).ctrans p.1 q.1 r.1] ;
+  act (A B : C.Obj) (f : C.Mor A B) : DP.Map (lo A) (lo B) =
+    (\ p -> ((F.arr A B f).1 p.1,push A B f p.1 p.2),\ p q -> (F.arr A B f).2 p.1 q.1) ;
+  lift (A B : C.Obj) (f : C.Mor A B) (p : Car B) (r : SF.Im (F.G A) (F.G B) (F.arr A B f) p.1) :
+    SF.Im (lo A) (lo B) (act A B f) p =
+    (q,eqPt B ((act A B f).1 q) p r.2)
+    where { q : Car A = (r.1,back A B f r.1 (PL.subst (F.G B).car (G B) p.1 ((F.arr A B f).1 r.1)
+          (PL.sym (F.G B).car ((F.arr A B f).1 r.1) p.1 r.2) p.2)) ; } ;
+  forget (A B : C.Obj) (f : C.Mor A B) (p : Car B) (r : SF.Im (lo A) (lo B) (act A B f) p) :
+    SF.Im (F.G A) (F.G B) (F.arr A B f) p.1 =
+    (r.1.1,PL.ap (Car B) (F.G B).car (\ x -> x.1) ((act A B f).1 r.1) p r.2) ;
+  Wit (A : C.Obj) (p : Car A) : U l = (c : C.Fin) * ((i : C.Mor (C.fin c) A) * SF.Im (lo (C.fin c)) (lo A) (act (C.fin c) A i) p) ;
+  cont (A : C.Obj) (p : Car A) : Ex (Wit A p) =
+    TC.map (SF.Over[C].Wit F A p.1) (Wit A p) (\ t -> (t.1,(t.2.1,lift (C.fin t.1) A t.2.1 p t.2.2))) (F.cont A p.1) ;
+  obj : SF.SF[C] = new SF.SF[C,G := lo, arr := act,
+    arr-id := \ A p -> eqPt A ((act A A (C.idm A)).1 p) p (F.arr-id A p.1),
+    arr-comp := \ A B D f g p -> eqPt D ((act B D g).1 ((act A B f).1 p)) ((act A D (C.comp A B D f g)).1 p) (F.arr-comp A B D f g p.1),
+    cont := cont, stab := \ A B D f g p r s -> lift (C.pb A B D f g) A (C.comp (C.pb A B D f g) B A (C.p1 A B D f g) f) p
+      (F.stab A B D f g p.1 (forget B A f p r) (forget D A g p s))] ;
+} ;

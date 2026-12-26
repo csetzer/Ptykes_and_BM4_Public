@@ -1,0 +1,127 @@
+-- Unary predicates on the large orders describe the occurrences that
+-- may be used. They do not mention a proposed lift or a small input.
+level l ;
+open Base ; open Prelude[l] ; open ScottOrder[l] ;
+open BM4Relative[l] ;
+module Tables = BM4Tables[l] ;
+module TC = TruncationCombinators[l] ;
+Pred (A : DP.LO) : U l+ = A.car -> U l ;
+all (A : DP.LO) : Pred A = \ x -> W.Unit ;
+Cover (A B : DP.LO) (f : DP.Map A B) (p : Pred B) : U l =
+  (x : B.car) -> p x -> SF.Im A B f x ;
+join (A B : DP.LO) (p : Pred A) (q : Pred B) : Pred (SM.Sm A B) = split {
+  inl x -> p x ; inr y -> q y } ;
+pair (A B H K : DP.LO) (f : DP.Map A H) (g : DP.Map B K) (p : Pred H) (q : Pred K)
+  (u : Cover A H f p) (v : Cover B K g q) :
+  Cover (SM.Sm A B) (SM.Sm H K) (SM.smap A B H K f g) (join H K p q) = split {
+  inl x -> \ r -> (inl (u x r).1,ap H.car (SM.Sm H K).car (\ z -> inl z) _ _ (u x r).2) ;
+  inr y -> \ r -> (inr (v y r).1,ap K.car (SM.Sm H K).car (\ z -> inr z) _ _ (v y r).2) } ;
+
+-- An actual argument occurs in every finite presentation of the point.
+-- This definition is independent of the order embedding used for lifting.
+module O = SF.Over[LC.ce] ;
+used (E : Tables.K.Obj) (Y : DP.LO) (x : (E.G Y).car) (y : Y.car) : U l =
+  (w : O.Wit E Y x) -> SF.Im (LC.ord w.1) Y w.2.1 y ;
+module Least (E : Tables.K.Obj) (Y : DP.LO) (x : (E.G Y).car) (w : O.Wit E Y x) {
+  module L = StabSupp[l].LS[LOCEF[l].cef,E,w.1,w.2.2.1] ;
+  A : DP.LO = LC.ord w.1 ; B : DP.LO = L.e L.j0 ;
+  j : DP.Map B Y = LC.compMap B A Y L.s0 w.2.1 ;
+  value : Id (E.G Y).car ((E.arr B Y j).1 L.x0) x =
+    trans _ _ _ _ (sym _ _ _ (E.arr-comp B A Y L.s0 w.2.1 L.x0))
+      (trans _ _ _ _ (ap _ _ (E.arr A Y w.2.1).1 _ _ L.ex0) w.2.2.2) ;
+  -- Pull a second presentation back to A. Its projection supports
+  -- w's point, so the least support in A factors through it.
+  module Other (v : O.Wit E Y x) {
+    V : DP.LO = LC.ord v.1 ;
+    module P = LC.PB[Y,A,V,w.2.1,v.2.1] ;
+    m : DP.Map P.P Y = LC.compMap P.P A Y P.p1 w.2.1 ;
+    s : SF.Im (E.G P.P) (E.G Y) (E.arr P.P Y m) x = E.stab Y A V w.2.1 v.2.1 x w.2.2 v.2.2 ;
+    back : SF.Im (E.G P.P) (E.G A) (E.arr P.P A P.p1) w.2.2.1 =
+      (s.1,DP.map-inj _ _ (E.arr A Y w.2.1) _ _ (trans _ _ _ _
+        (E.arr-comp P.P A Y P.p1 w.2.1 s.1) (trans _ _ _ _ s.2 (sym _ _ _ w.2.2.2)))) ;
+    Fac : U l = CatEmbFin[l].Fac LC.ce B P.P A L.s0 P.p1 ;
+    module At (b : B.car) (z : Fac) {
+      y : P.Car = z.1.1 b ;
+      hit : SF.Im V Y v.2.1 (j.1 b) = (y.2.1,trans _ _ _ _ (sym _ _ _ y.2.2)
+        (ap (DP.Map B A) Y.car (\ k -> w.2.1.1 (k.1 b)) _ _ z.2)) ;
+    } ;
+    result (b : B.car) : SF.Im V Y v.2.1 (j.1 b) = TC.rec Fac @l (SF.Im V Y v.2.1 (j.1 b))
+      (SF.im-prop V Y v.2.1 (j.1 b)) (\ z -> At[b,z].hit) (L.min P.P P.p1 back) ;
+  } ;
+  actual (b : B.car) : used E Y x (j.1 b) = \ v -> Other[v].result b ;
+} ;
+module Args (Y : DP.LO) (p : Pred Y) {
+  use (E : Tables.K.Obj) : Pred (E.G Y) = \ x -> (y : Y.car) -> used E Y x y -> Ex (p y) ;
+  -- A presentation over any order whose points pass p suffices.
+  module From (E : Tables.K.Obj) (V : DP.LO) (i : DP.Map V Y) (ok : (v : V.car) -> p (i.1 v))
+    (x : (E.G Y).car) (s : SF.Im (E.G V) (E.G Y) (E.arr V Y i) x) {
+    module At (w : O.Wit E V s.1) {
+      A : DP.LO = LC.ord w.1 ;
+      u : O.Wit E Y x = (w.1,(LC.compMap A V Y w.2.1 i,(w.2.2.1,trans _ _ _ _
+        (sym _ _ _ (E.arr-comp A V Y w.2.1 i w.2.2.1))
+        (trans _ _ _ _ (ap _ _ (E.arr V Y i).1 _ _ w.2.2.2) s.2)))) ;
+      arg (y : Y.car) (h : used E Y x y) : p y =
+        subst _ p _ _ (h u).2 (ok (w.2.1.1 (h u).1)) ;
+    } ;
+    result : use E x = \ y h -> TC.map (O.Wit E V s.1) (p y) (\ w -> At[w].arg y h) (E.cont V s.1) ;
+  } ;
+  module Move (V : DP.LO) (i : DP.Map V Y) (h : Cover V Y i p) {
+    module At (E : Tables.K.Obj) (x : (E.G Y).car) (u : use E x) {
+      Hit : U l = SF.Im (E.G V) (E.G Y) (E.arr V Y i) x ;
+      module Fin (w : O.Wit E Y x) {
+        module M = Least[E,Y,x,w] ;
+        cover (b : M.B.car) : SF.Im V Y i (M.j.1 b) =
+          TC.rec (p (M.j.1 b)) @l (SF.Im V Y i (M.j.1 b)) (SF.im-prop V Y i (M.j.1 b))
+            (h (M.j.1 b)) (u (M.j.1 b) (M.actual b)) ;
+        module F = TS.Factor[M.B,V,Y,M.j,i,cover] ;
+        result : Hit = ((E.arr M.B V F.k).1 M.L.x0,trans _ _ _ _ (E.arr-comp M.B V Y F.k i M.L.x0)
+          (trans _ _ _ _ (ap _ _ (\ k -> (E.arr M.B Y k).1 M.L.x0) _ _ F.eqn) M.value)) ;
+      } ;
+      result : Hit = TC.rec (O.Wit E Y x) @l Hit (SF.im-prop (E.G V) (E.G Y) (E.arr V Y i) x)
+        (\ w -> Fin[w].result) (E.cont Y x) ;
+    } ;
+    lift (E : Tables.K.Obj) : Cover (E.G V) (E.G Y) (E.arr V Y i) (use E) = \ x r -> At[E,x,r].result ;
+  } ;
+} ;
+Calls (E : Tables.K.Obj) : U l+ = (Y : DP.LO) -> Pred Y -> Pred (E.G Y) ;
+CallLift (R E : Tables.K.Obj) (j : Tables.K.Mor R E) (p : Calls E) : U l+ =
+  (V Y : DP.LO) (i : DP.Map V Y) (q : Pred Y) -> Cover V Y i q ->
+    Cover (R.G V) (E.G Y) (Tables.Eval.obj.arr (R,V) (E,Y) (j,i)) (p Y q) ;
+-- The nearest equal colour tests the symbol once. The lower colours
+-- will only require Args. No test on the parent itself occurs here.
+module Local (A : Q.Obj) (w : G.Test.Val A) {
+  module H = Restrict[A,w] ;
+  calls : Calls H.E = \ Y q x -> H.F.Below Y x * Args[Y,q].use H.E x ;
+  sound : CallLift H.R H.E H.F.forget calls = \ V Y i p h x r ->
+    H.Call[V,Y,i].At[x,r.1,Args[Y,p].Move[V,i,h].lift H.E x r.2].hit ;
+} ;
+
+-- Word lifting is occurrence-wise, so a repeated exit needs only
+-- one value in the image. Sortedness is reflected by rn-nf.
+module Word (Y : DP.LO) (p : Pred Y) {
+  module E = EpsTerm[l].Eps[Y] ;
+  each : E.T -> U l = split {
+    zT -> W.Unit ; eT x r | ih -> p x * ih ; wT a r -> W.Empty } ;
+  ok : Pred (pow.G Y) = \ w -> each w.1.1 ;
+  module Move (V : DP.LO) (i : DP.Map V Y) (h : Cover V Y i p) {
+    module M = EpsFun[l].Rn[V,Y,i] ;
+    back : (t : E.T) -> each t -> (u : M.EX.T) * Id E.T (M.rn u) t = split {
+      zT -> \ r -> (zT,refl zT) ;
+      eT x r | ih -> \ v -> (eT (h x v.1).1 (ih v.2).1,
+        W.ap2 Y.car E.T E.T (\ a b -> eT a b) _ _ _ _ (h x v.1).2 (ih v.2).2) ;
+      wT a r -> \ v -> W.absurdE _ v } ;
+    module At (w : (pow.G Y).car) (r : ok w) {
+      y : M.EX.T = (back w.1.1 r).1 ;
+      e : Id E.T (M.rn y) w.1.1 = (back w.1.1 r).2 ;
+      nf : Id W.Bool (M.EX.nf y) true = trans _ _ _ _ (sym _ _ _ (M.rn-nf y))
+        (trans _ _ _ _ (ap _ _ E.nf _ _ e) w.1.2) ;
+      plain : Id W.Bool (I.Words.Letters[V].plain y) true =
+        trans _ _ _ _ (sym _ _ _ (I.Words.Rename[V,Y,i].law y))
+          (trans _ _ _ _ (ap _ _ I.Words.Letters[Y].plain _ _ e) w.2) ;
+      result : SF.Im (pow.G V) (pow.G Y) (pow.arr V Y i) w =
+        (((y,nf),plain),(pow.G Y).ceq _ _ (trans _ _ _ _
+          (ap E.T W.O3 (\ z -> E.cmp z w.1.1) _ _ e) (E.crefl w.1.1))) ;
+    } ;
+    lift : Cover (pow.G V) (pow.G Y) (pow.arr V Y i) ok = \ w r -> At[w,r].result ;
+  } ;
+} ;

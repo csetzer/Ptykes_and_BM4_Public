@@ -1,0 +1,61 @@
+-- A finite-stage criterion for refuting the ptyx property of the
+-- input using just well-foundedness of the closed part of Xi+.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module LW = LOWF[l] ; module PG = PtyxGerm[l] ;
+module RC = XiRankClosed[l] ; module X = XiTail[l] ;
+module T = XiTailStages[l] ; module H = XiTailHeight[l] ;
+module G = XiTailSupport[l] ;
+Ptyx3 : U l+ = (P : X.B.Obj) -> RC.Ptyx P -> LW.IsDil (X.xiPlus.G P) ;
+Closed : U l+ = (P : X.B.Obj) -> RC.Ptyx P -> LW.WF (X.G (P,RC.Z)) ;
+closed (h : Ptyx3) : Closed = \ P p -> h P p RC.Z RC.wfZ ;
+noDesc (L : DP.LO) (w : LW.WF L) (s : W.N -> L.car)
+  (d : (i : W.N) -> Id W.O3 (L.cmp (s (suc i)) (s i)) lt) : W.Empty =
+  W.Acc[L.car,W.ltO L.car L.cmp].ind (\ x -> (i : W.N) -> Id L.car (s i) x -> W.Empty)
+    (\ x ih i e -> ih (s (suc i))
+      (PL.subst L.car (\ z -> Id W.Bool (W.isLt (L.cmp (s (suc i)) z)) true) (s i) x e (PL.ap W.O3 W.Bool W.isLt _ _ (d i)))
+      (suc i) (refl (s (suc i))))
+    (s zero) (w (s zero)) zero (refl (s zero)) ;
+
+module Records (P : X.B.Obj) {
+  A : X.C.Obj = (P,RC.Z) ;
+  module K = H.At[A] ;
+  module L = X.Fiber[A] ;
+  module I = L.U0 ;
+  -- At the current state choose an outer record and check only the
+  -- generators of a full finite presentation.
+  One (s : T.State) : U l = (p : T.Step[s].L.Val A) * Ex (G.Exact[s.T,s.e,A,p].Finite) ;
+  node (s : T.State) (r : One s) : (K.F (suc zero) s).car =
+    (inr r.1,G.Exact[s.T,s.e,A,r.1].admit r.2) ;
+  Below (s : T.State) (r : One s) (t : One (H.next s)) : U l =
+    Id W.O3 ((T.Step[s].M.G.obj.G A).cmp t.1 ((T.Step[s].M.m A).1 r.1)) lt ;
+  Rec : W.N -> T.State -> U l = split {
+    zero -> One ; suc n | rec -> \ s -> rec (H.next s) } ;
+  pt : (n : W.N) (s : T.State) -> Rec n s -> (K.F (suc n) s).car = split {
+    zero -> node ; suc n | rec -> \ s -> rec (H.next s) } ;
+  Less : (n : W.N) (s : T.State) -> Rec n s -> Rec (suc n) s -> U l = split {
+    zero -> Below ; suc n | rec -> \ s -> rec (H.next s) } ;
+  cmp : (n : W.N) (s : T.State) (r : Rec n s) (t : Rec (suc n) s)
+    (h : PG.LeN (suc n) (suc (suc n))) -> Less n s r t ->
+    Id W.O3 ((K.F (suc (suc n)) s).cmp (pt (suc n) s t)
+      ((K.up (suc n) (suc (suc n)) h s).1 (pt n s r))) lt = split {
+    zero -> \ s r t h d -> d ;
+    suc n | rec -> \ s -> rec (H.next s) } ;
+  Seq : U l = (n : W.N) -> Rec n T.Start.state ;
+  Down (r : Seq) : U l = (n : W.N) -> Less n T.Start.state (r n) (r (suc n)) ;
+  module Descent (r : Seq) (d : Down r) {
+    x (n : W.N) : (L.F (suc n)).car = pt n T.Start.state (r n) ;
+    y (n : W.N) : (X.G A).car = X.incAt A (suc n) (x n) ;
+    module At (n : W.N) {
+      i : W.N = suc n ; j : W.N = suc i ;
+      h : PG.LeN i j = W.ltN-sucR i j (PG.le-refl i) ;
+      z : (L.F j).car = (L.up i j h).1 (x n) ;
+      down : Id W.O3 ((X.G A).cmp (y (suc n)) (y n)) lt =
+        PL.trans _ _ _ _ (PL.ap _ _ ((X.G A).cmp (y (suc n))) _ _ (I.cl-push (i,x n) j h))
+          (PL.trans _ _ _ _ ((I.iota j).2 (x (suc n)) z) (cmp n T.Start.state (r n) (r (suc n)) h (d n))) ;
+    } ;
+    ill (w : LW.WF (X.G A)) : W.Empty = noDesc (X.G A) w y (\ n -> At[n].down) ;
+    refute (h : Closed) (p : RC.Ptyx P) : W.Empty = ill (h P p) ;
+  } ;
+} ;

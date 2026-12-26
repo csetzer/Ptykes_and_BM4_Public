@@ -1,0 +1,191 @@
+-- At any guarded state, the entire predicate is an image predicate.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module TC = TruncationCombinators[l] ;
+module H = XiTailHead[l] ; module R = XiTailArrow[l] ; module T = XiTailStages[l] ;
+module X = XiTail[l] ; module C = H.C ; module PG = PtyxGerm[l] ;
+Q : CatEmb[l].CE = X.C ; D : CatEmb[l].CE = R.D ;
+
+module Criterion (s : T.State) (A : Q.Obj) (p : T.Step[s].L.Val A) {
+  module F = XiTailFields[l].Fields[s,A,p] ;
+  module L = T.Step[s].L ;
+  module Factor (w : L.Witness A p) {
+    J : D.Obj = D.fin w.1.1 ; i : D.Mor J F.X = w.1.2.1 ;
+    module B = StabDir[l].Lift[LC.ce,J.1,F.V.obj,F.E,i.1,F.forget,
+      \ n x -> ((((i.1.1 n).1 x),w.2 n x),refl ((i.1.1 n).1 x))] ;
+    k : D.Mor J F.Z0 = (B.mor,i.2) ;
+    eqn : Id (D.Mor J F.X) (D.comp J F.Z0 F.X k F.j) i =
+      XiTailApply[l].Prod.peq J F.X _ _ B.eq (LC.ce.id-r J.2 A.2 i.2) ;
+    z : (A.1.G J).car = w.1.2.2.1 ;
+    result : F.Hit = ((A.1.arr J F.Z0 k).1 z,PL.trans _ _ _ _
+      (A.1.arr-comp J F.Z0 F.X k F.j z)
+      (PL.trans _ _ _ _ (PL.ap (D.Mor J F.X) _ (\ h -> (A.1.arr J F.X h).1 z) _ _ eqn) w.1.2.2.2)) ;
+  } ;
+  factor : L.Good A (inr p) -> F.Hit = TC.rec (L.Witness A p) @l F.Hit
+    (SF.im-prop (A.1.G F.Z0) (A.1.G F.X) (A.1.arr F.Z0 F.X F.j) p) (\ w -> Factor[w].result) ;
+  admit : F.Hit -> L.Good A (inr p) = F.admit ;
+} ;
+
+-- The union head is cartesian, also when the input ptyx varies.
+head (A : Q.Obj) : DP.Map (X.G A) (C.obj.G A) = H.Root[A].head ;
+read (n : W.N) (A : Q.Obj) (x : ((X.S n).G A).car) :
+  Id (C.obj.G A).car ((head A).1 (X.incAt A n x)) ((H.root (T.run n T.Start.state) (H.inj n) A).1 x) =
+  H.Root[A].Read.h-cl (n,x) ;
+module Square (A B : Q.Obj) (f : Q.Mor A B) {
+  k : DP.Map (C.obj.G A) (C.obj.G B) = C.obj.arr A B f ;
+  Nat (x : (X.G A).car) : U l =
+    Id (C.obj.G B).car (k.1 ((head A).1 x)) ((head B).1 ((X.arr A B f).1 x)) ;
+  Hit (y : (X.G B).car) : U l = SF.Im (X.G A) (X.G B) (X.arr A B f) y ;
+  Pre (y : (X.G B).car) : U l = SF.Im (C.obj.G A) (C.obj.G B) k ((head B).1 y) ;
+  module At (n : W.N) {
+    s : T.State = T.run n T.Start.state ; j : H.J s = H.inj n ;
+    module M = R.Lift[s.T,X.joint,j] ;
+    nat (x : (s.T.G A).car) : Nat (X.incAt A n x) = PL.trans _ _ _ _
+      (PL.ap _ _ k.1 _ _ (read n A x)) (PL.trans _ _ _ _
+        (M.nat A B f ((s.e.m A).1 x)) (PL.trans _ _ _ _
+          (PL.ap _ _ (M.map B).1 _ _ (s.e.nat A B f x))
+          (PL.sym _ _ _ (PL.trans _ _ _ _ (PL.ap _ _ (head B).1 _ _ (j.nat A B f x))
+            (read n B ((s.T.arr A B f).1 x)))))) ;
+    cart (y : (s.T.G B).car) (r : Pre (X.incAt B n y)) : Hit (X.incAt B n y) =
+      X.Law[B].lift A f n y (s.e.cart A B f y (M.cart A B f ((s.e.m B).1 y)
+        (r.1,PL.trans _ _ _ _ r.2 (read n B y)))) ;
+  } ;
+  nat : (x : (X.G A).car) -> Nat x = X.Fiber[A].U0.ind Nat
+    (\ x -> PtyxFinite[l].lo-set (C.obj.G B) _ _) (\ u -> At[u.1].nat u.2) ;
+  cart (y : (X.G B).car) (r : Pre y) : Hit y =
+    TC.rec (X.Fiber[B].U0.Rep y.1) @l (Hit y) (SF.im-prop (X.G A) (X.G B) (X.arr A B f) y)
+      (\ u -> PL.subst _ Hit _ _ (X.Fiber[B].U0.cl-rep y u)
+        (At[u.1.1].cart u.1.2 (PL.subst _ Pre _ _ (PL.sym _ _ _ (X.Fiber[B].U0.cl-rep y u)) r))) y.2 ;
+} ;
+arrow : R.Arrow[X.joint,C.obj] = new R.Arrow[X.joint,C.obj,m := head,
+  nat := \ A B f -> Square[A,B,f].nat,cart := \ A B f -> Square[A,B,f].cart] ;
+module Test = XiTailGuard[l].Test[X.joint,arrow] ;
+
+-- Comparing a component with its parent commutes with the inclusion.
+module Stage (n : W.N) (A : Q.Obj) {
+  s : T.State = T.run n T.Start.state ;
+  module M = R.Lift[s.T,X.joint,H.inj n] ;
+  module L = T.Step[s].L ;
+  Y : D.Obj = M.F.F A ; Z : D.Obj = M.G.F A ;
+  module Node (p : L.Val A) {
+    q : Test.Val A = (M.m A).1 p ;
+    same (d : W.N) (x : (s.T.G (R.tail A d)).car) :
+      Id W.O3 (Test.sign A q d (X.incAt (R.tail A d) n x)) (L.sign A p d x) =
+      PL.trans _ _ _ _ (W.ap2 (C.obj.G (R.tail A d)).car (C.obj.G (R.tail A d)).car W.O3
+        (C.obj.G (R.tail A d)).cmp _ _ _ _ (read n (R.tail A d) x)
+        (M.nat A (R.tail A d) (R.incl A d) (inr p)))
+        ((M.map (R.tail A d)).2 ((s.e.m (R.tail A d)).1 x) (L.parent A p d)) ;
+    module Push (w : L.Witness A p) {
+      J : D.Obj = D.fin w.1.1 ; i : D.Mor J Y = w.1.2.1 ;
+      u : D.Mor J Z = D.comp J Y Z i (M.k A) ;
+      y : (A.1.G J).car = w.1.2.2.1 ;
+      hit : SF.Im (A.1.G J) (A.1.G Z) (A.1.arr J Z u) q =
+        (y,PL.trans _ _ _ _ (PL.sym _ _ _ (A.1.arr-comp J Y Z i (M.k A) y))
+          (PL.ap _ _ (M.m A).1 _ _ w.1.2.2.2)) ;
+      result : Test.Witness A q = ((w.1.1,(u,hit)),\ d x ->
+        PL.trans _ _ _ _ (same d ((i.1.1 d).1 x)) (w.2 d x)) ;
+    } ;
+  } ;
+  push : (x : (L.R.obj.G A).car) -> L.Good A x -> Test.Good A ((M.map A).1 x) = split {
+    inl x -> \ r -> tt ;
+    inr p -> TC.map (L.Witness A p) (Test.Witness A (Node[p].q)) (\ w -> Node[p].Push[w].result) } ;
+  valid (x : (s.T.G A).car) : Test.Good A ((head A).1 (X.incAt A n x)) =
+    PL.subst _ (Test.Good A) _ _ (PL.sym _ _ _ (read n A x)) (push ((s.e.m A).1 x) (s.valid A x)) ;
+} ;
+valid (A : Q.Obj) : (x : (X.G A).car) -> Test.Good A ((head A).1 x) =
+  X.Fiber[A].U0.ind (\ x -> Test.Good A ((head A).1 x)) (\ x -> Test.unique A ((head A).1 x))
+    (\ u -> Stage[u.1,A].valid u.2) ;
+state : T.State = new T.State[T := X.joint,e := arrow,valid := valid] ;
+Image (A : Q.Obj) (z : (C.obj.G A).car) : U l = SF.Im (X.G A) (C.obj.G A) (head A) z ;
+
+-- The successor stage contains every guarded candidate at that stage.
+-- Shift the cone so that the successor read equation computes directly.
+Reads (s : T.State) (c : H.Cone[s]) : U l+ =
+  (i : W.N) (A : Q.Obj) (x : ((T.run i s).T.G A).car) ->
+    Id (C.obj.G A).car ((head A).1 (((c.j i).m A).1 x)) ((H.root (T.run i s) (c.j i) A).1 x) ;
+Next (s : T.State) (j : H.J s) : U l+ =
+  (A : Q.Obj) (x : (T.Step[s].L.next.G A).car) -> Image A ((R.Lift[s.T,X.joint,j].map A).1 x.1) ;
+next : (n : W.N) (s : T.State) (c : H.Cone[s]) -> Reads s c -> Next (T.run n s) (c.j n) = split {
+  zero -> \ s c h A x -> (((c.j (suc zero)).m A).1 x,PL.trans _ _ _ _
+    (h (suc zero) A x) (PL.sym _ _ _ (H.Link[s,c.j zero,c.j (suc zero),H.match s c,A].mapEq x.1))) ;
+  suc n | ih -> \ s c h -> ih (XiTailHeight[l].next s) (H.shift s c) (\ i -> h (suc i)) } ;
+
+module CF = CatEmbFin[l] ;
+At (A : Q.Obj) (x : (X.G A).car) (i : W.N) : U l =
+  SF.Im ((X.S i).G A) (X.G A) ((H.inj i).m A) x ;
+raise (A : Q.Obj) (x : (X.G A).car) (i j : W.N) (h : PG.LeN i j) (u : At A x i) : At A x j =
+  ((X.Fiber[A].up i j h).1 u.1,PL.trans _ _ _ _
+    (PL.sym _ _ _ (H.cone.law i j h A u.1)) u.2) ;
+Points (m : W.N) : U l+ = (g : W.N) -> CF.Lt g m -> Q.Obj ;
+Vals (m : W.N) (a : Points m) : U l = (g : W.N) (h : CF.Lt g m) -> (X.G (a g h)).car ;
+Bound (m : W.N) (a : Points m) (x : Vals m a) : U l =
+  (j : W.N) * ((g : W.N) (h : CF.Lt g m) -> At (a g h) (x g h) j) ;
+module More (m : W.N) (a : Points (suc m)) (x : Vals (suc m) a) {
+  b : Points m = \ g -> a (suc g) ;
+  B : U l = Bound m b (\ g -> x (suc g)) ;
+  A : Q.Obj = a zero (refl true) ; y : (X.G A).car = x zero (refl true) ;
+  module Step (u : X.Fiber[A].U0.Rep y.1) (v : B) {
+    i : W.N = u.1.1 ; j : W.N = W.plus i v.1 ;
+    at0 : At A y j = raise A y i j (PG.leL i v.1) (u.1.2,X.Fiber[A].U0.cl-rep y u) ;
+    all : (g : W.N) (h : CF.Lt g (suc m)) -> At (a g h) (x g h) j = split {
+      zero -> \ h -> PL.subst (CF.Lt zero (suc m)) (\ t -> At (a zero t) (x zero t) j) _ _
+        (W.HB.uip true true (refl true) h) at0 ;
+      suc g -> \ h -> raise (b g h) (x (suc g) h) v.1 j (PG.leR i v.1) (v.2 g h) } ;
+  } ;
+  result : Ex B -> Ex (Bound (suc m) a x) = TC.map2 (X.Fiber[A].U0.Rep y.1) B (Bound (suc m) a x)
+    (\ u v -> (Step[u,v].j,Step[u,v].all)) y.2 ;
+} ;
+common : (m : W.N) (a : Points m) (x : Vals m a) -> Ex (Bound m a x) = split {
+  zero -> \ a x -> inc (Bound zero a x) (zero,\ g h -> W.ltN-zero-abs _ g h) ;
+  suc m | ih -> \ a x -> More[m,a,x].result (ih (More[m,a,x].b) (\ g -> x (suc g))) } ;
+
+-- A common height at identity placements also covers every instance.
+module Realize (A : Q.Obj) (q : Test.Val A) (w : Test.Witness A q) {
+  module E = XiTailSupport[l].Exact[X.joint,arrow,A,q] ;
+  module F = E.Fin[w.1] ;
+  a : Points F.m = \ g h -> R.tail A (F.ar g) ;
+  B : U l = Bound F.m a F.child ;
+  module AtBound (b : B) {
+    n : W.N = b.1 ;
+    module S = Stage[n,A] ;
+    Y : D.Obj = S.Y ; Z : D.Obj = S.Z ; J : D.Obj = F.J ;
+    k : D.Mor Y Z = S.M.k A ;
+    module Place (d : W.N) (x : (J.1.G (LC.ord d)).car) {
+      module P = F.Place[d,x] ;
+      u : At P.I P.y n = b.2 x.1 x.2.1 ;
+      hit : At P.B ((F.i.1.1 d).1 x) n =
+        ((S.s.T.arr P.I P.B P.k).1 u.1,PL.trans _ _ _ _
+          (PL.sym _ _ _ ((H.inj n).nat P.I P.B P.k u.1))
+          (PL.trans _ _ _ _ (PL.ap _ _ (X.arr P.I P.B P.k).1 _ _ u.2) P.point)) ;
+    } ;
+    module L = StabDir[l].Lift[LC.ce,J.1,Y.1,Z.1,F.i.1,k.1,\ d x -> Place[d,x].hit] ;
+    i : D.Mor J Y = (L.mor,F.i.2) ;
+    fac : Id (D.Mor J Z) (D.comp J Y Z i k) F.i =
+      XiTailApply[l].Prod.peq J Z _ _ L.eq (LC.ce.id-r J.2 A.2 F.i.2) ;
+    p : S.L.Val A = (A.1.arr J Y i).1 F.z ;
+    e : Id (A.1.G Z).car (S.Node[p].q) q = PL.trans _ _ _ _
+      (A.1.arr-comp J Y Z i k F.z)
+      (PL.trans _ _ _ _ (PL.ap (D.Mor J Z) _ (\ h -> (A.1.arr J Z h).1 F.z) _ _ fac) w.1.2.2.2) ;
+    test (d : W.N) (x : (J.1.G (LC.ord d)).car) : Id W.O3 (S.L.sign A p d ((i.1.1 d).1 x)) lt =
+      PL.trans _ _ _ _ (PL.sym _ _ _ (S.Node[p].same d ((i.1.1 d).1 x)))
+        (PL.trans _ _ _ _ (W.ap2 (A.1.G Z).car (X.G (R.tail A d)).car W.O3
+          (\ r y -> Test.sign A r d y) _ _ _ _ e Place[d,x].hit.2) (w.2 d x)) ;
+    good : S.L.Good A (inr p) = inc (S.L.Witness A p) ((w.1.1,(i,(F.z,refl p))),test) ;
+    result : Image A (inr q) = PL.subst _ (\ r -> Image A (inr r)) _ _ e
+      (next n T.Start.state H.cone read A (inr p,good)) ;
+  } ;
+  result : Image A (inr q) = TC.rec B @l (Image A (inr q))
+    (SF.im-prop (X.G A) (C.obj.G A) (head A) (inr q)) (\ b -> AtBound[b].result)
+    (common F.m a F.child) ;
+} ;
+-- The two directions for the actual head of Xi+. F.Hit uses
+-- the section below the candidate, defined before admission.
+module Union (A : Q.Obj) (p : Test.Val A) {
+  module K = Criterion[state,A,p] ;
+  module F = K.F ;
+  factor (r : Image A (inr p)) : F.Hit =
+    K.factor (PL.subst _ (Test.Good A) _ _ r.2 (valid A r.1)) ;
+  admit (r : F.Hit) : Image A (inr p) = TC.rec (Test.Witness A p) @l (Image A (inr p))
+    (SF.im-prop (X.G A) (C.obj.G A) (head A) (inr p)) (\ w -> Realize[A,p,w].result) (K.admit r) ;
+} ;

@@ -1,0 +1,63 @@
+-- At a common base the new comparison is native on all the
+-- names that may occur. This includes returns of either colour.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Ord = BM4BiTop[l] ;
+module Stop0 = BM4BiGuard[l] ; module Stop1 = BM4BiGuardOne[l] ;
+module D0 = Cut.Lift[native] ;
+module Back (a : Env) (V : DP.LO) (f : DP.Map a.A V) {
+  plain (o : CrossBi a a V f f native) : Ordered a = \ m t c x h u n v e y k z ->
+    trans _ _ _ _ (sym _ _ _ (f.2 x y)) (o m t c x h u n v e y k z) ;
+  self (o : Ordered a) : CrossBi a a V f f native = \ m t c x h u n v e y k z ->
+    trans _ _ _ _ (f.2 x y) (o m t c x h u n v e y k z) ;
+  module Rise (b : Nat) (e : Id Nat a.b (suc b)) {
+    j : Cmp Forest = D0.next b b ;
+    at (m t : Nat) (c : Forest) (h : LeN (suc m) a.b) :
+      Id O.V (O.ordinary (suc b) (root m t c)) (exitV (root m t c) nilV) =
+      Cut.At[suc b,m,t,c].back (subst Nat (LeN (suc m)) _ _ e h) nilV ;
+    law (m t : Nat) (c : Forest) (h : LeN (suc m) a.b) (n v : Nat) (q : Forest) (k : LeN (suc n) a.b) :
+      Id Sign (j (root m t c) (root n v q)) (native (root m t c) (root n v q)) =
+      trans _ _ _ _ (sym _ _ _ (suffix (j (root m t c) (root n v q))))
+        (trans _ _ _ _ (sym _ _ _ (W.ap2 O.V O.V Sign (cmp Forest j) _ _ _ _ (at m t c h) (at n v q k)))
+          (trans _ _ _ _ (D0.law b b (root m t c) (root n v q)) (O.sameBase b (root m t c) (root n v q)))) ;
+    result (o : CrossBi a a V f f j) : Ordered a = plain (\ m t c x h u n v q y k z ->
+      trans _ _ _ _ (o m t c x h u n v q y k z) (ap _ _ J.sign _ _ (law m t c h n v q k))) ;
+  } ;
+} ;
+module BotOrder (n : Nat) (a : Env) (o : Ordered a) (p : Forest) {
+  module M = Ord.Bottom.Compare[rep n,rep n,Ord.both n n,a,a,a.A,LC.idMap a.A,LC.idMap a.A,native,o,p,p] ;
+  module L = M.L ;
+  low : Ordered (weak a) = Back[weak a,M.W0.A,M.W0.i].plain M.W0.result ;
+  up : Ordered L.up = Back[L.up,M.Grow.Z0,M.Grow.u].Rise[a.b,refl (suc a.b)].result M.up ;
+  sign (m t : Nat) (c : Forest) (x : L.M.Item m t c) (k v : Nat) (z : Forest) (y : L.M.Item k v z) :
+    Id W.O3 (L.H.cmp x.1 y.1) (J.sign (native (root m t c) (root k v z))) =
+    trans _ _ _ _ (sym _ _ _ (M.left.2 x.1 y.1))
+      (trans _ _ _ _ (M.law m t c x k v z y) (ap _ _ J.sign _ _ (O.sameBase a.b (root m t c) (root k v z)))) ;
+  module Sort = L.M.Sort[sign] ;
+  module Finish (u : L.M.Rows p) (e : L.M.Sorted p) {
+    result : (x : (X.G (U0.at a.A)).car) * (rep (suc n)).bot a p x =
+      Stop0.Stop[n,a,o,p,u,Sort.sorted p u e].result ;
+  } ;
+} ;
+module TopOrder (n : Nat) (d : Frame) (o : Ordered At[d].env) (p : Forest) {
+  module E = At[d] ;
+  f : DP.Map E.A E.A = LC.idMap E.A ; i : DP.Map E.Y E.Y = LC.idMap E.Y ;
+  module K = Joint[d,d,E.A,E.Y,f,f,i,i,native] ;
+  self : K.ok = Back[E.env,E.B,K.u].self o ;
+  module M = Ord.Compare[rep n,rep n,Ord.both n n,d,d,E.A,E.Y,f,f,i,i,native,self,p,p] ;
+  module L = M.L ;
+  low : Ordered At[E.weak1].env = Back[At[E.weak1].env,M.W0.N.B,M.W0.N.u].plain M.W0.result ;
+  up : Ordered L.up = Back[L.up,M.Grow.C.V,M.Grow.S1.u].Rise[d.b,refl (suc d.b)].result M.New.result ;
+  sign (m t : Nat) (c : Forest) (x : L.M.Item m t c) (k v : Nat) (z : Forest) (y : L.M.Item k v z) :
+    Id W.O3 (E.H.cmp x.1 y.1) (J.sign (native (root m t c) (root k v z))) =
+    trans _ _ _ _ (sym _ _ _ (M.left.2 x.1 y.1))
+      (trans _ _ _ _ (M.law m t c x k v z y) (ap _ _ J.sign _ _ (O.sameBase d.b (root m t c) (root k v z)))) ;
+  module Sort = L.M.Sort[sign] ;
+  module Finish (u : L.M.Rows p) (e : L.M.Sorted p) {
+    result : (x : (X.G E.b).car) * (rep (suc n)).top d p x =
+      Stop1.Stop[n,d,o,p,u,Sort.sorted p u e].result ;
+  } ;
+} ;

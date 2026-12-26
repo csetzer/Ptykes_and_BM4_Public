@@ -1,0 +1,119 @@
+-- The section T(P,X+Y), including joint stability in P, X and Y.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module LW = LOWF[l] ; module PL = Prelude[l] ; module SF = StabFun[l] ;
+module CE = CatEmb[l] ; module CP = XiCurryComp[l] ; module CS = CatEmbProd[l] ;
+module CF = CatEmbFin[l] ; module S = XiSum[l] ; module TC = TruncationCombinators[l] ;
+module CC = XiCurryC[l] ; module XC = XiCurry[l] ;
+B : CE.CE = CP.SC2 ;
+module BX = CS.ProdCE[B,LC.ce] ;
+Q : CE.CE = BX.ce ;
+D : CE.CE = CS.ProdCE[Q,LC.ce].ce ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+emp (X : DP.LO) : DP.Map (Ord zero) X = LOComp[l].Comp[LW.idD,LW.idD].emp X ;
+
+module Factor (J V X : DP.LO) (f : DP.Map J X) (j : DP.Map V X)
+  (r : (x : J.car) -> SF.Im V X j (f.1 x)) {
+  k : DP.Map J V = (\ x -> (r x).1,\ x y -> PL.trans _ _ _ _
+    (PL.sym _ _ _ (j.2 (r x).1 (r y).1))
+    (PL.trans _ _ _ _ (W.ap2 X.car X.car W.O3 X.cmp _ _ _ _ (r x).2 (r y).2) (f.2 x y))) ;
+  eqn : Id (DP.Map J X) (LC.compMap J V X k j) f = LC.map-eq J X _ _ (\ x -> (r x).2) ;
+} ;
+
+-- Collect finite suborders on both sides. Adding a point changes
+-- only one side, using the directedness of finite suborders there.
+module Collect (X Y : DP.LO) {
+  A : DP.LO = S.Sm X Y ;
+  State : U l = ((n : W.N) * DP.Map (Ord n) X) * ((m : W.N) * DP.Map (Ord m) Y) ;
+  V (s : State) : DP.LO = S.Sm (Ord s.1.1) (Ord s.2.1) ;
+  j (s : State) : DP.Map (V s) A = S.smap (Ord s.1.1) (Ord s.2.1) X Y s.1.2 s.2.2 ;
+  Hit (s : State) (x : A.car) : U l = SF.Im (V s) A (j s) x ;
+  More (s : State) (x : A.car) : U l = (t : State) * (Hit t x * ((y : A.car) -> Hit s y -> Hit t y)) ;
+  module Grow (s t : State) (k : DP.Map (Ord s.1.1) (Ord t.1.1)) (u : DP.Map (Ord s.2.1) (Ord t.2.1))
+    (e : Id (DP.Map (Ord s.1.1) X) (LC.compMap (Ord s.1.1) (Ord t.1.1) X k t.1.2) s.1.2)
+    (d : Id (DP.Map (Ord s.2.1) Y) (LC.compMap (Ord s.2.1) (Ord t.2.1) Y u t.2.2) s.2.2) {
+    v : DP.Map (V s) (V t) = S.smap (Ord s.1.1) (Ord s.2.1) (Ord t.1.1) (Ord t.2.1) k u ;
+    sq : (x : (V s).car) -> Id A.car ((j t).1 (v.1 x)) ((j s).1 x) = split {
+      inl x -> PL.ap (DP.Map (Ord s.1.1) X) A.car (\ i -> inl (i.1 x)) _ _ e ;
+      inr y -> PL.ap (DP.Map (Ord s.2.1) Y) A.car (\ i -> inr (i.1 y)) _ _ d } ;
+    extend (y : A.car) (r : Hit s y) : Hit t y = (v.1 r.1,PL.trans _ _ _ _ (sq r.1) r.2) ;
+  } ;
+  left (s : State) (x : X.car) (h : LC.DirL[X,s.1.1,suc zero,s.1.2,LW.pick X x].T) : More s (inl x) =
+    (((h.1,h.2.1),s.2),((inl (h.2.2.2.1.1 (zero,refl true)),
+      PL.ap (DP.Map (Ord (suc zero)) X) A.car (\ i -> inl (i.1 (zero,refl true))) _ _ h.2.2.2.2.2),
+      Grow[s,((h.1,h.2.1),s.2),h.2.2.1,LC.idMap (Ord s.2.1),h.2.2.2.2.1,LC.ce.id-l (Ord s.2.1) Y s.2.2].extend)) ;
+  right (s : State) (y : Y.car) (h : LC.DirL[Y,s.2.1,suc zero,s.2.2,LW.pick Y y].T) : More s (inr y) =
+    ((s.1,(h.1,h.2.1)),((inr (h.2.2.2.1.1 (zero,refl true)),
+      PL.ap (DP.Map (Ord (suc zero)) Y) A.car (\ i -> inr (i.1 (zero,refl true))) _ _ h.2.2.2.2.2),
+      Grow[s,(s.1,(h.1,h.2.1)),LC.idMap (Ord s.1.1),h.2.2.1,LC.ce.id-l (Ord s.1.1) X s.1.2,h.2.2.2.2.1].extend)) ;
+  add (s : State) : (x : A.car) -> More s x = split {
+    inl x -> left s x LC.DirL[X,s.1.1,suc zero,s.1.2,LW.pick X x].result ;
+    inr y -> right s y LC.DirL[Y,s.2.1,suc zero,s.2.2,LW.pick Y y].result } ;
+  Pts (n : W.N) : U l = (i : W.N) -> CF.Lt i n -> A.car ;
+  Cov (n : W.N) (p : Pts n) : U l = (s : State) * ((i : W.N) (h : CF.Lt i n) -> Hit s (p i h)) ;
+  module Step (n : W.N) (p : Pts (suc n)) (r : Cov n (\ i h -> p (suc i) h)) {
+    t : More r.1 (p zero (refl true)) = add r.1 (p zero (refl true)) ;
+    all : (i : W.N) (h : CF.Lt i (suc n)) -> Hit t.1 (p i h) = split {
+      zero -> \ h -> PL.subst (CF.Lt zero (suc n)) (\ u -> Hit t.1 (p zero u)) (refl true) h
+        (W.HB.uip (W.ltN zero (suc n)) true (refl true) h) t.2.1 ;
+      suc i -> \ h -> t.2.2 (p (suc i) h) (r.2 i h) } ;
+    result : Cov (suc n) p = (t.1,all) ;
+  } ;
+  nil : State = ((zero,emp X),(zero,emp Y)) ;
+  cover : (n : W.N) (p : Pts n) -> Cov n p = split {
+    zero -> \ p -> (nil,\ i h -> W.ltN-zero-abs (Hit nil (p i h)) i h) ;
+    suc n | ih -> \ p -> Step[n,p,ih (\ i h -> p (suc i) h)].result } ;
+} ;
+
+F (A : D.Obj) : Q.Obj = (A.1.1,S.Sm A.1.2 A.2) ;
+a (A H : D.Obj) (f : D.Mor A H) : Q.Mor (F A) (F H) =
+  (f.1.1,S.smap A.1.2 A.2 H.1.2 H.2 f.1.2 f.2) ;
+module L = XiTailSubst[l].Change[D,Q,F,a] ;
+ident (A : D.Obj) : (x : (F A).2.car) -> Id (F A).2.car ((a A A (D.idm A)).2.1 x) x = split {
+  inl x -> refl (inl x) ; inr y -> refl (inr y) } ;
+unit (A : D.Obj) : Id (Q.Mor (F A) (F A)) (a A A (D.idm A)) (Q.idm (F A)) =
+  BX.peq (F A) (F A) _ _ (refl (B.idm A.1.1)) (LC.map-eq (F A).2 (F A).2 _ _ (ident A)) ;
+module Compose (A H J : D.Obj) (f : D.Mor A H) (g : D.Mor H J) {
+  k : Q.Mor (F A) (F J) = Q.comp (F A) (F H) (F J) (a A H f) (a H J g) ;
+  m : Q.Mor (F A) (F J) = a A J (D.comp A H J f g) ;
+  eqn : (x : (F A).2.car) -> Id (F J).2.car (k.2.1 x) (m.2.1 x) = split {
+    inl x -> refl (inl (g.1.2.1 (f.1.2.1 x))) ; inr y -> refl (inr (g.2.1 (f.2.1 y))) } ;
+  result : Id (Q.Mor (F A) (F J)) k m =
+    BX.peq (F A) (F J) k m (refl k.1) (LC.map-eq (F A).2 (F J).2 k.2 m.2 eqn) ;
+} ;
+module Cover (A : D.Obj) (c : Q.Fin) (i : Q.Mor (Q.fin c) (F A)) {
+  module M = Collect[A.1.2,A.2] ;
+  w : M.Cov c.2 (\ n h -> i.2.1 (n,h)) = M.cover c.2 (\ n h -> i.2.1 (n,h)) ;
+  d : D.Fin = ((c.1,w.1.1.1),w.1.2.1) ;
+  j : D.Mor (D.fin d) A = ((i.1,w.1.1.2),w.1.2.2) ;
+  module R = Factor[Ord c.2,M.V w.1,M.A,i.2,M.j w.1,\ p -> w.2 p.1 p.2] ;
+  k : Q.Mor (Q.fin c) (F (D.fin d)) = (B.idm (B.fin c.1),R.k) ;
+  result : Ex (L.Cover A c i) = inc (L.Cover A c i)
+    (d,(j,(k,BX.peq (Q.fin c) (F A) _ i (B.id-l (B.fin c.1) A.1.1 i.1) R.eqn))) ;
+} ;
+module Pull (A H J : D.Obj) (f : D.Mor H A) (g : D.Mor J A) {
+  M : D.Obj = D.pb A H J f g ;
+  j : D.Mor M A = D.comp M H A (D.p1 A H J f g) f ;
+  N : Q.Obj = Q.pb (F A) (F H) (F J) (a H A f) (a J A g) ;
+  i : Q.Mor N (F A) = Q.comp N (F H) (F A) (Q.p1 (F A) (F H) (F J) (a H A f) (a J A g)) (a H A f) ;
+  Hit (x : (F H).2.car) : U l = SF.Im (F M).2 (F A).2 (a M A j).2 ((a H A f).2.1 x) ;
+  left (x : H.1.2.car) (r : SF.Im J.1.2 A.1.2 g.1.2 (f.1.2.1 x)) : Hit (inl x) =
+    (inl (x,(r.1,PL.sym _ _ _ r.2)),refl (inl (f.1.2.1 x))) ;
+  right (x : H.2.car) (r : SF.Im J.2 A.2 g.2 (f.2.1 x)) : Hit (inr x) =
+    (inr (x,(r.1,PL.sym _ _ _ r.2)),refl (inr (f.2.1 x))) ;
+  lift : (x : (F H).2.car) (y : (F J).2.car) ->
+    Id (F A).2.car ((a H A f).2.1 x) ((a J A g).2.1 y) -> Hit x = split {
+    inl x -> \ y e -> left x (S.imInl J.1.2 A.1.2 J.2 A.2 g.1.2 g.2 (f.1.2.1 x) y (PL.sym _ _ _ e)) ;
+    inr x -> \ y e -> right x (S.imInr J.1.2 A.1.2 J.2 A.2 g.1.2 g.2 (f.2.1 x) y (PL.sym _ _ _ e)) } ;
+  module R = Factor[N.2,(F M).2,(F A).2,i.2,(a M A j).2,\ p -> lift p.1 p.2.1 p.2.2] ;
+  result : L.Pull A H J f g =
+    ((B.idm N.1,R.k),BX.peq N (F A) _ i (B.id-l N.1 A.1.1 i.1) R.eqn) ;
+} ;
+module Section (T : SF.SF[Q]) {
+  raw : SF.SF[D] = L.Pre[unit,\ A H J f g -> Compose[A,H,J,f,g].result,
+    \ A c i -> Cover[A,c,i].result,\ A H J f g -> Pull[A,H,J,f,g].result,T].obj ;
+  obj : XC.SFS[Q] = CC.Cur[Q,raw].sfs ;
+  check (P : B.Obj) (X Y : DP.LO) : Id DP.LO ((obj.G (P,X)).G Y) (T.G (P,S.Sm X Y)) =
+    refl (T.G (P,S.Sm X Y)) ;
+} ;

@@ -1,0 +1,104 @@
+-- A rectangular comparison of two openings, possibly at different bases.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+module O = BM4Open[l] ; module S = BM4Scan[l] ;
+
+low : (b m : Nat) -> LeN (suc m) b -> IsF (leb b m) = split {
+  zero -> \ m e -> efq e ; suc b | ih -> split { zero -> \ e -> tt ; suc m -> ih m } } ;
+dist : (b : Nat) -> Id Nat (distance b b) zero = split { zero -> refl zero ; suc b | ih -> ih } ;
+one : (b : Nat) -> Id Nat (distance b (suc b)) (suc zero) = split {
+  zero -> refl (suc zero) ; suc b | ih -> ih } ;
+upLe : (b : Nat) -> IsT (leb b (suc b)) = split { zero -> tt ; suc b | ih -> ih } ;
+emitF (x : Forest) (n i : Nat) (c r : O.V) : (t : Bool) -> IsF t ->
+  Id O.V (O.emit x n i c r t) (exitV x r) = split {
+  true -> \ h -> efq h ; false -> \ h -> refl (exitV x r) } ;
+emitT (x : Forest) (n i : Nat) (c r : O.V) : (t : Bool) -> IsT t ->
+  Id O.V (O.emit x n i c r t) (showV n i c r) = split {
+  true -> \ h -> refl (showV n i c r) ; false -> \ h -> efq h } ;
+module At (b m t : Nat) (c : Forest) {
+  x : Forest = root m t c ;
+  emit (r : O.V) : O.V = O.emit x (distance b m) t (O.ordinary b c) r (leb b m) ;
+  back (h : LeN (suc m) b) (r : O.V) : Id O.V (emit r) (exitV x r) =
+    emitF x (distance b m) t (O.ordinary b c) r (leb b m) (low b m h) ;
+  live (h : IsT (leb b m)) (d : Nat) (e : Id Nat (distance b m) d) (r : O.V) :
+    Id O.V (emit r) (showV d t (O.ordinary b c) r) =
+    trans _ _ _ _ (emitT x (distance b m) t (O.ordinary b c) r (leb b m) h)
+      (ap Nat O.V (\ k -> showV k t (O.ordinary b c) r) _ _ e) ;
+} ;
+
+here (b : Nat) (c : Forest) (r : O.V) :
+  Id O.V (At[b,b,zero,c].emit r) (showV zero zero (O.ordinary b c) r) =
+  At[b,b,zero,c].live (S.selfLe b) zero (dist b) r ;
+rise (b : Nat) (c : Forest) (r : O.V) :
+  Id O.V (At[b,suc b,zero,c].emit r) (showV (suc zero) zero (O.ordinary b c) r) =
+  At[b,suc b,zero,c].live (upLe b) (suc zero) (one b) r ;
+
+ord (a : Cmp Forest) (b d : Nat) (c e : Forest) : Sign =
+  cmp Forest a (O.ordinary b c) (O.ordinary d e) ;
+module Lift (a : Cmp Forest) {
+  module R = Rise[Forest,a] ;
+  key (b : Nat) : Forest -> R.R = split {
+    endF -> inl endF ;
+    tree m t c r -> ifB R.R (leb b m) (inr (R.single t (O.ordinary b c))) (inl (root m t c)) } ;
+  old (b m : Nat) (c : Forest) (h : LeN (suc m) b) :
+    Id R.R (key b (root m zero c)) (inl (root m zero c)) =
+    ifB-F R.R (inr (R.single zero (O.ordinary b c))) (inl (root m zero c)) (leb b m) (low b m h) ;
+  fresh (b : Nat) (c : Forest) :
+    Id R.R (key b (root b zero c)) (inr (O.opened b zero c)) =
+    ifB-T R.R (inr (O.opened b zero c)) (inl (root b zero c)) (leb b b) (S.selfLe b) ;
+  module M (b : Nat) { module C = BM4Placement[l].Change[Forest,R.R,key b] ; } ;
+
+  module Step (b m t : Nat) (c r : Forest) {
+    module C = M[b].C ;
+    module B = At[b,m,t,c] ; module D = At[suc b,m,t,c] ;
+    rec (x : Forest) : U l =
+      Id (View R.R) (C.on (O.ordinary (suc b) x)) (R.cut (O.ordinary b x)) ;
+    s : O.V = O.ordinary b r ; s' : O.V = O.ordinary (suc b) r ;
+    V : U l = View R.R ;
+    oldCase (hr : rec r) (h : IsF (leb b m)) (k : IsF (leb (suc b) m)) : rec (tree m t c r) =
+      trans V _ _ _ (ap O.V V C.on _ _ (emitF B.x (distance (suc b) m) t (O.ordinary (suc b) c) s' (leb (suc b) m) k))
+        (trans V _ _ _ (ap R.R V (\ z -> exitV z (C.on s')) _ _
+          (ifB-F R.R (inr (R.single t (O.ordinary b c))) (inl B.x) (leb b m) h))
+          (trans V _ _ _ (ap V V (\ z -> exitV (inl B.x) z) _ _ hr)
+            (sym V _ _ (ap O.V V R.cut _ _ (emitF B.x (distance b m) t (O.ordinary b c) s (leb b m) h))))) ;
+    freshCase (hr : rec r) (h : IsT (leb b m)) (k : IsF (leb (suc b) m))
+      (d : Id Nat (distance b m) zero) : rec (tree m t c r) =
+      trans V _ _ _ (ap O.V V C.on _ _ (emitF B.x (distance (suc b) m) t (O.ordinary (suc b) c) s' (leb (suc b) m) k))
+        (trans V _ _ _ (ap R.R V (\ z -> exitV z (C.on s')) _ _
+          (ifB-T R.R (inr (R.single t (O.ordinary b c))) (inl B.x) (leb b m) h))
+          (trans V _ _ _ (ap V V (\ z -> exitV (inr (R.single t (O.ordinary b c))) z) _ _ hr)
+            (sym V _ _ (ap O.V V R.cut _ _ (B.live h zero d s))))) ;
+    liveCase (hc : rec c) (hr : rec r) (h : IsT (leb b m)) (k : IsT (leb (suc b) m))
+      (d : Id Nat (distance b m) (suc (distance (suc b) m))) : rec (tree m t c r) =
+      trans V _ _ _ (ap O.V V C.on _ _ (D.live k _ (refl (distance (suc b) m)) s'))
+        (trans V _ _ _ (ap V V (\ z -> showV (distance (suc b) m) t z (C.on s')) _ _ hc)
+          (trans V _ _ _ (ap V V (\ z -> showV (distance (suc b) m) t (R.cut (O.ordinary b c)) z) _ _ hr)
+            (sym V _ _ (ap O.V V R.cut _ _ (B.live h _ d s))))) ;
+  } ;
+  cases (P : U l) : (b m : Nat) -> (IsF (leb b m) -> IsF (leb (suc b) m) -> P) ->
+    (IsT (leb b m) -> IsF (leb (suc b) m) -> Id Nat (distance b m) zero -> P) ->
+    (IsT (leb b m) -> IsT (leb (suc b) m) -> Id Nat (distance b m) (suc (distance (suc b) m)) -> P) -> P = split {
+    zero -> split { zero -> \ f g h -> g tt tt (refl zero) ; suc m -> \ f g h -> h tt tt (refl (suc m)) } ;
+    suc b | ih -> split { zero -> \ f g h -> f tt tt ; suc m -> ih m } } ;
+  cut (b : Nat) : (x : Forest) -> Id (View R.R) (M[b].C.on (O.ordinary (suc b) x)) (R.cut (O.ordinary b x)) = split {
+    endF -> refl nilV ;
+    tree m t c r | hc hr -> cases _ b m (Step[b,m,t,c,r].oldCase hr)
+      (Step[b,m,t,c,r].freshCase hr) (Step[b,m,t,c,r].liveCase hc hr) } ;
+  -- Each side uses its own base to recognize old and fresh exits.
+  -- Two fresh exits are compared by their former opened bodies.
+  next (b d : Nat) (x y : Forest) : Sign = R.key (key b x) (key d y) ;
+  on (b d : Nat) : (x y : O.V) -> Id Sign (R.next (M[b].C.on x) (M[d].C.on y))
+    (cmp Forest (next b d) x y) = split {
+    nilV -> split { nilV -> refl eqW ; exitV v s -> refl ltW ; showV n j e s -> refl ltW } ;
+    exitV u r | ir -> split {
+      nilV -> refl gtW ; exitV v s -> ap Sign Sign (thenCmp (next b d u v)) _ _ (ir s) ;
+      showV n j e s -> refl ltW } ;
+    showV m i c r | ic ir -> split {
+      nilV -> refl gtW ; exitV v s -> refl gtW ;
+      showV n j e s -> join3 (tag m i n j) _ _ _ _ (ic e) (ir s) } } ;
+  law (b d : Nat) (c e : Forest) : Id Sign (ord (next b d) (suc b) (suc d) c e) (ord a b d c e) =
+    trans _ _ _ _ (sym _ _ _ (on b d (O.ordinary (suc b) c) (O.ordinary (suc d) e)))
+      (trans _ _ _ _ (ap _ _ (\ z -> R.next z (M[d].C.on (O.ordinary (suc d) e))) _ _ (cut b c))
+        (trans _ _ _ _ (ap _ _ (R.next (R.cut (O.ordinary b c))) _ _ (cut d e))
+          (R.compareCut (O.ordinary b c) (O.ordinary d e)))) ;
+} ;

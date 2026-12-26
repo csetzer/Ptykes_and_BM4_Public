@@ -1,0 +1,177 @@
+-- Each step misses a point below an old root. Thus the direct maps
+-- are proper embeddings and their images are not initial segments.
+level l ;
+open Base ; open Prelude[l+] ;
+open CatEmb[l] ; open BM4Subst[l] ;
+module U0 = BM4ChainMaps[l] ; module H = BM4Chain[l] ;
+module R = BM4Relative[l] ; module G = XiTailImage[l] ; module X = XiTail[l] ;
+module T = BM4Tables[l] ; module J = BM4Family[l] ; module SM = XiSum[l] ;
+module S = G.C.Payload ;
+D : CE = J.D ;
+
+-- A natural point factors through every restriction, in particular
+-- through the section cut out by its own guard.
+record Point (C : CE) (F : SF.SF[C]) {
+  val : (A : C.Obj) -> (F.G A).car ;
+  nat : (A B : C.Obj) (f : C.Mor A B) -> Id (F.G B).car ((F.arr A B f).1 (val A)) (val B) ;
+} ;
+record Fresh (C : CE) (F V : SF.SF[C]) (u : U0.Arrow[C,F,V]) {
+  z : Point[C,V] ;
+  miss : (A : C.Obj) -> SF.Im (F.G A) (V.G A) (u.m A) (z.val A) -> W.Empty ;
+} ;
+module Admit (P : J.B.Obj) (z : Point[D,P]) (Y : DP.LO) {
+  A : X.C.Obj = (P,Y) ;
+  module M = G.Union[A,z.val (S.F A)] ;
+  head : G.Image A (inr (z.val (S.F A))) =
+    M.admit (z.val M.F.Z0,z.nat M.F.Z0 (S.F A) M.F.j) ;
+} ;
+
+-- The action on a payload first moves its input and then its section.
+-- Naturality moves the change of input to the end of this calculation.
+module Change (P V : J.B.Obj) (u : U0.Arrow[D,P,V]) (Y : DP.LO) {
+  A : X.C.Obj = (P,Y) ; B : X.C.Obj = (V,Y) ;
+  h : X.C.Mor A B = (U0.mor D P V u,LC.idMap Y) ;
+  m : DP.Map (X.G A) (X.G B) = X.arr A B h ;
+  I : D.Obj = S.F A ; K : D.Obj = S.F B ; g : D.Mor I K = S.a A B h ;
+  module E = J.O.Ext[P,V,h.1] ;
+  payload (x : (P.G I).car) : Id (V.G K).car ((S.obj.arr A B h).1 x) ((u.m K).1 ((P.arr I K g).1 x)) =
+    PL.trans _ _ _ _ (PL.ap _ _ (V.arr I K g).1 _ _
+      (PL.sym _ _ _ (E.det (\ d -> (u.m d).1) u.nat (\ d y -> refl ((u.m (D.fin d)).1 y)) I x)))
+      (u.nat I K g x) ;
+  action (x : (X.G A).car) (p : (P.G I).car) (e : Id (G.C.obj.G A).car ((G.head A).1 x) (inr p)) :
+    Id (G.C.obj.G B).car ((G.head B).1 (m.1 x)) (inr ((u.m K).1 ((P.arr I K g).1 p))) =
+    PL.trans _ _ _ _ (PL.sym _ _ _ (G.arrow.nat A B h x))
+      (PL.trans _ _ _ _ (PL.ap _ _ (G.C.obj.arr A B h).1 _ _ e)
+        (PL.ap (V.G K).car (G.C.obj.G B).car (\ q -> inr q) _ _ (payload p))) ;
+  back (x : (X.G A).car) (p : (V.G K).car) (e : Id (G.C.obj.G B).car ((G.head B).1 (m.1 x)) (inr p)) :
+    SF.Im (P.G K) (V.G K) (u.m K) p =
+    ((P.arr I K g).1 hit.1,PL.trans _ _ _ _ (PL.sym _ _ _ (payload hit.1)) hit.2)
+    where {
+      hit : SF.Im (P.G I) (V.G K) (S.obj.arr A B h) p =
+        SM.imInr Y Y (P.G I) (V.G K) (LC.idMap Y) (S.obj.arr A B h) p ((G.head A).1 x)
+          (PL.trans _ _ _ _ (G.arrow.nat A B h x) e) ;
+    } ;
+  miss (p : (V.G K).car) (no : SF.Im (P.G K) (V.G K) (u.m K) p -> W.Empty)
+    (y : G.Image B (inr p)) (r : SF.Im (X.G A) (X.G B) m y.1) : W.Empty =
+    no (back r.1 p (PL.trans _ _ _ _ (PL.ap _ _ (G.head B).1 _ _ r.2) y.2)) ;
+} ;
+
+-- If a singleton is in the image of letterwise renaming then its
+-- only letter is already in the image.
+module First (A B : DP.LO) (f : DP.Map A B) {
+  module N = EpsFun[l].Rn[A,B,f] ;
+  test : N.EY.T -> U l = split {
+    zT -> W.Unit ; eT x t -> SF.Im A B f x ; wT a t -> W.Unit } ;
+  hit : (t : N.EX.T) -> test (N.rn t) = split {
+    zT -> tt ; eT x t -> (x,refl (f.1 x)) ; wT a t -> tt } ;
+  back (x : B.car) (p : SF.Im (R.pow.G A) (R.pow.G B) (R.pow.arr A B f) (R.one B x)) : SF.Im A B f x =
+    PL.subst (R.pow.G B).car (\ w -> test w.1.1) _ _ p.2 (hit p.1.1.1) ;
+} ;
+
+-- Carry a missing continuation through the body as a single J letter.
+module Body (t : T.Table) (F V : SF.SF[t.C]) (u : U0.Arrow[t.C,F,V]) (w : Fresh[t.C,F,V,u]) {
+  module M = H.Body[t,F,V,u] ; module L = T.Letters[t] ;
+  a : SF.SF[t.C] = L.alphabet F ; b : SF.SF[t.C] = L.alphabet V ;
+  val (A : t.C.Obj) : (R.pow.G (b.G A)).car = R.one (b.G A) (inr (w.z.val A)) ;
+  nat (A B : t.C.Obj) (f : t.C.Mor A B) : Id (R.pow.G (b.G B)).car
+    ((R.pow.arr (b.G A) (b.G B) (b.arr A B f)).1 (val A)) (val B) =
+    (R.pow.G (b.G B)).ceq _ _ (PL.trans _ _ _ _
+      (PL.ap (V.G B).car W.O3 (\ x -> (R.pow.G (b.G B)).cmp (R.one (b.G B) (inr x)) (val B)) _ _ (w.z.nat A B f))
+      ((R.pow.G (b.G B)).crefl (val B))) ;
+  z : Point[t.C,L.body V] = new Point[t.C,L.body V,val := val,nat := nat] ;
+  miss (A : t.C.Obj) (p : SF.Im ((L.body F).G A) ((L.body V).G A) (M.result.m A) (val A)) : W.Empty =
+    w.miss A (SM.imInr (L.ABC.G A) (L.ABC.G A) (F.G A) (V.G A) (LC.idMap (L.ABC.G A)) (u.m A)
+      (w.z.val A) q.1 q.2)
+    where {
+      q : SF.Im (a.G A) (b.G A) (M.alphabet.m A) (inr (w.z.val A)) =
+        First[a.G A,b.G A,M.alphabet.m A].back (inr (w.z.val A)) p ;
+    } ;
+  result : Fresh[t.C,L.body F,L.body V,M.result] =
+    new Fresh[t.C,L.body F,L.body V,M.result,z := z,miss := miss] ;
+} ;
+
+-- Fix the earlier parameters and admit the point at the low block.
+-- The joint action on the earlier parameters makes the result natural.
+module Collapse (t : T.Table) (V : SF.SF[T.Extend[t].C]) (z : Point[T.Extend[t].C,T.Inner[t,V].A.body V]) {
+  module M = R.Higher[t,V] ; module P = M.P ;
+  module At (A : t.C.Obj) {
+    point : Point[D,P.input A] = new Point[D,P.input A,val := \ d -> z.val (A,d),
+      nat := \ d e g -> z.nat (A,d) (A,e) (t.C.idm A,g)] ;
+    module N = Admit[P.input A,point,t.low.G A] ;
+  } ;
+  module Move (A B : t.C.Obj) (f : t.C.Mor A B) {
+    module K = M.Move[A,B,f,t.low.G A,t.low.G B,t.low.arr A B f] ;
+    module L = At[A].N ; module V0 = At[B].N ;
+    nat : Id (X.G K.b).car ((X.arr K.a K.b K.k).1 L.head.1) V0.head.1 =
+      DP.map-inj _ _ (G.head K.b) _ _ (PL.trans _ _ _ _ (PL.sym _ _ _ (G.arrow.nat K.a K.b K.k L.head.1))
+        (PL.trans _ _ _ _ (PL.ap _ _ (G.C.obj.arr K.a K.b K.k).1 _ _ L.head.2)
+          (PL.trans _ _ _ _ (PL.ap (R.pow.G K.M).car (G.C.obj.G K.b).car (\ x -> inr x) _ _
+            (PL.trans _ _ _ _ (K.action (z.val K.u)) (z.nat K.u K.v K.j))) (PL.sym _ _ _ V0.head.2)))) ;
+  } ;
+  result : Point[t.C,M.H.obj] = new Point[t.C,M.H.obj,val := \ A -> At[A].N.head.1,
+    nat := \ A B f -> Move[A,B,f].nat] ;
+} ;
+
+-- At the new last level take the empty word, which cannot have a
+-- preimage in the old empty continuation.
+module Start (t : T.Table) {
+  t' : T.Table = T.Extend[t].tab ;
+  module M = T.Inner[t,T.empty t'.C] ;
+  z : Point[t'.C,M.A.body (T.empty t'.C)] = new Point[t'.C,M.A.body (T.empty t'.C),
+    val := \ A -> R.nil ((M.A.alphabet (T.empty t'.C)).G A),
+    nat := \ A B f -> ((M.A.body (T.empty t'.C)).G B).ceq _ _ (refl eq)] ;
+  result : Fresh[t.C,T.empty t.C,M.obj,H.raise zero t] =
+    new Fresh[t.C,T.empty t.C,M.obj,H.raise zero t,z := Collapse[t,T.empty t'.C,z].result,
+      miss := \ A p -> W.ltN-zero-abs _ p.1.1 p.1.2] ;
+} ;
+module Inner (t : T.Table) (F V : SF.SF[T.Extend[t].C]) (u : U0.Arrow[T.Extend[t].C,F,V])
+  (w : Fresh[T.Extend[t].C,F,V,u]) {
+  module M = H.Inner[t,F,V,u] ;
+  module B = Body[T.Extend[t].tab,F,V,u,w] ;
+  module N = Collapse[t,V,B.z] ;
+  module At (A : t.C.Obj) {
+    a : U0.Arrow[D,M.L.P.input A,M.R.P.input A] = new U0.Arrow[D,M.L.P.input A,M.R.P.input A,
+      m := \ d -> B.M.result.m (A,d),
+      nat := \ d e g -> B.M.result.nat (A,d) (A,e) (t.C.idm A,g),
+      cart := \ d e g -> B.M.result.cart (A,d) (A,e) (t.C.idm A,g)] ;
+    module K = Change[M.L.P.input A,M.R.P.input A,a,t.low.G A] ;
+    miss : SF.Im (M.L.obj.G A) (M.R.obj.G A) (M.result.m A) (N.result.val A) -> W.Empty =
+      K.miss (B.z.val (A,K.K)) (B.miss (A,K.K)) N.At[A].N.head ;
+  } ;
+  result : Fresh[t.C,M.L.obj,M.R.obj,M.result] =
+    new Fresh[t.C,M.L.obj,M.R.obj,M.result,z := N.result,miss := \ A -> At[A].miss] ;
+} ;
+
+fresh : (r : W.N) (t : T.Table) -> Fresh[t.C,T.next r t,T.next (suc r) t,H.raise r t] = split {
+  zero -> \ t -> Start[t].result ;
+  suc r | ih -> \ t -> Inner[t,T.next r T.Extend[t].tab,T.next (suc r) T.Extend[t].tab,
+    H.raise r T.Extend[t].tab,ih T.Extend[t].tab].result } ;
+
+-- The new term has a body head. Compare it with the image of the
+-- old empty root list, whose head is in the later root summand.
+module Bound (r : W.N) {
+  module M = H.Bound[r] ; module L = T.Outer[r] ; module V = T.Outer[suc r] ;
+  module B = Body[T.Start.tab,L.J0,V.J0,H.raise r T.Start.tab,fresh r T.Start.tab] ;
+  module K = Change[L.P,V.P,M.input,R.Z] ;
+  P : SF.SF[D] = L.A.body L.J0 ; Q : SF.SF[D] = V.A.body V.J0 ;
+  body : Point[D,V.P] = new Point[D,V.P,val := \ A -> inl (B.z.val A),
+    nat := \ A C f -> PL.ap (Q.G C).car (V.P.G C).car (\ x -> inl x) _ _ (B.z.nat A C f)] ;
+  root : Point[D,L.P] = new Point[D,L.P,val := \ A -> inr (R.nil (A.1.G R.Z)),
+    nat := \ A C f -> (L.P.G C).ceq _ _ (refl eq)] ;
+  module New = Admit[V.P,body,R.Z] ; module Old = Admit[L.P,root,R.Z] ;
+  extra : (H.C (suc r)).car = New.head.1 ;
+  old : (H.C r).car = Old.head.1 ;
+  outside (p : SF.Im (H.C r) (H.C (suc r)) (H.step r) extra) : W.Empty =
+    K.miss (body.val K.K) no New.head p
+    where {
+      no (q : SF.Im (L.P.G K.K) (V.P.G K.K) (M.input.m K.K) (body.val K.K)) : W.Empty =
+        B.miss K.K (SM.imInl (P.G K.K) (Q.G K.K) (M.roots.G K.K) (M.roots.G K.K)
+          (M.A.result.m K.K) (LC.idMap (M.roots.G K.K)) (B.z.val K.K) q.1 q.2) ;
+    } ;
+  below : Id W.O3 ((H.C (suc r)).cmp extra ((H.step r).1 old)) lt =
+    PL.trans _ _ _ _ (PL.sym _ _ _ ((G.head K.B).2 extra (K.m.1 old)))
+      (W.ap2 (G.C.obj.G K.B).car (G.C.obj.G K.B).car W.O3 (G.C.obj.G K.B).cmp _ _ _ _
+        New.head.2 (K.action old (root.val K.I) Old.head.2)) ;
+  noninitial (p : XiTailChain[l].Initial (H.C r) (H.C (suc r)) (H.step r)) : W.Empty =
+    outside (p old extra below) ;
+} ;

@@ -1,0 +1,79 @@
+-- Comparison over a common order of names. A colour-one comparison
+-- has separate embeddings of the two blocks, including the old block.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+CrossBi (a d : Env) (V : DP.LO) (f : DP.Map a.A V) (g : DP.Map d.A V) (j : Cmp Forest) : U l =
+  (m t : Nat) (c : Forest) (x : a.A.car) -> LeN (suc m) a.b -> a.name m t c x ->
+  (n v : Nat) (e : Forest) (y : d.A.car) -> LeN (suc n) d.b -> d.name n v e y ->
+  Id W.O3 (V.cmp (f.1 x) (g.1 y)) (J.sign (j (root m t c) (root n v e))) ;
+Ordered (a : Env) : U l = CrossBi a a a.A (LC.idMap a.A) (LC.idMap a.A) native ;
+module Joint (d e : Frame) (A Y : DP.LO) (f : DP.Map d.old.A A) (g : DP.Map e.old.A A)
+    (i : DP.Map d.Y Y) (k : DP.Map e.Y Y) (j : Cmp Forest) {
+  B : DP.LO = SM.Sm A Y ;
+  u : DP.Map At[d].B B = SM.smap d.old.A d.Y A Y f i ;
+  v : DP.Map At[e].B B = SM.smap e.old.A e.Y A Y g k ;
+  ok : U l = CrossBi At[d].env At[e].env B u v j ;
+} ;
+module Move (d : Frame) (A Y : DP.LO) (f : DP.Map d.old.A A) (i : DP.Map d.Y Y) {
+  module M = U0.Move[d.old.A,A,f] ;
+  module N = U1.Move[U0.A d.old.A,U0.A A,M.j,d.Y,Y,i] ;
+  l0 : DP.Map At[d].L (Ext.low.G N.v) = Ext.low.arr N.u N.v N.j ;
+  a : DP.Map (X.G N.a) (X.G N.b) = X.arr N.a N.b N.k ;
+  c : DP.Map (G.C.obj.G N.a) (G.C.obj.G N.b) = G.C.obj.arr N.a N.b N.k ;
+  move (w : (pow.G N.L).car) :
+    Id (G.C.obj.G N.b).car (c.1 (inr w)) (inr (N.word.1 w)) =
+    ap (pow.G N.M).car (G.C.obj.G N.b).car (\ z -> inr z) _ _ (N.action w) ;
+} ;
+record Compares (P R : Terms) {
+  bot : (a d : Env) (V : DP.LO) (f : DP.Map a.A V) (g : DP.Map d.A V)
+    (j : Cmp Forest) -> CrossBi a d V f g j ->
+    (p q : Forest) (x : (X.G (U0.at a.A)).car) (y : (X.G (U0.at d.A)).car) ->
+    P.bot a p x -> R.bot d q y ->
+    Id W.O3 ((X.G (U0.at V)).cmp ((U0.M.U0.arr a.A V f).1 x) ((U0.M.U0.arr d.A V g).1 y))
+      (J.sign (Cut.ord j a.b d.b p q)) ;
+  top : (d e : Frame) (A Y : DP.LO) (f : DP.Map d.old.A A) (g : DP.Map e.old.A A)
+    (i : DP.Map d.Y Y) (k : DP.Map e.Y Y) (j : Cmp Forest) -> Joint[d,e,A,Y,f,g,i,k,j].ok ->
+    (p q : Forest) (x : (X.G At[d].b).car) (y : (X.G At[e].b).car) ->
+    P.top d p x -> R.top e q y ->
+    Id W.O3 ((X.G (U1.at (U0.A A) Y)).cmp (Move[d,A,Y,f,i].a.1 x) (Move[e,A,Y,g,k].a.1 y))
+      (J.sign (Cut.ord j d.b e.b p q)) ;
+} ;
+-- Singletons at a cut. The code at level zero becomes a name
+-- for the whole return, with the original colour.
+module Read (b m t : Nat) (c : Forest) {
+  x : Forest = root m t c ;
+  view : O.V = O.ordinary b x ;
+  old (h : LeN (suc m) b) : Id O.V view (exitV x nilV) = Cut.At[b,m,t,c].back h nilV ;
+  here (u : Nat) (h : Id Nat m b) (k : Id Nat t u) : Id O.V view (O.opened b u c) =
+    trans _ _ _ _ (W.ap2 Nat Nat O.V (\ i v -> O.ordinary b (root i v c)) _ _ _ _ h k)
+      (Cut.At[b,b,u,c].live (Scan.selfLe b) zero (Cut.dist b) nilV) ;
+  high (u : Nat) (h : Id Nat m (suc b)) (k : Id Nat t u) :
+    Id O.V view (showV r u (O.ordinary b c) nilV) =
+    trans _ _ _ _ (W.ap2 Nat Nat O.V (\ i v -> O.ordinary b (root i v c)) _ _ _ _ h k)
+      (Cut.At[b,suc b,u,c].live (Cut.upLe b) r (Cut.one b) nilV) ;
+  module Key (j : Cmp Forest) {
+    module D0 = Cut.Lift[j] ;
+    prior (h : LeN (suc m) b) : Id O.R.R (D0.key b x) (inl x) =
+      ifB-F O.R.R (inr (O.opened b t c)) (inl x) (leb b m) (Cut.low b m h) ;
+    new0 (u : Nat) (h : Id Nat m b) (k : Id Nat t u) : Id O.R.R (D0.key b x) (inr (O.opened b u c)) =
+      trans _ _ _ _ (W.ap2 Nat Nat O.R.R (\ i v -> D0.key b (root i v c)) _ _ _ _ h k)
+        (ifB-T O.R.R (inr (O.opened b u c)) (inl (root b u c)) (leb b b) (Scan.selfLe b)) ;
+  } ;
+} ;
+module Pair (j : Cmp Forest) (b d m t n v : Nat) (c e : Forest) {
+  module L = Read[b,m,t,c] ; module R = Read[d,n,v,e] ; module D0 = Cut.Lift[j] ;
+  letter (z : W.O3) (x y : O.V) (h : Id O.V L.view x) (k : Id O.V R.view y)
+    (u : Id W.O3 z (J.sign (D0.R.old x y))) : Id W.O3 z (J.sign (Cut.ord j b d L.x R.x)) =
+    trans _ _ _ _ u (sym _ _ _ (ap _ _ J.sign _ _ (W.ap2 O.V O.V Sign D0.R.old _ _ _ _ h k))) ;
+  names (z : W.O3) (x y : O.R.R) (h : Id O.R.R (D0.key b L.x) x) (k : Id O.R.R (D0.key d R.x) y)
+    (u : Id W.O3 z (J.sign (D0.R.key x y))) : Id W.O3 z (J.sign (D0.next b d L.x R.x)) =
+    trans _ _ _ _ u (sym _ _ _ (ap _ _ J.sign _ _ (W.ap2 O.R.R O.R.R Sign D0.R.key _ _ _ _ h k))) ;
+  same (z : W.O3) (h : Id W.O3 z (J.sign (Cut.ord j b d c e))) :
+    Id W.O3 z (J.sign (thenCmp (Cut.ord j b d c e) eqW)) =
+    trans _ _ _ _ h (sym _ _ _ (ap _ _ J.sign _ _ (suffix (Cut.ord j b d c e)))) ;
+  rise (z : W.O3) (h : Id W.O3 z (J.sign (Cut.ord (D0.next b d) (suc b) (suc d) c e))) :
+    Id W.O3 z (J.sign (thenCmp (Cut.ord j b d c e) eqW)) =
+    same z (trans _ _ _ _ h (ap _ _ J.sign _ _ (D0.law b d c e))) ;
+} ;

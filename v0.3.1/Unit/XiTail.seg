@@ -1,0 +1,84 @@
+-- Xi+ is the directed union of its guarded finite stages.
+-- As for XiRankLimit, pullback witnesses are moved to a common height.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module SF = StabFun[l] ;
+module PL = Prelude[l] ; module TC = TruncationCombinators[l] ; module PG = PtyxGerm[l] ;
+module LC = LOCat[l] ; module L = LOColim[l] ; module XC = XiCurry[l] ;
+module T = XiTailStages[l] ; module H = XiTailHeight[l] ;
+C : CatEmb[l].CE = T.Q ;
+S (n : W.N) : SF.SF[C] = T.stage n ;
+module Fiber (A : C.Obj) {
+  module K = H.At[A] ;
+  F (n : W.N) : DP.LO = (S n).G A ;
+  up (i j : W.N) (h : PG.LeN i j) : DP.Map (F i) (F j) = K.up i j h T.Start.state ;
+  uid (i : W.N) (h : PG.LeN i i) (x : (F i).car) : Id (F i).car ((up i i h).1 x) x = K.uid i h T.Start.state x ;
+  comp (i j k : W.N) (h : PG.LeN i j) (h' : PG.LeN j k) (x : (F i).car) :
+    Id (F k).car ((up j k h').1 ((up i j h).1 x)) ((up i k (PG.le-trans i j k h h')).1 x) =
+    K.comp i j k h h' T.Start.state x ;
+  module U0 = L.Colim[F,up,uid,comp] ;
+} ;
+module Move (A B : C.Obj) (m : C.Mor A B) {
+  module L0 = Fiber[A] ; module L1 = Fiber[B] ;
+  module Sq (i j : W.N) (h : PG.LeN i j) {
+    eq (z : (L0.F i).car) : Id (L1.F j).car ((L1.up i j h).1 (((S i).arr A B m).1 z))
+      (((S j).arr A B m).1 ((L0.up i j h).1 z)) = H.Along[A,B,m].sq i j h T.Start.state z ;
+  } ;
+  module M = L.Ind[L0.F,L0.up,L0.uid,L0.comp,L1.F,L1.up,L1.uid,L1.comp,\ n -> (S n).arr A B m,\ i j h -> Sq[i,j,h].eq] ;
+} ;
+G (A : C.Obj) : DP.LO = Fiber[A].U0.lo ;
+arr (A B : C.Obj) (m : C.Mor A B) : DP.Map (G A) (G B) = Move[A,B,m].M.map ;
+incAt (A : C.Obj) (n : W.N) : ((S n).G A).car -> (G A).car = (Fiber[A].U0.iota n).1 ;
+module Law (A : C.Obj) {
+  module U0 = Fiber[A].U0 ;
+  id : (z : (G A).car) -> Id (G A).car ((arr A A (C.idm A)).1 z) z =
+    U0.ind (\ z -> Id (G A).car ((arr A A (C.idm A)).1 z) z) (\ z -> U0.car-set _ _) (\ r ->
+      PL.trans _ _ _ _ (Move[A,A,C.idm A].M.fm-cl r) (PL.ap _ _ (incAt A r.1) _ _ ((S r.1).arr-id A r.2))) ;
+  Wit (z : (G A).car) : U l = (c : C.Fin) * ((i : C.Mor (C.fin c) A) * SF.Im (G (C.fin c)) (G A) (arr (C.fin c) A i) z) ;
+  lift (B : C.Obj) (f : C.Mor B A) (n : W.N) (x : ((S n).G A).car) (p : SF.Im ((S n).G B) ((S n).G A) ((S n).arr B A f) x) :
+    SF.Im (G B) (G A) (arr B A f) (incAt A n x) =
+    (incAt B n p.1,PL.trans _ _ _ _ (Move[B,A,f].M.fm-cl (n,p.1)) (PL.ap _ _ (incAt A n) _ _ p.2)) ;
+  cont : (z : (G A).car) -> Ex (Wit z) = U0.ind (\ z -> Ex (Wit z)) (\ z -> prop (Wit z)) (\ r ->
+    TC.map (SF.Over[C].Wit (S r.1) A r.2) (Wit (U0.cl r)) (\ t -> (t.1,(t.2.1,lift (C.fin t.1) t.2.1 r.1 r.2 t.2.2))) ((S r.1).cont A r.2)) ;
+} ;
+module Composition (A B D : C.Obj) (f : C.Mor A B) (g : C.Mor B D) {
+  k : C.Mor A D = C.comp A B D f g ;
+  Holds (z : (G A).car) : U l = Id (G D).car ((arr B D g).1 ((arr A B f).1 z)) ((arr A D k).1 z) ;
+  eq : (z : (G A).car) -> Holds z = Fiber[A].U0.ind Holds (\ z -> Fiber[D].U0.car-set _ _) (\ r ->
+    PL.trans _ _ _ _ (PL.ap _ _ (arr B D g).1 _ _ (Move[A,B,f].M.fm-cl r))
+      (PL.trans _ _ _ _ (Move[B,D,g].M.fm-cl (Move[A,B,f].M.gmap r))
+        (PL.trans _ _ _ _ (PL.ap _ _ (incAt D r.1) _ _ ((S r.1).arr-comp A B D f g r.2)) (PL.sym _ _ _ (Move[A,D,k].M.fm-cl r))))) ;
+} ;
+module Pull (A B D : C.Obj) (f : C.Mor B A) (g : C.Mor D A) (z : (G A).car)
+  (r : SF.Im (G B) (G A) (arr B A f) z) (s : SF.Im (G D) (G A) (arr D A g) z) {
+  P : C.Obj = C.pb A B D f g ; k : C.Mor P A = C.comp P B A (C.p1 A B D f g) f ;
+  Hit : U l = SF.Im (G P) (G A) (arr P A k) z ;
+  module Both (t : Fiber[B].U0.Rep r.1.1) (u : Fiber[D].U0.Rep s.1.1) {
+    i : W.N = t.1.1 ; j : W.N = u.1.1 ; n : W.N = W.plus i j ;
+    a : PG.LeN i n = PG.leL i j ; b : PG.LeN j n = PG.leR i j ;
+    x : Fiber[A].U0.G = Move[B,A,f].M.gmap t.1 ; y : Fiber[A].U0.G = Move[D,A,g].M.gmap u.1 ;
+    e1 : Id (G A).car (Fiber[A].U0.cl x) z = PL.trans _ _ _ _ (PL.sym _ _ _ (Move[B,A,f].M.fm-cl t.1))
+      (PL.trans _ _ _ _ (PL.ap _ _ (arr B A f).1 _ _ (Fiber[B].U0.cl-rep r.1 t)) r.2) ;
+    e2 : Id (G A).car (Fiber[A].U0.cl y) z = PL.trans _ _ _ _ (PL.sym _ _ _ (Move[D,A,g].M.fm-cl u.1))
+      (PL.trans _ _ _ _ (PL.ap _ _ (arr D A g).1 _ _ (Fiber[D].U0.cl-rep s.1 u)) s.2) ;
+    val : ((S n).G A).car = Fiber[A].U0.push x n a ;
+    eq : Id ((S n).G A).car (Fiber[A].U0.push y n b) val =
+      Fiber[A].U0.eq-at y x n b a (PL.trans _ _ _ _ e2 (PL.sym _ _ _ e1)) ;
+    p : SF.Im ((S n).G P) ((S n).G A) ((S n).arr P A k) val =
+      (S n).stab A B D f g val (Fiber[B].U0.push t.1 n a,PL.sym _ _ _ (Move[B,A,f].Sq[i,n,a].eq t.1.2))
+        (Fiber[D].U0.push u.1 n b,PL.trans _ _ _ _ (PL.sym _ _ _ (Move[D,A,g].Sq[j,n,b].eq u.1.2)) eq) ;
+    result : Hit = PL.subst (G A).car (SF.Im (G P) (G A) (arr P A k)) (incAt A n val) z
+      (PL.trans _ _ _ _ (PL.sym _ _ _ (Fiber[A].U0.cl-push x n a)) e1) (Law[A].lift P k n val p) ;
+  } ;
+  unique : PL.isProp Hit = SF.im-prop (G P) (G A) (arr P A k) z ;
+  result : Hit = TC.rec (Fiber[B].U0.Rep r.1.1) @l Hit unique (\ t -> TC.rec (Fiber[D].U0.Rep s.1.1) @l Hit unique
+    (\ u -> Both[t,u].result) s.1.2) r.1.2 ;
+} ;
+joint : SF.SF[C] = new SF.SF[C,G := G, arr := arr, arr-id := \ A -> Law[A].id,
+  arr-comp := \ A B D f g -> Composition[A,B,D,f,g].eq, cont := \ A -> Law[A].cont,
+  stab := \ A B D f g z r s -> Pull[A,B,D,f,g,z,r,s].result] ;
+
+B : CatEmb[l].CE = XiTailSection[l].B ;
+xiPlus : XC.SFS[B] = XiCurryC[l].Cur[B,joint].sfs ;
+value (P : B.Obj) (X : DP.LO) : Id DP.LO ((xiPlus.G P).G X) (Fiber[(P,X)].U0.lo) =
+  refl (G (P,X)) ;

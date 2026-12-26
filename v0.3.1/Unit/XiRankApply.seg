@@ -1,0 +1,70 @@
+-- Applying a variable higher input to an argument that varies with that
+-- same input. This gives the diagonal P |-> P(H(P)) in the actual SFS type.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module SF = StabFun[l] ;
+module CE = CatEmb[l] ;
+module LC = LOCat[l] ;
+module LW = LOWF[l] ;
+module PP = Ptyx2Prod[l] ;
+module XC = XiCurry[l] ;
+module CC = XiCurryC[l] ;
+module CM = XiCurryM[l] ;
+module CP = XiCurryComp[l] ;
+module CD = XiRankDiagonal[l] ;
+module RS = XiRankStages[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+module O = SF.Over[LC.ce] ;
+module OP = SF.Over[PP.PC] ;
+C : CE.CE = CP.SC2 ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+module Fixed (Z : PP.PC.Obj) {
+  h (P Q : C.Obj) (m : C.Mor P Q) : DP.Map (P.G Z) (Q.G Z) = OP.Ext[P,Q,m].map Z ;
+  id (P : C.Obj) (x : (P.G Z).car) : Id (P.G Z).car ((h P P (C.idm P)).1 x) x =
+    PL.sym _ _ _ (OP.Ext[P,P,OP.idS P].det (\ A z -> z) (\ A B f z -> refl ((P.arr A B f).1 z)) (\ c z -> refl z) Z x) ;
+  comp (P Q T : C.Obj) (f : C.Mor P Q) (g : C.Mor Q T) (x : (P.G Z).car) :
+    Id (T.G Z).car ((h Q T g).1 ((h P Q f).1 x)) ((h P T (C.comp P Q T f g)).1 x) =
+    CM.MorCComp[LW.C2,P,Q,T,f,g].Xmn.det CM.MorCComp[LW.C2,P,Q,T,f,g].b
+      CM.MorCComp[LW.C2,P,Q,T,f,g].nb CM.MorCComp[LW.C2,P,Q,T,f,g].hb Z x ;
+  cont (P : C.Obj) (x : (P.G Z).car) :
+    Ex ((c : C.Fin) * ((i : C.Mor (C.fin c) P) * SF.Im ((C.fin c).G Z) (P.G Z) (h (C.fin c) P i) x)) =
+    StabCover[l].Cover[CatEmbFinProd[l].prodLO,P,Z,x].cover ;
+  module Pull (P Q T : C.Obj) (f : C.Mor Q P) (g : C.Mor T P) (x : (P.G Z).car)
+    (r : SF.Im (Q.G Z) (P.G Z) (h Q P f) x) (s : SF.Im (T.G Z) (P.G Z) (h T P g) x) {
+    module B = StabPb[l].Pull[PP.PC,P,Q,T,f,g] ;
+    w : B.Car Z = (r.1,(s.1,PL.trans _ _ _ _ r.2 (PL.sym _ _ _ s.2))) ;
+    pr : Id (Q.G Z).car ((h B.obj Q B.pr1).1 w) w.1 =
+      PL.sym _ _ _ (OP.Ext[B.obj,Q,B.pr1].det (\ A q -> q.1) (\ A D k q -> refl ((Q.arr A D k).1 q.1)) (\ c q -> refl q.1) Z w) ;
+    res : SF.Im (B.obj.G Z) (P.G Z) (h B.obj P (C.comp B.obj Q P B.pr1 f)) x =
+      (w,PL.trans _ _ _ _ (PL.sym _ _ _ (comp B.obj Q P B.pr1 f w))
+        (PL.trans _ _ _ _ (PL.ap _ _ (h Q P f).1 _ _ pr) r.2)) ;
+  } ;
+} ;
+module Apply (H : XC.SFS[C]) {
+  module At (n : W.N) {
+    module Row (P : C.Obj) {
+      module K = CC.Cur[LW.C2,P] ;
+      module J = CP.Comp[C,CP.fin0P,H,K.sfs] ;
+      obj : SF.SF[C] = new SF.SF[C,G := \ X -> (J.sfs.G X).G (Ord n),
+        arr := \ X Y f -> (J.sfs.arr X Y f).1 n,
+        arr-id := \ X -> J.sfs.arr-id X n, arr-comp := \ X Y Z f g -> J.sfs.arr-comp X Y Z f g n,
+        cont := \ X -> J.sfs.cont X n, stab := \ X Y Z f g -> J.sfs.stab X Y Z f g n] ;
+    } ;
+    module B = CD.Diagonal[C,\ P -> Row[P].obj,
+      \ P Q f X -> Fixed[(H.G X,Ord n)].h P Q f,
+      \ P X -> Fixed[(H.G X,Ord n)].id P,
+      \ P Q T f g X -> Fixed[(H.G X,Ord n)].comp P Q T f g,
+      \ P X -> Fixed[(H.G X,Ord n)].cont P,
+      \ P Q T f g X z r s -> Fixed[(H.G X,Ord n)].Pull[P,Q,T,f,g,z,r,s].res,
+      \ P Q f X Y g -> CM.MorC[LW.C2,P,Q,f].mor.2.1 (H.G X) (H.G Y) (H.arr X Y g) n,
+      \ P Q f X Y g -> CM.MorC[LW.C2,P,Q,f].mor.2.2 (H.G X) (H.G Y) (H.arr X Y g) n] ;
+  } ;
+  G (P : C.Obj) : RS.DL = RS.Raw[P].arg (H.G P) ;
+  arr (P Q : C.Obj) (f : C.Mor P Q) : O.Mor (G P) (G Q) = RS.Change[P,Q,f].argMap (H.G P) (H.G Q) (H.arr P Q f) ;
+  obj : XC.SFS[C] = new XC.SFS[C,G := G, arr := arr,
+    arr-id := \ P n -> At[n].B.obj.arr-id P, arr-comp := \ P Q T f g n -> At[n].B.obj.arr-comp P Q T f g,
+    cont := \ P n -> At[n].B.obj.cont P, stab := \ P Q T f g n -> At[n].B.obj.stab P Q T f g] ;
+} ;

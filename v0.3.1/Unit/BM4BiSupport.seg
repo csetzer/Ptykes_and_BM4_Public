@@ -1,0 +1,83 @@
+-- Lift ordinary zero-colour trees through any embedding covering
+-- their exits. The same Body also lifts the unadmitted candidate.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Cases = BM4BiCases[l] ;
+module Lift = BM4BiLift[l] ;
+module AsJump (A B : D.Obj) (f : D.Mor A B) {
+  module N = U1.Move[A,B,f,A.1.G Z,B.1.G Z,f.1.1 zero] ;
+  hit (x : (X.G N.b).car) (u : SF.Im (X.G N.a) (X.G N.b) (X.arr N.a N.b N.k) x) :
+    SF.Im (U0.M.J0.G A) (U0.M.J0.G B) (U0.M.J0.arr A B f) x = u ;
+} ;
+module Body (n : Nat) (a : Env) (p : Forest) (B : D.Obj) (f : D.Mor B (U0.A a.A))
+    (h : Lift.Cov a B.2 f.2) (all : Lift.Down[a,p,B,f].All n) {
+  module K = Cases.Outer[rep n,a,p] ; module M = K.M ;
+  Low : U l = (c : Forest) (x : K.L.car) -> (rep n).bot (weak a) c x -> Test a.b zero p a.b c ->
+    SF.Im (B.1.G Z) K.L (f.1.1 zero) x ;
+  A : D.Obj = U0.A a.A ; L : DP.LO = B.1.G Z ; V : DP.LO = B.1.G L ;
+  i : DP.Map L K.L = f.1.1 zero ;
+  k : DP.Map V K.V = T.Eval.obj.arr (B.1,L) (A.1,K.L) (f.1,i) ;
+  module Small = Lift.Sum[B.2,L,a.A,K.L,f.2,i] ;
+  module Mid = Lift.Sum[SM.Sm B.2 L,V,SM.Sm a.A K.L,K.V,SM.smap B.2 L a.A K.L f.2 i,k] ;
+  module Last = Lift.Sum[U0.M.A.ABC.G B,U0.M.J0.G B,U0.M.A.ABC.G A,U0.M.J0.G A,
+    U0.M.A.ABC.arr B A f,U0.M.J0.arr B A f] ;
+  module Back = M.M.Lift[U0.letters.G B,U0.letters.arr B A f] ;
+  module Take (lo : Low) {
+    fresh : Lift.Block L K.L i M.fresh = \ m t c x u -> lo c x u.2.2.1 u.2.2.2 ;
+    rise (c : Forest) (x : K.V.car) (u : (rep n).bot M.up c x) (t : Test a.b zero p (suc a.b) c) :
+      SF.Im V K.V k x = all n (leN-refl n) K.L (suc a.b) (leN-refl a.b) M.fresh L i fresh c x u t ;
+    jump (c : Forest) (x : K.Y.car) (u : (rep n).top M.higher c x) :
+      SF.Im (U0.M.J0.G B) (U0.M.J0.G A) (U0.M.J0.arr B A f) x =
+      AsJump[B,A,f].hit x (Lift.relative n M.higher B f h all L i fresh c x u) ;
+    letter : Lift.Block (U0.letters.G B) M.H (U0.letters.arr B A f) M.letter = \ m t c ->
+      K.Cases[m,t,c,Last.Hit,
+        \ x u -> Last.left _ (Mid.left _ (Small.left x (h m t c x u.1 u.2))),
+        \ x u -> Last.left _ (Mid.left _ (Small.right x (fresh m t c x u))),
+        \ x u -> Last.left _ (Mid.right x (rise c x u.2.2.1 u.2.2.2)),
+        \ x u -> Last.right x (jump c x u.2.2)].result ;
+    covered : (z : Forest) (u : M.M.Rows z) -> Back.All z u = split {
+      endF -> \ u -> tt ;
+      tree m t c q | ic ir -> \ u -> (letter m t c u.1.1 u.1.2,ir u.2) } ;
+    result (u : M.M.Rows p) (e : M.M.NF p u) :
+      SF.Im (pow.G (U0.letters.G B)) (pow.G M.H) (pow.arr (U0.letters.G B) M.H (U0.letters.arr B A f))
+        (M.M.word p u e) = Back.Back[p,u,e,covered p u].result ;
+  } ;
+} ;
+Supports (n : Nat) : U l+ =
+  (a : Env) (V : DP.LO) (f : DP.Map V a.A) -> Lift.Cov a V f ->
+  (p : Forest) (x : (X.G (U0.at a.A)).car) -> (rep n).bot a p x ->
+    SF.Im (X.G (U0.at V)) (X.G (U0.at a.A)) (U0.M.U0.arr V a.A f) x ;
+All (n : Nat) : U l+ = (k : Nat) -> LeN k n -> Supports k ;
+module Ordinary (n : Nat) (ih : All n) (a : Env) (V : DP.LO) (f : DP.Map V a.A)
+    (h : Lift.Cov a V f) (p : Forest) {
+  module N = U0.Move[V,a.A,f] ;
+  module K = Lift.Down[a,p,U0.A V,N.j] ;
+  module At0 (k : Nat) (s : LeN k n) (Y : DP.LO) (b : Nat) (g : LeN (suc a.b) b)
+      (q : Names Y) (H : DP.LO) (i : DP.Map H Y) (u : Lift.Block H Y i q) {
+    d : Frame = Lift.frame a p Y b g q ;
+    module R = Section[U0.at V,U0.at a.A,N.h,H,Y,i] ;
+    hit (c : Forest) (x : (K.E.G Y).car) (v : (rep k).bot At[d].env c x) :
+      SF.Im (R.E.G H) (K.E.G Y) R.h x = R.hit x
+        (ih k s At[d].env (SM.Sm V H) (SM.smap V H a.A Y f i) Lift.Cover[d,V,H,f,i,h,u].result c x v) ;
+  } ;
+  all : K.All n = \ k s Y b g q H i u c x v t -> At0[k,s,Y,b,g,q,H,i,u].hit c x v ;
+  module R = Body[n,a,p,U0.A V,N.j,h,all] ;
+  module Small = Lift.Sum[V,Z,a.A,Z,f,LC.idMap Z] ;
+  weakCov : Lift.Cov (weak a) (SM.Sm V Z) (SM.smap V Z a.A Z f (LC.idMap Z)) = \ m t c -> split {
+    inl x -> \ g s -> Small.left x (h m t c x g s) ; inr y -> \ g s -> efq s } ;
+  low : R.Low = \ c x v t -> ih n (leN-refl n) (weak a) (SM.Sm V Z) (SM.smap V Z a.A Z f (LC.idMap Z)) weakCov c x v ;
+  result (x : (X.G (U0.at a.A)).car) (v : R.M.Sem x) :
+    SF.Im (X.G (U0.at V)) (X.G (U0.at a.A)) (U0.M.U0.arr V a.A f) x =
+    N.lift x (R.M.M.word p v.1 v.2.1) v.2.2 (R.Take[low].result v.1 v.2.1) ;
+} ;
+change (k n : Nat) (e : Id Nat k n) (u : Supports n) : Supports k = \ a V f h p x v ->
+  u a V f h p x (subst Nat (\ j -> (rep j).bot a p x) k n e v) ;
+extend (n k : Nat) (h : All n) (u : Supports (suc n)) :
+    Plus (LeN (suc k) (suc n)) (Id Nat k (suc n)) -> Supports k = split {
+  inl s -> h k s ; inr e -> change k (suc n) e u } ;
+supports : (n : Nat) -> All n = split {
+  zero -> \ k h -> change k zero (Bld.colour k h) (\ a V f u p x v -> efq v) ;
+  suc n | ih -> \ k g -> extend n k ih (\ a V f h p -> Ordinary[n,ih,a,V,f,h,p].result) (Bld.cases k (suc n) g) } ;

@@ -1,0 +1,119 @@
+-- Build from accepted forests. The same construction of an equal
+-- child is used for direct children and for first returns at a rise.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+open BM4BiTerms[l] ;
+open BM4BiJoint[l] ;
+module Cases = BM4BiCases[l] ;
+module Sort = BM4BiSort[l] ;
+open BM4BiScan[l] ;
+module Zero (n : Nat) (ih : Build[n]) (a : Env) (o : Ordered a) (p : Forest)
+    (h : Bld.Fits (suc n) p) (q : Context) (valid : Valid a.b zero p q) (avail : Ready (suc n) a q) {
+  module C = Bound[r,eqN].Step[n,a,zero,p,q,valid,avail] ;
+  module B = Sort.BotOrder[n,a,o,p] ; module L = B.L ;
+  b : Nat = a.b ; z : Context = C.z ;
+  Equal (t : Nat) (c : Forest) : U l = (x : L.L.car) * L.fresh b t c x ;
+  module Return (s : Context) (g : Match s z b) {
+    module R = C.Return[s,g] ;
+    ready : Ready n (weak a) s = \ m t c u f w v e k ->
+      (inl (R.old m t c u f w v e k).1,(R.old m t c u f w v e k).2) ;
+    module At0 (c : Forest) (f : Bld.Fits n c) (v : Valid b zero c s) (u : Hit b zero c s) {
+      y : Built0 n (weak a) c = ih.bot (weak a) B.low c f s v ready ;
+      result : Equal zero c = (y.1,(refl b,(refl zero,(y.2,R.test c u)))) ;
+    } ;
+    get (t : Nat) (c : Forest) (f : Bld.Fits n c) (v : Valid b t c s) (u : Hit b t c s) : Equal t c =
+      subst Nat (\ i -> Valid b i c s -> Hit b i c s -> Equal i c) zero t
+        (sym _ _ _ (Bld.colour t (R.bound t c v))) (\ w e -> At0[c,f,w,e].result) v u ;
+  } ;
+  old (m t : Nat) (c : Forest) (u : LeN (suc m) b) (x : Named a m t c) : Named L.up m t c =
+    (inl x.1,(u,x.2)) ;
+  fresh (t : Nat) (c : Forest) (f : Bld.Fits n c) (s : Context) (v : Valid b t c s)
+      (u : Hit b t c s) (g : Match s z b) : Named L.up b t c =
+    (inr (Return[s,g].get t c f v u).1,(leN-refl b,(Return[s,g].get t c f v u).2)) ;
+  module Next = C.Up[L.up,refl (suc b),old,fresh] ;
+  low (m t : Nat) (c : Forest) (u : LeN (suc m) b) (x : Named a m t c) : L.M.Item m t c =
+    (inl (inl (inl x.1)),(u,x.2)) ;
+  eq0 (t : Nat) (c : Forest) (f : Bld.Fits n c) (v : Valid b t c z) (u : Hit b t c z) :
+      L.M.Item b t c =
+    (inl (inl (inr (Return[z,same z b].get t c f v u).1)),(Return[z,same z b].get t c f v u).2) ;
+  pass : Inherited L.higher z = \ k v -> C.Head.stops q.scan (suc b) k v (Cut.upLe b) ;
+  module Rise (c : Forest) (f : Bld.Fits n c) {
+    Entry (t : Nat) : U l = Valid (suc b) t c z -> Hit (suc b) t c z -> L.M.Item (suc b) t c ;
+    down (v : Valid (suc b) zero c z) : Built0 n L.up c =
+      ih.bot L.up B.up c f z v Next.ready ;
+    first : Entry zero = \ v u -> (inl (inr (down v).1),(refl (suc b),(refl zero,((down v).2,
+      C.Head.stops q.scan (suc b) (suc b) (O.opened (suc b) zero c) (Cut.upLe b) u)))) ;
+    up (v : Valid (suc b) r c z) : Built1 n L.higher c =
+      ih.top L.higher B.up c f z v Next.ready pass ;
+    second : Entry r = \ v u -> (inr (up v).1,(refl (suc b),(refl r,(up v).2))) ;
+    result (t : Nat) (v : Valid (suc b) t c z) : Hit (suc b) t c z -> L.M.Item (suc b) t c =
+      choose Entry first second t (Bld.cases t r v.1.1.2) v ;
+  } ;
+  module List0 = C.Rows0[L.H,L.letter,low,eq0,\ t c f -> Rise[c,f].result t] ;
+  result : Built0 (suc n) a p = B.Finish[(List0.result h).1,(List0.result h).2].result ;
+} ;
+module One (n : Nat) (ih : Build[n]) (d : Frame) (o : Ordered At[d].env) (p : Forest)
+    (h : Bld.Fits (suc n) p) (q : Context) (valid : Valid d.b r p q) (avail : Ready (suc n) At[d].env q)
+    (inherited : Inherited d q) {
+  module E = At[d] ; module C = Bound[r,eqN].Step[n,E.env,r,p,q,valid,avail] ;
+  module B = Sort.TopOrder[n,d,o,p] ; module L = B.L ;
+  b : Nat = d.b ; z : Context = C.z ;
+  -- Above a one the scan continues at b when it seeks zero.
+  pass (m : Nat) (l0 : IsT (leb b m)) (k : Nat) (v : O.V) (u : Id Sign (z.scan m zero k v) ltW) :
+    O.LT v (O.opened d.old.b zero d.parent) =
+    inherited k v (trans _ _ _ _ (sym _ _ _ (ifB-T Sign (q.scan b zero k v) (q.scan m zero k v)
+      (leb b m) l0)) u) ;
+  Equal (t : Nat) (c : Forest) : U l = (x : E.L.car) * L.fresh b t c x ;
+  module Weak = Cases.Extend[d,Z,b,d.bound,none] ;
+  module Return (s : Context) (g : Match s z b) {
+    module R = C.Return[s,g] ;
+    ready : Ready n E.env s = R.old ;
+    keep (m t : Nat) (c : Forest) (u : LeN (suc m) b) (x : Named E.env m t c) :
+      Named At[E.weak1].env m t c = (Weak.old x.1,Weak.keep m t u c x.1 x.2) ;
+    weakReady : Ready n At[E.weak1].env s =
+      \ m t c u f w v e k -> keep m t c u (R.old m t c u f w v e k) ;
+    prev : Inherited E.weak1 s = \ k v u -> pass b (Scan.selfLe b) k v (R.back zero k v u) ;
+    module At0 (c : Forest) (f : Bld.Fits n c) {
+      Entry (t : Nat) : U l = Valid b t c s -> Hit b t c s -> Equal t c ;
+      down (v : Valid b zero c s) : Built0 n E.env c = ih.bot E.env o c f s v ready ;
+      first : Entry zero = \ v u -> (inl (down v).1,(refl b,(refl zero,((down v).2,prev b (O.opened b zero c) u)))) ;
+      up (v : Valid b r c s) : Built1 n E.weak1 c = ih.top E.weak1 B.low c f s v weakReady prev ;
+      second : Entry r = \ v u -> (inr (up v).1,(refl b,(refl r,((up v).2,R.test c u)))) ;
+      result (t : Nat) (v : Valid b t c s) : Hit b t c s -> Equal t c =
+        choose Entry first second t (Bld.cases t r v.1.1.2) v ;
+    } ;
+  } ;
+  module More = Cases.Extend[d,E.L,suc b,L.higher.bound,L.fresh] ;
+  old (m t : Nat) (c : Forest) (u : LeN (suc m) b) (x : Named E.env m t c) : Named L.up m t c =
+    (More.old x.1,More.keep m t u c x.1 x.2) ;
+  put (t : Nat) (c : Forest) (x : Equal t c) : Named L.up b t c =
+    (More.fresh x.1,((F.descend b d.old.b d.bound).1.1,x.2)) ;
+  fresh (t : Nat) (c : Forest) (f : Bld.Fits n c) (s : Context) (v : Valid b t c s)
+      (u : Hit b t c s) (g : Match s z b) : Named L.up b t c =
+    put t c (Return[s,g].At0[c,f].result t v u) ;
+  module Next = C.Up[L.up,refl (suc b),old,fresh] ;
+  low (m t : Nat) (c : Forest) (u : LeN (suc m) b) (x : Named E.env m t c) : L.M.Item m t c =
+    (inl (inl (inl x.1)),(u,x.2)) ;
+  equal (t : Nat) (c : Forest) (x : Equal t c) : L.M.Item b t c = (inl (inl (inr x.1)),x.2) ;
+  eq0 (t : Nat) (c : Forest) (f : Bld.Fits n c) (v : Valid b t c z) (u : Hit b t c z) :
+      L.M.Item b t c = equal t c (Return[z,same z b].At0[c,f].result t v u) ;
+  prev : Inherited L.higher z = pass (suc b) (Cut.upLe b) ;
+  module Rise (c : Forest) (f : Bld.Fits n c) {
+    Entry (t : Nat) : U l = Valid (suc b) t c z -> Hit (suc b) t c z -> L.M.Item (suc b) t c ;
+    down (v : Valid (suc b) zero c z) : Built0 n L.up c = ih.bot L.up B.up c f z v Next.ready ;
+    first : Entry zero = \ v u -> (inl (inr (inl (down v).1)),(refl (suc b),(refl zero,((down v).2,
+      prev (suc b) (O.opened (suc b) zero c) u)))) ;
+    up (v : Valid (suc b) r c z) : Built1 n L.higher c = ih.top L.higher B.up c f z v Next.ready prev ;
+    second : Entry r = \ v u -> (inl (inr (inr (up v).1)),(refl (suc b),(refl r,((up v).2,
+      C.Head.stops q.scan (suc b) (suc b) (O.opened (suc b) r c) (Cut.upLe b) u)))) ;
+    result (t : Nat) (v : Valid (suc b) t c z) : Hit (suc b) t c z -> L.M.Item (suc b) t c =
+      choose Entry first second t (Bld.cases t r v.1.1.2) v ;
+  } ;
+  module List0 = C.Rows0[E.H,L.letter,low,eq0,\ t c f -> Rise[c,f].result t] ;
+  result : Built1 (suc n) d p = B.Finish[(List0.result h).1,(List0.result h).2].result ;
+} ;
+build : (n : Nat) -> Build[n] = split {
+  zero -> new Build[zero,bot := \ a o p h -> efq h,top := \ d o p h -> efq h] ;
+  suc n | ih -> new Build[suc n,bot := \ a o p h q v u -> Zero[n,ih,a,o,p,h,q,v,u].result,
+    top := \ d o p h q v u i -> One[n,ih,d,o,p,h,q,v,u,i].result] } ;

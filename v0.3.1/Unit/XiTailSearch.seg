@@ -1,0 +1,222 @@
+-- Common alphabet for attempts at (E,Y). A letter has a numeric tag
+-- and optionally a coordinate in Y or a positive image in E(omega).
+-- Girard's predilators already use lists of tagged optional Y-coordinates.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module LW = LOWF[l] ; module SF = StabFun[l] ;
+module TC = TruncationCombinators[l] ; module CP = XiCurryComp[l] ;
+module LT = LabTree[l] ; module KT = KBTree[l] ; module R = XiRankChecks[l] ;
+module C = XiTailCandidate[l] ; module H = XiTailReduction[l] ;
+module O = SF.Over[LC.ce] ;
+D : CatEmb[l].CE = Ptyx2Prod[l].PC ;
+K : CatEmb[l].CE = LW.C2 ;
+external : SF.SF[D] = new SF.SF[D,G := \ A -> A.2, arr := \ A B f -> f.2,
+  arr-id := \ A x -> refl x, arr-comp := \ A B J f g x -> refl (g.2.1 (f.2.1 x)),
+  cont := \ A x -> inc ((c : D.Fin) * ((i : D.Mor (D.fin c) A) * SF.Im (D.fin c).2 A.2 i.2 x))
+    ((R.E0.code,suc zero),((R.E0.M[A.1].mor,LW.pick A.2 x),((zero,refl true),refl x))),
+  stab := \ A B J f g -> LW.idD.stab A.2 B.2 J.2 f.2 g.2] ;
+V : SF.SF[K] = LW.evOmega ;
+internal : SF.SF[D] = new SF.SF[D,G := \ A -> V.G A.1,arr := \ A B f -> V.arr A.1 B.1 f.1,
+  arr-id := \ A -> V.arr-id A.1,arr-comp := \ A B J f g -> V.arr-comp A.1 B.1 J.1 f.1 g.1,
+  cont := \ A x -> TC.map (SF.Over[K].Wit V A.1 x)
+    ((c : D.Fin) * ((i : D.Mor (D.fin c) A) * SF.Im (V.G (K.fin c.1)) (V.G A.1) (V.arr (K.fin c.1) A.1 i.1) x))
+    (\ w -> ((w.1,zero),((w.2.1,LT.emptyMap A.2),w.2.2))) (V.cont A.1 x),
+  stab := \ A B J f g -> V.stab A.1 B.1 J.1 f.1 g.1] ;
+S : SF.SF[D] = C.SumSF[D,external,internal].obj ;
+module Pull (A B J : D.Obj) (f : D.Mor B A) (g : D.Mor J A) (x : (S.G B).car) (y : (S.G J).car)
+  (e : Id (S.G A).car ((S.arr B A f).1 x) ((S.arr J A g).1 y)) {
+  M : D.Obj = D.pb A B J f g ; u : D.Mor M B = D.p1 A B J f g ;
+  hit : SF.Im (S.G M) (S.G A) (S.arr M A (D.comp M B A u f)) ((S.arr B A f).1 x) =
+    S.stab A B J f g ((S.arr B A f).1 x) (x,refl ((S.arr B A f).1 x)) (y,PL.sym _ _ _ e) ;
+  result : SF.Im (S.G M) (S.G B) (S.arr M B u) x =
+    (hit.1,DP.map-inj (S.G B) (S.G A) (S.arr B A f) _ _
+      (PL.trans _ _ _ _ (S.arr-comp M B A u f hit.1) hit.2)) ;
+} ;
+init (A : D.Obj) : Ex ((c : D.Fin) * D.Mor (D.fin c) A) =
+  inc ((c : D.Fin) * D.Mor (D.fin c) A) (CP.f0P,R.null A) ;
+Alphabet (A : D.Obj) : DP.LO = LT.Lab (S.G A) ;
+Word (A : D.Obj) : U l = LT.LL (S.G A) ;
+move (A B : D.Obj) (f : D.Mor A B) : Word A -> Word B = LT.mapL (S.G A) (S.G B) (S.arr A B f) ;
+
+-- Positive fields are represented in a single well-order, at the
+-- initial placement of their own arity. These maps are natural in E.
+place (n : W.N) : DP.Map (LC.ord n) LW.omega = (\ x -> x.1,\ x y -> refl (W.cmpN x.1 y.1)) ;
+positive (E : K.Obj) (n : W.N) : DP.Map (E.G (LC.ord n)) (E.G LW.omega) =
+  E.arr (LC.ord n) LW.omega (place n) ;
+natural (E F : K.Obj) (f : K.Mor E F) (n : W.N) (x : (E.G (LC.ord n)).car) :
+  Id (F.G LW.omega).car ((V.arr E F f).1 ((positive E n).1 x)) ((positive F n).1 ((f.1 n).1 x)) =
+  PL.trans _ _ _ _ (PL.sym _ _ _ (O.Ext[E,F,f].nat-all (LC.ord n) LW.omega (place n) x))
+    (PL.ap _ _ (positive F n).1 _ _ (O.Ext[E,F,f].fin-eq n x)) ;
+reflect (E F : K.Obj) (f : K.Mor E F) (n : W.N) (x : (E.G LW.omega).car) :
+  SF.Im (F.G (LC.ord n)) (F.G LW.omega) (positive F n) ((V.arr E F f).1 x) ->
+  SF.Im (E.G (LC.ord n)) (E.G LW.omega) (positive E n) x =
+  O.Ext[E,F,f].cart-all LW.omega (LC.ord n) (place n) x ;
+
+-- The legality test reads the most recent field first. Its invariance
+-- is equality of booleans, hence includes reflection of validity.
+module Build (ok : (A : D.Obj) -> Word A -> W.Bool)
+  (inv : (A B : D.Obj) (f : D.Mor A B) (w : Word A) -> Id W.Bool (ok B (move A B f w)) (ok A w))
+  (pc : (A : D.Obj) (w v : Word A) -> Id W.Bool (ok A (KT.appL (Alphabet A).car w v)) true -> Id W.Bool (ok A v) true) {
+  module M = LT.LabTreeG[D,S.G,S.arr,S.arr-id,S.arr-comp,S.cont,init,
+    \ A B J f g x y e -> Pull[A,B,J,f,g,x,y,e].result,ok,inv,pc] ;
+  P : SF.SF[D] = M.dil ;
+  module At (E : K.Obj) (d : LW.IsDil E) (Y : DP.LO) (w : LW.WF Y) {
+    A : D.Obj = (E,Y) ;
+    wf : LW.WF (Alphabet A) = M.wfLab (S.G A) (ThetaParam[l].wfSm Y (E.G LW.omega) w (d LW.omega LW.wf-omega)) ;
+    B : U l = H.Tree[Alphabet A,M.P A].Branch ;
+    assemble (F : W.N -> K.Obj) (bits : B -> H.Bits)
+      (neg : (b : B) (n : W.N) -> Id W.Bool (bits b n) false ->
+        (u : W.N -> ((F n).G Y).car) * ((k : W.N) -> Id W.O3 (((F n).G Y).cmp (u (suc k)) (u k)) lt))
+      (pos : (b : B) (n : W.N) -> Id W.Bool (bits b n) true ->
+        LW.IsDil E -> LW.IsDil (F n)) : H.Search[F,P,E,Y] =
+      new H.Search[F,P,E,Y,L := Alphabet A,wf := wf,t := M.P A,pc := M.pcP A,
+        code := LC.idMap (P.G A),bits := bits,neg := neg,pos := pos] ;
+    search (F : W.N -> K.Obj) (bits : B -> H.Bits)
+      (neg : (b : B) (n : W.N) -> Id W.Bool (bits b n) false ->
+        (u : W.N -> ((F n).G Y).car) * ((k : W.N) -> Id W.O3 (((F n).G Y).cmp (u (suc k)) (u k)) lt))
+      (pos : (b : B) (n : W.N) -> Id W.Bool (bits b n) true ->
+        (Z : DP.LO) -> H.Strings[(F n).G Z].Rank (E.G Z)) : H.Search[F,P,E,Y] =
+      assemble F bits neg (\ b n h dil Z v -> H.Strings[(F n).G Z].Ranked[E.G Z,dil Z v,pos b n h Z].wf) ;
+    fromRanks (F : W.N -> K.Obj) (bits : B -> H.Bits)
+      (neg : (b : B) (n : W.N) -> Id W.Bool (bits b n) false ->
+        (u : W.N -> ((F n).G Y).car) * ((k : W.N) -> Id W.O3 (((F n).G Y).cmp (u (suc k)) (u k)) lt))
+      (pos : (b : B) (n : W.N) -> Id W.Bool (bits b n) true ->
+        XiTailRanks[l].History[F n].Ranks E) : H.Search[F,P,E,Y] =
+      assemble F bits neg (\ b n h -> XiTailRanks[l].History[F n].dil E (pos b n h)) ;
+  } ;
+  -- Bit tags precede all other fields in a round. These comparisons
+  -- need no assumptions on the suffixes following the changed answer.
+  module Words (A : D.Obj) {
+    module B = KT.KB[Alphabet A] ;
+    no : (Alphabet A).car = (zero,inl tt) ;
+    yes : (Alphabet A).car = (suc zero,inl tt) ;
+    change : (u v w : Word A) -> Id W.O3 (B.kb (B.app u (consL no v)) (B.app u (consL yes w))) lt = split {
+      nilL -> \ v w -> refl lt ;
+      consL x xs | rec -> \ v w -> W.ap2 W.O3 W.O3 W.O3 W.lexO3 _ eq _ lt
+        ((Alphabet A).crefl x) (rec v w) } ;
+    Flip (x y : (P.G A).car) : U l =
+      (u : Word A) * ((v : Word A) * ((w : Word A) *
+        (Id (Word A) x.1 (B.app u (consL no v)) * Id (Word A) y.1 (B.app u (consL yes w))))) ;
+    smaller (x y : (P.G A).car) (p : Flip x y) : Id W.O3 ((P.G A).cmp x y) lt =
+      PL.trans _ _ _ _ (W.ap2 (Word A) (Word A) W.O3 B.kb _ _ _ _ p.2.2.2.1 p.2.2.2.2)
+        (change p.1 p.2.1 p.2.2.1) ;
+    Longer (x y : (P.G A).car) : U l =
+      (a : (Alphabet A).car) * ((v : Word A) * Id (Word A) x.1 (B.app y.1 (consL a v))) ;
+    strict (x y : (P.G A).car) (p : Longer x y) : Id W.O3 ((P.G A).cmp x y) lt =
+      PL.trans _ _ _ _ (PL.ap (Word A) W.O3 (\ t -> B.kb t y.1) _ _ p.2.2) (B.kb-ext y.1 p.1 p.2.1) ;
+  } ;
+  module Stage (s : XiTailStages[l].State) (Y : DP.LO) {
+    module J = XiTailStages[l].Step[s] ;
+    A : XiTail[l].C.Obj = (P,Y) ;
+    -- A rank comparison at a common stage is a word extension
+    -- after changing the fresh coordinates by the lifted embedding.
+    module Edge (n m : W.N) (k : DP.Map (LC.ord n) (LC.ord m)) {
+      module Om = XiTailOmega[l] ;
+      module TS = XiTailSection[l] ;
+      module F = J.L.F ;
+      B : TS.Q.Obj = TS.F (A,LW.omega) ;
+      Z : D.Obj = F.F B ;
+      E : K.Obj = (F.F A).1 ;
+      V0 : DP.LO = E.G LW.omega ;
+      C0 : DP.LO = J.L.R.obj.G B ;
+      g : TS.Q.Mor B B = TS.a (A,LW.omega) (A,LW.omega) (TS.Q.idm A,Om.hat n m k) ;
+      a : D.Mor Z Z = F.a B B g ;
+      moveRank : DP.Map V0 V0 = E.arr LW.omega LW.omega (Om.hat n m k) ;
+      head : DP.Map V0 C0 = s.e.m B ;
+      module Pair (x y : V0.car) (p q : (P.G Z).car)
+        (old : Id C0.car (head.1 x) (inr p)) (newer : Id C0.car (head.1 y) (inr q)) {
+        pt : (P.G Z).car = (P.arr Z Z a).1 p ;
+        eqn : Id C0.car (head.1 (moveRank.1 x)) (inr pt) =
+          PL.trans _ _ _ _ (PL.sym _ _ _ (s.e.nat B B g x))
+            (PL.trans _ _ _ _ (PL.ap _ _ (J.L.R.obj.arr B B g).1 _ _ old)
+              (PL.ap (P.G Z).car C0.car (\ r -> inr ((P.arr Z Z a).1 r)) _ _
+                (XiRankApply[l].Fixed[Z].id P p))) ;
+        drop (ext : Words[Z].Longer q pt) : H.Lt V0 y (moveRank.1 x) =
+          XiTailRanks[l].Order[V0,C0,head].back y (moveRank.1 x) (inr q) (inr pt) newer eqn
+            (PL.ap W.O3 W.Bool W.isLt _ _ (Words[Z].strict q pt ext)) ;
+      } ;
+    } ;
+    module Cert (p : J.L.Val A) {
+      module E = XiTailSupport[l].Exact[s.T,s.e,A,p] ;
+      -- A positive letter at omega suffices, whatever its least arity.
+      module Omega {
+        module U0 = XiTailFields[l].Fields[s,A,p] ;
+        X : D.Obj = U0.X ; Z : D.Obj = U0.Z0 ;
+        j : D.Mor Z X = U0.j ;
+        module Wd = Words[J.L.F.F (U0.B LW.omega)] ;
+        Val : U l = (U0.C.G (U0.B LW.omega)).car ;
+        Before : Val -> Val -> U l = split {
+          inl y -> split { inl z -> W.Empty ; inr q -> W.Unit } ;
+          inr r -> split { inl z -> W.Empty ; inr q -> Wd.Flip r q } } ;
+        compare : (x y : Val) -> Before x y -> Id W.O3 ((U0.C.G (U0.B LW.omega)).cmp x y) lt = split {
+          inl y -> split { inl z -> CatEmbFin[l].efq _ ; inr q -> \ t -> refl lt } ;
+          inr r -> split { inl z -> CatEmbFin[l].efq _ ; inr q -> Wd.smaller r q } } ;
+        Test (x : (U0.E.G LW.omega).car) : U l =
+          Before ((s.e.m (U0.B LW.omega)).1 x) (U0.par LW.omega) ;
+        Check : (S.G X).car -> U l = split { inl y -> W.Unit ; inr x -> Test x } ;
+        Fits : (LT.Opt (S.G X)).car -> U l = split {
+          inl tag -> W.Unit ;
+          inr entry -> Check entry } ;
+        All : Word X -> U l = split {
+          nilL -> W.Unit ; consL a w | rec -> Fits a.2 * rec } ;
+        module Letter (n : W.N) {
+          Image (x : (LT.Opt (S.G X)).car) : U l =
+            (a : (Alphabet Z).car) * Id (Alphabet X).car (LT.lm (S.G Z) (S.G X) (S.arr Z X j) a) (n,x) ;
+          pos (x : (U0.E.G LW.omega).car) (t : Test x) : Image (inr (inr x)) =
+            ((n,inr (inr (x,compare ((s.e.m (U0.B LW.omega)).1 x) (U0.par LW.omega) t))),
+              PL.ap (U0.E.G LW.omega).car (Alphabet X).car (\ z -> (n,inr (inr z))) _ _
+                (PL.sym _ _ _ (U0.proj LW.omega (x,compare ((s.e.m (U0.B LW.omega)).1 x) (U0.par LW.omega) t)))) ;
+          coord : (v : (S.G X).car) -> Fits (inr v) -> Image (inr v) = split {
+            inl y -> \ _ -> ((n,inr (inl y)),refl (n,inr (inl y))) ;
+            inr x -> pos x } ;
+          lift : (x : (LT.Opt (S.G X)).car) -> Fits x -> Image x = split {
+            inl tag -> \ _ -> ((n,inl tag),refl (n,inl tag)) ;
+            inr v -> coord v } ;
+        } ;
+        Lift (w : Word X) : U l = (v : Word Z) * Id (Word X) (move Z X j v) w ;
+        add (a : (Alphabet X).car) (w : Word X) (u : Letter[a.1].Image a.2) (v : Lift w) : Lift (consL a w) =
+          (consL u.1 v.1,W.ap2 (Alphabet X).car (Word X) (Word X) (\ x xs -> consL x xs) _ _ _ _ u.2 v.2) ;
+        lift : (w : Word X) -> All w -> Lift w = split {
+          nilL -> \ _ -> (nilL,refl nilL) ;
+          consL a w | rec -> \ t -> add a w (Letter[a.1].lift a.2 t.1) (rec t.2) } ;
+        module WordHit (r : Lift p.1) {
+          legal : Id W.Bool (M.P Z r.1) true = PL.trans _ _ _ _ (PL.sym _ _ _ (M.okMap Z X j r.1))
+            (PL.trans _ _ _ _ (PL.ap _ _ (M.P X) _ _ r.2) p.2) ;
+          hit : U0.Hit = ((r.1,legal),M.gEq X _ p r.2) ;
+        } ;
+        admit (okFields : All p.1) : Ex E.Finite =
+          E.extract (U0.admit WordHit[lift p.1 okFields].hit) ;
+      } ;
+      module Child (n : W.N) {
+        B : XiTail[l].C.Obj = XiTailArrow[l].tail A n ;
+        Z : D.Obj = J.L.F.F B ;
+        module Wd = Words[Z] ;
+        Val : U l = (J.L.R.obj.G B).car ;
+        -- Inspect both candidate heads after moving the parent.
+        Before : Val -> Val -> U l = split {
+          inl y -> split { inl z -> W.Empty ; inr q -> W.Unit } ;
+          inr r -> split { inl z -> W.Empty ; inr q -> Wd.Flip r q } } ;
+        compare : (x y : Val) -> Before x y -> Id W.O3 ((J.L.R.obj.G B).cmp x y) lt = split {
+          inl y -> split { inl z -> CatEmbFin[l].efq _ ; inr q -> \ t -> refl lt } ;
+          inr r -> split { inl z -> CatEmbFin[l].efq _ ; inr q -> Wd.smaller r q } } ;
+      } ;
+      module Present (w : E.Wit) {
+        module F = E.Fin[w] ;
+        Valid : U l = (g : W.N) (h : CatEmbFin[l].Lt g F.m) -> Child[F.ar g].Before
+          ((s.e.m Child[F.ar g].B).1 (F.child g h)) (J.L.parent A p (F.ar g)) ;
+        checks (v : Valid) : F.Checks = \ g h -> Child[F.ar g].compare
+          ((s.e.m Child[F.ar g].B).1 (F.child g h)) (J.L.parent A p (F.ar g)) (v g h) ;
+        admit (v : Valid) : Ex E.Finite = E.extract (inc (J.L.Witness A p) (F.all (checks v))) ;
+      } ;
+    } ;
+  } ;
+  module Closed (s : XiTailStages[l].State) {
+    module J = XiTailStages[l].Step[s] ;
+    module R0 = XiTailDescent[l].Records[P] ;
+    module Wd = Words[J.M.G.F R0.A] ;
+    decreasing (r : R0.One s) (t : R0.One (XiTailHeight[l].next s))
+      (ext : Wd.Longer t.1 ((J.M.m R0.A).1 r.1)) : R0.Below s r t =
+      Wd.strict t.1 ((J.M.m R0.A).1 r.1) ext ;
+  } ;
+} ;

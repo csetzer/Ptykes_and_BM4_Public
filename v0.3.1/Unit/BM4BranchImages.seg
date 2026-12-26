@@ -1,0 +1,122 @@
+-- Instantiate the general admission lemmas at both colours. The only
+-- finite placement needed here is the single exit of v.
+level l ;
+open Base ; open Prelude[l] ; open BM4Relative[l] ;
+module B = BM4Branching[l] ; module D0 = BM4OneExample[l] ;
+module A = BM4Admission[l] ; module U0 = BM4Support[l] ; module O = D0.O ;
+module LW = LOWF[l] ; module Scan = BM4FromScan[l] ;
+module Rep = BM4Flat[l].Repeat[D0.M,D0.drop] ;
+module Higher = A.AtPositive[T.Start.tab,zero,zero,D0.A,D0.X1] ;
+module Outer = A.AtZero[suc zero,suc zero,D0.X0] ;
+unit : DP.LO = LC.ord (suc zero) ;
+j : DP.Map unit D0.Y = LW.pick D0.Y (inl D0.a) ;
+vArg : SF.Im (D0.E.G unit) (D0.E.G D0.Y) (D0.E.arr unit D0.Y j) D0.v =
+  D0.V.lift (SM.Sm D0.X0 unit) (SM.smap D0.X0 unit D0.X0 D0.Y (LC.idMap D0.X0) j)
+    (inr (zero,refl true),refl (inr (inl D0.a))) ;
+-- Same occurrence, as seen through the fixed input of the higher table.
+E' : T.K.Obj = Higher.Old.K.PG D0.A ;
+oldArg : SF.Im (E'.G unit) (E'.G D0.Y) (E'.arr unit D0.Y j) D0.v =
+  Fixed[D0.E,unit,D0.Y,j].hit D0.v vArg ;
+module Copies (p : U0.Pred D0.M) (h : p D0.drop) {
+  ok : (n : W.N) -> U0.Word[D0.M,p].ok (Rep.point n) = split {
+    zero -> tt ; suc n | ih -> (h,ih) } ;
+} ;
+module Child (n : W.N) {
+  module C = Scan.Positive[T.Start.tab,zero,zero,D0.A,D0.X1,B.one,zero,B.drops n].Parent[Rep.point n] ;
+  q : U0.Pred D0.Y = U0.join D0.X1 D0.L1 (U0.all D0.X1) C.Push.low ;
+  letter : C.R.letter D0.drop = U0.Args[D0.Y,q].From[E',unit,j,\ z -> tt,D0.v,oldArg].result ;
+  module Source = B.Inside[B.drops n].At[endF,B.drops n] ;
+  image : G.Image D0.b (inr (Rep.point n)) =
+    C.result (Copies[C.R.letter,letter].ok n) Source.scan (Source.safe n) ;
+} ;
+x (n : W.N) : (X.G D0.b).car = Child[n].image.1 ;
+compareHead (b : Q.Obj) (z w : (G.C.obj.G b).car) (p : G.Image b z) (q : G.Image b w) :
+  Id W.O3 ((X.G b).cmp p.1 q.1) ((G.C.obj.G b).cmp z w) =
+  trans _ _ _ _ (sym _ _ _ ((G.head b).2 p.1 q.1))
+    (W.ap2 (G.C.obj.G b).car (G.C.obj.G b).car W.O3 (G.C.obj.G b).cmp _ _ _ _ p.2 q.2) ;
+children : DP.Map LW.omega (O.H D0.X0) = (\ n -> inr (x n),\ m n ->
+  trans _ _ _ _ (compareHead D0.b (inr (Rep.point m)) (inr (Rep.point n)) Child[m].image Child[n].image)
+    (Rep.sign m n)) ;
+words : DP.Map B.order (pow.G (O.H D0.X0)) = pow.arr LW.omega (O.H D0.X0) children ;
+module N = EpsFun[l].Rn[LW.omega,O.H D0.X0,children] ;
+module Parent (m : W.N) (t : B.E.T) (plain : B.R.Plain (eT m t)) (nf : B.R.NF (eT m t)) {
+  w : (pow.G (O.H D0.X0)).car = words.1 ((eT m t,nf),plain) ;
+  module C = Scan.Zero[suc zero,suc zero,D0.X0,zero,B.read (eT m t)].Parent[w] ;
+  module M = C.M ; module S0 = B.S ;
+  a0 : Scan.V.V = Scan.V.opened zero zero endF ;
+  v0 : Scan.V.V = Scan.V.opened B.two zero B.leaf ;
+  signA : Id W.O3 (M.F.sign Z D0.a) (B.J.sign (Scan.V.order a0 M.P.parent)) =
+    W.ap2 (O.K (SM.Sm D0.X0 Z)).car (O.K (SM.Sm D0.X0 Z)).car W.O3
+      (O.K (SM.Sm D0.X0 Z)).cmp _ _ _ _ (O.leaf (SM.Sm D0.X0 Z)).2
+      (O.Move[D0.X0,SM.Sm D0.X0 Z,XiTailChain[l].left D0.X0 Z].payload (inl w)) ;
+  signV : Id W.O3 (M.F.sign D0.Y D0.v) (B.J.sign (Scan.V.order v0 M.P.parent)) =
+    W.ap2 (O.K (SM.Sm D0.X0 D0.Y)).car (O.K (SM.Sm D0.X0 D0.Y)).car W.O3
+      (O.K (SM.Sm D0.X0 D0.Y)).cmp _ _ _ _ D0.V.result.2
+      (O.Move[D0.X0,SM.Sm D0.X0 D0.Y,XiTailChain[l].left D0.X0 D0.Y].payload (inl w)) ;
+  p : BM4Blocks[l].Tests[T.Start.tab,D0.A] = C.I0.tests ;
+  module R = BM4Higher[l].Step[T.Start.tab,zero,BM4Higher[l].Above[T.Start.tab,zero].none,
+    BM4Higher[l].jump (BM4Higher[l].rules zero) zero D0.C.tab].At[D0.A,p,D0.X1,p.low] ;
+  q : U0.Pred D0.Y = U0.join D0.X1 D0.L1 p.low R.Push.low ;
+  -- Paths in a suffix are paths in the full projection. A child
+  -- without drops needs no occurrences. Otherwise the first copy
+  -- supplies both paths, one in the body and one in the arguments.
+  Path (s : B.E.T) : U l = (z : Scan.V.V) ->
+    S0.Occ z (S0.project zero (B.read s) (S0.above zero)) -> S0.Occ z M.projected ;
+  module Paths (n : W.N) (s : B.E.T) (k : Path (eT (suc n) s)) {
+    a : M.Symbol Z D0.a = (a0,(k a0 (inl (inr (inl (inl (inl (refl a0)))))),signA)) ;
+    v : M.Symbol D0.Y D0.v = (v0,(k v0 (inl (inl (inl (inl (refl v0))))),signV)) ;
+    arg : p.low D0.a = (a,\ y h -> W.ltN-zero-abs _ y.1 y.2) ;
+    letter : R.W0.letter D0.drop =
+      (v,U0.Args[D0.Y,q].From[D0.E,unit,j,\ z -> arg,D0.v,vArg].result) ;
+  } ;
+  used : (n : W.N) (s : B.E.T) -> Path (eT n s) -> R.W0.Words.ok (Rep.point n) = split {
+    zero -> \ s k -> tt ;
+    suc n -> \ s k -> Copies[R.W0.letter,Paths[n,s,k].letter].ok (suc n) } ;
+  point (n : W.N) (s : B.E.T) (k : Path (eT n s)) : C.R.letter (children.1 n) =
+    (Rep.point n,(Child[n].image.2,used n s k)) ;
+  every : (s : B.E.T) -> B.R.Plain s -> Path s -> C.R.Words.each (N.rn s) = split {
+    zT -> \ h k -> tt ;
+    eT n s | ih -> \ h k -> (point n s k,ih h (\ z u -> k z (inr u))) ;
+    wT a s -> \ h k -> W.absurdB _ h } ;
+  valid : C.Matches = every (eT m t) plain (\ z u -> u) ;
+  result : G.Image (O.at D0.X0) (O.body D0.X0 w) =
+    C.result valid S0.emptyQ (B.valid (eT m t) plain nf).2 ;
+} ;
+body : (t : B.E.T) (p : B.R.Plain t) (h : B.R.NF t) ->
+  G.Image (O.at D0.X0) (O.body D0.X0 (words.1 ((t,h),p))) = split {
+  zT -> \ p h -> Outer.Parent[words.1 ((zT,h),p)].admit tt ;
+  eT m t -> \ p h -> Parent[m,t,p,h].result ; wT a t -> \ p h -> W.absurdB _ p } ;
+module Into (w : B.order.car) {
+  u : G.Image (O.at D0.X0) (O.body D0.X0 (words.1 w)) = body w.1.1 w.2 w.1.2 ;
+  module R = O.Root[words.1 w,u] ;
+} ;
+suffix : (a : W.O3) -> Id W.O3 (W.lexO3 a eq) a = split {
+  lt -> refl lt ; eq -> refl eq ; gt -> refl gt } ;
+image (w : B.order.car) : O.M.closed.car = Into[w].R.result.1 ;
+law (s t : B.order.car) : Id W.O3 (O.M.closed.cmp (image s) (image t)) (B.order.cmp s t) =
+  trans _ _ _ _ (compareHead (O.at Z) (inr (inr Into[s].R.roots)) (inr (inr Into[t].R.roots))
+    Into[s].R.result Into[t].R.result)
+    (trans _ _ _ _ (suffix ((O.L Z).cmp Into[s].u.1 Into[t].u.1))
+      (trans _ _ _ _ (compareHead (O.at D0.X0) (O.body D0.X0 (words.1 s)) (O.body D0.X0 (words.1 t))
+        Into[s].u Into[t].u) (words.2 s t))) ;
+embedding : DP.Map B.order O.M.closed = (image,law) ;
+comparison (s t : B.order.car) : Id W.O3 (O.M.closed.cmp (image s) (image t))
+  (B.J.sign (B.V.native (B.source s).1 (B.source t).1)) =
+  trans _ _ _ _ (law s t) (sym _ _ _ (B.exact s t)) ;
+
+-- The scan proof and the direct Section 5 proof choose the same
+-- point, independently of admission and normality witnesses.
+module Example {
+  n : W.N = suc zero ;
+  pair : B.order.car = B.example ;
+  module R = Into[pair] ;
+  inner : Id W.O3 ((X.G D0.b).cmp (x n) D0.x) eq =
+    trans _ _ _ _ (compareHead D0.b (inr (Rep.point n)) (inr D0.xWord) Child[n].image D0.AtX.admit)
+      (Rep.sign n n) ;
+  outer : Id W.O3 ((O.L Z).cmp R.u.1 D0.u) eq =
+    trans _ _ _ _ (compareHead (O.at D0.X0) (O.body D0.X0 (words.1 pair)) (O.body D0.X0 D0.uWord)
+      R.u D0.AtU.admit) (trans _ _ _ _ (suffix ((X.G D0.b).cmp (x n) D0.x)) inner) ;
+  agrees : Id O.M.closed.car (image pair) D0.image = O.M.closed.ceq _ _
+    (trans _ _ _ _ (compareHead (O.at Z) (inr (inr R.R.roots)) (inr (inr D0.Wrap.roots))
+      R.R.result D0.Wrap.result) (trans _ _ _ _ (suffix ((O.L Z).cmp R.u.1 D0.u)) outer)) ;
+} ;

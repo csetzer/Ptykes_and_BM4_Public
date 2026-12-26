@@ -1,0 +1,96 @@
+-- Resolve a bounded colour by induction down the stack. For L we
+-- can use a previous section directly. For H fold the last two
+-- orders together first, including the first returns.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ; module Joint = BM4BiJoint[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+module Scan0 = BM4BiScan[l] ;
+open BM4Queries[l] ;
+
+module Slot (r n b i : Nat) (q : Scan0.Context) {
+  module B = Scan0.Bound[r,pick] ;
+  Supply (A : DP.LO) (f : Rel A) : U l =
+    (t : Nat) -> LeN t i -> (c : Forest) -> Bld.Fits n c -> B.Valid b t c q -> Scan0.Hit b t c q ->
+    (x : A.car) * f t c x ;
+  Local (A : DP.LO) (g : Forest -> A.car -> U l) : U l =
+    (c : Forest) -> Bld.Fits n c -> B.Valid b i c q -> Scan0.Hit b i c q -> (x : A.car) * g c x ;
+} ;
+module Select (r n b i : Nat) (q : Scan0.Context) (A B : DP.LO) (f : Rel A) (g : Forest -> B.car -> U l)
+    (prev : Slot[r,n,b,i,q].Supply A f) (local : Slot[r,n,b,suc i,q].Local B g) {
+  module V = Scan0.Bound[r,pick] ; C : DP.LO = SM.Sm A B ;
+  Entry (t : Nat) : U l = (c : Forest) -> Bld.Fits n c -> V.Valid b t c q -> Scan0.Hit b t c q ->
+    (x : C.car) * mix i A B f g t c x ;
+  here : Entry (suc i) = \ c h v u -> (inr (local c h v u).1,(refl (suc i),(local c h v u).2)) ;
+  choose (t : Nat) : Plus (LeN (suc t) (suc i)) (Id Nat t (suc i)) -> Entry t = split {
+    inl h -> \ c k v u -> (inl (prev t h c k v u).1,(h,(prev t h c k v u).2)) ;
+    inr e -> subst Nat Entry (suc i) t (sym _ _ _ e) here } ;
+  result : Slot[r,n,b,suc i,q].Supply C (mix i A B f g) = \ t h -> choose t (Bld.cases t (suc i) h) ;
+} ;
+module Make (n i s : Nat) (a : (stack i s).St) (p : Forest) (q : Scan0.Context) {
+  open Level[i,s] ; module C0 = BM4Queries[l].At[i,s,a] ;
+  r : Nat = total i s ; module V = Scan0.Bound[r,pick] ;
+  z : Entry[i,s,a].Slots = slots (rep n) i s a p ;
+  record Supply {
+    low : Joint.Ordered (env a) -> V.Ready n (env a) q -> C0.Tests p (K.base a) q ->
+      Slot[r,n,K.base a,i,q].Supply (L a) z.low ;
+    calls : (w : Extra[env a]) -> Joint.Ordered Append[env a,w].env -> V.Ready n Append[env a,w].env q ->
+      C0.Tests p w.b q -> Slot[r,n,w.b,i,q].Supply (C a w.Y) (z.calls w) ;
+  } ;
+} ;
+All (n i : Nat) : U l+ = (s : Nat) (a : (stack i s).St) (p : Forest) (q : Scan0.Context) -> Make[n,i,s,a,p,q].Supply ;
+module Bottom (n : Nat) (ih : Build n) (s : Nat) (a : Bi.Env) (p : Forest) (q : Scan0.Context) {
+  module M = Make[n,zero,s,a,p,q] ; module L = Level[zero,s] ;
+  module Call (w : Extra[L.env a]) (o : Joint.Ordered Append[L.env a,w].env)
+      (ready : M.V.Ready n Append[L.env a,w].env q) (tests : M.C0.Tests p w.b q) {
+    d : Bi.Env = Append[L.env a,w].env ;
+    Entry0 (t : Nat) : U l = (c : Forest) -> Bld.Fits n c -> M.V.Valid w.b t c q -> Scan0.Hit w.b t c q ->
+      (x : (L.C a w.Y).car) * M.z.calls w t c x ;
+    local (c : Forest) (h : Bld.Fits n c) (v : M.V.Valid w.b zero c q) : BM4Queries[l].At[zero,s,d].Built n c =
+      ih zero s d o c h q v ready tests.1 ;
+    here : Entry0 zero = \ c h v u -> ((local c h v).1,(refl zero,((local c h v).2,tests.2 w.b (O.opened w.b zero c) u))) ;
+    result : Slot[s,n,w.b,zero,q].Supply (L.C a w.Y) (M.z.calls w) = \ t g ->
+      subst Nat Entry0 zero t (sym _ _ _ (Bld.colour t g)) here ;
+  } ;
+  result : M.Supply = new M.Supply[
+    low := \ o u t -> Call[empty (L.env a),Weak[s,L.env a,o].order,Weak[s,L.env a,o].ready n q u,t].result,
+    calls := \ w o u t -> Call[w,o,u,t].result] ;
+} ;
+module Positive (n : Nat) (ih : Build n) (i s : Nat) (prev : All n i)
+    (a : (stack (suc i) s).St) (p : Forest) (q : Scan0.Context) {
+  open Pos[i,s] ;
+  module M = Make[n,suc i,s,a,p,q] ; module N = Make[n,i,suc s,a.prev,a.parent,q] ;
+  module Z0 = More[rep n,i,s,a,p,N.z] ;
+  prior : N.Supply = prev (suc s) a.prev a.parent q ;
+  E : T.K.Obj = (S.F (P.at a)).1 ;
+  module Local (w : Extra[R.env a]) (o : Joint.Ordered Append[R.env a,w].env)
+      (ready : M.V.Ready n Append[R.env a,w].env q) (tests : M.C0.Tests p w.b q) {
+    module C = Repack[i,s,a,w] ;
+    ord : Joint.Ordered (R.env C.d) = C.order o ;
+    avail : M.V.Ready n (R.env C.d) q = C.ready n q ready ;
+    local (c : Forest) (h : Bld.Fits n c) (v : M.V.Valid w.b (suc i) c q) :
+      BM4Queries[l].At[suc i,s,C.d].Built n c = ih (suc i) s C.d ord c h q v avail tests.1 ;
+    result : Slot[M.r,n,w.b,suc i,q].Local (E.G w.Y) (Z0.local w) = \ c h v u ->
+      ((local c h v).1,((local c h v).2,tests.2 w.b (O.opened w.b (suc i) c) u)) ;
+  } ;
+  module Low (o : Joint.Ordered (R.env a)) (ready : M.V.Ready n (R.env a) q) (tests : M.C0.Tests p a.b q) {
+    module W0 = Weak[M.r,R.env a,o] ;
+    w : Extra[R.env a] = empty (R.env a) ;
+    module C = Select[M.r,n,a.b,i,q,L.C a.prev a.Y,E.G Z,N.z.calls (arg a),Z0.local w,
+      prior.calls (arg a) o ready (Shift[i,s,a].down a.b q tests.1),Local[w,W0.order,W0.ready n q ready,tests].result] ;
+  } ;
+  module Call (w : Extra[R.env a]) (o : Joint.Ordered Append[R.env a,w].env)
+      (ready : M.V.Ready n Append[R.env a,w].env q) (tests : M.C0.Tests p w.b q) {
+    module U0 = Local[w,o,ready,tests] ; v : Extra[L.env a.prev] = Grow[a,w].join0 ;
+    module C = Select[M.r,n,w.b,i,q,L.C a.prev v.Y,E.G w.Y,N.z.calls v,Z0.local w,
+      prior.calls v U0.ord U0.avail (Shift[i,s,a].down w.b q tests.1),U0.result] ;
+  } ;
+  result : M.Supply = new M.Supply[low := \ o u t -> Low[o,u,t].C.result,
+    calls := \ w o u t -> Call[w,o,u,t].C.result] ;
+} ;
+supply (n : Nat) (ih : Build n) : (i : Nat) -> All n i = split {
+  zero -> \ s a p q -> Bottom[n,ih,s,a,p,q].result ;
+  suc i | prev -> \ s a p q -> Positive[n,ih,i,s,prev,a,p,q].result } ;

@@ -1,0 +1,72 @@
+-- Interface to the actual retained-parameter collapse. These lemmas
+-- separate the still required table construction from the guard,
+-- the directed union and the pullback of accessibility.
+level l ;
+open Base ; open Prelude[l] ; open XiPlacement[l] ;
+module W = Dilator[l] ; module F = BM4Forest[l] ; module B = BM4Sections[l] ;
+module V = BM4View[l] ; module O = BM4Open[l] ; module S = BM4Scan[l] ;
+module X = XiTail[l] ; module T = XiTailStages[l] ; module D = XiTailDescent[l] ;
+module RC = XiRankClosed[l] ; module PG = PtyxGerm[l] ; module UP = XiTailUpper[l] ;
+module DP = DilPtyx[l] ; module LW = LOWF[l] ;
+sign : Sign -> W.O3 = split { ltW -> lt ; eqW -> eq ; gtW -> gt ; clashW -> gt } ;
+
+-- A finite presentation at an arbitrary stage and context need not be
+-- minimal. Match its generators to projected calls, with agreement
+-- only at the identity placement. XiTailSupport then handles every
+-- increasing placement.
+module Realize (s : T.State) (A : X.C.Obj) (p : T.Step[s].L.Val A) {
+  module E = XiTailSupport[l].Exact[s.T,s.e,A,p] ;
+  module L = T.Step[s].L ; module N = BM4Names[l].Native ;
+  module At (b i : Nat) (c : V.Forest) (w : E.Wit) {
+    module J = E.Fin[w] ; module H = S.Head[b,i,c] ;
+    rec0 : S.Record = S.project i c (S.above b) ;
+    Match : U l = (g : W.N) (h : CatEmbFin[l].Lt g J.m) ->
+      (v : O.V) * (S.Occ v rec0 *
+        Id W.O3 (L.sign A p (J.ar g) (J.child g h)) (sign (N.run v H.parent))) ;
+    check (m : Match) (ok : H.guard) : J.Checks =
+      \ g h -> trans W.O3 _ _ _ (m g h).2.2 (ap Sign W.O3 sign _ _
+        (trans Sign _ _ _ (N.exact (m g h).1 H.parent)
+          (S.lookup H.P (m g h).1 rec0 ok (m g h).2.1))) ;
+    admit (m : Match) (ok : H.guard) : L.Good A (inr p) =
+      ScottOrder[l].inc (L.Witness A p) (J.all (check m ok)) ;
+    fromScan (m : Match) (q : S.Query) (e : S.scan c (S.push q b i c)) :
+      L.Good A (inr p) = admit m (H.prove q e) ;
+  } ;
+} ;
+
+-- A realization may put two records at different finite stages.
+-- One calculation at any common later stage suffices for comparison.
+module AtBound (r : Nat) (P : X.B.Obj) {
+  module Y = F.Target[r] ; module M = F.Build[r] ;
+  module K = D.Records[P] ; module I = K.I ;
+  Final : DP.LO = (X.xiPlus.G P).G RC.Z ;
+  Row : U l = (n : W.N) * K.Rec n T.Start.state ;
+  stage (x : Row) : I.G = (suc x.1,K.pt x.1 T.Start.state x.2) ;
+  module Shared (f : Y.Closed -> Row) {
+    g (x : Y.Closed) : I.G = stage (f x) ;
+    Joint (x y : Y.Closed) : U l = (n : W.N) *
+      ((a : PG.LeN (g x).1 n) * ((b : PG.LeN (g y).1 n) *
+        Id W.O3 (I.cmpAt (g x) (g y) n a b) (sign (B.compare x.1 y.1)))) ;
+    map (x : F.W r) : Final.car = I.cl (g (M.map x)) ;
+    module Law (joint : (x y : Y.Closed) -> Joint x y) {
+      rows (x y : Y.Closed) :
+        Id W.O3 (Final.cmp (I.cl (g x)) (I.cl (g y))) (sign (B.compare x.1 y.1)) =
+        trans W.O3 _ _ _ (I.cmp-cl (g x) (g y))
+         (trans W.O3 _ _ _ (I.cmpG-at (g x) (g y) (joint x y).1
+           (joint x y).2.1 (joint x y).2.2.1) (joint x y).2.2.2) ;
+      comparison (x y : F.W r) :
+        Id W.O3 (Final.cmp (map x) (map y)) (sign (V.native x.1 y.1)) =
+        trans W.O3 _ _ _ (rows (M.map x) (M.map y)) (ap Sign W.O3 sign _ _ (M.sign x y)) ;
+      less (x y : F.W r) : W.Bool = W.isLt (sign (V.native x.1 y.1)) ;
+      mono (x y : F.W r) (e : Id W.Bool (less x y) true) :
+        Id W.Bool (W.ltO Final.car Final.cmp (map x) (map y)) true =
+        trans W.Bool _ _ _ (ap W.O3 W.Bool W.isLt _ _ (comparison x y)) e ;
+      WF : U l = W.Acc[F.W r,less].WF ;
+      transfer : LW.WF Final -> WF =
+        W.Pull[F.W r,less,Final.car,W.ltO Final.car Final.cmp,map,mono].pullWF ;
+      fromClosed (p : RC.Ptyx P) (h : D.Closed) : WF = transfer (h P p) ;
+      classical (p : RC.Ptyx P) (lem : UP.LEM2) (dc : UP.DC2) : WF =
+        fromClosed p (D.closed UP.Classical[lem,dc].ptyx) ;
+    } ;
+  } ;
+} ;

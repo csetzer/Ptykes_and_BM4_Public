@@ -1,0 +1,145 @@
+-- Forward words for the canonical filling. Runs compose in KB word
+-- order. Only the parser itself sees the reverse of a word.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module KT = KBTree[l] ; module LT = LabTree[l] ; module GR = Girard[l] ;
+module S = XiTailSearch[l] ; module C = XiTailCode[l] ;
+D : CatEmb[l].CE = S.D ;
+
+module P = XiTailParser[l] ; module B = XiTailBranch[l] ;
+module TT = XiTailStages[l] ;
+module Letters (A : D.Obj) {
+  Y : DP.LO = A.2 ;
+  plain (t : W.N) : P.Letter A = (t,inl tt) ;
+  bit : W.Bool -> P.Letter A = split { false -> plain zero ; true -> plain (suc zero) } ;
+  rank (y : P.Val A) : P.Letter A = (zero,inr (inr y)) ;
+  include (t : W.N) : (LT.Opt Y).car -> P.Letter A = split {
+    inl z -> plain t ; inr x -> (t,inr (inl x)) } ;
+  char (a : (LT.Lab Y).car) : P.Letter A = include a.1 a.2 ;
+  body : LT.LL Y -> S.Word A = W.map (LT.Lab Y).car (P.Letter A) char ;
+  len : LT.LL Y -> W.N = GR.lenN (LT.Lab Y).car ;
+  neg (x : LT.LL Y) : S.Word A = consL (plain (len x)) (body x) ;
+  app : S.Word A -> S.Word A -> S.Word A = KT.appL (P.Letter A) ;
+} ;
+module Move (A Z : D.Obj) (f : D.Mor A Z) {
+  module I = Letters[A] ; module J = Letters[Z] ;
+  m : P.Letter A -> P.Letter Z = LT.lm (S.S.G A) (S.S.G Z) (S.S.arr A Z f) ;
+  word : LT.LL A.2 -> LT.LL Z.2 = LT.mapL A.2 Z.2 f.2 ;
+  bit : (c : W.Bool) -> Id (P.Letter Z) (m (I.bit c)) (J.bit c) = split {
+    false -> refl (J.bit false) ; true -> refl (J.bit true) } ;
+  rank (x : P.Val A) : Id (P.Letter Z) (m (I.rank x)) (J.rank ((S.V.arr A.1 Z.1 f.1).1 x)) =
+    refl (m (I.rank x)) ;
+  char (t : W.N) : (z : (LT.Opt A.2).car) -> Id (P.Letter Z)
+    (m (I.include t z)) (J.include t (LT.omap A.2 Z.2 f.2 z)) = split {
+    inl u -> refl (J.plain t) ; inr y -> refl (t,inr (inl (f.2.1 y))) } ;
+  body : (x : LT.LL A.2) -> Id (S.Word Z) (S.move A Z f (I.body x)) (J.body (word x)) = split {
+    nilL -> refl nilL ;
+    consL a xs | r -> W.ap2 (P.Letter Z) (S.Word Z) (S.Word Z) (\ z w -> consL z w) _ _ _ _ (char a.1 a.2) r } ;
+  len : (x : LT.LL A.2) -> Id W.N (I.len x) (J.len (word x)) = split {
+    nilL -> refl zero ; consL a xs | r -> W.sucEq _ _ r } ;
+  neg (x : LT.LL A.2) : Id (S.Word Z) (S.move A Z f (I.neg x)) (J.neg (word x)) =
+    W.ap2 W.N (S.Word Z) (S.Word Z) (\ n w -> consL (J.plain n) w) _ _ _ _ (len x) (body x) ;
+  app (x y : S.Word A) : Id (S.Word Z) (S.move A Z f (I.app x y)) (J.app (S.move A Z f x) (S.move A Z f y)) =
+    KT.map-app (P.Letter A) (P.Letter Z) m x y ;
+} ;
+
+module Family (T : W.N -> W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+  (enum : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true)) {
+  module G = P.Family[T,dec,enum] ;
+  module M = G.Assembly ;
+  module Write (A : D.Obj) {
+    module I = G.Read[A] ; module L = Letters[A] ;
+    Y : DP.LO = A.2 ; State : U l = P.State[A] ;
+    Runs : S.Word A -> State -> State -> U l = split {
+      nilL -> \ a z -> Id State a z ;
+      consL c w | r -> \ a z -> B.True (I.read a c).1 * r (I.read a c).2 z } ;
+    join : (x y : S.Word A) (a b z : State) -> Runs x a b -> Runs y b z -> Runs (L.app x y) a z = split {
+      nilL -> \ y a b z h t -> PL.subst State (\ s -> Runs y s z) _ _ (PL.sym _ _ _ h) t ;
+      consL c x | rec -> \ y a b z h t -> (h.1,rec y (I.read a c).2 b z h.2 t) } ;
+    legal : (x v : S.Word A) (z : State) -> B.True (I.ok v) -> Runs x (I.run v) z ->
+      B.True (I.ok (KT.appL (P.Letter A) (KT.revL (P.Letter A) x) v)) = split {
+      nilL -> \ v z h r -> h ;
+      consL c x | rec -> \ v z h r -> PL.subst (S.Word A) (\ w -> B.True (I.ok w)) _ _
+        (PL.sym _ _ _ (KT.appL-assoc (P.Letter A) (KT.revL (P.Letter A) x) (consL c nilL) v))
+        (rec (consL c v) z (W.andB-intro _ _ h r.1) r.2) } ;
+    point (x : S.Word A) (z : State) (r : Runs x (P.start A) z) : (G.P.G A).car =
+      (x,PL.subst (S.Word A) (\ w -> B.True (I.ok w)) _ _ (KT.appL-nil (P.Letter A) (KT.revL (P.Letter A) x))
+        (legal x nilL z (refl true) r)) ;
+    bit (k : W.N) (bs : P.Bits) (d : P.Neg A) (p : P.Table A) : (c : W.Bool) ->
+      Runs (consL (L.bit c) nilL) (P.st A k nilL bs d p nilL)
+        (I.bit (P.st A k nilL bs d p nilL) c).2 = split {
+      false -> (refl true,refl (I.bit (P.st A k nilL bs d p nilL) false).2) ;
+      true -> (refl true,refl (I.bit (P.st A k nilL bs d p nilL) true).2) } ;
+    rank (k i j : W.N) (ts : P.Tasks) (bs : P.Bits) (d : P.Neg A) (p : P.Table A) (y : P.Val A)
+      (h : B.True (I.valid p i j y)) : Runs (consL (L.rank y) nilL)
+        (P.st A k (consL (rankT i j) ts) bs d p nilL) (P.st A k ts bs d (P.write A p i j y) nilL) =
+      (h,refl (P.st A k ts bs d (P.write A p i j y) nilL)) ;
+
+
+    module Negative (k i : W.N) (ts : P.Tasks) (bs : P.Bits) (d : P.Neg A) (p : P.Table A) {
+      begin : State = P.st A (suc k) (consL (lengthT i k) ts) bs d p nilL ;
+      end (x : LT.LL Y) : State = P.st A (suc k) ts bs (P.put (LT.LL Y) d i x) p nilL ;
+      Good (x : LT.LL Y) : U l = B.True (I.check i k x (d i)) ;
+      part (v : LT.LL Y) (n : W.N) : State = P.st A (suc k) (consL (bodyT i k n) ts) bs d p v ;
+      tail (x v : LT.LL Y) : LT.LL Y = KT.appL (LT.Lab Y).car (P.rev Y v) x ;
+      module Letter (v : LT.LL Y) (n t : W.N) {
+        a : State = part v n ;
+        Eq (u : (LT.Opt Y).car) : U l = Id (P.Out A) (I.read a (L.include t u))
+          (I.more a i k ts (consL (t,u) v) n) ;
+        cell : (u : (LT.Opt Y).car) -> Eq u = split {
+          inl z -> PL.subst W.Unit (\ u -> Eq (inl u)) tt z (LT.unitEq tt z)
+            (refl (I.more a i k ts (consL (t,inl tt) v) n)) ;
+          inr y -> refl (I.more a i k ts (consL (t,inr y) v) n) } ;
+      } ;
+      Rest (o : P.Out A) (xs : LT.LL Y) (z : State) : U l = B.True o.1 * Runs (L.body xs) o.2 z ;
+      Goal (xs : LT.LL Y) : U l = (s : State) (v x : LT.LL Y) ->
+        Id (LT.LL Y) (tail xs v) x -> Good x ->
+        Rest (I.more (P.st A (suc k) s.todo bs d p s.buf) i k ts v (L.len xs)) xs (end x) ;
+      next (a : (LT.Lab Y).car) (xs : LT.LL Y) (r : Goal xs) : Goal (consL a xs) = \ s v x e h ->
+        (refl true,PL.subst (P.Out A) (\ o -> Rest o xs (end x)) _ _
+          (PL.sym _ _ _ (Letter[v,L.len xs,a.1].cell a.2))
+          (r (part v (L.len xs)) (consL a v) x
+            (PL.trans _ _ _ _ (KT.appL-assoc (LT.Lab Y).car (P.rev Y v) (consL a nilL) xs) e) h)) ;
+      empty (s : State) (v x : LT.LL Y) (e : Id (LT.LL Y) (tail nilL v) x) (h : Good x) :
+        Rest (I.more (P.st A (suc k) s.todo bs d p s.buf) i k ts v zero) nilL (end x) =
+        (PL.subst _ Good x (P.rev Y v) (PL.sym _ _ _ t) h,PL.ap _ _ end _ _ t)
+        where { t : Id (LT.LL Y) (P.rev Y v) x = PL.trans _ _ _ _
+          (PL.sym _ _ _ (KT.appL-nil (LT.Lab Y).car (P.rev Y v))) e ; } ;
+      walk : (xs : LT.LL Y) -> Goal xs = split {
+        nilL -> empty ; consL a xs | r -> next a xs r } ;
+      run (x : LT.LL Y) (h : Good x) : Runs (L.neg x) begin (end x) =
+        walk x begin nilL x (refl x) h ;
+    } ;
+  } ;
+
+
+  -- Round zero has no rank tasks, independently of T and the enumeration.
+  never (i j : W.N) : B.False (G.due zero i j) =
+    B.cases (G.due zero i j) (B.False (G.due zero i j)) (\ h -> h) (\ h ->
+      W.ltN-zero-abs _ (W.plus i (C.depth (G.Sch.at j).2))
+        (PL.subst W.N (\ n -> B.True (W.ltN (W.plus i (C.depth (G.Sch.at j).2)) n)) _ _
+          (W.eqN-sound _ _ (W.andB-r (G.Col[i].H.validH (G.Sch.at j)) (W.eqN (G.Sch.due i (G.Sch.at j)) zero)
+            (W.andB-r (G.Sch.canon j) (W.andB (G.Col[i].H.validH (G.Sch.at j))
+              (W.eqN (G.Sch.due i (G.Sch.at j)) zero)) h)))
+          (G.Sch.due-len i (G.Sch.at j).1 (G.Sch.at j).2))) ;
+  module Tests (A : D.Obj) {
+    module I = G.Read[A] ; module L = Letters[A] ;
+    no : P.Letter A = L.bit false ; yes : P.Letter A = L.bit true ;
+    emptyPlan : Id P.Tasks (I.bit (P.start A) true).2.todo nilL =
+      PL.ap W.Bool P.Tasks (\ t -> W.ifW P.Tasks t (consL (rankT zero zero) nilL) nilL)
+        _ _ (never zero zero) ;
+    firstPositive : B.True (I.ok (consL yes nilL)) = refl true ;
+    unfinished : B.True (I.ok (consL yes (consL no nilL))) = refl true ;
+    emptyNegative : B.True (I.ok (consL no (consL no nilL))) = refl true ;
+    repeated : B.False (I.ok (consL no (consL no (consL no (consL no nilL))))) = refl false ;
+    malformed : B.False (I.ok (consL (L.plain (suc (suc zero))) nilL)) = refl false ;
+    missing (y : P.Val A) (n m : W.N) (k : DP.Map (C.Fin n) (C.Fin m)) :
+      B.False (I.edge n m k y (inl tt)) = refl false ;
+  } ;
+  -- The empty prefix and the first complete all-positive round.
+  empty (s : TT.State) : M.One s = ((nilL,refl true),tt) ;
+  first (s : TT.State) : M.One s = ((consL (suc zero,inl tt) nilL,refl true),(tt,tt)) ;
+  longer (s : TT.State) : M.Ext s (empty s) (first TT.Step[s].state) =
+    ((suc zero,inl tt),(nilL,refl (consL (suc zero,inl tt) nilL))) ;
+} ;

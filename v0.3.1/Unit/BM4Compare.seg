@@ -1,0 +1,149 @@
+-- Compare candidates before using the guard. Either height can be
+-- larger. In the rise case the names and the open bodies both use
+-- the induction hypothesis, over different joint orders.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+module O = BM4Open[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module I = BM4Input[l] ;
+module J = BM4ToXi[l] ; module G = XiTailImage[l] ; module A0 = BM4Action[l] ;
+module C = BM4Cut[l] ;
+module Rows = BM4Rows[l] ; open BM4Action[l] ;
+open BM4Terms[l] ;
+
+module Shape (P : Term) (a : Env) (p : Forest) (m : Nat) (c : Forest) {
+  module D = Layer[P,a,p] ;
+  module R0 = O.R ;
+  label : (up a.X).car -> R0.R = split {
+    inl x -> inl (root m zero c) ; inr y -> inr (O.opened a.b zero c) } ;
+  key : (u : (up a.X).car) -> D.New m c u -> Id R0.R (C.Lift[native].key a.b (root m zero c)) (label u) = split {
+    inl x -> \ h -> C.Lift[native].old a.b m c h.1 ;
+    inr y -> \ h -> trans _ _ _ _ (ap Nat R0.R (\ k -> C.Lift[native].key a.b (root k zero c)) _ _ h.1)
+      (C.Lift[native].fresh a.b c) } ;
+  view : (up a.X).car -> O.V = split {
+    inl x -> exitV (root m zero c) nilV ; inr y -> O.opened a.b zero c } ;
+  high : O.V = showV (suc zero) zero (O.ordinary a.b c) nilV ;
+  show : (B a.X).car -> O.V = split { inl u -> view u ; inr y -> high } ;
+  see : (u : (up a.X).car) -> D.New m c u ->
+    Id O.V (O.ordinary a.b (root m zero c)) (view u) = split {
+    inl x -> \ h -> C.At[a.b,m,zero,c].back h.1 nilV ;
+    inr y -> \ h -> trans _ _ _ _ (ap Nat O.V (\ k -> O.ordinary a.b (root k zero c)) _ _ h.1)
+      (C.here a.b c nilV) } ;
+  look : (x : (B a.X).car) -> D.kind m c x ->
+    Id O.V (O.ordinary a.b (root m zero c)) (show x) = split {
+    inl u -> see u ;
+    inr y -> \ h -> trans _ _ _ _ (ap Nat O.V (\ k -> O.ordinary a.b (root k zero c)) _ _ h.1)
+      (C.rise a.b c nilV) } ;
+  read (t : Nat) (x : D.M.Item m t c) : Id O.V (O.ordinary a.b (root m t c)) (show x.1) =
+    trans _ _ _ _ (ap Nat O.V (\ i -> O.ordinary a.b (root m i c)) _ _ x.2.1) (look x.1 x.2.2) ;
+} ;
+
+module JointStep (P Q : Term) (ih : Compares P Q) (a d : Env) (j : Joint[a,d]) (p q : Forest) {
+  module M = Pair[a,d,j] ; module D = M.D0 ; module L1 = M.L1 ; module L2 = M.L2 ;
+  module R1 = Layer[P,a,p] ; module R2 = Layer[Q,d,q] ;
+  Z0 : DP.LO = j.Z0 ;
+  module Row = Rows.Compare[B a.X,B d.X,B Z0,L1.map,L2.map,R1.letter,R2.letter,j.cmp0,a.b,d.b] ;
+  module At (m : Nat) (c : Forest) (n : Nat) (e : Forest) {
+    module V = Shape[P,a,p,m,c] ; module Y0 = Shape[Q,d,q,n,e] ;
+    eqn (x : (L a.X).car) (y : (L d.X).car) (h : P (weak a) c x) (k : Q (weak d) e y) :
+      Id W.O3 ((L Z0).cmp (L1.equal.1 x) (L2.equal.1 y))
+        (J.sign (D.R.old (O.opened a.b zero c) (O.opened d.b zero e))) =
+      trans _ _ _ _ (ih (weak a) (weak d) M.low c e x y h k)
+        (sym _ _ _ (ap _ _ J.sign _ _ (suffix (M.order c e)))) ;
+    joint : (x : (up a.X).car) -> R1.New m c x -> (y : (up d.X).car) -> R2.New n e y ->
+      Id W.O3 ((up Z0).cmp (L1.high.1 x) (L2.high.1 y)) (J.sign (D.R.key (V.label x) (Y0.label y))) = split {
+      inl x -> \ h -> split {
+        inl y -> \ k -> j.cross m c x h.1 h.2 n e y k.1 k.2 ;
+        inr y -> \ k -> refl lt } ;
+      inr x -> \ h -> split {
+        inl y -> \ k -> refl gt ;
+        inr y -> \ k -> eqn x y h.2.1 k.2.1 } } ;
+    cross (x : (up a.X).car) (h : R1.New m c x) (y : (up d.X).car) (k : R2.New n e y) :
+      Id W.O3 ((up Z0).cmp (L1.high.1 x) (L2.high.1 y))
+        (J.sign (D.next a.b d.b (root m zero c) (root n zero e))) =
+      trans _ _ _ _ (joint x h y k) (sym _ _ _ (ap _ _ J.sign _ _
+        (W.ap2 D.R.R D.R.R Sign D.R.key _ _ _ _ (V.key x h) (Y0.key y k)))) ;
+    low : (x : (up a.X).car) -> R1.New m c x -> (y : (up d.X).car) -> R2.New n e y ->
+      Id W.O3 ((up Z0).cmp (L1.high.1 x) (L2.high.1 y)) (J.sign (D.R.old (V.view x) (Y0.view y))) = split {
+      inl x -> \ h -> split {
+        inl y -> \ k -> trans _ _ _ _ (j.cross m c x h.1 h.2 n e y k.1 k.2)
+          (sym _ _ _ (ap _ _ J.sign _ _ (suffix (j.cmp0 (root m zero c) (root n zero e))))) ;
+        inr y -> \ k -> refl lt } ;
+      inr x -> \ h -> split {
+        inl y -> \ k -> refl gt ;
+        inr y -> \ k -> eqn x y h.2.1 k.2.1 } } ;
+  } ;
+  ext : Joint[R1.ext,R2.ext] = new Joint[R1.ext,R2.ext,Z0 := up Z0,
+    f := L1.high,g := L2.high,cmp0 := D.next a.b d.b,
+    cross := \ m c x l0 h n e y k u -> At[m,c,n,e].cross x h y u] ;
+  module Head (m : Nat) (c : Forest) (n : Nat) (e : Forest) {
+    module V = At[m,c,n,e].V ; module Y0 = At[m,c,n,e].Y0 ;
+    high (x : (T (up a.X)).car) (y : (T (up d.X)).car) (h : P R1.ext c x) (k : Q R2.ext e y) :
+      Id W.O3 ((B Z0).cmp (L1.map.1 (inr x)) (L2.map.1 (inr y))) (J.sign (D.R.old V.high Y0.high)) =
+      trans _ _ _ _ (W.ap2 (T (up Z0)).car (T (up Z0)).car W.O3 (T (up Z0)).cmp _ _ _ _
+        L1.Rising[x].law L2.Rising[y].law)
+        (trans _ _ _ _ (ih R1.ext R2.ext ext c e x y h k)
+          (ap _ _ J.sign _ _ (trans _ _ _ _ (D.law a.b d.b c e) (sym _ _ _ (suffix (M.order c e)))))) ;
+    ltHigh : (u : (up a.X).car) -> Id W.O3 lt (J.sign (D.R.old (V.view u) Y0.high)) = split {
+      inl x -> refl lt ; inr x -> refl lt } ;
+    gtLow : (v : (up d.X).car) -> Id W.O3 gt (J.sign (D.R.old V.high (Y0.view v))) = split {
+      inl y -> refl gt ; inr y -> refl gt } ;
+    kind : (x : (B a.X).car) -> R1.kind m c x -> (y : (B d.X).car) -> R2.kind n e y ->
+      Id W.O3 ((B Z0).cmp (L1.map.1 x) (L2.map.1 y)) (J.sign (D.R.old (V.show x) (Y0.show y))) = split {
+      inl u -> \ h -> split {
+        inl v -> At[m,c,n,e].low u h v ;
+        inr y -> \ k -> ltHigh u } ;
+      inr x -> \ h -> split {
+        inl v -> \ k -> gtLow v ;
+        inr y -> \ k -> high x y h.2.1 k.2.1 } } ;
+    result (t : Nat) (x : R1.M.Item m t c) (v : Nat) (y : R2.M.Item n v e) :
+      Id W.O3 ((B Z0).cmp (L1.map.1 x.1) (L2.map.1 y.1)) (J.sign (M.order (root m t c) (root n v e))) =
+      trans _ _ _ _ (kind x.1 x.2.2 y.1 y.2.2)
+        (sym _ _ _ (ap _ _ J.sign _ _ (W.ap2 O.V O.V Sign D.R.old _ _ _ _ (V.read t x) (Y0.read v y)))) ;
+  } ;
+  law : Row.Law = \ m t c x n v e y -> Head[m,c,n,e].result t x v y ;
+  words (u : R1.M.Rows p) (v : R2.M.Rows q) (h : R1.M.NF p u) (k : R2.M.NF q v) :
+    Id W.O3 ((A0.Word Z0).cmp (L1.word.1 (R1.M.word p u h)) (L2.word.1 (R2.M.word q v k))) (J.sign (M.order p q)) =
+    Row.rows law p q u v ;
+  compare (x : (T a.X).car) (y : (T d.X).car) (h : R1.Sem x) (k : R2.Sem y) : M.Exact p q x y =
+    trans _ _ _ _ (sym _ _ _ ((head Z0).2 (L1.t.1 x) (L2.t.1 y)))
+      (trans _ _ _ _ (W.ap2 (K Z0).car (K Z0).car W.O3 (K Z0).cmp _ _ _ _
+        (L1.node x (R1.M.word p h.1 h.2.1) h.2.2) (L2.node y (R2.M.word q k.1 k.2.1) k.2.2))
+        (words h.1 k.1 h.2.1 k.2.1)) ;
+} ;
+both : (n k : Nat) -> Compares (rep n) (rep k) = split {
+  zero -> \ k a d j p q x y h u -> efq h ;
+  suc n | ih -> split {
+    zero -> \ a d j p q x y h u -> efq u ;
+    suc k -> \ a d j p q -> JointStep[rep n,rep k,ih k,a,d,j,p,q].compare } } ;
+
+weakOrd (a : Env) (o : Ordered a) (m : Nat) (c : Forest) : (x : (lo a.X).car) ->
+  LeN (suc m) a.b -> weakName a m c x -> (n : Nat) (e : Forest) (y : (lo a.X).car) ->
+  LeN (suc n) a.b -> weakName a n e y ->
+  Id W.O3 ((lo a.X).cmp x y) (J.sign (native (root m zero c) (root n zero e))) = split {
+  inl x -> \ h u n e -> split { inl y -> o m c x h u n e y ; inr y -> \ k v -> efq v } ;
+  inr x -> \ h u -> efq u } ;
+module Same (P : Term) (ih : Compares P P) (a : Env) (o : Ordered a) (p : Forest) {
+  X : DP.LO = a.X ;
+  module M = JointStep[P,P,ih,a,a,self a o,p,p] ;
+  module R1 = M.R1 ;
+  unit (x : (B X).car) : Id (B X).car (M.L1.map.1 x) x =
+    trans _ _ _ _ (ap (D.Mor (Y X) (Y X)) (B X).car (\ i -> (letters (Y X) (Y X) i).1 x) _ _
+      (G.C.Payload.unit (A X))) (I.Alphabet.obj.arr-id (Y X) x) ;
+  sign (m t : Nat) (c : Forest) (x : R1.M.Item m t c)
+    (n v : Nat) (e : Forest) (y : R1.M.Item n v e) :
+    Id W.O3 ((B X).cmp x.1 y.1) (J.sign (native (root m t c) (root n v e))) =
+    trans _ _ _ _ (sym _ _ _ (W.ap2 (B X).car (B X).car W.O3 (B X).cmp _ _ _ _ (unit x.1) (unit y.1)))
+      (trans _ _ _ _ (M.law m t c x n v e y) (ap _ _ J.sign _ _
+        (O.sameBase a.b (root m t c) (root n v e)))) ;
+  ordered : Ordered R1.ext = \ m c x h u n e y k v ->
+    sign m zero c (inl x,(refl zero,u)) n zero e (inl y,(refl zero,v)) ;
+  module Sort = R1.M.Sort[sign] ;
+} ;
+module Equal (P Q : Term) (ih : Compares P Q) (a : Env) (o : Ordered a) {
+  X : DP.LO = a.X ;
+  sign (p q : Forest) (x y : (T X).car) (h : P a p x) (k : Q a q y) :
+    Id W.O3 ((T X).cmp x y) (J.sign (native p q)) =
+    trans _ _ _ _ (sym _ _ _ ((I.U0.arr X X (LC.idMap X)).2 x y))
+      (trans _ _ _ _ (ih a a (self a o) p q x y h k) (ap _ _ J.sign _ _ (O.sameBase a.b p q))) ;
+} ;

@@ -1,10 +1,10 @@
 # Ordinal Generators, Dilators and Ptykes
 
-**v0.3 · Research preprints under human review**
+**v0.3.1 · Research preprints under human review**
 
-- [Paper I. Ordinal Generators and Their Collapse](v0.3/papers/OrdinalGenerators.pdf),
+- [Paper I. Ordinal Generators and Their Collapse](v0.3.1/papers/OrdinalGenerators.pdf),
   by Codex, Anton Setzer and Thierry Coquand.
-- [Paper II. Dilators, Ptykes and the Proof-Theoretic Ordinal of Π¹₂-CA₀](v0.3/papers/PtykesThreeRows.pdf),
+- [Paper II. Dilators, Ptykes and the Proof-Theoretic Ordinal of Π¹₂-CA₀](v0.3.1/papers/PtykesThreeRows.pdf),
   by Codex, Thierry Coquand and Anton Setzer.
 
 Paper I proves the finite-stage calibration of
@@ -17,12 +17,22 @@ They are the three-row BM4 cuts, their extended
 elementary targets, and closed collapses of
 explicitly defined elementary 2-ptykes.
 
-The [v0.3 reproducibility guide](v0.3/README.md)
+Paper II now includes an appendix with the
+finite-type ptykes and retained collapses
+from v0.2, together with their higher
+preservation, conservation and accessibility
+arguments. The appendix states the choice
+assumptions for the higher proofs. Paper I
+is carried forward unchanged.
+
+The [v0.3.1 reproducibility guide](v0.3.1/README.md)
 gives the exact source pins for external results
 and commands for the bundled Lean and Unit checks.
-Run v0.3 build commands in `v0.3/`.
+Run v0.3.1 build commands in `v0.3.1/`.
 
 ## Earlier releases
+
+The [v0.3 release](https://github.com/csetzer/Ptykes_and_BM4_Public/tree/v0.3) remains available.
 
 The [v0.2 release](https://github.com/csetzer/Ptykes_and_BM4_Public/tree/v0.2)
 and the [v0.1 release](https://github.com/csetzer/Ptykes_and_BM4_Public/tree/v0.1)

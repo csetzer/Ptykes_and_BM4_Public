@@ -1,0 +1,63 @@
+-- Outer head, with a separate right summand for the list of roots.
+level l ;
+open Base ; open Prelude[l] ; open BM4Relative[l] ;
+module Bound (r : W.N) {
+  module M = T.Outer[r] ;
+  P : X.B.Obj = M.P ;
+  letters : SF.SF[D] = M.A.alphabet M.J0 ;
+  at (Y : DP.LO) : Q.Obj = (P,Y) ;
+  A (Y : DP.LO) : D.Obj = S.F (at Y) ;
+  L (Y : DP.LO) : DP.LO = (A Y).1.G Z ;
+  H (Y : DP.LO) : DP.LO = letters.G (A Y) ;
+  K (Y : DP.LO) : DP.LO = G.C.obj.G (at Y) ;
+  body (Y : DP.LO) (w : (pow.G (H Y)).car) : (K Y).car = inr (inl w) ;
+  exit (Y : DP.LO) (y : Y.car) : (H Y).car = inl (inl (inl y)) ;
+  module Move (Y V : DP.LO) (f : DP.Map Y V) {
+    h : Q.Mor (at Y) (at V) = (X.B.idm P,f) ;
+    k : DP.Map (K Y) (K V) = G.C.obj.arr (at Y) (at V) h ;
+    j : D.Mor (A Y) (A V) = S.a (at Y) (at V) h ;
+    m : DP.Map (H Y) (H V) = letters.arr (A Y) (A V) j ;
+    word : DP.Map (pow.G (H Y)) (pow.G (H V)) = pow.arr (H Y) (H V) m ;
+    payload (p : (P.G (A Y)).car) :
+      Id (K V).car (k.1 (inr p)) (inr ((P.arr (A Y) (A V) j).1 p)) =
+      ap _ (K V).car (\ z -> inr ((P.arr (A Y) (A V) j).1 z)) _ _ (XiRankApply[l].Fixed[A Y].id P p) ;
+    lift (x : (X.G (at V)).car) (w : (pow.G (H V)).car)
+      (e : Id (K V).car ((G.head (at V)).1 x) (body V w))
+      (s : SF.Im (pow.G (H Y)) (pow.G (H V)) word w) :
+      SF.Im (X.G (at Y)) (X.G (at V)) (X.arr (at Y) (at V) h) x =
+      G.arrow.cart (at Y) (at V) h x (body Y s.1,trans _ _ _ _ (payload (inl s.1))
+        (trans _ _ _ _ (ap _ _ (body V) _ _ s.2) (sym _ _ _ e))) ;
+  } ;
+  module Parent (Y : DP.LO) (w : (pow.G (H Y)).car) {
+    module R = Restrict[at Y,inl w] ;
+    module F = R.F ;
+    B : DP.LO = letters.G F.Z0 ;
+    i : DP.Map B (H Y) = letters.arr F.Z0 (A Y) F.j ;
+    admit (s : SF.Im (pow.G B) (pow.G (H Y)) (pow.arr B (H Y) i) w) : G.Image (at Y) (body Y w) =
+      R.J.admit (inl s.1,ap (pow.G (H Y)).car (P.G (A Y)).car (\ z -> inl z) _ _ s.2) ;
+  } ;
+  leaf (Y : DP.LO) : G.Image (at Y) (body Y (nil (H Y))) =
+    Parent[Y,nil (H Y)].admit (nil Parent[Y,nil (H Y)].B,(pow.G (H Y)).ceq _ _ (refl eq)) ;
+  module Exit (Y : DP.LO) (y : Y.car) {
+    w : (pow.G (H Y)).car = one (H Y) (exit Y y) ;
+    module R = Parent[Y,w] ;
+    result : G.Image (at Y) (body Y w) = R.admit (singleton R.B (H Y) R.i (exit Y y)
+      (inl (inl (inl y)),refl (exit Y y))) ;
+    lift (V : DP.LO) (i : DP.Map V Y) (s : SF.Im V Y i y) :
+      SF.Im (X.G (at V)) (X.G (at Y)) (M.U0.arr V Y i) result.1 =
+      Move[V,Y,i].lift result.1 w result.2 (singleton (H V) (H Y) Move[V,Y,i].m (exit Y y)
+        (exit V s.1,ap _ _ (exit Y) _ _ s.2)) ;
+  } ;
+  base : DP.LO = SM.Sm Z Z ;
+  module Root (w : (pow.G (H base)).car) (u : G.Image (at base) (body base w)) {
+    roots : (pow.G (L Z)).car = one (L Z) u.1 ;
+    module J = G.Union[at Z,inr roots] ;
+    module F = J.F ;
+    below : F.Below Z u.1 = W.ap2 (K base).car (K base).car W.O3 (K base).cmp _ _ _ _
+      u.2 (Move[Z,base,XiTailChain[l].left Z Z].payload (inr roots)) ;
+    s : SF.Im (pow.G (F.V.obj.G Z)) (pow.G (L Z)) (pow.arr (F.V.obj.G Z) (L Z) (F.forget.1 zero)) roots =
+      singleton (F.V.obj.G Z) (L Z) (F.forget.1 zero) u.1 ((u.1,below),refl u.1) ;
+    result : G.Image (at Z) (inr (inr roots)) =
+      J.admit (inr s.1,ap (pow.G (L Z)).car (P.G (A Z)).car (\ z -> inr z) _ _ s.2) ;
+  } ;
+} ;

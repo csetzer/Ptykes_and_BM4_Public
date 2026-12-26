@@ -1,0 +1,95 @@
+-- The ordinary guard in terms of finite paths through the full trace.
+-- All comparisons are in D of the union of the ordinary term stages.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module TC = TruncationCombinators[l] ; module SF = StabFun[l] ;
+module B0 = XiPsiRaw[l] ; module O = SF.Over[LC.ce] ;
+Ord : W.N -> DP.LO = LC.ord ;
+module CF = CatEmbFin[l] ;
+prepend (m : W.N) (P : (i : W.N) -> CF.Lt i (suc m) -> U l) (a : P zero (refl true))
+  (f : (i : W.N) (h : CF.Lt i m) -> P (suc i) h) : (i : W.N) (h : CF.Lt i (suc m)) -> P i h = split {
+  zero -> \ h -> PL.subst (Id W.Bool true true) (P zero) (refl true) h (W.HB.uip true true _ h) a ;
+  suc i -> f i } ;
+choice : (m : W.N) (P : (i : W.N) -> CF.Lt i m -> U l) -> ((i : W.N) (h : CF.Lt i m) -> Ex (P i h)) ->
+  Ex ((i : W.N) (h : CF.Lt i m) -> P i h) = split {
+  zero -> \ P f -> inc ((i : W.N) (h : CF.Lt i zero) -> P i h) (\ i h -> W.ltN-zero-abs _ i h) ;
+  suc m | rec -> \ P f -> TC.map2 (P zero (refl true)) ((i : W.N) (h : CF.Lt i m) -> P (suc i) h)
+    ((i : W.N) (h : CF.Lt i (suc m)) -> P i h) (prepend m P) (f zero (refl true))
+    (rec (\ i h -> P (suc i) h) (\ i h -> f (suc i) h)) } ;
+
+module Terms (D : SF.SF[LC.ce]) {
+  module B = B0.Tree[D] ;
+  A : DP.LO = B.Union.lo ; V : W.N -> DP.LO = B.V ;
+  H : DP.LO = D.G A ;
+  Full (m : W.N) (s : (D.G (Ord m)).car) : U l =
+    (k : W.N) (f : DP.Map (Ord k) (Ord m)) -> SF.Im (D.G (Ord k)) (D.G (Ord m)) (D.arr (Ord k) (Ord m) f) s ->
+    Ex ((g : DP.Map (Ord m) (Ord k)) * Id (DP.Map (Ord m) (Ord m)) (LC.compMap _ _ _ g f) (LC.idMap (Ord m))) ;
+  Normal (E : DP.LO) (z : (D.G E).car) : U l = (m : W.N) * ((e : DP.Map (Ord m) E) *
+    ((s : (D.G (Ord m)).car) * (Full m s * Id (D.G E).car ((D.arr (Ord m) E e).1 s) z))) ;
+  module Min (E : DP.LO) (z : (D.G E).car) (w : O.Wit D E z) {
+    module LS = StabSupp[l].LS[LOCEF[l].cef,D,w.1,w.2.2.1] ;
+    m : W.N = LOCEF[l].cef.subo w.1 LS.j0 ;
+    e : DP.Map (Ord m) E = LC.compMap (Ord m) (Ord w.1) E LS.s0 w.2.1 ;
+    hit : Id (D.G E).car ((D.arr (Ord m) E e).1 LS.x0) z = PL.trans _ _ _ _
+      (PL.sym _ _ _ (D.arr-comp (Ord m) (Ord w.1) E LS.s0 w.2.1 LS.x0))
+      (PL.trans _ _ _ _ (PL.ap _ _ (D.arr (Ord w.1) E w.2.1).1 _ _ LS.ex0) w.2.2.2) ;
+    nf : Normal E z = (m,(e,(LS.x0,(\ k -> LS.minx0 (Ord k),hit)))) ;
+  } ;
+  trace (E : DP.LO) (z : (D.G E).car) : Ex (Normal E z) =
+    TC.map (O.Wit D E z) (Normal E z) (\ w -> Min[E,z,w].nf) (D.cont E z) ;
+  -- A node presentation records the common height of its finite set of children.
+  View : U l = (n : W.N) * (W.N * ((m : W.N) * ((e : DP.Map (Ord m) (V n)) *
+    ((s : (D.G (Ord m)).car) * Full m s)))) ;
+  rank (v : View) : W.N = v.2.1 ;
+  size (v : View) : W.N = v.2.2.1 ;
+  arg (v : View) : (D.G (V v.1)).car = (D.arr (Ord (size v)) (V v.1) v.2.2.2.1).1 v.2.2.2.2.1 ;
+  root (v : View) : A.car = (B.Union.iota (suc v.1)).1 (rank v,arg v) ;
+  payload (v : View) : H.car = (D.arr (V v.1) A (B.Union.iota v.1)).1 (arg v) ;
+  kid (v : View) (i : (Ord (size v)).car) : A.car = (B.Union.iota v.1).1 (v.2.2.2.1.1 i) ;
+  -- Bound checks all paths of length at most k, stopping below the cutoff.
+  Bound : W.N -> W.N -> H.car -> A.car -> U l = split {
+    zero -> \ r p x -> W.Unit ;
+    suc k | rec -> \ r p x -> (v : View) -> Id A.car (root v) x -> Id W.Bool (W.ltN (rank v) r) false ->
+      Id W.O3 (H.cmp (payload v) p) lt * ((i : (Ord (size v)).car) -> rec r p (kid v i)) } ;
+  Good : W.N -> A.car -> U l = split {
+    zero -> \ x -> W.Unit ;
+    suc k | rec -> \ x -> (v : View) -> Id A.car (root v) x -> (i : (Ord (size v)).car) ->
+      rec (kid v i) * Bound k (rank v) (payload v) (kid v i) } ;
+  Hered (x : A.car) : U l = (k : W.N) -> Good k x ;
+  Below (r : W.N) (p : H.car) (x : A.car) : U l = (k : W.N) -> Bound k r p x ;
+  childGood (x : A.car) (g : Hered x) (v : View) (h : Id A.car (root v) x) (i : (Ord (size v)).car) :
+    Hered (kid v i) = \ k -> (g (suc k) v h i).1 ;
+  childBound (x : A.car) (g : Hered x) (v : View) (h : Id A.car (root v) x) (i : (Ord (size v)).car) :
+    Below (rank v) (payload v) (kid v i) = \ k -> (g (suc k) v h i).2 ;
+  module FE = Axioms[l].FunExtLemmas[fe @l] ;
+  prodProp (X Y : U l) (px : PL.isProp X) (py : PL.isProp Y) : PL.isProp (X * Y) =
+    PL.isProp-Sigma X (\ _ -> Y) px (\ _ -> py) ;
+  implProp (X Y : U l) (py : PL.isProp Y) : PL.isProp (X -> Y) = FE.isProp-Pi X (\ _ -> Y) (\ _ -> py) ;
+  viewsProp (x : A.car) (Y : View -> U l) (py : (v : View) -> PL.isProp (Y v)) :
+    PL.isProp ((v : View) -> Id A.car (root v) x -> Y v) =
+    FE.isProp-Pi View (\ v -> Id A.car (root v) x -> Y v) (\ v -> implProp (Id A.car (root v) x) (Y v) (py v)) ;
+  BKids (k r : W.N) (p : H.car) (v : View) : U l = (i : (Ord (size v)).car) -> Bound k r p (kid v i) ;
+  BTest (k r : W.N) (p : H.car) (v : View) : U l = Id W.O3 (H.cmp (payload v) p) lt * BKids k r p v ;
+  boundProp : (k r : W.N) (p : H.car) (x : A.car) -> PL.isProp (Bound k r p x) = split {
+    zero -> \ r p x -> LabTree[l].unitEq ;
+    suc k | rec -> \ r p x -> viewsProp x (\ v -> Id W.Bool (W.ltN (rank v) r) false -> BTest k r p v)
+      (\ v -> implProp (Id W.Bool (W.ltN (rank v) r) false) (BTest k r p v)
+        (prodProp (Id W.O3 (H.cmp (payload v) p) lt) (BKids k r p v) (PtyxFinite[l].o3-set _ _)
+          (FE.isProp-Pi (Ord (size v)).car (\ i -> Bound k r p (kid v i)) (\ i -> rec r p (kid v i))))) } ;
+  GKid (k : W.N) (v : View) (i : (Ord (size v)).car) : U l = Good k (kid v i) * Bound k (rank v) (payload v) (kid v i) ;
+  goodProp : (k : W.N) (x : A.car) -> PL.isProp (Good k x) = split {
+    zero -> \ x -> LabTree[l].unitEq ;
+    suc k | rec -> \ x -> viewsProp x (\ v -> (i : (Ord (size v)).car) -> GKid k v i)
+      (\ v -> FE.isProp-Pi (Ord (size v)).car (GKid k v) (\ i -> prodProp (Good k (kid v i)) (Bound k (rank v) (payload v) (kid v i))
+        (rec (kid v i)) (boundProp k (rank v) (payload v) (kid v i)))) } ;
+  hereditaryProp (x : A.car) : PL.isProp (Hered x) = FE.isProp-Pi W.N (\ k -> Good k x) (\ k -> goodProp k x) ;
+  belowProp (r : W.N) (p : H.car) (x : A.car) : PL.isProp (Below r p x) =
+    FE.isProp-Pi W.N (\ k -> Bound k r p x) (\ k -> boundProp k r p x) ;
+  RankTerm : U l = (x : A.car) * Hered x ;
+  eqTerm (x y : RankTerm) (e : Id A.car x.1 y.1) : Id RankTerm x y =
+    PL.Sigma-eq A.car Hered x.1 y.1 x.2 y.2 e (hereditaryProp y.1) ;
+  psi : DP.LO = new DP.LO[car := RankTerm, cmp := \ x y -> A.cmp x.1 y.1,
+    ceq := \ x y e -> eqTerm x y (A.ceq x.1 y.1 e), crefl := \ x -> A.crefl x.1,
+    cflip := \ x y -> A.cflip x.1 y.1, ctrans := \ x y z -> A.ctrans x.1 y.1 z.1] ;
+} ;

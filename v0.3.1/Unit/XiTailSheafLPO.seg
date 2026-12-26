@@ -1,0 +1,29 @@
+-- Interface of the sheaf argument: the whole disjunction is truncated.
+-- This module only converts the logical principles, without using a model.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module TC = TruncationCombinators[l] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ; module CF = CatEmbFin[l] ;
+module S = XiTailLPO[l] ; module R = XiTailReduction[l] ; module N = XiTailNormal[l] ;
+MereLPO : U l = (a : R.Bits) -> Ex (W.Or (S.Hit a) (S.Zero a)) ;
+module At (a : R.Bits) {
+  Cases : U l = W.Or (S.Zero a) (Ex (S.Hit a)) ;
+  zeroProp : PL.isProp (S.Zero a) =
+    FE.isProp-Pi W.N (\ i -> S.No (a i)) (\ i -> W.HB.uip (a i) false) ;
+  apart (z : S.Zero a) : Ex (S.Hit a) -> W.Empty =
+    TC.rec (S.Hit a) @l W.Empty CF.empty-prop (\ p -> S.bad _ (z p.1) p.2) ;
+  unique : (x y : Cases) -> Id Cases x y = split {
+    inl z -> split {
+      inl v -> PL.ap (S.Zero a) Cases (\ u -> inl u) z v (zeroProp z v) ;
+      inr h -> CF.efq _ (apart z h) } ;
+    inr h -> split {
+      inl z -> CF.efq _ (apart z h) ;
+      inr k -> PL.ap (Ex (S.Hit a)) Cases (\ u -> inr u) h k (prop (S.Hit a) h k) } } ;
+  convert : W.Or (S.Hit a) (S.Zero a) -> Cases = split {
+    inl h -> inr (inc (S.Hit a) h) ; inr z -> inl z } ;
+  decide : Ex (W.Or (S.Hit a) (S.Zero a)) -> Cases =
+    TC.rec (W.Or (S.Hit a) (S.Zero a)) @l Cases unique convert ;
+} ;
+lpo (m : MereLPO) : S.LPO = \ a -> At[a].decide (m a) ;
+theorem (m : MereLPO) (dc : S.DC) (h : S.Ptyx3) (T : W.N -> N.Test) :
+  (R.SetOf N.Family[T].Neg -> W.Empty) -> W.Empty = XiTailLPOReversal[l].theorem (lpo m) dc h T ;

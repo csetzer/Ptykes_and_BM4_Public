@@ -1,0 +1,92 @@
+-- At a call compare its head with the still unadmitted parent,
+-- in the same context. First returns are part of the argument order.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+module F = BM4Forest[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module SF = StabFun[l] ; module SM = XiSum[l] ;
+module J = BM4ToXi[l] ; module G = XiTailImage[l] ; module A0 = BM4Action[l] ;
+module C = BM4Cut[l] ;
+open BM4Action[l] ;
+open BM4Terms[l] ;
+module Ord = BM4Compare[l] ; module Lift = BM4Lift[l] ;
+
+module Compare (a d : Env) (j : Joint[a,d]) (c p : Forest) {
+  module M = Pair[a,d,j] ;
+  module L1 = M.L1 ; module L2 = M.L2 ;
+  Z0 : DP.LO = j.Z0 ;
+  module At (P Q : Term) (ih : Compares P Q) {
+    module D0 = Ord.JointStep[P,Q,ih,a,d,j,c,p] ;
+    module R1 = D0.R1 ; module R2 = D0.R2 ;
+    law (x : (T a.X).car) (h : R1.Sem x) (u : R2.M.Rows p) (e : R2.M.NF p u) :
+      Id W.O3 ((K Z0).cmp (L1.k.1 ((head a.X).1 x)) (L2.k.1 (body d.X (R2.M.word p u e))))
+        (J.sign (M.order c p)) =
+      trans _ _ _ _ (W.ap2 (K Z0).car (K Z0).car W.O3 (K Z0).cmp _ _ _ _
+        (trans _ _ _ _ (ap _ _ L1.k.1 _ _ h.2.2) (L1.move (R1.M.word c h.1 h.2.1)))
+        (L2.move (R2.M.word p u e))) (D0.words h.1 u h.2.1 e) ;
+  } ;
+  compare : (n : Nat) (x : (T a.X).car) -> rep n a c x ->
+    (u : Layer[rep n,d,p].M.Rows p) (e : Layer[rep n,d,p].M.NF p u) ->
+    Id W.O3 ((K Z0).cmp (L1.k.1 ((head a.X).1 x)) (L2.k.1 (body d.X (Layer[rep n,d,p].M.word p u e))))
+      (J.sign (M.order c p)) = split {
+    zero -> \ x h -> efq h ;
+    suc n -> At[rep n,rep (suc n),Ord.both n (suc n)].law } ;
+} ;
+
+module Check (n : Nat) (a : Env) (o : Ordered a) (p : Forest)
+  (u : Layer[rep n,a,p].M.Rows p) (e : Layer[rep n,a,p].M.NF p u) {
+  module R1 = Layer[rep n,a,p] ;
+  X : DP.LO = a.X ; b : Nat = a.b ;
+  w : (A0.Word X).car = R1.M.word p u e ;
+  module H = Guard[X,w] ;
+  module LL = R1.M.Lift[alphabet H.F.Z0,H.a] ;
+  module TestAt (V : DP.LO) (m : Nat) (r : Nat -> Forest -> (SM.Sm X V).car -> U l) {
+    Y0 : DP.LO = SM.Sm X V ;
+    d : Env = new Env[X := Y0,b := m,name := r] ;
+    Cross : U l = (i : Nat) (c : Forest) (x : Y0.car) -> LeN (suc i) m -> r i c x ->
+      (k : Nat) (q : Forest) (y : X.car) -> LeN (suc k) b -> a.name k q y ->
+      Id W.O3 (Y0.cmp x (inl y)) (J.sign (native (root i zero c) (root k zero q))) ;
+    joint (z : Cross) : Joint[d,a] = new Joint[d,a,Z0 := Y0,f := LC.idMap Y0,
+      g := left X V,cmp0 := native,cross := z] ;
+    below (z : Cross) (c : Forest) (x : (T Y0).car) (h : rep n d c x) (k : Test b p m c) :
+      H.F.Below V x = trans _ _ _ _
+        (sym _ _ _ (ap _ _ (\ y -> (K Y0).cmp y (H.F.par V)) _ _
+          (G.C.obj.arr-id (A Y0) ((head Y0).1 x))))
+        (trans _ _ _ _ (Compare[d,a,joint z,c,p].compare n x h u e)
+          (ap _ _ J.sign _ _ (trans _ _ _ _ (sym _ _ _ (suffix (C.ord native m b c p))) k))) ;
+  } ;
+  module Eq0 = TestAt[Z,b,weakName a] ;
+  module Hi = TestAt[L X,suc b,R1.New] ;
+  old (m : Nat) (c : Forest) : (x : (lo X).car) -> LeN (suc m) b -> weakName a m c x ->
+    (k : Nat) (q : Forest) (y : X.car) -> LeN (suc k) b -> a.name k q y ->
+    Id W.O3 ((lo X).cmp x (inl y)) (J.sign (native (root m zero c) (root k zero q))) = split {
+    inl x -> o m c x ; inr y -> \ h z -> efq z } ;
+  above (m : Nat) (c : Forest) (k : Nat) (q : Forest) (h : Id Nat m b) (t : LeN (suc k) b) :
+    Id W.O3 gt (J.sign (native (root m zero c) (root k zero q))) =
+    sym _ _ _ (ap _ _ (\ s -> J.sign (chain (thenCmp s eqW) (native c q) eqW)) _ _
+      (trans _ _ _ _ (ap _ _ (\ j -> indexCmp j k) _ _ h) (F.descend b k t).2)) ;
+  more (m : Nat) (c : Forest) : (x : (up X).car) -> LeN (suc m) (suc b) -> R1.New m c x ->
+    (k : Nat) (q : Forest) (y : X.car) -> LeN (suc k) b -> a.name k q y ->
+    Id W.O3 ((up X).cmp x (inl y)) (J.sign (native (root m zero c) (root k zero q))) = split {
+    inl x -> \ h v -> o m c x v.1 v.2 ;
+    inr y -> \ h v k q z t j -> above m c k q v.1 t } ;
+  -- This covers the names before a presentation is chosen.
+  -- Each return to b satisfies the same comparison as a direct
+  -- equal child. An older name passes through unchanged.
+  cover (m : Nat) (c : Forest) : (x : (up X).car) -> LeN (suc m) (suc b) -> R1.New m c x ->
+    SF.Im H.W0 (up X) H.i x = split {
+    inl x -> \ h v -> (inl x,refl (inl x)) ;
+    inr y -> \ h v -> (inr (y,Eq0.below old c y v.2.1 v.2.2),refl (inr y)) } ;
+  low (m : Nat) (c : Forest) : (x : (up X).car) -> R1.New m c x -> H.Hit (inl x) = split {
+    inl x -> \ h -> H.old x ;
+    inr y -> \ h -> H.local y (Eq0.below old c y h.2.1 h.2.2) } ;
+  high (c : Forest) (y : (T (up X)).car) (h : rep n R1.ext c y) (t : Test b p (suc b) c) : H.Hit (inr y) =
+    H.Rise[y,Hi.below more c y h t,Lift.supports n R1.ext H.W0 H.i cover c y h].result ;
+  hit (m : Nat) (c : Forest) : (x : (B X).car) -> R1.kind m c x -> H.Hit x = split {
+    inl x -> low m c x ;
+    inr y -> \ h -> high c y h.2.1 h.2.2 } ;
+  all : (f : Forest) (r : R1.M.Rows f) -> LL.All f r = split {
+    endF -> \ h -> tt ; tree m t c r | ic ir -> \ h -> (hit m c h.1.1 h.1.2.2,ir h.2) } ;
+  image : G.Image (A X) (body X w) = H.admit LL.Back[p,u,e,all p u].result ;
+  result : (x : (T X).car) * rep (suc n) a p x = (image.1,(u,(e,image.2))) ;
+} ;

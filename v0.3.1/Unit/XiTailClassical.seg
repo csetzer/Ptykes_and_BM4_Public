@@ -1,0 +1,51 @@
+-- Specialize the constructive reduction to Girard's uniform tree form.
+-- XiTailLayer supplies the constructive Attempt used by XiTailBridge.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module LW = LOWF[l] ; module CF = CatEmbFin[l] ; module KT = KBTree[l] ;
+module GR = Girard[l] ; module GC = GirardClassical[l] ;
+module D = XiTailDescent[l] ; module R = XiTailReduction[l] ;
+module Classical (lem : GC.LEM) (dc : GC.DC) {
+  module C = GC.Classical[lem,dc] ;
+  module Bar (L : DP.LO) (w : LW.WF L) (t : KT.KB[L].Tr) (pc : R.Tree[L,t].Closed) {
+    module B = C.Bar[L,w,t,pc] ; module K = KT.KB[L] ;
+    eqn (g : W.N -> L.car) : (n : W.N) -> Id K.Ls (B.preL g n) (R.Tree[L,t].prefix g n) = split {
+      zero -> refl nilL ;
+      suc n | rec -> PL.ap K.Ls K.Ls (\ s -> K.app s (K.one (g n))) _ _ rec } ;
+    convert (b : B.Branch) : R.Tree[L,t].Branch = (b.1,\ n -> PL.subst K.Ls (\ u -> Id W.Bool (t u) true)
+      _ _ (eqn b.1 n) (b.2 n)) ;
+    wf (none : R.Tree[L,t].Branch -> W.Empty) : LW.WF K.Ord[t].o =
+      K.Ord[t].wfO w (B.bounded (\ b -> none (convert b))) ;
+  } ;
+  bar : R.Bar = \ L w t pc -> Bar[L,w,t,pc].wf ;
+  module Family (T : W.N -> W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+    (enum : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true))
+    (pc : (n : W.N) (f : W.N -> W.N) (xs ys : GR.NL) -> Id W.Bool (GR.Girard[T n,dec].Uf f (KT.appL W.N xs ys)) true ->
+      Id W.Bool (GR.Girard[T n,dec].Uf f xs) true) {
+    F (n : W.N) : R.DL = GR.Girard[T n,dec].D ;
+    Truth (n : W.N) : U l = (f : W.N -> W.N) -> Ex (C.G2[T n,dec,pc n].IllF f) ;
+    module Given (attempt : R.Attempt[F]) {
+      module M = R.Reduce[Truth,F,\ n -> (C.G2[T n,dec,pc n].girard enum).1,
+        \ n -> (C.G2[T n,dec,pc n].girard enum).2,attempt] ;
+      contradiction (h : D.Closed) : (R.SetOf Truth -> W.Empty) -> W.Empty = M.doubleNeg bar h ;
+      comprehension (h : D.Closed) : Ex (R.SetOf Truth) =
+        CF.or-elim (Ex (R.SetOf Truth)) (Ex (R.SetOf Truth) -> W.Empty) (Ex (R.SetOf Truth))
+          (\ s -> s) (\ no -> CF.efq _ (contradiction h (\ r -> no (inc (R.SetOf Truth) r))))
+          (lem (Ex (R.SetOf Truth)) (prop (R.SetOf Truth))) ;
+      fromPtyx (h : D.Ptyx3) : Ex (R.SetOf Truth) = comprehension (D.closed h) ;
+    } ;
+    -- Specialization to the common-tail rank construction. The only
+    -- extra parameters are the syntax test, its laws, and the fillings
+    -- and branch interpretations in Assemble.Data.
+    module Local (ok : (A : XiTailSearch[l].D.Obj) -> XiTailSearch[l].Word A -> W.Bool)
+      (inv : (A B : XiTailSearch[l].D.Obj) (f : XiTailSearch[l].D.Mor A B) (w : XiTailSearch[l].Word A) ->
+        Id W.Bool (ok B (XiTailSearch[l].move A B f w)) (ok A w))
+      (closed : (A : XiTailSearch[l].D.Obj) (w v : XiTailSearch[l].Word A) ->
+        Id W.Bool (ok A (KT.appL (XiTailSearch[l].Alphabet A).car w v)) true -> Id W.Bool (ok A v) true) {
+      module M = XiTailAssembly[l].Assemble[F,ok,inv,closed] ;
+      fromClosed (a : M.Data) (h : D.Closed) : Ex (R.SetOf Truth) = Given[M.attempt a].comprehension h ;
+      fromPtyx (a : M.Data) (h : D.Ptyx3) : Ex (R.SetOf Truth) = fromClosed a (D.closed h) ;
+    } ;
+  } ;
+} ;

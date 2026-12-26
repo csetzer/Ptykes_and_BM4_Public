@@ -1,0 +1,154 @@
+-- Compute the maps in the actual BM4 input, including at infinite contexts.
+level l ;
+open Base ; open Prelude[l] ;
+module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module SF = StabFun[l] ; module SM = XiSum[l] ; module I = BM4Input[l] ;
+module R = XiRankClosed[l] ; module G = XiTailImage[l] ;
+module O = SF.Over[LC.ce] ; module RS = XiRankStages[l] ;
+module LW = LOWF[l] ; module CC = XiCurryC[l] ;
+module PP = Ptyx2Prod[l] ;
+D : CatEmb[l].CE = I.Q ;
+Z : DP.LO = R.Z ;
+pow : RS.DL = I.Words.power ;
+
+-- The higher letter acts first on the argument and then on the symbol.
+module High (A B : D.Obj) (f : D.Mor A B) {
+  E : RS.DL = A.1 ; F : RS.DL = B.1 ; i : O.Mor E F = f.1 ;
+  module M = O.Ext[E,F,i] ;
+  arg : DP.Map (E.G Z) (F.G Z) = i.1 zero ;
+  move (x : (E.G (E.G Z)).car) : (F.G (F.G Z)).car =
+    M.f (F.G Z) ((E.arr (E.G Z) (F.G Z) arg).1 x) ;
+  V : RS.DL = I.Twice.operator.PG E ; V' : RS.DL = I.Twice.operator.PG F ;
+  module N = O.Ext[V,V',I.Twice.operator.Pm E F i] ;
+  module K = RS.Raw[I.Twice.P].K ;
+  module L = RS.Raw[I.L.P].K ;
+  module H = O.Ext[L.PG (K.PG E),L.PG (K.PG F),L.Pm (K.PG E) (K.PG F) (K.Pm E F i)] ;
+  law (x : (E.G (E.G Z)).car) : Id (F.G (F.G Z)).car
+    ((I.H.obj.arr A B f).1 x) (move x) =
+    trans _ _ _ _ (sym _ _ _ (H.det (\ Y z -> ((K.Pm E F i).1 zero).1 z)
+      (\ Y Y' g z -> refl (((K.Pm E F i).1 zero).1 z)) (\ n z -> refl (((K.Pm E F i).1 zero).1 z))
+      A.2 x))
+      (trans _ _ _ _ (N.fin-eq zero ((V.arr Z Z (LC.idMap Z)).1 x))
+        (ap _ _ move _ _ (V.arr-id Z x))) ;
+} ;
+
+alphabet (A : D.Obj) : DP.LO = I.Alphabet.obj.G A ;
+letters (A B : D.Obj) (f : D.Mor A B) : DP.Map (alphabet A) (alphabet B) =
+  I.Alphabet.obj.arr A B f ;
+-- Uncurrying the composite agrees with renaming the whole word.
+-- Use uniqueness of extension since the alphabet can be infinite.
+module Body (A B : D.Obj) (f : D.Mor A B) {
+  module K = RS.Raw[I.Alphabet.obj].K ;
+  module N = LOComp[l].Post[pow] ;
+  E : RS.DL = K.PG A.1 ; F : RS.DL = K.PG B.1 ; i : O.Mor E F = K.Pm A.1 B.1 f.1 ;
+  module M = O.Ext[N.PG E,N.PG F,N.Pm E F i] ;
+  j (Y : DP.LO) : DP.Map (E.G Y) (F.G Y) = letters (A.1,Y) (B.1,Y) (f.1,LC.idMap Y) ;
+  g (Y : DP.LO) : DP.Map (pow.G (E.G Y)) (pow.G (F.G Y)) = pow.arr (E.G Y) (F.G Y) (j Y) ;
+  nat (Y Z0 : DP.LO) (h : DP.Map Y Z0) (x : (pow.G (E.G Y)).car) :
+    Id (pow.G (F.G Z0)).car ((pow.arr (F.G Y) (F.G Z0) (F.arr Y Z0 h)).1 ((g Y).1 x))
+      ((g Z0).1 ((pow.arr (E.G Y) (E.G Z0) (E.arr Y Z0 h)).1 x)) =
+    trans _ _ _ _ (pow.arr-comp (E.G Y) (F.G Y) (F.G Z0) (j Y) (F.arr Y Z0 h) x)
+      (trans _ _ _ _ (LOComp[l].EA[pow].eqArr _ _ _ _
+        (CC.RT1[LW.C2,I.Alphabet.obj].EM[A.1,B.1,f.1].nb Y Z0 h) x)
+        (sym _ _ _ (pow.arr-comp (E.G Y) (E.G Z0) (F.G Z0) (E.arr Y Z0 h) (j Z0) x))) ;
+  a : DP.Map (F.G A.2) (F.G B.2) = F.arr A.2 B.2 f.2 ;
+  square : Id (DP.Map (alphabet A) (alphabet B))
+    (LC.compMap (alphabet A) (F.G A.2) (alphabet B) (j A.2) a) (letters A B f) =
+    LC.map-eq _ _ _ _ (PP.FromSF[I.Alphabet.obj].sq3 A (B.1,A.2) B
+      (f.1,LC.idMap A.2) (LW.C2.idm B.1,f.2) f
+      (PP.pm A B _ _ (LW.C2.id-r A.1 B.1 f.1) (LC.ce.id-l A.2 B.2 f.2))) ;
+  law (x : (pow.G (alphabet A)).car) : Id (pow.G (alphabet B)).car
+    ((I.Body.obj.arr A B f).1 x) ((pow.arr (alphabet A) (alphabet B) (letters A B f)).1 x) =
+    trans _ _ _ _ (CC.RT1[LW.C2,I.Post[pow].P].arr (E,A.2) (F,B.2) (i,f.2) x)
+      (trans _ _ _ _ (sym _ _ _ (M.det (\ Y -> (g Y).1) nat (\ n t -> refl ((g (LC.ord n)).1 t))
+        B.2 ((pow.arr (E.G A.2) (E.G B.2) (E.arr A.2 B.2 f.2)).1 x)))
+        (trans _ _ _ _ (sym _ _ _ (nat A.2 B.2 f.2 x))
+          (trans _ _ _ _ (pow.arr-comp (E.G A.2) (F.G A.2) (F.G B.2) (j A.2) a x)
+            (ap _ _ (\ k -> (pow.arr (alphabet A) (alphabet B) k).1 x) _ _ square)))) ;
+} ;
+
+A (X : DP.LO) : G.Q.Obj = (I.P,X) ;
+T (X : DP.LO) : DP.LO = I.U0.G X ;
+K (X : DP.LO) : DP.LO = G.C.obj.G (A X) ;
+Y (X : DP.LO) : D.Obj = G.C.Payload.F (A X) ;
+L (X : DP.LO) : DP.LO = (Y X).1.G Z ;
+up (X : DP.LO) : DP.LO = SM.Sm X (L X) ;
+lo (X : DP.LO) : DP.LO = SM.Sm X Z ;
+B (X : DP.LO) : DP.LO = alphabet (Y X) ;
+Word (X : DP.LO) : DP.LO = pow.G (B X) ;
+head (X : DP.LO) : DP.Map (T X) (K X) = G.head (A X) ;
+body (X : DP.LO) (w : (Word X).car) : (K X).car = inr (inl w) ;
+wrap (X : DP.LO) (w : (pow.G (L X)).car) : (K X).car = inr (inr w) ;
+left (X Z0 : DP.LO) : DP.Map X (SM.Sm X Z0) = XiTailChain[l].left X Z0 ;
+
+module Along (X X' : DP.LO) (f : DP.Map X X') {
+  h : G.Q.Mor (A X) (A X') = (XiTail[l].B.idm I.P,f) ;
+  t : DP.Map (T X) (T X') = I.U0.arr X X' f ;
+  k : DP.Map (K X) (K X') = G.C.obj.arr (A X) (A X') h ;
+  j : D.Mor (Y X) (Y X') = G.C.Payload.a (A X) (A X') h ;
+  map : DP.Map (B X) (B X') = letters (Y X) (Y X') j ;
+  low : DP.Map (lo X) (lo X') = SM.smap X Z X' Z f (LC.idMap Z) ;
+  equal : DP.Map (L X) (L X') = I.U0.arr (lo X) (lo X') low ;
+  high : DP.Map (up X) (up X') = SM.smap X (L X) X' (L X') f equal ;
+  rise : DP.Map (T (up X)) (T (up X')) = I.U0.arr (up X) (up X') high ;
+  module M = High[Y X,Y X',j] ;
+  module EM = CC.RT1[G.Q,G.C.Sec.raw].EM[A X,A X',h] ;
+  module Rising (x : (T (up X)).car) {
+    V : DP.LO = SM.Sm X (L X') ;
+    a : DP.Map (up X) V = SM.smap X (L X) X (L X') (LC.idMap X) equal ;
+    b : DP.Map V (up X') = SM.smap X (L X') X' (L X') f (LC.idMap (L X')) ;
+    sq : (u : (up X).car) -> Id (up X').car (b.1 (a.1 u)) (high.1 u) = split {
+      inl y -> refl (inl (f.1 y)) ; inr y -> refl (inr (equal.1 y)) } ;
+    arg : (T V).car = (I.U0.arr (up X) V a).1 x ;
+    section : Id (T (up X')).car (M.move x) ((I.U0.arr V (up X') b).1 arg) =
+      EM.eq (L X') arg ;
+    compose : Id (T (up X')).car ((I.U0.arr V (up X') b).1 arg) (rise.1 x) =
+      trans _ _ _ _ (I.U0.arr-comp (up X) V (up X') a b x)
+        (LOComp[l].EA[I.U0].eqArr (up X) (up X') (LC.compMap (up X) V (up X') a b) high sq x) ;
+    law : Id (T (up X')).car ((I.H.obj.arr (Y X) (Y X') j).1 x) (rise.1 x) =
+      trans _ _ _ _ (M.law x) (trans _ _ _ _ section compose) ;
+  } ;
+  word : DP.Map (Word X) (Word X') = pow.arr (B X) (B X') map ;
+  payload (p : (I.P.G (Y X)).car) :
+    Id (K X').car (k.1 (inr p)) (inr ((I.P.arr (Y X) (Y X') j).1 p)) =
+    ap _ (K X').car (\ u -> inr ((I.P.arr (Y X) (Y X') j).1 u)) _ _ (XiRankApply[l].Fixed[Y X].id I.P p) ;
+  move (w : (Word X).car) : Id (K X').car (k.1 (body X w)) (body X' (word.1 w)) =
+    trans _ _ _ _ (payload (inl w)) (ap _ _ (body X') _ _ (Body[Y X,Y X',j].law w)) ;
+  node (x : (T X).car) (w : (Word X).car) (e : Id (K X).car ((head X).1 x) (body X w)) :
+    Id (K X').car ((head X').1 (t.1 x)) (body X' (word.1 w)) =
+    trans _ _ _ _ (sym _ _ _ (G.arrow.nat (A X) (A X') h x))
+      (trans _ _ _ _ (ap _ _ k.1 _ _ e) (move w)) ;
+  lift (x : (T X').car) (w : (Word X').car) (e : Id (K X').car ((head X').1 x) (body X' w))
+    (u : SF.Im (Word X) (Word X') word w) : SF.Im (T X) (T X') t x =
+    G.arrow.cart (A X) (A X') h x (body X u.1,trans _ _ _ _ (move u.1)
+      (trans _ _ _ _ (ap _ _ (body X') _ _ u.2) (sym _ _ _ e))) ;
+} ;
+
+-- Restrict the section at the parent body w. The argument embedding
+-- i includes X + F(0) into X + E(0). For a high letter first lift
+-- along E(j_0), then reflect the comparison and lift the symbol.
+module Guard (X : DP.LO) (w : (Word X).car) {
+  module J = G.Union[A X,inl w] ;
+  module F = J.F ;
+  V : DP.LO = F.V.obj.G Z ;
+  j : DP.Map V (L X) = F.forget.1 zero ;
+  W0 : DP.LO = SM.Sm X V ;
+  i : DP.Map W0 (up X) = SM.smap X V X (L X) (LC.idMap X) j ;
+  m : DP.Map (T W0) (T (up X)) = I.U0.arr W0 (up X) i ;
+  a : DP.Map (alphabet F.Z0) (B X) = letters F.Z0 (Y X) F.j ;
+  Hit (u : (B X).car) : U l = SF.Im (alphabet F.Z0) (B X) a u ;
+  old (x : X.car) : Hit (inl (inl x)) = (inl (inl x),refl (inl (inl x))) ;
+  local (x : (L X).car) (e : F.Below Z x) : Hit (inl (inr x)) =
+    (inl (inr (x,e)),refl (inl (inr x))) ;
+  module Rise (x : (T (up X)).car) (e : F.Below (L X) x) (r : SF.Im (T W0) (T (up X)) m x) {
+    below : F.Below V r.1 = trans _ _ _ _ (sym _ _ _ (F.Move[V,L X,j].same r.1))
+      (trans _ _ _ _ (ap _ _ (F.sign (L X)) _ _ r.2) e) ;
+    u : (F.V.obj.G V).car = (r.1,below) ;
+    v : (F.V.obj.G (L X)).car = (F.V.obj.arr V (L X) j).1 u ;
+    result : Hit (inr x) = (inr u,ap (T (up X)).car (B X).car (\ t -> inr t) _ _
+      (trans _ _ _ _ (High[F.Z0,Y X,F.j].law u) (trans _ _ _ _ (sym _ _ _ (F.proj (L X) v)) r.2))) ;
+  } ;
+  admit (r : SF.Im (pow.G (alphabet F.Z0)) (Word X) (pow.arr (alphabet F.Z0) (B X) a) w) :
+    G.Image (A X) (body X w) = J.admit (inl r.1,ap (Word X).car (I.P.G (Y X)).car (\ z -> inl z) _ _
+      (trans _ _ _ _ (Body[F.Z0,Y X,F.j].law r.1) r.2)) ;
+} ;

@@ -1,0 +1,228 @@
+-- Currying as an equivalence of categories (morphisms):
+--   Stab(C x LO)  ~  stable functors C -> Stab(LO).
+--
+-- A morphism t : H => H' of stable functors C -> Stab(LO) (XiCurry.SFS) is
+-- a family of morphisms of Stab(LO)  t X : H X -> H' X  that is natural
+-- and cartesian in X (pointwise at the finite orders [n], where morphisms
+-- of Stab(LO) act by their finite part; pull-backs of Stab(LO) are
+-- pointwise).  MS[C,H,H'].Mor;  idM, compM (componentwise).
+--   MorU : MS.Mor H H' -> OP.Mor (Unc H) (Unc H'),  finite part
+--          (c, n) |-> (t (fin c))_n  (natural / cartesian from the finite
+--          naturality / cartesianness of t in X and of each t X in [n]);
+--   MorC : OP.Mor S S' -> MS.Mor (Cur S) (Cur S'),  (t X)_n = Ext(m)_(X,[n])
+--          (Ext.nat-all / cart-all at (id, k) and (f, id)).
+-- Functor laws (pointwise): MorU id/comp definitional; MorC id/comp via
+-- Ext.det.  Round trips (pointwise): MorU (MorC m) = m (Ext.fin-eq);
+-- MorC (MorU t) = t (Ext.det; the naturality square of t at every order A
+-- through two ExtCompF).  Together with XiCurryC.RT1 / RT2 (objects).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CE = CatEmb[l] ;
+module CEP = CatEmbProd[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module XC = XiCurry[l] ;
+module XCC = XiCurryC[l] ;
+module O = SF.Over[LC.ce] ;
+
+Ord (n : W.N) : DP.LO = LC.ord n ;
+idA (A : DP.LO) : DP.Map A A = LC.idMap A ;
+
+----------------------------------------------------------------------
+-- morphisms of stable functors C -> Stab(LO)
+module MS (C : CE.CE) (H H' : XC.SFS[C]) {
+  Fam : U l+ = (X : C.Obj) -> O.Mor (H.G X) (H'.G X) ;
+  at (t : Fam) (X : C.Obj) (n : W.N) (y : ((H.G X).G (Ord n)).car) : ((H'.G X).G (Ord n)).car = ((t X).1 n).1 y ;
+  Nat (t : Fam) : U l+ = (X Y : C.Obj) (m : C.Mor X Y) (n : W.N) (y : ((H.G X).G (Ord n)).car) ->
+    Id ((H'.G Y).G (Ord n)).car (((H'.arr X Y m).1 n).1 (at t X n y)) (at t Y n (((H.arr X Y m).1 n).1 y)) ;
+  Cart (t : Fam) : U l+ = (X Y : C.Obj) (m : C.Mor X Y) (n : W.N) (y : ((H.G Y).G (Ord n)).car) ->
+    SF.Im ((H'.G X).G (Ord n)) ((H'.G Y).G (Ord n)) ((H'.arr X Y m).1 n) (at t Y n y) ->
+    SF.Im ((H.G X).G (Ord n)) ((H.G Y).G (Ord n)) ((H.arr X Y m).1 n) y ;
+  Mor : U l+ = (t : Fam) * (Nat t * Cart t) ;
+  -- pointwise equality of morphisms
+  MorEq (s t : Mor) : U l+ = (X : C.Obj) (n : W.N) (y : ((H.G X).G (Ord n)).car) ->
+    Id ((H'.G X).G (Ord n)).car (at s.1 X n y) (at t.1 X n y) ;
+} ;
+
+idM (C : CE.CE) (H : XC.SFS[C]) : MS[C,H,H].Mor =
+  (\ X -> O.idS (H.G X),
+   (\ X Y m n y -> refl (((H.arr X Y m).1 n).1 y),
+    \ X Y m n y r -> r)) ;
+
+module CompM (C : CE.CE) (H H' H'' : XC.SFS[C]) (s : MS[C,H,H'].Mor) (t : MS[C,H',H''].Mor) {
+  fam (X : C.Obj) : O.Mor (H.G X) (H''.G X) = O.compS (H.G X) (H'.G X) (H''.G X) (s.1 X) (t.1 X) ;
+  sX (X : C.Obj) (n : W.N) (y : ((H.G X).G (Ord n)).car) : ((H'.G X).G (Ord n)).car = ((s.1 X).1 n).1 y ;
+  tX (X : C.Obj) (n : W.N) (y : ((H'.G X).G (Ord n)).car) : ((H''.G X).G (Ord n)).car = ((t.1 X).1 n).1 y ;
+  nat : MS[C,H,H''].Nat fam = \ X Y m n y ->
+    PL.trans ((H''.G Y).G (Ord n)).car (((H''.arr X Y m).1 n).1 (tX X n (sX X n y))) (tX Y n (((H'.arr X Y m).1 n).1 (sX X n y)))
+        (tX Y n (sX Y n (((H.arr X Y m).1 n).1 y)))
+      (t.2.1 X Y m n (sX X n y))
+      (PL.ap ((H'.G Y).G (Ord n)).car ((H''.G Y).G (Ord n)).car (tX Y n) (((H'.arr X Y m).1 n).1 (sX X n y)) (sX Y n (((H.arr X Y m).1 n).1 y))
+        (s.2.1 X Y m n y)) ;
+  cart : MS[C,H,H''].Cart fam = \ X Y m n y r -> s.2.2 X Y m n y (t.2.2 X Y m n (sX Y n y) r) ;
+  mor : MS[C,H,H''].Mor = (fam,(nat,cart)) ;
+} ;
+compM (C : CE.CE) (H H' H'' : XC.SFS[C]) (s : MS[C,H,H'].Mor) (t : MS[C,H',H''].Mor) : MS[C,H,H''].Mor = CompM[C,H,H',H'',s,t].mor ;
+
+----------------------------------------------------------------------
+-- UNCURRY on morphisms
+module MorU (C : CE.CE) (H H' : XC.SFS[C]) (t : MS[C,H,H'].Mor) {
+  module V = XC.Unc[C,H] ;
+  module V' = XC.Unc[C,H'] ;
+  CL : CE.CE = V.CL ;
+  module OP = SF.Over[CL] ;
+  tA (X : C.Obj) (n : W.N) (y : ((H.G X).G (Ord n)).car) : ((H'.G X).G (Ord n)).car = ((t.1 X).1 n).1 y ;
+  a (c : CL.Fin) : DP.Map (V.sf.G (CL.fin c)) (V'.sf.G (CL.fin c)) = (t.1 (C.fin c.1)).1 c.2 ;
+  module NatK (c d : CL.Fin) (k : CL.Mor (CL.fin c) (CL.fin d)) (y : (V.sf.G (CL.fin c)).car) {
+    X : C.Obj = C.fin c.1 ;
+    Y : C.Obj = C.fin d.1 ;
+    n : W.N = c.2 ;
+    n' : W.N = d.2 ;
+    GY : XC.DL = H.G Y ;
+    GY' : XC.DL = H'.G Y ;
+    hy : (GY.G (Ord n)).car = ((H.arr X Y k.1).1 n).1 y ;
+    res : Id (GY'.G (Ord n')).car ((V'.sf.arr (CL.fin c) (CL.fin d) k).1 ((a c).1 y)) ((a d).1 ((V.sf.arr (CL.fin c) (CL.fin d) k).1 y)) =
+      PL.trans (GY'.G (Ord n')).car ((V'.sf.arr (CL.fin c) (CL.fin d) k).1 ((a c).1 y)) ((GY'.arr (Ord n) (Ord n') k.2).1 (tA Y n hy))
+          ((a d).1 ((V.sf.arr (CL.fin c) (CL.fin d) k).1 y))
+        (PL.ap (GY'.G (Ord n)).car (GY'.G (Ord n')).car (GY'.arr (Ord n) (Ord n') k.2).1 (V'.E X Y k.1 (Ord n) (tA X n y)) (tA Y n hy)
+          (PL.trans (GY'.G (Ord n)).car (V'.E X Y k.1 (Ord n) (tA X n y)) (((H'.arr X Y k.1).1 n).1 (tA X n y)) (tA Y n hy)
+            (V'.E-fin X Y k.1 n (tA X n y)) (t.2.1 X Y k.1 n y)))
+        (PL.trans (GY'.G (Ord n')).car ((GY'.arr (Ord n) (Ord n') k.2).1 (tA Y n hy)) (tA Y n' ((GY.arr (Ord n) (Ord n') k.2).1 hy))
+            ((a d).1 ((V.sf.arr (CL.fin c) (CL.fin d) k).1 y))
+          ((t.1 Y).2.1 n n' k.2 hy)
+          (PL.ap (GY.G (Ord n)).car (GY'.G (Ord n')).car (\ z -> tA Y n' ((GY.arr (Ord n) (Ord n') k.2).1 z)) hy (V.E X Y k.1 (Ord n) y)
+            (PL.sym (GY.G (Ord n)).car (V.E X Y k.1 (Ord n) y) hy (V.E-fin X Y k.1 n y)))) ;
+  } ;
+  module CartK (c d : CL.Fin) (k : CL.Mor (CL.fin c) (CL.fin d)) (y : (V.sf.G (CL.fin d)).car)
+      (r : SF.Im (V'.sf.G (CL.fin c)) (V'.sf.G (CL.fin d)) (V'.sf.arr (CL.fin c) (CL.fin d) k) ((a d).1 y)) {
+    X : C.Obj = C.fin c.1 ;
+    Y : C.Obj = C.fin d.1 ;
+    n : W.N = c.2 ;
+    n' : W.N = d.2 ;
+    GY : XC.DL = H.G Y ;
+    GY' : XC.DL = H'.G Y ;
+    z : ((H'.G X).G (Ord n)).car = r.1 ;
+    w : (GY'.G (Ord n)).car = V'.E X Y k.1 (Ord n) z ;
+    cy : SF.Im (GY.G (Ord n)) (GY.G (Ord n')) (GY.arr (Ord n) (Ord n') k.2) y = (t.1 Y).2.2 n n' k.2 y (w,r.2) ;
+    y1 : (GY.G (Ord n)).car = cy.1 ;
+    ew : Id (GY'.G (Ord n)).car (tA Y n y1) (((H'.arr X Y k.1).1 n).1 z) =
+      PL.trans (GY'.G (Ord n)).car (tA Y n y1) w (((H'.arr X Y k.1).1 n).1 z)
+        (DP.map-inj (GY'.G (Ord n)) (GY'.G (Ord n')) (GY'.arr (Ord n) (Ord n') k.2) (tA Y n y1) w
+          (PL.trans (GY'.G (Ord n')).car ((GY'.arr (Ord n) (Ord n') k.2).1 (tA Y n y1)) (tA Y n' ((GY.arr (Ord n) (Ord n') k.2).1 y1))
+              ((GY'.arr (Ord n) (Ord n') k.2).1 w)
+            ((t.1 Y).2.1 n n' k.2 y1)
+            (PL.trans (GY'.G (Ord n')).car (tA Y n' ((GY.arr (Ord n) (Ord n') k.2).1 y1)) (tA Y n' y) ((GY'.arr (Ord n) (Ord n') k.2).1 w)
+              (PL.ap (GY.G (Ord n')).car (GY'.G (Ord n')).car (tA Y n') ((GY.arr (Ord n) (Ord n') k.2).1 y1) y cy.2)
+              (PL.sym (GY'.G (Ord n')).car ((GY'.arr (Ord n) (Ord n') k.2).1 w) (tA Y n' y) r.2))))
+        (V'.E-fin X Y k.1 n z) ;
+    cx : SF.Im ((H.G X).G (Ord n)) (GY.G (Ord n)) ((H.arr X Y k.1).1 n) y1 =
+      t.2.2 X Y k.1 n y1 (z,PL.sym (GY'.G (Ord n)).car (tA Y n y1) (((H'.arr X Y k.1).1 n).1 z) ew) ;
+    res : SF.Im (V.sf.G (CL.fin c)) (V.sf.G (CL.fin d)) (V.sf.arr (CL.fin c) (CL.fin d) k) y =
+      (cx.1,PL.trans (GY.G (Ord n')).car ((GY.arr (Ord n) (Ord n') k.2).1 (V.E X Y k.1 (Ord n) cx.1)) ((GY.arr (Ord n) (Ord n') k.2).1 y1) y
+        (PL.ap (GY.G (Ord n)).car (GY.G (Ord n')).car (GY.arr (Ord n) (Ord n') k.2).1 (V.E X Y k.1 (Ord n) cx.1) y1
+          (PL.trans (GY.G (Ord n)).car (V.E X Y k.1 (Ord n) cx.1) (((H.arr X Y k.1).1 n).1 cx.1) y1 (V.E-fin X Y k.1 n cx.1) cx.2))
+        cy.2) ;
+  } ;
+  mor : OP.Mor V.sf V'.sf = (a,(\ c d k y -> NatK[c,d,k,y].res,\ c d k y r -> CartK[c,d,k,y,r].res)) ;
+} ;
+
+----------------------------------------------------------------------
+-- CURRY on morphisms
+module MorC (C : CE.CE) (S S' : SF.SF[CEP.ProdCE[C,LC.ce].ce]) (m : SF.Over[CEP.ProdCE[C,LC.ce].ce].Mor S S') {
+  module K = XCC.Cur[C,S] ;
+  module K' = XCC.Cur[C,S'] ;
+  module EM = SF.Over[CEP.ProdCE[C,LC.ce].ce].Ext[S,S',m] ;
+  fam (X : C.Obj) : O.Mor (K.PG X) (K'.PG X) =
+    (\ n -> EM.map (X,Ord n),
+     (\ c d k y -> EM.nat-all (X,Ord c) (X,Ord d) (C.idm X,k) y,
+      \ c d k y r -> EM.cart-all (X,Ord d) (X,Ord c) (C.idm X,k) y r)) ;
+  mor : MS[C,K.sfs,K'.sfs].Mor =
+    (fam,(\ X Y f n y -> EM.nat-all (X,Ord n) (Y,Ord n) (f,idA (Ord n)) y,
+          \ X Y f n y r -> EM.cart-all (Y,Ord n) (X,Ord n) (f,idA (Ord n)) y r)) ;
+} ;
+
+----------------------------------------------------------------------
+-- functor laws
+-- uncurry: definitional on finite parts
+morU-id (C : CE.CE) (H : XC.SFS[C]) (c : (CEP.ProdCE[C,LC.ce]).Fin) (y : ((H.G (C.fin c.1)).G (Ord c.2)).car) :
+    Id ((H.G (C.fin c.1)).G (Ord c.2)).car ((MorU[C,H,H,idM C H].mor.1 c).1 y) y = refl y ;
+morU-comp (C : CE.CE) (H H' H'' : XC.SFS[C]) (s : MS[C,H,H'].Mor) (t : MS[C,H',H''].Mor)
+    (c : (CEP.ProdCE[C,LC.ce]).Fin) (y : ((H.G (C.fin c.1)).G (Ord c.2)).car) :
+    Id ((H''.G (C.fin c.1)).G (Ord c.2)).car ((MorU[C,H,H'',compM C H H' H'' s t].mor.1 c).1 y)
+      ((MorU[C,H',H'',t].mor.1 c).1 ((MorU[C,H,H',s].mor.1 c).1 y)) =
+  refl ((MorU[C,H',H'',t].mor.1 c).1 ((MorU[C,H,H',s].mor.1 c).1 y)) ;
+-- curry: by uniqueness of extensions
+module MorCId (C : CE.CE) (S : SF.SF[CEP.ProdCE[C,LC.ce].ce]) {
+  module OP = SF.Over[CEP.ProdCE[C,LC.ce].ce] ;
+  module E = OP.Ext[S,S,OP.idS S] ;
+  eq : MS[C,XCC.Cur[C,S].sfs,XCC.Cur[C,S].sfs].MorEq (MorC[C,S,S,OP.idS S].mor) (idM C XCC.Cur[C,S].sfs) =
+    \ X n y -> PL.sym (S.G (X,Ord n)).car y (E.f (X,Ord n) y)
+      (E.det (\ P z -> z) (\ P P' h z -> refl ((S.arr P P' h).1 z)) (\ c z -> refl z) (X,Ord n) y) ;
+} ;
+module MorCComp (C : CE.CE) (S S' S'' : SF.SF[CEP.ProdCE[C,LC.ce].ce])
+    (m : SF.Over[CEP.ProdCE[C,LC.ce].ce].Mor S S') (n : SF.Over[CEP.ProdCE[C,LC.ce].ce].Mor S' S'') {
+  CL : CE.CE = CEP.ProdCE[C,LC.ce].ce ;
+  module OP = SF.Over[CL] ;
+  module Xm = OP.Ext[S,S',m] ;
+  module Xn = OP.Ext[S',S'',n] ;
+  module Xmn = OP.Ext[S,S'',OP.compS S S' S'' m n] ;
+  b (A : CL.Obj) (y : (S.G A).car) : (S''.G A).car = Xn.f A (Xm.f A y) ;
+  nb (A B : CL.Obj) (h : CL.Mor A B) (y : (S.G A).car) : Id (S''.G B).car ((S''.arr A B h).1 (b A y)) (b B ((S.arr A B h).1 y)) =
+    PL.trans (S''.G B).car ((S''.arr A B h).1 (b A y)) (Xn.f B ((S'.arr A B h).1 (Xm.f A y))) (b B ((S.arr A B h).1 y))
+      (Xn.nat-all A B h (Xm.f A y))
+      (PL.ap (S'.G B).car (S''.G B).car (Xn.f B) ((S'.arr A B h).1 (Xm.f A y)) (Xm.f B ((S.arr A B h).1 y)) (Xm.nat-all A B h y)) ;
+  hb (c : CL.Fin) (y : (S.G (CL.fin c)).car) : Id (S''.G (CL.fin c)).car (b (CL.fin c) y) (Xmn.a c y) =
+    PL.trans (S''.G (CL.fin c)).car (b (CL.fin c) y) (Xn.f (CL.fin c) (Xm.a c y)) (Xmn.a c y)
+      (PL.ap (S'.G (CL.fin c)).car (S''.G (CL.fin c)).car (Xn.f (CL.fin c)) (Xm.f (CL.fin c) y) (Xm.a c y) (Xm.fin-eq c y))
+      (Xn.fin-eq c (Xm.a c y)) ;
+  eq : MS[C,XCC.Cur[C,S].sfs,XCC.Cur[C,S''].sfs].MorEq (MorC[C,S,S'',OP.compS S S' S'' m n].mor)
+      (compM C XCC.Cur[C,S].sfs XCC.Cur[C,S'].sfs XCC.Cur[C,S''].sfs (MorC[C,S,S',m].mor) (MorC[C,S',S'',n].mor)) =
+    \ X k y -> PL.sym (S''.G (X,Ord k)).car (b (X,Ord k) y) (Xmn.f (X,Ord k) y) (Xmn.det b nb hb (X,Ord k) y) ;
+} ;
+
+----------------------------------------------------------------------
+-- ROUND TRIPS on morphisms
+-- uncurry (curry m) = m  (finite parts)
+rtm1 (C : CE.CE) (S S' : SF.SF[CEP.ProdCE[C,LC.ce].ce]) (m : SF.Over[CEP.ProdCE[C,LC.ce].ce].Mor S S')
+    (c : (CEP.ProdCE[C,LC.ce]).Fin) (y : (S.G ((CEP.ProdCE[C,LC.ce]).fin c)).car) :
+    Id (S'.G ((CEP.ProdCE[C,LC.ce]).fin c)).car ((MorU[C,XCC.Cur[C,S].sfs,XCC.Cur[C,S'].sfs,MorC[C,S,S',m].mor].mor.1 c).1 y) ((m.1 c).1 y) =
+  SF.Over[CEP.ProdCE[C,LC.ce].ce].Ext[S,S',m].fin-eq c y ;
+
+-- curry (uncurry t) = t
+module RTM2 (C : CE.CE) (H H' : XC.SFS[C]) (t : MS[C,H,H'].Mor) {
+  module V = XC.Unc[C,H] ;
+  module V' = XC.Unc[C,H'] ;
+  CL : CE.CE = V.CL ;
+  module OP = SF.Over[CL] ;
+  u : OP.Mor V.sf V'.sf = MorU[C,H,H',t].mor ;
+  module EU = OP.Ext[V.sf,V'.sf,u] ;
+  Et (X : C.Obj) (A : DP.LO) (y : ((H.G X).G A).car) : ((H'.G X).G A).car = O.Ext[H.G X,H'.G X,t.1 X].f A y ;
+  b (P : CL.Obj) (y : (V.sf.G P).car) : (V'.sf.G P).car = Et P.1 P.2 y ;
+  -- the naturality square of t at every order
+  module Sq (X Y : C.Obj) (m : C.Mor X Y) {
+    ab : O.Mor (H.G X) (H'.G Y) = O.compS (H.G X) (H'.G X) (H'.G Y) (t.1 X) (H'.arr X Y m) ;
+    module E1 = XC.ExtCompF[H.G X,H'.G X,H'.G Y,t.1 X,H'.arr X Y m,ab,\ n y -> refl (((ab.1 n).1 y))] ;
+    module E2 = XC.ExtCompF[H.G X,H.G Y,H'.G Y,H.arr X Y m,t.1 Y,ab,
+      \ n y -> PL.sym ((H'.G Y).G (Ord n)).car (((ab.1 n).1 y)) (((t.1 Y).1 n).1 (((H.arr X Y m).1 n).1 y)) (t.2.1 X Y m n y)] ;
+    sq (A : DP.LO) (y : ((H.G X).G A).car) : Id ((H'.G Y).G A).car (V'.E X Y m A (Et X A y)) (Et Y A (V.E X Y m A y)) =
+      PL.trans ((H'.G Y).G A).car (V'.E X Y m A (Et X A y)) (E1.Eab.f A y) (Et Y A (V.E X Y m A y))
+        (PL.sym ((H'.G Y).G A).car (E1.Eab.f A y) (V'.E X Y m A (Et X A y)) (E1.eq A y))
+        (E2.eq A y) ;
+  } ;
+  nb (P P' : CL.Obj) (h : CL.Mor P P') (y : (V.sf.G P).car) : Id (V'.sf.G P').car ((V'.sf.arr P P' h).1 (b P y)) (b P' ((V.sf.arr P P' h).1 y)) =
+    PL.trans (V'.sf.G P').car ((V'.sf.arr P P' h).1 (b P y)) (((H'.G P'.1).arr P.2 P'.2 h.2).1 (Et P'.1 P.2 (V.E P.1 P'.1 h.1 P.2 y)))
+        (b P' ((V.sf.arr P P' h).1 y))
+      (PL.ap ((H'.G P'.1).G P.2).car (V'.sf.G P').car ((H'.G P'.1).arr P.2 P'.2 h.2).1 (V'.E P.1 P'.1 h.1 P.2 (Et P.1 P.2 y))
+        (Et P'.1 P.2 (V.E P.1 P'.1 h.1 P.2 y)) (Sq[P.1,P'.1,h.1].sq P.2 y))
+      (O.Ext[H.G P'.1,H'.G P'.1,t.1 P'.1].nat-all P.2 P'.2 h.2 (V.E P.1 P'.1 h.1 P.2 y)) ;
+  hb (c : CL.Fin) (y : (V.sf.G (CL.fin c)).car) : Id (V'.sf.G (CL.fin c)).car (b (CL.fin c) y) ((u.1 c).1 y) =
+    O.Ext[H.G (C.fin c.1),H'.G (C.fin c.1),t.1 (C.fin c.1)].fin-eq c.2 y ;
+  eq (X : C.Obj) (n : W.N) (y : ((H.G X).G (Ord n)).car) :
+      Id ((H'.G X).G (Ord n)).car (((MorC[C,V.sf,V'.sf,u].mor.1 X).1 n).1 y) (((t.1 X).1 n).1 y) =
+    PL.trans ((H'.G X).G (Ord n)).car (EU.f (X,Ord n) y) (b (X,Ord n) y) (((t.1 X).1 n).1 y)
+      (PL.sym ((H'.G X).G (Ord n)).car (b (X,Ord n) y) (EU.f (X,Ord n) y) (EU.det b nb hb (X,Ord n) y))
+      (O.Ext[H.G X,H'.G X,t.1 X].fin-eq n y) ;
+} ;

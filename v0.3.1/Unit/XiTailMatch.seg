@@ -1,0 +1,92 @@
+-- Comparison of two complete prefixes using only the fields
+-- that actually occur. Also used for the guard on a single word.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module DP = DilPtyx[l] ;
+module KT = KBTree[l] ; module LT = LabTree[l] ; module GR = Girard[l] ;
+module S = XiTailSearch[l] ; module C = XiTailCode[l] ; module R = XiTailRanks[l] ;
+module FE = Axioms[l].FunExtLemmas[fe @l] ;
+D : CatEmb[l].CE = S.D ;
+module P = XiTailParser[l] ; module B = XiTailBranch[l] ; module Wr = XiTailWrite[l] ;
+module CF = CatEmbFin[l] ; module PG = PtyxGerm[l] ; module LC = LOCat[l] ;
+Lt : W.N -> W.N -> U l = CF.Lt ; Le : W.N -> W.N -> U l = PG.LeN ;
+Yes : W.Bool -> U l = B.True ; No : W.Bool -> U l = B.False ;
+module Z = XiTailRounds[l] ; module Om = XiTailOmega[l] ;
+module Family (T : W.N -> W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+  (enum : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true)) {
+  module G = P.Family[T,dec,enum] ; module U0 = Z.Family[T,dec,enum] ;
+  module Sch = G.Sch ;
+
+  module Match (A H : D.Obj) (x : Z.Input[A]) (y : Z.Input[H])
+    (Rel : S.Word A -> S.Word H -> U l)
+    (nilR : Rel nilL nilL)
+    (join : (u : S.Word A) (v : S.Word H) (u' : S.Word A) (v' : S.Word H) ->
+      Rel u v -> Rel u' v' -> Rel (Wr.Letters[A].app u u') (Wr.Letters[H].app v v'))
+    (bits : (b : W.Bool) -> Rel (consL (Wr.Letters[A].bit b) nilL) (consL (Wr.Letters[H].bit b) nilL)) {
+    module X = U0.At[A,x] ; module Y = U0.At[H,y] ;
+    cat (f : W.N -> S.Word A) (g : W.N -> S.Word H) : (n : W.N) ->
+      ((i : W.N) -> Lt i n -> Rel (f i) (g i)) -> Rel (X.V.cat f n) (Y.V.cat g n) = split {
+      zero -> \ _ -> nilR ;
+      suc n | r -> \ h -> join (X.V.cat f n) (Y.V.cat g n) (f n) (g n)
+        (r (\ i e -> h i (W.ltN-sucR i n e))) (h n (W.ltN-suc n)) } ;
+    ifR : (b : W.Bool) (u v : S.Word A) (u' v' : S.Word H) ->
+      (Yes b -> Rel u u') -> (No b -> Rel v v') ->
+      Rel (W.ifW (S.Word A) b u v) (W.ifW (S.Word H) b u' v') = split {
+      false -> \ u v a d h k -> k (refl false) ;
+      true -> \ u v a d h k -> h (refl true) } ;
+    module Prefix (n : W.N) (same : (i : W.N) -> Lt i n -> Id W.Bool (x.bs i) (y.bs i))
+      (neg : (i k : W.N) -> Le i k -> Lt k n -> No (x.bs i) ->
+        Rel (X.L.neg (x.neg i k)) (Y.L.neg (y.neg i k)))
+      (pos : (i j k : W.N) -> Le i k -> Le j k -> Lt k n -> Yes (x.bs i) -> Yes (G.due k i j) ->
+        Rel (X.V.pick (x.pos i j)) (Y.V.pick (y.pos i j))) {
+      module At (k : W.N) (t : Lt k n) {
+        module Col (i : W.N) (h : Le i k) {
+          e : Id W.Bool (x.bs i) (y.bs i) = same i (W.ltN-le-lt i k n h t) ;
+          minus : Rel (X.neg k i) (Y.neg k i) = PL.subst W.Bool
+            (\ b -> Rel (X.neg k i) (W.ifW (S.Word H) b nilL (Y.L.neg (y.neg i k)))) _ _ e
+            (ifR (x.bs i) nilL (X.L.neg (x.neg i k)) nilL (Y.L.neg (y.neg i k)) (\ _ -> nilR) (neg i k h t)) ;
+          plus : Rel (X.row k i) (Y.row k i) = PL.subst W.Bool
+            (\ b -> Rel (X.row k i) (W.ifW (S.Word H) b (Y.V.cat (Y.cell k i) (suc k)) nilL)) _ _ e
+            (ifR (x.bs i) (X.V.cat (X.cell k i) (suc k)) nilL (Y.V.cat (Y.cell k i) (suc k)) nilL
+              (\ en -> cat (X.cell k i) (Y.cell k i) (suc k) (\ j g ->
+                ifR (G.due k i j) (X.V.pick (x.pos i j)) nilL (Y.V.pick (y.pos i j)) nilL
+                  (pos i j k h g t en) (\ _ -> nilR))) (\ _ -> nilR)) ;
+        } ;
+        head : Rel (consL (X.L.bit (x.bs k)) nilL) (consL (Y.L.bit (y.bs k)) nilL) =
+          PL.subst W.Bool (\ b -> Rel (consL (X.L.bit (x.bs k)) nilL) (consL (Y.L.bit b) nilL)) _ _
+            (same k t) (bits (x.bs k)) ;
+        all : Rel (X.round k) (Y.round k) = join (consL (X.L.bit (x.bs k)) nilL) (consL (Y.L.bit (y.bs k)) nilL)
+          (X.fields k) (Y.fields k) head
+          (join (X.V.cat (X.neg k) (suc k)) (Y.V.cat (Y.neg k) (suc k))
+            (X.V.cat (X.row k) (suc k)) (Y.V.cat (Y.row k) (suc k))
+            (cat (X.neg k) (Y.neg k) (suc k) (\ i h -> Col[i,h].minus))
+            (cat (X.row k) (Y.row k) (suc k) (\ i h -> Col[i,h].plus))) ;
+      } ;
+      result : Rel (X.word n) (Y.word n) = cat X.round Y.round n (\ k t -> At[k,t].all) ;
+    } ;
+  } ;
+  module Move (A H : D.Obj) (f : D.Mor A H) (x : Z.Input[A]) (y : Z.Input[H]) {
+    module M = Wr.Move[A,H,f] ;
+    Rel (u : S.Word A) (v : S.Word H) : U l = Id (S.Word H) (S.move A H f u) v ;
+    module Via = Match[A,H,x,y,Rel,refl nilL,
+      \ u v a b r s -> PL.trans _ _ _ _ (M.app u a)
+        (W.ap2 (S.Word H) (S.Word H) (S.Word H) M.J.app _ _ _ _ r s),
+      \ c -> PL.ap (P.Letter H) (S.Word H) (\ z -> consL z nilL) _ _ (M.bit c)] ;
+    neg (a : LT.LL A.2) (b : LT.LL H.2) (e : Id (LT.LL H.2) (M.word a) b) :
+      Rel (M.I.neg a) (M.J.neg b) = PL.trans _ _ _ _ (M.neg a) (PL.ap _ _ M.J.neg _ _ e) ;
+  } ;
+  module Cut (A : D.Obj) (x : Z.Input[A]) {
+    module X = U0.At[A,x] ;
+    Part (i n : W.N) : U l = (v : S.Word A) * Id (S.Word A) (X.word n)
+      (X.L.app (X.word i) (consL (X.L.bit (x.bs i)) v)) ;
+    more (i n : W.N) (p : Part i n) : Part i (suc n) =
+      (X.L.app p.1 (X.round n),PL.trans _ _ _ _
+        (PL.ap _ _ (\ z -> X.L.app z (X.round n)) _ _ p.2)
+        (KT.appL-assoc (P.Letter A) (X.word i) (consL (X.L.bit (x.bs i)) p.1) (X.round n))) ;
+    part (i : W.N) : (n : W.N) -> Lt i n -> Part i n = split {
+      zero -> \ e -> W.ltN-zero-abs _ i e ;
+      suc n | r -> \ t -> Z.splitLt n i t _ (\ h -> more i n (r h))
+        (\ e -> PL.subst W.N (\ j -> Part j (suc n)) _ _ (PL.sym _ _ _ e) (X.fields n,refl (X.word (suc n)))) } ;
+  } ;
+
+} ;

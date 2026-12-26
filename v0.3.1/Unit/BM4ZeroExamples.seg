@@ -1,0 +1,94 @@
+-- Concrete tests in the strict source and the actual closed target.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+module F = BM4Forest[l] ;
+module W = Dilator[l] ; module Z0 = BM4Zero[l] ; module Flat = BM4Flat[l] ;
+one : Nat = suc zero ; two : Nat = suc one ;
+leaf : Forest = root zero zero endF ;
+twins : Forest = tree zero zero endF leaf ;
+-- Columns (0,0,0) (1,1,0) (2,0,0) (2,0,0).
+single : Forest = root zero zero (root one zero leaf) ;
+double : Forest = root zero zero (root one zero twins) ;
+x : F.W zero = (single,
+  ((((tt,tt),(tt,(tt,refl ltW))),tt),
+    (((((tt,tt),(tt,(tt,refl ltW))),tt),
+      (((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)),tt)),tt)),
+  (refl ltW,((refl ltW,((refl ltW,(tt,tt)),tt)),tt))) ;
+y : F.W zero = (double,
+  ((((tt,tt),(tt,(tt,refl ltW))),tt),
+    (((((tt,tt),(tt,(tt,refl ltW))),tt),
+      (((((tt,tt),(tt,(tt,refl ltW))),tt),
+        (tt,((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)))),tt)),tt)),
+  (refl ltW,((refl ltW,((refl ltW,(tt,(refl ltW,(tt,tt)))),tt)),tt))) ;
+-- One and two occurrences of the same name are distinguished.
+more : Id W.O3 (Z0.C0.cmp (Z0.image x) (Z0.image y)) lt = Z0.comparison x y ;
+tie : Id W.O3 (Z0.C0.cmp (Z0.image y) (Z0.image y)) eq = Z0.comparison y y ;
+empty : Id W.O3 (Z0.C0.cmp (Z0.image (Flat.source zero)) (Z0.image x)) lt =
+  Z0.comparison (Flat.source zero) x ;
+
+-- From level two the first branch returns to one and then zero.
+-- Its sibling drops straight to zero. Both use the old level-zero name.
+deep : Forest = root zero zero (root one zero (root two zero (tree one zero leaf leaf))) ;
+z : F.W zero = (deep,
+  ((((tt,tt),(tt,(tt,refl ltW))),tt),
+    (((((tt,tt),(tt,(tt,refl ltW))),tt),
+      (((((tt,tt),(tt,(tt,refl ltW))),tt),
+        (((((tt,tt),(tt,(tt,refl ltW))),tt),
+          (((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)),
+           ((((tt,tt),(tt,(tt,refl ltW))),tt),(tt,tt)))),tt)),tt)),tt)),
+  (refl ltW,((refl ltW,((refl ltW,((refl ltW,((refl ltW,(tt,tt)),(refl ltW,(tt,tt)))),tt)),tt)),tt))) ;
+nested : Id W.O3 (Z0.C0.cmp (Z0.image y) (Z0.image z)) lt = Z0.comparison y z ;
+
+-- Inspect the actual heads in the four-column example. The rising
+-- body has length two and both letters are exits to the same point.
+module Shared {
+  open BM4Action[l] ; open BM4Terms[l] ;
+  module DP = DilPtyx[l] ;
+  module E = Z0.Into[y] ;
+  X : DP.LO = lo Z ; Y0 : DP.LO = up X ;
+  p : Forest = root one zero twins ;
+  module Top0 = Layer[rep two,Z0.start,p] ;
+  module Rise0 = Layer[rep one,Top0.ext,twins] ;
+  rootValue : (T X).car = E.u.1.1.1 ;
+  opening : Top0.Sem rootValue = E.u.1.1.2.2.2 ;
+  noLow : (v : Y0.car) -> Top0.New one twins v -> Empty = split {
+    inl x -> \ h -> h.1 ; inr z -> \ h -> eqN-ne one zero tt h.1 } ;
+  pick : (x : (B X).car) -> Top0.kind one twins x -> (z : (T Y0).car) * Rise0.Sem z = split {
+    inl v -> \ h -> efq (noLow v h) ; inr z -> \ h -> (z,h.2.1) } ;
+  rising : (z : (T Y0).car) * Rise0.Sem z =
+    pick opening.1.1.1 opening.1.1.2.2 ;
+  pickEq : (x : (B X).car) (h : Top0.kind one twins x) -> Id (B X).car x (inr (pick x h).1) = split {
+    inl v -> \ h -> efq (noLow v h) ; inr z -> \ h -> refl (inr z) } ;
+  rootWord : (BM4Action[l].Word X).car = Top0.M.word p opening.1 opening.2.1 ;
+  rootHead : Id (K X).car ((head X).1 rootValue) (body X rootWord) = opening.2.2 ;
+  singleton : Id Top0.M.E.T rootWord.1.1 (eT (inr rising.1) zT) =
+    ap (B X).car Top0.M.E.T (\ x -> eT x zT) _ _ (pickEq opening.1.1.1 opening.1.1.2.2) ;
+  entries : Rise0.M.Rows twins = rising.2.1 ;
+  w : (BM4Action[l].Word Y0).car = Rise0.M.word twins entries rising.2.2.1 ;
+  read : Id (K Y0).car ((head Y0).1 rising.1) (body Y0 w) = rising.2.2.2 ;
+  module R0 = EpsTerm[l].Eps[B Y0] ;
+  module Same = Z0.Names[Z0.start,Z0.ordered,two,two,p,p] ;
+  Exit (x : (B Y0).car) : U l =
+    (z : Y0.car) * (Top0.New zero endF z * Id (B Y0).car x (inl (inl z))) ;
+  low : (v : (up Y0).car) -> Rise0.New zero endF v -> Exit (inl v) = split {
+    inl z -> \ h -> (z,(h.2,refl (inl (inl z)))) ;
+    inr t -> \ h -> efq (eqN-ne zero one tt h.1) } ;
+  exit : (x : (B Y0).car) -> Rise0.kind zero endF x -> Exit x = split {
+    inl v -> low v ; inr z -> \ h -> efq (eqN-ne zero two tt h.1) } ;
+  u : Exit entries.1.1 = exit entries.1.1 entries.1.2.2 ;
+  v : Exit entries.2.1.1 = exit entries.2.1.1 entries.2.1.2.2 ;
+  equal : Id Y0.car v.1 u.1 = Same.unique zero endF v.1 u.1 v.2.1 u.2.1 ;
+  both : Id R0.T w.1.1 (eT (inl (inl u.1)) (eT (inl (inl u.1)) zT)) =
+    W.ap2 (B Y0).car (B Y0).car R0.T (\ a b -> eT a (eT b zT)) _ _ _ _ u.2.2
+      (trans _ _ _ _ v.2.2 (ap Y0.car (B Y0).car (\ z -> inl (inl z)) _ _ equal)) ;
+  Leaf (z : Y0.car) : U l =
+    (a : (L X).car) * (Id Y0.car z (inr a) *
+      Id (K (lo X)).car ((head (lo X)).1 a) (body (lo X) ((zT,refl true),refl true))) ;
+  returned : (z : Y0.car) -> Top0.New zero endF z -> Leaf z = split {
+    inl t -> \ h -> efq h.1 ;
+    inr a -> \ h -> (a,(refl (inr a),trans _ _ _ _ h.2.1.2.2
+      (ap _ _ (body (lo X)) _ _ ((BM4Action[l].Word (lo X)).ceq
+        (Layer[rep one,weak Z0.start,endF].M.word endF h.2.1.1 h.2.1.2.1)
+        ((zT,refl true),refl true) (refl eq))))) } ;
+  argument : Leaf u.1 = returned u.1 u.2.1 ;
+} ;

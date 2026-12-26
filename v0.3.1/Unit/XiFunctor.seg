@@ -1,0 +1,45 @@
+-- Xi as a functor on binary stable functors (PLAN-XI.md, "FUNCTORIALITY
+-- IN P"): a stable functor S : Stab(LO) x LO -> LO (SF[ProdCE[C2,LO]])
+-- is a 2-ptyx (Ptyx2Prod.FromSF, which also proves PmStab from the
+-- stability of S), so Xi applies to it (only PmComp and PmStab are needed
+-- for Xi P itself; PmNF only for the collapse xi):
+--   xiOb S   = Xi (FromSF S) : SF[LO]
+--   xiMor m  = Psi (morFromSF m) : xiOb S -> xiOb S'   (XiFunS.XiPsi)
+--   xiId     : xiMor id = id,   xiComp : xiMor (m ; n) = xiMor m ; xiMor n
+-- (from morFromSF-id / MorFromSFComp, XiFunS.PsiEq, PsiId, PsiComp).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module XU = XiUnion[l] ;
+module P2 = Ptyx2Cat[l] ;
+module PP = Ptyx2Prod[l] ;
+module XFS = XiFunS[l] ;
+module O = SF.Over[LC.ce] ;
+module OP = SF.Over[PP.PC] ;
+
+SP : U l+ = SF.SF[PP.PC] ;
+pt (S : SP) : P2.Pt2 = PP.FromSF[S].pt2 ;
+xiOb (S : SP) : SF.SF[LC.ce] = XU.XiU[(pt S).PG,(pt S).Pm].Un[(pt S).pmC,PP.FromSF[S].pmStab].XiPf ;
+xiMor (S S' : SP) (m : OP.Mor S S') : O.Mor (xiOb S) (xiOb S') =
+  XFS.XiPsi[pt S,pt S',PP.morFromSF S S' m,PP.FromSF[S].pmStab,PP.FromSF[S'].pmStab].Psi ;
+
+xiId (S : SP) : Id (O.Mor (xiOb S) (xiOb S)) (xiMor S S (OP.idS S)) (O.idS (xiOb S)) =
+  PL.trans (O.Mor (xiOb S) (xiOb S)) (xiMor S S (OP.idS S))
+      (XFS.XiPsi[pt S,pt S,P2.id2 (pt S),PP.FromSF[S].pmStab,PP.FromSF[S].pmStab].Psi) (O.idS (xiOb S))
+    (XFS.PsiEq[pt S,pt S,PP.morFromSF S S (OP.idS S),P2.id2 (pt S),PP.morFromSF-id S,PP.FromSF[S].pmStab,PP.FromSF[S].pmStab].psiEq)
+    (XFS.PsiId[pt S,PP.FromSF[S].pmStab].psiId) ;
+
+xiComp (S S' S'' : SP) (m : OP.Mor S S') (n : OP.Mor S' S'') :
+    Id (O.Mor (xiOb S) (xiOb S'')) (xiMor S S'' (OP.compS S S' S'' m n))
+      (O.compS (xiOb S) (xiOb S') (xiOb S'') (xiMor S S' m) (xiMor S' S'' n)) =
+  PL.trans (O.Mor (xiOb S) (xiOb S'')) (xiMor S S'' (OP.compS S S' S'' m n))
+      (XFS.XiPsi[pt S,pt S'',P2.comp2 (pt S) (pt S') (pt S'') (PP.morFromSF S S' m) (PP.morFromSF S' S'' n),
+        PP.FromSF[S].pmStab,PP.FromSF[S''].pmStab].Psi)
+      (O.compS (xiOb S) (xiOb S') (xiOb S'') (xiMor S S' m) (xiMor S' S'' n))
+    (XFS.PsiEq[pt S,pt S'',PP.morFromSF S S'' (OP.compS S S' S'' m n),
+      P2.comp2 (pt S) (pt S') (pt S'') (PP.morFromSF S S' m) (PP.morFromSF S' S'' n),
+      PP.MorFromSFComp[S,S',S'',m,n].eq,PP.FromSF[S].pmStab,PP.FromSF[S''].pmStab].psiEq)
+    (XFS.PsiComp[pt S,pt S',pt S'',PP.morFromSF S S' m,PP.morFromSF S' S'' n,
+      PP.FromSF[S].pmStab,PP.FromSF[S'].pmStab,PP.FromSF[S''].pmStab].psiComp) ;

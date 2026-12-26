@@ -1,0 +1,86 @@
+-- Build from W_r, without a realization or an occurrence-matching
+-- hypothesis. Each proper child and each first return uses depth n.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ; module Joint = BM4BiJoint[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+module Scan0 = BM4BiScan[l] ; module Order = BM4Order[l] ;
+open BM4Queries[l] ;
+
+module Choose = BM4Dispatch[l] ; module Stop = BM4Stop[l] ;
+module Node (n i s : Nat) (a : (stack i s).St) (p : Forest) (q : Scan0.Context) {
+  open Level[i,s] ; module M = Body[rep n,i,s,a,p] ;
+  module V = Scan0.Bound[total i s,pick] ; module C0 = BM4Queries[l].At[i,s,a] ;
+  b : Nat = K.base a ; z : Scan0.Context = V.pushAt q b i p ;
+  up : Bi.Env = Append[env a,M.w].env ;
+  JumpLaw : U l = Joint.Ordered up -> V.Ready n up z -> C0.Tests p (suc b) z ->
+    (c : Forest) -> Bld.Fits n c -> V.Valid (suc b) (suc i) c z -> M.M.Item (suc b) (suc i) c ;
+} ;
+insert (n i s : Nat) (a : (stack i (suc s)).St) (p : Forest) (q : Scan0.Context) (c : Forest)
+    (x : BM4Queries[l].At[suc i,s,Jump[i,s,a,p,Body[rep n,i,suc s,a,p].fresh].up].Built n c) :
+    Body[rep n,i,suc s,a,p].M.Item (suc ((stack i (suc s)).base a)) (suc i) c =
+  (inr x.1,(refl (suc ((stack i (suc s)).base a)),(refl (suc i),x.2))) ;
+newColour (n : Nat) (ih : Build n) (i : Nat) :
+    (s : Nat) (a : (stack i s).St) (p : Forest) (q : Scan0.Context) -> Node[n,i,s,a,p,q].JumpLaw = split {
+  zero -> \ a p q o ready tests c f v -> efq (impossible i (subst Nat (LeN (suc i)) _ _ (last i) v.1.1.2)) ;
+  suc s -> \ a p q o ready tests c f v ->
+    insert n i s a p q c (ih (suc i) s Jump[i,s,a,p,Body[rep n,i,suc s,a,p].fresh].up o c f
+      Node[n,i,suc s,a,p,q].z v ready (Shift[i,s,Jump[i,s,a,p,Body[rep n,i,suc s,a,p].fresh].up].up
+        (suc ((stack i (suc s)).base a)) Node[n,i,suc s,a,p,q].z tests)) } ;
+module Step (n : Nat) (ih : Build n) (i s : Nat) (a : (stack i s).St)
+    (o : Joint.Ordered (Level[i,s].env a)) (p : Forest) (fit : Bld.Fits (suc n) p)
+    (q : Scan0.Context) (valid : Scan0.Bound[total i s,pick].Valid ((stack i s).base a) i p q)
+    (avail : Scan0.Bound[total i s,pick].Ready (suc n) (Level[i,s].env a) q)
+    (inherited : BM4Queries[l].At[i,s,a].Inherited ((stack i s).base a) q) {
+  open Node[n,i,s,a,p,q] ; open Level[i,s] ;
+  module C = V.Step[n,env a,i,p,q,valid,avail] ;
+  module Tests = C0.Step[p,q,inherited] ;
+  module Sort = Order.Sort[n,i,s,a,o,p] ;
+  make (y : Scan0.Context) : Choose.Make[n,i,s,a,p,y].Supply = Choose.supply n ih i s a p y ;
+  -- The same first-return operation is used for a direct equal child
+  -- and for an exit encountered several levels inside a rise.
+  module Return (y : Scan0.Context) (g : V.Match y z b) {
+    module R = C.Return[y,g] ;
+    here (t0 : Nat) (c : Forest) (h : Bld.Fits n c) (v : V.Valid b t0 c y) (u : Scan0.Hit b t0 c y) :
+        (x : M.V.car) * M.r.low t0 c x =
+      (make y).low o R.old (Tests.equal y g) t0 (R.bound t0 c v) c h v u ;
+  } ;
+  old (m t0 : Nat) (c : Forest) (h : LeN (suc m) b) (x : Scan0.Named (env a) m t0 c) :
+    Scan0.Named up m t0 c = (inl x.1,(h,x.2)) ;
+  fresh (t0 : Nat) (c : Forest) (h : Bld.Fits n c) (y : Scan0.Context)
+      (v : V.Valid b t0 c y) (u : Scan0.Hit b t0 c y) (g : V.Match y z b) :
+    Scan0.Named up b t0 c = (inr (Return[y,g].here t0 c h v u).1,
+      (leN-refl b,(refl b,(Return[y,g].here t0 c h v u).2))) ;
+  ready : V.Ready n up z = C.Up[up,refl (suc b),old,fresh].ready ;
+  prior (m t0 : Nat) (c : Forest) (h : LeN (suc m) b) (x : Scan0.Named (env a) m t0 c) :
+    M.M.Item m t0 c = (inl (inl (inl x.1)),(h,x.2)) ;
+  module Equal = Return[z,V.same z b] ;
+  eq0 (t0 : Nat) (c : Forest) (h : Bld.Fits n c) (v : V.Valid b t0 c z) (u : Scan0.Hit b t0 c z) :
+    M.M.Item b t0 c = (inl (inl (inr (Equal.here t0 c h v u).1)),(refl b,(Equal.here t0 c h v u).2)) ;
+  module Rise (c : Forest) (h : Bld.Fits n c) {
+    Entry0 (t0 : Nat) : U l = V.Valid (suc b) t0 c z -> Scan0.Hit (suc b) t0 c z -> M.M.Item (suc b) t0 c ;
+    call (t0 : Nat) (k : LeN t0 i) (v : V.Valid (suc b) t0 c z) (u : Scan0.Hit (suc b) t0 c z) :
+        (x : M.W0.car) * M.r.calls M.w t0 c x =
+      (make z).calls M.w Sort.up ready Tests.rising t0 k c h v u ;
+    jump0 : Entry0 (suc i) = \ v u -> newColour n ih i s a p q Sort.up ready Tests.rising c h v ;
+    choose (t0 : Nat) : Plus (LeN (suc t0) (suc i)) (Id Nat t0 (suc i)) -> Entry0 t0 = split {
+      inl k -> \ v u -> (inl (inr (call t0 k v u).1),(refl (suc b),(k,(call t0 k v u).2))) ;
+      inr e -> subst Nat Entry0 _ _ (sym _ _ _ e) jump0 } ;
+    bound (t0 : Nat) (v : V.Valid (suc b) t0 c z) : LeN t0 (suc i) =
+      subst Nat (LeN t0) _ _ (ifB-T Nat (suc i) (q.env.2.1 (suc b)) (leb (suc b) (suc b))
+        (Scan.selfLe b)) v.1.2.2.1 ;
+    result (t0 : Nat) (v : V.Valid (suc b) t0 c z) : Scan0.Hit (suc b) t0 c z -> M.M.Item (suc b) t0 c =
+      choose t0 (Bld.cases t0 (suc i) (bound t0 v)) v ;
+  } ;
+  module List0 = C.Rows0[H a,M.letter,prior,eq0,\ t0 c f -> Rise[c,f].result t0] ;
+  rows : M.M.Rows p * M.M.Sorted p = List0.result fit ;
+  nf : M.M.NF p rows.1 = Sort.NF.sorted p rows.1 rows.2 ;
+  image : G.Image (K.at a) (M.Head rows.1 nf) = Stop.admit n i s a o p rows.1 nf ;
+  result : C0.Built (suc n) p = (image.1,(rows.1,(nf,image.2))) ;
+} ;
+build : (n : Nat) -> Build n = split {
+  zero -> \ i s a o p h q v u r -> efq h ;
+  suc n | ih -> \ i s a o p h q v u r -> Step[n,ih,i,s,a,o,p,h,q,v,u,r].result } ;

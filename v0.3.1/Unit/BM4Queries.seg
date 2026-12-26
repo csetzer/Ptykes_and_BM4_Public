@@ -1,0 +1,86 @@
+-- The colour bound is invariant by conversion on push and pop.
+-- Keep the original question (level and open tree) as the running
+-- level decreases. Each earlier colour has its own retained parent.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ; module Joint = BM4BiJoint[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+module Scan0 = BM4BiScan[l] ; module Across = BM4Across[l] ;
+
+total : Nat -> Nat -> Nat = split { zero -> \ s -> s ; suc i | ih -> \ s -> ih (suc s) } ;
+plus : (i s : Nat) -> Id Nat (total i (suc s)) (suc (total i s)) = split {
+  zero -> \ s -> refl (suc s) ; suc i | ih -> \ s -> ih (suc s) } ;
+last : (i : Nat) -> Id Nat (total i zero) i = split {
+  zero -> refl zero ; suc i | ih -> trans _ _ _ _ (plus i zero) (ap Nat Nat (\ k -> suc k) _ _ ih) } ;
+impossible : (i : Nat) -> LeN (suc i) i -> Empty = split {
+  zero -> \ h -> h ; suc i | ih -> ih } ;
+less : (j i : Nat) -> LeN (suc j) i -> Id Sign (indexCmp j i) ltW = split {
+  zero -> split { zero -> \ h -> efq h ; suc i -> \ h -> refl ltW } ;
+  suc j | ih -> split { zero -> \ h -> efq h ; suc i -> ih i } } ;
+module At (i s : Nat) (a : (stack i s).St) {
+  open Level[i,s] ; module B0 = Scan0.Bound[total i s,pick] ;
+  b : Nat = K.base a ;
+  Inherited (m : Nat) (q : Scan0.Context) : U l =
+    (j : Nat) -> LeN (suc j) i -> (k : Nat) (v : O.V) -> Id Sign (q.scan m j k v) ltW -> K.goal a j v ;
+  Here (p : Forest) (m : Nat) (q : Scan0.Context) : U l =
+    (k : Nat) (v : O.V) -> Id Sign (q.scan m i k v) ltW -> O.LT v (O.opened b i p) ;
+  Tests (p : Forest) (m : Nat) (q : Scan0.Context) : U l = Inherited m q * Here p m q ;
+  Built (n : Nat) (p : Forest) : U l = (x : (Pt a).car) * rep n i s a p x ;
+  module Step (p : Forest) (q : Scan0.Context) (prev : Inherited b q) {
+    z : Scan0.Context = B0.pushAt q b i p ;
+    pass (m : Nat) (h : IsT (leb b m)) : Inherited m z = \ j u k v r ->
+      prev j u k v (trans _ _ _ _ (sym _ _ _ (trans _ _ _ _
+        (ifB-T Sign (Scan.decide (q.scan b j k v) (O.order v (B0.M.rhs b i p k)) (indexCmp j i))
+          (q.scan m j k v) (leb b m) h)
+        (ap _ _ (Scan.decide (q.scan b j k v) (O.order v (B0.M.rhs b i p k))) _ _ (less j i u)))) r) ;
+    equal (y : Scan0.Context) (g : B0.Match y z b) : Tests p b y =
+      (\ j u k v r -> pass b (Scan.selfLe b) j u k v
+        (trans _ _ _ _ (sym _ _ _ ((g b (leN-refl b)).2 j k v)) r),
+       \ k v r -> Scan.Stop[pick,b,i,p].stops q.scan b k v (Scan.selfLe b)
+         (trans _ _ _ _ (sym _ _ _ ((g b (leN-refl b)).2 i k v)) r)) ;
+    rising : Tests p (suc b) z = (pass (suc b) (Cut.upLe b),
+      \ k v -> Scan.Stop[pick,b,i,p].stops q.scan (suc b) k v (Cut.upLe b)) ;
+  } ;
+} ;
+Build (n : Nat) : U l+ = (i s : Nat) (a : (stack i s).St) -> Joint.Ordered (Level[i,s].env a) ->
+  (p : Forest) -> Bld.Fits n p -> (q : Scan0.Context) -> Scan0.Bound[total i s,pick].Valid ((stack i s).base a) i p q ->
+  Scan0.Bound[total i s,pick].Ready n (Level[i,s].env a) q -> At[i,s,a].Inherited ((stack i s).base a) q ->
+  At[i,s,a].Built n p ;
+module Shift (i s : Nat) (a : (stack (suc i) s).St) {
+  open Pos[i,s] ; module C = At[suc i,s,a] ; module D0 = At[i,suc s,a.prev] ;
+  down (m : Nat) (q : Scan0.Context) (h : C.Inherited m q) : D0.Tests a.parent m q =
+    (\ j u k v z -> (h j (leN-trans _ _ _ u (Bld.more i)) k v z).1 u,
+      \ k v z -> (h i (leN-refl i) k v z).2 (refl i)) ;
+  up (m : Nat) (q : Scan0.Context) (h : D0.Tests a.parent m q) : C.Inherited m q =
+    \ j l0 k v z -> (\ u -> h.1 j u k v z,\ e -> h.2 k v
+      (subst Nat (\ t -> Id Sign (q.scan m t k v) ltW) j i e z)) ;
+} ;
+-- Regroup the last argument order for a call into a section.
+module Repack (i s : Nat) (a : (stack (suc i) s).St) (w : Extra[Level[suc i,s].env a]) {
+  open Pos[i,s] ; module C = Grow[a,w].Ext ; module A = Append[R.env a,w] ;
+  d : P.State = Grow[a,w].up ;
+  module B = Scan0.Bound[total (suc i) s,pick] ;
+  f : R.K.Map a a = R.K.id a ; h : DP.Map w.Y w.Y = LC.idMap w.Y ;
+  module M = Across.Reassoc[i,s,a,a,a,f,f,w,w,w.Y,h,h] ;
+  order (o : Joint.Ordered A.env) : Joint.Ordered (R.env d) =
+    BM4BiSort[l].Back[R.env d,R.B M.M.z',M.Dst.M.names].plain
+      (M.result native (BM4BiSort[l].Back[A.env,M.Src.U0,M.Src.x].self o)) ;
+  keep (m t : Nat) (c : Forest) : (x : A.env.A.car) -> A.env.name m t c x -> Scan0.Named (R.env d) m t c = split {
+    inl x -> \ z -> (C.old x,C.keep m t z.1 c x z.2) ;
+    inr y -> \ z -> (C.fresh y,(leN-trans _ _ _ (arg a).bound z.1,z)) } ;
+  ready (n : Nat) (q : Scan0.Context) (u : B.Ready n A.env q) : B.Ready n (R.env d) q =
+    \ m t c g v y r z k -> keep m t c (u m t c g v y r z k).1 (u m t c g v y r z k).2 ;
+} ;
+module Weak (r : Nat) (a : Bi.Env) (o : Joint.Ordered a) {
+  b : Bi.Env = Append[a,empty a].env ;
+  order : Joint.Ordered b = \ m t c -> split {
+    inl x -> \ g v n w d -> split {
+      inl y -> \ h u -> o m t c x g v.2 n w d y h u.2 ; inr y -> \ h u -> efq u.2 } ;
+    inr x -> \ g v -> efq v.2 } ;
+  module B = Scan0.Bound[r,pick] ;
+  ready (n : Nat) (q : Scan0.Context) (u : B.Ready n a q) : B.Ready n b q =
+    \ m t c g v y r0 z k -> (inl (u m t c g v y r0 z k).1,(g,(u m t c g v y r0 z k).2)) ;
+} ;

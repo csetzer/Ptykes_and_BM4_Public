@@ -1,0 +1,59 @@
+-- Finite-height approximations of the labelled collapse and the maps
+-- induced by changing the higher input or increasing the term height.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module LW = LOWF[l] ;
+module S = XiSum[l] ;
+module N = XiNSum[l] ;
+module CC = XiCurryC[l] ;
+module CM = XiCurryM[l] ;
+module R = XiRankGuard[l] ;
+module O = SF.Over[LC.ce] ;
+module PP = Ptyx2Prod[l] ;
+module Ops = SF.Over[PP.PC] ;
+DL : U l+ = R.DL ;
+Input : U l+ = SF.SF[PP.PC] ;
+Ord (n : W.N) : DP.LO = LC.ord n ;
+copies (D : DL) : DL = N.NSumO (\ n -> D) ;
+layer (D : DL) : DL = S.SumO LW.idD (copies D) ;
+copyMap (D E : DL) (f : O.Mor D E) : O.Mor (copies D) (copies E) =
+  N.NSumMor[\ n -> D,\ n -> E,\ n -> f].mor ;
+layerMap (D E : DL) (f : O.Mor D E) : O.Mor (layer D) (layer E) =
+  S.SumMor[LW.idD,copies D,LW.idD,copies E,O.idS LW.idD,copyMap D E f].mor ;
+module Atoms (D : DL) {
+  fam (n : W.N) : DP.Map (Ord n) ((layer D).G (Ord n)) = (\ a -> inl a,\ a b -> refl ((Ord n).cmp a b)) ;
+  cart : O.Cart LW.idD (layer D) fam = \ c d k y hit ->
+    S.imInl (Ord c) (Ord d) ((copies D).G (Ord c)) ((copies D).G (Ord d))
+      k ((copies D).arr (Ord c) (Ord d) k) y hit.1 hit.2 ;
+  mor : O.Mor LW.idD (layer D) = (fam,(\ c d k a -> refl (inl (k.1 a)),cart)) ;
+} ;
+module Raw (P : Input) {
+  module K = CC.Cur[LW.C2,P] ;
+  arg (D : DL) : DL = K.PG D ;
+  step (D : DL) : DL = layer (arg D) ;
+  stage : W.N -> DL = split { zero -> LW.idD ; suc n | d -> step d } ;
+  up : (n : W.N) -> O.Mor (stage n) (stage (suc n)) = split {
+    zero -> Atoms[arg LW.idD].mor ;
+    suc n | rec -> layerMap (arg (stage n)) (arg (stage (suc n))) (K.Pm (stage n) (stage (suc n)) rec) } ;
+} ;
+module Change (P Q : Input) (eta : Ops.Mor P Q) {
+  module A = Raw[P] ; module B = Raw[Q] ;
+  module M = CM.MorC[LW.C2,P,Q,eta] ;
+  argMap (D E : DL) (f : O.Mor D E) : O.Mor (A.arg D) (B.arg E) =
+    O.compS (A.arg D) (B.arg D) (B.arg E) (M.fam D) (B.K.Pm D E f) ;
+  on : (n : W.N) -> O.Mor (A.stage n) (B.stage n) = split {
+    zero -> O.idS LW.idD ;
+    suc n | rec -> layerMap (A.arg (A.stage n)) (B.arg (B.stage n)) (argMap (A.stage n) (B.stage n) rec) } ;
+  argument (n : W.N) : O.Mor (A.arg (A.stage n)) (B.arg (B.stage n)) =
+    argMap (A.stage n) (B.stage n) (on n) ;
+  module At (n : W.N) {
+    module Test = R.Transport[A.arg (A.stage n),B.arg (B.stage n),argument n] ;
+    module Ext = O.Ext[A.stage n,B.stage n,on n] ;
+    compare (Y : DP.LO) (x y : ((A.stage n).G Y).car) :
+      Id W.O3 (((B.stage n).G Y).cmp (Ext.f Y x) (Ext.f Y y)) (((A.stage n).G Y).cmp x y) = (Ext.map Y).2 x y ;
+  } ;
+} ;

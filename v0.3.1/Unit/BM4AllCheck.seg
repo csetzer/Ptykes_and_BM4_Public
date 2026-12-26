@@ -1,0 +1,41 @@
+-- Forest interpretation at arbitrary finite colour bounds.
+import BM4OneCheck ; open BM4OneCheck ;
+open BM4ZeroCheck ; open BM4ToXiCheck ;
+open XiTailUpperCheck.XiRankCheck.XiCurryDev ;
+module Theory
+ (ua : [l] Axioms[l].Univalence)
+ (images : [l] [k] Replacement[l,k].Images)
+ (surjections : [l] [k] [j] (Replacement[l,k].Surjectivity (images @l @k)) @j) {
+ open XiTailUpperCheck.XiRankCheck.XiCurryDev.Theory[ua,images,surjections] ;
+ open XiTailUpperCheck.XiRankCheck.Theory[ua,images,surjections] ;
+ open XiTailUpperCheck.Theory[ua,images,surjections] ;
+ open BM4ToXiCheck.Theory[ua,images,surjections] ;
+ open BM4ZeroCheck.Theory[ua,images,surjections] ;
+ open BM4OneCheck.Theory[ua,images,surjections] ;
+ import BM4ChainMaps ;
+ import BM4Chain ;
+ import BM4ChainProper ;
+ import BM4Stack ;
+ import BM4Layers ;
+ import BM4Across ;
+ import BM4CallOrder ;
+ import BM4Letters ;
+ import BM4Order ;
+ import BM4Expose ;
+ import BM4Arguments ;
+ import BM4Opaque ;
+ import BM4Stop ;
+ -- Only construction from the source depends on the scan.
+ module Interpretation (pick : Base.Nat -> Base.Nat -> Base.Bool) {
+  import BM4Queries ;
+  import BM4Dispatch ;
+  import BM4Construct ;
+  import BM4All ;
+  import BM4Natural ;
+ } ;
+ module Strict = Interpretation[Base.eqN] ;
+ module Ordinary = Interpretation[\ b n -> true] ;
+ open Strict ;
+ import BM4Agreement ;
+ import BM4Theorem ;
+} ;

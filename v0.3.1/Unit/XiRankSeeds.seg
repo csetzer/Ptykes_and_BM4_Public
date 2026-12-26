@@ -1,0 +1,55 @@
+-- Extend a selection of full finite terms to every object of a category
+-- of embeddings. Fullness forces the supporting finite map to factor
+-- through any input embedding that carries the selected term.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module SF = StabFun[l] ;
+module PL = Prelude[l] ; module TC = TruncationCombinators[l] ; module CE = CatEmb[l] ;
+module Build (C : CE.CE) (F : SF.SF[C]) (Select : (c : C.Fin) -> (F.G (C.fin c)).car -> U l) {
+  Val (A : C.Obj) : U l = (F.G A).car ;
+  v (A B : C.Obj) (f : C.Mor A B) : Val A -> Val B = (F.arr A B f).1 ;
+  Full (c : C.Fin) (x : Val (C.fin c)) : U l =
+    (d : C.Fin) (k : C.Mor (C.fin d) (C.fin c)) (z : Val (C.fin d)) -> Id (Val (C.fin c)) (v (C.fin d) (C.fin c) k z) x ->
+    (s : C.Mor (C.fin c) (C.fin d)) * Id (C.Mor (C.fin c) (C.fin c)) (C.comp (C.fin c) (C.fin d) (C.fin c) s k) (C.idm (C.fin c)) ;
+  Present (A : C.Obj) (y : Val A) : U l =
+    (c : C.Fin) * ((x : Val (C.fin c)) * (Full c x * (Select c x * ((i : C.Mor (C.fin c) A) * Id (Val A) (v (C.fin c) A i x) y)))) ;
+  Good (A : C.Obj) (y : Val A) : U l = Ex (Present A y) ;
+  module Push (A B : C.Obj) (f : C.Mor A B) (y : Val A) (p : Present A y) {
+    J : C.Obj = C.fin p.1 ; x : Val J = p.2.1 ; i : C.Mor J A = p.2.2.2.2.1 ;
+    e : Id (Val A) (v J A i x) y = p.2.2.2.2.2 ;
+    res : Present B (v A B f y) = (p.1,(x,(p.2.2.1,(p.2.2.2.1,(C.comp J A B i f,
+      PL.trans _ _ _ _ (PL.sym _ _ _ (F.arr-comp J A B i f x)) (PL.ap _ _ (v A B f) _ _ e)))))) ;
+  } ;
+  module Back (A B : C.Obj) (f : C.Mor A B) (y : Val A) (p : Present B (v A B f y)) {
+    c : C.Fin = p.1 ; J : C.Obj = C.fin c ; x : Val J = p.2.1 ; i : C.Mor J B = p.2.2.2.2.1 ;
+    e : Id (Val B) (v J B i x) (v A B f y) = p.2.2.2.2.2 ;
+    P : C.Obj = C.pb B J A i f ; a : C.Mor P J = C.p1 B J A i f ; b : C.Mor P A = C.p2 B J A i f ;
+    k : C.Mor P B = C.comp P J B a i ;
+    hit : SF.Im (F.G P) (F.G B) (F.arr P B k) (v A B f y) = F.stab B J A i f (v A B f y) (x,e) (y,refl (v A B f y)) ;
+    left : Id (Val J) (v P J a hit.1) x = DP.map-inj (F.G J) (F.G B) (F.arr J B i) _ _
+      (PL.trans _ _ _ _ (F.arr-comp P J B a i hit.1) (PL.trans _ _ _ _ hit.2 (PL.sym _ _ _ e))) ;
+    module Fin (w : SF.Over[C].Wit F P hit.1) {
+      K : C.Obj = C.fin w.1 ; h : C.Mor K P = w.2.1 ;
+      ha : C.Mor K J = C.comp K P J h a ;
+      section : (s : C.Mor J K) * Id (C.Mor J J) (C.comp J K J s ha) (C.idm J) =
+        p.2.2.1 w.1 ha w.2.2.1 (PL.trans _ _ _ _ (PL.sym _ _ _ (F.arr-comp K P J h a w.2.2.1))
+          (PL.trans _ _ _ _ (PL.ap _ _ (v P J a) _ _ w.2.2.2) left)) ;
+      t : C.Mor J P = C.comp J K P section.1 h ;
+      ta : Id (C.Mor J J) (C.comp J P J t a) (C.idm J) = PL.trans _ _ _ _ (C.assoc J K P J section.1 h a) section.2 ;
+      j : C.Mor J A = C.comp J P A t b ;
+      triangle : Id (C.Mor J B) (C.comp J A B j f) i =
+        PL.trans _ _ _ _ (C.assoc J P A B t b f)
+          (PL.trans _ _ _ _ (PL.ap _ _ (C.comp J P B t) _ _ (PL.sym _ _ _ (C.pb-sq B J A i f)))
+            (PL.trans _ _ _ _ (PL.sym _ _ _ (C.assoc J P J B t a i))
+              (PL.trans _ _ _ _ (PL.ap _ _ (\ m -> C.comp J J B m i) _ _ ta) (C.id-l J B i)))) ;
+      jy : Id (Val A) (v J A j x) y = DP.map-inj (F.G A) (F.G B) (F.arr A B f) _ _
+        (PL.trans _ _ _ _ (F.arr-comp J A B j f x) (PL.trans _ _ _ _ (PL.ap _ _ (\ m -> v J B m x) _ _ triangle) e)) ;
+      res : Present A y = (c,(x,(p.2.2.1,(p.2.2.2.1,(j,jy))))) ;
+    } ;
+    res : Good A y = TC.map (SF.Over[C].Wit F P hit.1) (Present A y) (\ w -> Fin[w].res) (F.cont P hit.1) ;
+  } ;
+  module Sub = XiRankRestriction[l].Restrict[C,F,Good,\ A y -> prop (Present A y),
+    \ A B f y -> TC.map (Present A y) (Present B (v A B f y)) (\ p -> Push[A,B,f,y,p].res),
+    \ A B f y -> TC.bind (Present B (v A B f y)) (Present A y) (\ p -> Back[A,B,f,y,p].res)] ;
+  obj : SF.SF[C] = Sub.obj ;
+} ;

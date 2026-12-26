@@ -1,0 +1,123 @@
+-- A countable union of cartesian images inside a section.
+-- Every image is required to consist of accessible points in the
+-- ambient order. This stronger condition passes to the union.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module LC = LOCat[l] ;
+module PL = Prelude[l] ; module SF = StabFun[l] ; module LW = LOWF[l] ;
+module TC = TruncationCombinators[l] ;
+module CF = CatEmbFin[l] ;
+module X = XiTail[l] ;
+
+Q : CatEmb[l].CE = X.C ; D : CatEmb[l].CE = XiTailArrow[l].D ;
+module HD = XiTailHead[l] ; module C = HD.C ; module Ch = XiTailChain[l] ;
+module S = XiSum[l] ; module O = SF.Over[LC.ce] ;
+
+DL : U l+ = SF.SF[LC.ce] ;
+ord : W.N -> DP.LO = LC.ord ;
+Safe (E F : DL) (i : O.Mor E F) : U l+ =
+  (n : W.N) (x : (E.G (ord n)).car) (Y : DP.LO) -> LW.WF Y -> (u : DP.Map (ord n) Y) ->
+    Ch.Acc (F.G Y) ((F.arr (ord n) Y u).1 ((i.1 n).1 x)) ;
+module Part (F : DL) (G : (A : DP.LO) -> (F.G A).car -> U l)
+  (p : (A : DP.LO) (x : (F.G A).car) -> PL.isProp (G A x))
+  (push : (A B : DP.LO) (f : DP.Map A B) (x : (F.G A).car) -> G A x -> G B ((F.arr A B f).1 x))
+  (back : (A B : DP.LO) (f : DP.Map A B) (x : (F.G A).car) -> G B ((F.arr A B f).1 x) -> G A x) {
+  module V = XiRankRestriction[l].Restrict[LC.ce,F,G,p,push,back] ;
+  j : O.Mor V.obj F =
+    (\ n -> (\ x -> x.1,\ x y -> refl ((F.G (ord n)).cmp x.1 y.1)),
+     (\ n m f x -> refl ((F.arr (ord n) (ord m) f).1 x.1),
+      \ n m f -> V.lift (ord n) (ord m) f)) ;
+} ;
+module Empty (F : DL) {
+  module Z = Part[F,\ A x -> W.Empty,\ A x -> CF.empty-prop,\ A B f x h -> h,\ A B f x h -> h] ;
+  safe : Safe Z.V.obj F Z.j = \ n x Y w u -> CF.efq _ x.2 ;
+} ;
+module Union (F : DL) (E : W.N -> DL) (i : (k : W.N) -> O.Mor (E k) F) (s : (k : W.N) -> Safe (E k) F (i k)) {
+  m (k : W.N) (A : DP.LO) : DP.Map ((E k).G A) (F.G A) = O.Ext[E k,F,i k].map A ;
+  Hit (A : DP.LO) (x : (F.G A).car) : U l = (k : W.N) * SF.Im ((E k).G A) (F.G A) (m k A) x ;
+  G (A : DP.LO) (x : (F.G A).car) : U l = Ex (Hit A x) ;
+  module Move (A B : DP.LO) (f : DP.Map A B) (x : (F.G A).car) {
+    y : (F.G B).car = (F.arr A B f).1 x ;
+    push (h : Hit A x) : Hit B y = (h.1,(((E h.1).arr A B f).1 h.2.1,PL.trans _ _ _ _
+      (PL.sym _ _ _ (O.Ext[E h.1,F,i h.1].nat-all A B f h.2.1))
+      (PL.ap _ _ (F.arr A B f).1 _ _ h.2.2))) ;
+    module Back (h : Hit B y) {
+      k : W.N = h.1 ; module M = O.Ext[E k,F,i k] ;
+      r : SF.Im ((E k).G A) ((E k).G B) ((E k).arr A B f) h.2.1 =
+        M.cart-all B A f h.2.1 (x,PL.sym _ _ _ h.2.2) ;
+      result : Hit A x = (k,(r.1,DP.map-inj (F.G A) (F.G B) (F.arr A B f) _ _
+        (PL.trans _ _ _ _ (M.nat-all A B f r.1) (PL.trans _ _ _ _ (PL.ap _ _ (m k B).1 _ _ r.2) h.2.2)))) ;
+    } ;
+  } ;
+  module J = Part[F,G,\ A x -> prop (Hit A x),
+    \ A B f x -> TC.map (Hit A x) (Hit B ((F.arr A B f).1 x)) Move[A,B,f,x].push,
+    \ A B f x -> TC.map (Hit B ((F.arr A B f).1 x)) (Hit A x) (\ h -> Move[A,B,f,x].Back[h].result)] ;
+  V : DL = J.V.obj ;
+  module Factor (k : W.N) {
+    module M = O.Ext[E k,F,i k] ;
+    cov (n : W.N) (x : ((E k).G (ord n)).car) :
+      SF.Im (V.G (ord n)) (F.G (ord n)) (J.j.1 n) (((i k).1 n).1 x) =
+      ((((i k).1 n).1 x,inc (Hit (ord n) (((i k).1 n).1 x)) (k,(x,M.fin-eq n x))),refl (((i k).1 n).1 x)) ;
+    module L = StabDir[l].Lift[LC.ce,E k,V,F,i k,J.j,cov] ;
+  } ;
+  module At (A : DP.LO) (w : LW.WF A) (x : (F.G A).car) (h : Hit A x) {
+    k : W.N = h.1 ; module M = O.Ext[E k,F,i k] ;
+    Wit : U l = O.Wit (E k) A h.2.1 ;
+    module Fin (r : Wit) {
+      n : W.N = r.1 ; u : DP.Map (ord n) A = r.2.1 ; z : ((E k).G (ord n)).car = r.2.2.1 ;
+      eq : Id (F.G A).car ((F.arr (ord n) A u).1 (((i k).1 n).1 z)) x = PL.trans _ _ _ _
+        (PL.ap _ _ (F.arr (ord n) A u).1 _ _ (PL.sym _ _ _ (M.fin-eq n z)))
+        (PL.trans _ _ _ _ (M.nat-all (ord n) A u z)
+          (PL.trans _ _ _ _ (PL.ap _ _ (m k A).1 _ _ r.2.2.2) h.2.2)) ;
+      safe : Ch.Acc (F.G A) x = PL.subst _ (Ch.Acc (F.G A)) _ _ eq (s k n z A w u) ;
+    } ;
+    result : Ch.Acc (F.G A) x = TC.rec Wit @l (Ch.Acc (F.G A) x) (Ch.accProp (F.G A) x)
+      (\ r -> Fin[r].safe) ((E k).cont A h.2.1) ;
+  } ;
+  dil : LW.IsDil V = \ A w x ->
+    W.Pull[(V.G A).car,W.ltO (V.G A).car (V.G A).cmp,(F.G A).car,W.ltO (F.G A).car (F.G A).cmp,
+      \ y -> y.1,\ y z h -> h].pull x
+      (TC.rec (Hit A x.1) @l (Ch.Acc (F.G A) x.1) (Ch.accProp (F.G A) x.1) (\ h -> At[A,w,x.1,h].result) x.2) ;
+} ;
+
+Sec (A : Q.Obj) : DL = C.Sec.obj.G A ;
+Sum (A : Q.Obj) (E : DL) : DP.LO = S.Sm A.2 (A.1.G (E,A.2)) ;
+act (A : Q.Obj) (E F : DL) (i : O.Mor E F) : DP.Map (Sum A E) (Sum A F) =
+  S.smap A.2 (A.1.G (E,A.2)) A.2 (A.1.G (F,A.2)) (LC.idMap A.2)
+    (A.1.arr (E,A.2) (F,A.2) (i,LC.idMap A.2)) ;
+record Bound (A : Q.Obj) (z : (C.obj.G A).car) {
+  E : DL ;
+  i : O.Mor E (Sec A) ;
+  safe : Safe E (Sec A) i ;
+  hit : SF.Im (Sum A E) (C.obj.G A) (act A E (Sec A) i) z ;
+} ;
+atom (A : Q.Obj) (x : A.2.car) : Bound[A,inl x] =
+  new Bound[A,inl x,E := Empty[Sec A].Z.V.obj,i := Empty[Sec A].Z.j,safe := Empty[Sec A].safe,
+    hit := (inl x,refl (inl x))] ;
+module Collect (A : Q.Obj) (z : W.N -> (C.obj.G A).car) (b : (k : W.N) -> Bound[A,z k]) {
+  F : DL = Sec A ;
+  module M = Union[F,\ k -> (b k).E,\ k -> (b k).i,\ k -> (b k).safe] ;
+  V : DL = M.V ; Y : DP.LO = Sum A V ; j : O.Mor V F = M.J.j ;
+  module At (k : W.N) {
+    E : DL = (b k).E ;
+    a : O.Mor E V = M.Factor[k].L.mor ;
+    eq : Id (D.Mor (E,A.2) (F,A.2))
+      (D.comp (E,A.2) (V,A.2) (F,A.2) (a,LC.idMap A.2) (j,LC.idMap A.2)) ((b k).i,LC.idMap A.2) =
+      XiTailApply[l].Prod.peq (E,A.2) (F,A.2) _ _ M.Factor[k].L.eq (LC.ce.id-l A.2 A.2 (LC.idMap A.2)) ;
+    law : (x : (Sum A E).car) -> Id (C.obj.G A).car
+      ((act A V F j).1 ((act A E V a).1 x)) ((act A E F (b k).i).1 x) = split {
+      inl x -> refl (inl x) ;
+      inr p -> PL.ap (A.1.G (F,A.2)).car (C.obj.G A).car (\ t -> inr t) _ _
+        (PL.trans _ _ _ _ (A.1.arr-comp (E,A.2) (V,A.2) (F,A.2) (a,LC.idMap A.2) (j,LC.idMap A.2) p)
+          (PL.ap (D.Mor (E,A.2) (F,A.2)) _ (\ i -> (A.1.arr (E,A.2) (F,A.2) i).1 p) _ _ eq)) } ;
+    y : Y.car = (act A E V a).1 (b k).hit.1 ;
+    e : Id (C.obj.G A).car ((act A V F j).1 y) (z k) = PL.trans _ _ _ _ (law (b k).hit.1) (b k).hit.2 ;
+  } ;
+  cmp (i k : W.N) : Id W.O3 (Y.cmp At[i].y At[k].y) ((C.obj.G A).cmp (z i) (z k)) =
+    PL.trans _ _ _ _ (PL.sym _ _ _ ((act A V F j).2 At[i].y At[k].y))
+      (W.ap2 (C.obj.G A).car (C.obj.G A).car W.O3 (C.obj.G A).cmp _ _ _ _ At[i].e At[k].e) ;
+  exclude (w : LW.WF A.2) (p : XiRankClosed[l].Ptyx A.1)
+    (d : (i : W.N) -> Ch.Lt (C.obj.G A) (z (suc i)) (z i)) : W.Empty =
+    XiTailDescent[l].noDesc Y (ThetaParam[l].wfSm A.2 (A.1.G (V,A.2)) w (p V M.dil A.2 w))
+      (\ i -> At[i].y) (\ i -> PL.trans _ _ _ _ (cmp (suc i) i) (d i)) ;
+} ;

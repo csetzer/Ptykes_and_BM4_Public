@@ -1,0 +1,44 @@
+-- The full two-colour embedding, its agreement with Section 5,
+-- the general relative lifting lemma and the tower of inputs.
+import BM4ZeroCheck ; open BM4ZeroCheck ; open BM4ToXiCheck ;
+open XiTailUpperCheck.XiRankCheck.XiCurryDev ;
+module Theory
+ (ua : [l] Axioms[l].Univalence)
+ (images : [l] [k] Replacement[l,k].Images)
+ (surjections : [l] [k] [j] (Replacement[l,k].Surjectivity (images @l @k)) @j) {
+ open XiTailUpperCheck.XiRankCheck.XiCurryDev.Theory[ua,images,surjections] ;
+ open XiTailUpperCheck.XiRankCheck.Theory[ua,images,surjections] ;
+ open XiTailUpperCheck.Theory[ua,images,surjections] ;
+ open BM4ToXiCheck.Theory[ua,images,surjections] ;
+ open BM4ZeroCheck.Theory[ua,images,surjections] ;
+ import BM4Subst ;
+ import BM4Family ;
+ import BM4Tables ;
+ import BM4Relative ;
+ import BM4Outer ;
+ import BM4OneExample ;
+ import BM4Support ;
+ import BM4Blocks ;
+ import BM4Higher ;
+ import BM4Admission ;
+ import BM4FromScan ;
+ import BM4Branching ;
+ import BM4BranchImages ;
+ import BM4TwoExample ;
+ import BM4Tower ;
+ import BM4BiTerms ;
+ import BM4BiJoint ;
+ import BM4BiCases ;
+ import BM4BiCross ;
+ import BM4BiBottom ;
+ import BM4BiTop ;
+ import BM4BiLift ;
+ import BM4BiSupport ;
+ import BM4BiGuard ;
+ import BM4BiGuardOne ;
+ import BM4BiSort ;
+ import BM4BiScan ;
+ import BM4BiBuild ;
+ import BM4One ;
+ import BM4BiNatural ;
+} ;

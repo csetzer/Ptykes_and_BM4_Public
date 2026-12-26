@@ -1,0 +1,69 @@
+-- Finite occurrence supports and simultaneous changes of names.
+-- Only names at exits need be lifted. A dropped subtree contributes
+-- one name regardless of the size of its hidden body.
+import Base ; import Prelude ; import Lib ; import XiPlacement ; import BM4View ;
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+every (A : U l) (P : A -> U l) : View A -> U l = split {
+  nilV -> Top ; exitV x r | ir -> P x * ir ;
+  showV m t c r | ic ir -> ic * ir } ;
+module Change (A B : U l) (f : A -> B) {
+  on : View A -> View B = split {
+    nilV -> nilV ; exitV x r | ir -> exitV (f x) ir ;
+    showV m t c r | ic ir -> showV m t ic ir } ;
+  Hit (y : B) : U l = (x : A) * Id B (f x) y ;
+  Covered : View B -> U l = every B Hit ;
+  Image (w : View B) : U l = (v : View A) * Id (View B) (on v) w ;
+  cover : (v : View A) -> Covered (on v) = split {
+    nilV -> tt ; exitV x r | ir -> ((x,refl (f x)),ir) ;
+    showV m t c r | ic ir -> (ic,ir) } ;
+  necessary (w : View B) (a : Image w) : Covered w =
+    subst (View B) Covered _ _ a.2 (cover a.1) ;
+  lift : (w : View B) -> Covered w -> Image w = split {
+    nilV -> \ h -> (nilV,refl nilV) ;
+    exitV y r | ir -> \ h -> (exitV h.1.1 (ir h.2).1,
+      trans (View B) _ _ _ (ap B (View B) (\ x -> exitV x (on (ir h.2).1)) _ _ h.1.2)
+        (ap (View B) (View B) (\ u -> exitV y u) _ _ (ir h.2).2)) ;
+    showV m t c r | ic ir -> \ h -> (showV m t (ic h.1).1 (ir h.2).1,
+      trans (View B) _ _ _
+        (ap (View B) (View B) (\ u -> showV m t u (on (ir h.2).1)) _ _ (ic h.1).2)
+        (ap (View B) (View B) (\ u -> showV m t c u) _ _ (ir h.2).2)) } ;
+  module Orders (a : Cmp A) (b : Cmp B) {
+    -- The hypothesis is just the rectangular part of the joint table.
+    -- No constraint on f away from the finite lists being compared.
+    Cross (x y : View A) : U l =
+      every A (\ i -> every A (\ j -> Id Sign (b (f i) (f j)) (a i j)) y) x ;
+    congr (P Q : A -> U l) (g : (i : A) -> P i -> Q i) :
+      (x : View A) -> every A P x -> every A Q x = split {
+      nilV -> \ h -> tt ; exitV i r | ir -> \ h -> (g i h.1,ir h.2) ;
+      showV m t c r | ic ir -> \ h -> (ic h.1,ir h.2) } ;
+    left (x c r : View A) (m t : Nat) : Cross x (showV m t c r) -> Cross x c =
+      congr (\ i -> every A (\ j -> Id Sign (b (f i) (f j)) (a i j)) (showV m t c r))
+        (\ i -> every A (\ j -> Id Sign (b (f i) (f j)) (a i j)) c) (\ i h -> h.1) x ;
+    right (x c r : View A) (m t : Nat) : Cross x (showV m t c r) -> Cross x r =
+      congr (\ i -> every A (\ j -> Id Sign (b (f i) (f j)) (a i j)) (showV m t c r))
+        (\ i -> every A (\ j -> Id Sign (b (f i) (f j)) (a i j)) r) (\ i h -> h.2) x ;
+    tail (x r : View A) (y : A) : Cross x (exitV y r) -> Cross x r =
+      congr (\ i -> every A (\ j -> Id Sign (b (f i) (f j)) (a i j)) (exitV y r))
+        (\ i -> every A (\ j -> Id Sign (b (f i) (f j)) (a i j)) r) (\ i h -> h.2) x ;
+    sign : (x y : View A) -> Cross x y -> Id Sign (cmp B b (on x) (on y)) (cmp A a x y) = split {
+      nilV -> split { nilV -> \ h -> refl eqW ; exitV j s -> \ h -> refl ltW ;
+        showV n j d s -> \ h -> refl ltW } ;
+      exitV i r | ir -> split {
+        nilV -> \ h -> refl gtW ;
+        exitV j s -> \ h -> join _ _ _ _ h.1.1 (ir s (tail r s j h.2)) ;
+        showV n j d s -> \ h -> refl ltW } ;
+      showV m i c r | ic ir -> split {
+        nilV -> \ h -> refl gtW ; exitV j s -> \ h -> refl gtW ;
+        showV n j d s -> \ h -> join3 (tag m i n j) _ _ _ _
+          (ic d (left c d s n j h.1)) (ir s (right r d s n j h.2)) } } ;
+  } ;
+} ;
+-- Compare two bodies one level higher, with names for the returns
+-- in any common alphabet whose joint comparison table is correct.
+module Joint (A B : U l) (a : Cmp A) (b : Cmp B) (f : Rise[A,a].R -> B) {
+  module R = Rise[A,a] ; module C = Change[R.R,B,f] ; module J = C.Orders[R.key,b] ;
+  sign (x y : View A) (h : J.Cross (R.cut x) (R.cut y)) :
+    Id Sign (cmp B b (C.on (R.cut x)) (C.on (R.cut y))) (cmp A a x y) =
+    trans Sign _ _ _ (J.sign (R.cut x) (R.cut y) h) (R.compareCut x y) ;
+} ;

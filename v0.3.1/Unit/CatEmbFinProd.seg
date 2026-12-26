@@ -1,0 +1,322 @@
+-- The product of two CEFs (CatEmbFin.CEF): the product category of
+-- embeddings CatEmbProd.ProdCE[F.C,F'.C].ce with
+--   * hom-sets / subobject lists / joint-type lists enumerated by pairs of
+--     indices: index i < mul n m decodes to dec m n i, a pair (x,y) with
+--     x < n, y < m reached by some i (hitN; dec by repeated subtraction);
+--     junk-tolerance absorbs the indices that decode out of range (Tot);
+--   * hom-dec, amalgamations, rigidity, mor-set componentwise;
+--   * joint types of (a,a'),(b,b') = pairs of joint types (multicoproducts
+--     of a product are products of multicoproducts): cover / uniqueness /
+--     epi componentwise, uniqueness through the decoding of indices.
+-- Instances: prodLO = Stab(LO) x LO (its C is the category PC of
+-- Ptyx2Prod, definitionally), and stabProdLO = Stab(Stab(LO) x LO).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module CE = CatEmb[l] ;
+module CF = CatEmbFin[l] ;
+module CEP = CatEmbProd[l] ;
+module PL = Prelude[l] ;
+module TC = TruncationCombinators[l] ;
+
+------------------------------------------------------------------------
+-- pairs of indices
+NN : U l = W.N * W.N ;
+-- mn m i = i - m
+mn : W.N -> W.N -> W.N = split {
+  zero -> \ i -> i ;
+  suc m | r -> split { zero -> zero ; suc i -> r i } } ;
+mn-plus : (m i : W.N) -> Id W.N (mn m (W.plus m i)) i = split {
+  zero -> \ i -> refl i ;
+  suc m | r -> \ i -> r i } ;
+lt-plus-false : (m i : W.N) -> Id W.Bool (W.ltN (W.plus m i) m) false = split {
+  zero -> \ i -> W.ltN-zero i ;
+  suc m | r -> \ i -> r i } ;
+lt-plusR : (y m k : W.N) -> CF.Lt y m -> CF.Lt y (W.plus m k) = split {
+  zero -> split {
+    zero -> \ k h -> W.ltN-zero-abs (CF.Lt zero (W.plus zero k)) zero h ;
+    suc m -> \ k h -> refl true } ;
+  suc y | r -> split {
+    zero -> \ k h -> W.ltN-zero-abs (CF.Lt (suc y) (W.plus zero k)) (suc y) h ;
+    suc m -> \ k h -> r m k h } } ;
+
+-- decoding an index below mul n m (blocks of length m)
+decH (m n i : W.N) (r : W.N -> NN) : W.Bool -> NN = split { false -> r (mn m i) ; true -> (n,i) } ;
+dec (m : W.N) : W.N -> W.N -> NN = split {
+  zero -> \ i -> (zero,i) ;
+  suc n | r -> \ i -> decH m n i r (W.ltN i m) } ;
+
+HitN (m n x y : W.N) : U l = (i : W.N) * (CF.Lt i (W.mul n m) * Id NN (dec m n i) (x,y)) ;
+hit-top (m n y : W.N) (hy : CF.Lt y m) : Id NN (dec m (suc n) y) (n,y) =
+  PL.subst W.Bool (\ b -> Id NN (decH m n y (dec m n) b) (n,y)) true (W.ltN y m) (PL.sym W.Bool (W.ltN y m) true hy) (refl (n,y)) ;
+hit-step (m n i : W.N) : Id NN (dec m (suc n) (W.plus m i)) (dec m n i) =
+  PL.trans NN (dec m (suc n) (W.plus m i)) (dec m n (mn m (W.plus m i))) (dec m n i)
+    (PL.subst W.Bool (\ b -> Id NN (decH m n (W.plus m i) (dec m n) b) (dec m n (mn m (W.plus m i)))) false (W.ltN (W.plus m i) m)
+      (PL.sym W.Bool (W.ltN (W.plus m i) m) false (lt-plus-false m i)) (refl (dec m n (mn m (W.plus m i)))))
+    (PL.ap W.N NN (dec m n) (mn m (W.plus m i)) i (mn-plus m i)) ;
+hitE (m n x y : W.N) (hy : CF.Lt y m) (e : Id W.N x n) : HitN m (suc n) x y =
+  (y,(lt-plusR y m (W.mul n m) hy,
+    PL.trans NN (dec m (suc n) y) (n,y) (x,y) (hit-top m n y hy) (PL.ap W.N NN (\ z -> (z,y)) n x (PL.sym W.N x n e)))) ;
+hitL (m n x y : W.N) (t : HitN m n x y) : HitN m (suc n) x y =
+  (W.plus m t.1,
+   (PL.trans W.Bool (W.ltN (W.plus m t.1) (W.plus m (W.mul n m))) (W.ltN t.1 (W.mul n m)) true (W.ltN-plus m t.1 (W.mul n m)) t.2.1,
+    PL.trans NN (dec m (suc n) (W.plus m t.1)) (dec m n t.1) (x,y) (hit-step m n t.1) t.2.2)) ;
+-- every pair in range is hit
+hitN (m : W.N) : (n x y : W.N) -> CF.Lt x n -> CF.Lt y m -> HitN m n x y = split {
+  zero -> \ x y hx hy -> W.ltN-zero-abs (HitN m zero x y) x hx ;
+  suc n | r -> \ x y hx hy -> CF.or-elim (CF.Lt x n) (Id W.N x n) (HitN m (suc n) x y)
+    (\ a -> hitL m n x y (r x y a hy))
+    (\ e -> hitE m n x y hy e)
+    (CF.lt-split x n hx) } ;
+
+------------------------------------------------------------------------
+-- a junk-tolerant enumeration as a total one
+module Tot (A : U l) (n : W.N) (el : (i : W.N) -> CF.Lt i n -> CF.Opt A) {
+  totH (i : W.N) : W.Or (CF.Lt i n) (CF.Lt i n -> W.Empty) -> CF.Opt A = split { inl h -> el i h ; inr nh -> inr tt } ;
+  tot (i : W.N) : CF.Opt A = totH i (W.decB (W.ltN i n) true) ;
+  hitH (i : W.N) (hi : CF.Lt i n) (a : A) (e : Id (CF.Opt A) (el i hi) (inl a)) :
+      (o : W.Or (CF.Lt i n) (CF.Lt i n -> W.Empty)) -> Id (CF.Opt A) (totH i o) (inl a) = split {
+    inl h -> PL.trans (CF.Opt A) (el i h) (el i hi) (inl a) (PL.ap (CF.Lt i n) (CF.Opt A) (el i) h hi (W.HB.uip (W.ltN i n) true h hi)) e ;
+    inr nh -> CF.efq (Id (CF.Opt A) (inr tt) (inl a)) (nh hi) } ;
+  tot-hit (i : W.N) (hi : CF.Lt i n) (a : A) (e : Id (CF.Opt A) (el i hi) (inl a)) : Id (CF.Opt A) (tot i) (inl a) =
+    hitH i hi a e (W.decB (W.ltN i n) true) ;
+  Inv (i : W.N) (a : A) : U l = (hi : CF.Lt i n) * Id (CF.Opt A) (el i hi) (inl a) ;
+  invH (i : W.N) (a : A) : (o : W.Or (CF.Lt i n) (CF.Lt i n -> W.Empty)) -> Id (CF.Opt A) (totH i o) (inl a) -> Inv i a = split {
+    inl h -> \ e -> (h,e) ;
+    inr nh -> \ e -> CF.efq (Inv i a) (CF.inl-inr A a tt (PL.sym (CF.Opt A) (inr tt) (inl a) e)) } ;
+  tot-inv (i : W.N) (a : A) (e : Id (CF.Opt A) (tot i) (inl a)) : Inv i a = invH i a (W.decB (W.ltN i n) true) e ;
+} ;
+
+-- combining two optional values
+module Comb (A B D : U l) (g : A -> B -> D) {
+  combA (a : A) : CF.Opt B -> CF.Opt D = split { inl b -> inl (g a b) ; inr u -> inr u } ;
+  comb : CF.Opt A -> CF.Opt B -> CF.Opt D = split { inl a -> combA a ; inr u -> \ o -> inr u } ;
+  Inv (o : CF.Opt A) (o' : CF.Opt B) (d : D) : U l =
+    (a : A) * ((b : B) * (Id (CF.Opt A) o (inl a) * (Id (CF.Opt B) o' (inl b) * Id D (g a b) d))) ;
+  invA (a : A) (d : D) : (o' : CF.Opt B) -> Id (CF.Opt D) (combA a o') (inl d) -> Inv (inl a) o' d = split {
+    inl b -> \ e -> (a,(b,(refl (inl a),(refl (inl b),CF.inl-inj D (g a b) d e)))) ;
+    inr u -> \ e -> CF.efq (Inv (inl a) (inr u) d) (CF.inl-inr D d u (PL.sym (CF.Opt D) (inr u) (inl d) e)) } ;
+  inv : (o : CF.Opt A) (o' : CF.Opt B) (d : D) -> Id (CF.Opt D) (comb o o') (inl d) -> Inv o o' d = split {
+    inl a -> \ o' d e -> invA a d o' e ;
+    inr u -> \ o' d e -> CF.efq (Inv (inr u) o' d) (CF.inl-inr D d u (PL.sym (CF.Opt D) (inr u) (inl d) e)) } ;
+} ;
+
+-- the product of two junk-tolerant enumerations
+module PE (A B D : U l) (g : A -> B -> D) (n : W.N) (el : (i : W.N) -> CF.Lt i n -> CF.Opt A)
+    (m : W.N) (el' : (i : W.N) -> CF.Lt i m -> CF.Opt B) {
+  module T1 = Tot[A,n,el] ;
+  module T2 = Tot[B,m,el'] ;
+  module K = Comb[A,B,D,g] ;
+  N2 : W.N = W.mul n m ;
+  pe (i : W.N) (h : CF.Lt i N2) : CF.Opt D = K.comb (T1.tot (dec m n i).1) (T2.tot (dec m n i).2) ;
+  Hit (d : D) : U l = (i : W.N) * ((h : CF.Lt i N2) * Id (CF.Opt D) (pe i h) (inl d)) ;
+  module HitM (x y : W.N) (hx : CF.Lt x n) (hy : CF.Lt y m) (a : A) (b : B)
+      (ea : Id (CF.Opt A) (el x hx) (inl a)) (eb : Id (CF.Opt B) (el' y hy) (inl b)) {
+    H : HitN m n x y = hitN m n x y hx hy ;
+    result : Hit (g a b) =
+      (H.1,(H.2.1,
+        PL.subst NN (\ p -> Id (CF.Opt D) (K.comb (T1.tot p.1) (T2.tot p.2)) (inl (g a b))) (x,y) (dec m n H.1)
+          (PL.sym NN (dec m n H.1) (x,y) H.2.2)
+          (W.ap2 (CF.Opt A) (CF.Opt B) (CF.Opt D) K.comb (T1.tot x) (inl a) (T2.tot y) (inl b) (T1.tot-hit x hx a ea) (T2.tot-hit y hy b eb)))) ;
+  } ;
+  Inv (i : W.N) (d : D) : U l = (a : A) * ((b : B) * (T1.Inv (dec m n i).1 a * (T2.Inv (dec m n i).2 b * Id D (g a b) d))) ;
+  module InvM (i : W.N) (h : CF.Lt i N2) (d : D) (e : Id (CF.Opt D) (pe i h) (inl d)) {
+    c : K.Inv (T1.tot (dec m n i).1) (T2.tot (dec m n i).2) d = K.inv (T1.tot (dec m n i).1) (T2.tot (dec m n i).2) d e ;
+    result : Inv i d =
+      (c.1,(c.2.1,(T1.tot-inv (dec m n i).1 c.1 c.2.2.1,(T2.tot-inv (dec m n i).2 c.2.1 c.2.2.2.1,c.2.2.2.2)))) ;
+  } ;
+} ;
+
+------------------------------------------------------------------------
+-- THE PRODUCT CEF
+module ProdCEF (F F' : CF.CEF) {
+  module P = CEP.ProdCE[F.C,F'.C] ;
+  C : CE.CE = P.ce ;
+  HM (c d : P.Fin) : U l = P.Mor (P.fin c) (P.fin d) ;
+  pairM (c d : P.Fin) (a : F.C.Mor (F.C.fin c.1) (F.C.fin d.1)) (b : F'.C.Mor (F'.C.fin c.2) (F'.C.fin d.2)) : HM c d = (a,b) ;
+  -- factorisations componentwise
+  facP (B A' A : P.Obj) (f : P.Mor B A) (g : P.Mor A' A)
+      (u : CF.Fac F.C B.1 A'.1 A.1 f.1 g.1) (v : CF.Fac F'.C B.2 A'.2 A.2 f.2 g.2) : CF.Fac C B A' A f g =
+    ((u.1,v.1),P.peq B A (P.comp B A' A (u.1,v.1) g) f u.2 v.2) ;
+
+  -- hom-sets
+  module HE (c d : P.Fin) {
+    module E = PE[F.C.Mor (F.C.fin c.1) (F.C.fin d.1),F'.C.Mor (F'.C.fin c.2) (F'.C.fin d.2),HM c d,pairM c d,
+      F.homN c.1 d.1,F.hom c.1 d.1,F'.homN c.2 d.2,F'.hom c.2 d.2] ;
+    homN : W.N = E.N2 ;
+    hom (i : W.N) (h : CF.Lt i homN) : CF.Opt (HM c d) = E.pe i h ;
+    surj (k : HM c d) : E.Hit k =
+      E.HitM[(F.hom-surj c.1 d.1 k.1).1,(F'.hom-surj c.2 d.2 k.2).1,(F.hom-surj c.1 d.1 k.1).2.1,(F'.hom-surj c.2 d.2 k.2).2.1,
+        k.1,k.2,(F.hom-surj c.1 d.1 k.1).2.2,(F'.hom-surj c.2 d.2 k.2).2.2].result ;
+    hdec (k k' : HM c d) : W.Or (Id (HM c d) k k') (Id (HM c d) k k' -> W.Empty) =
+      CF.or-elim (Id (F.C.Mor (F.C.fin c.1) (F.C.fin d.1)) k.1 k'.1) (Id (F.C.Mor (F.C.fin c.1) (F.C.fin d.1)) k.1 k'.1 -> W.Empty)
+        (W.Or (Id (HM c d) k k') (Id (HM c d) k k' -> W.Empty))
+        (\ e1 -> CF.or-elim (Id (F'.C.Mor (F'.C.fin c.2) (F'.C.fin d.2)) k.2 k'.2) (Id (F'.C.Mor (F'.C.fin c.2) (F'.C.fin d.2)) k.2 k'.2 -> W.Empty)
+          (W.Or (Id (HM c d) k k') (Id (HM c d) k k' -> W.Empty))
+          (\ e2 -> inl (P.peq (P.fin c) (P.fin d) k k' e1 e2))
+          (\ n2 -> inr (\ e -> n2 (P.pr2e (P.fin c) (P.fin d) k k' e)))
+          (F'.hom-dec c.2 d.2 k.2 k'.2))
+        (\ n1 -> inr (\ e -> n1 (P.pr1e (P.fin c) (P.fin d) k k' e)))
+        (F.hom-dec c.1 d.1 k.1 k'.1) ;
+  } ;
+
+  -- subobjects
+  sd (c : P.Fin) (j : W.N) : NN = dec (F'.subN c.2) (F.subN c.1) j ;
+  subN (c : P.Fin) : W.N = W.mul (F.subN c.1) (F'.subN c.2) ;
+  subo (c : P.Fin) (j : W.N) : P.Fin = (F.subo c.1 (sd c j).1,F'.subo c.2 (sd c j).2) ;
+  subm (c : P.Fin) (j : W.N) : P.Mor (P.fin (subo c j)) (P.fin c) = (F.subm c.1 (sd c j).1,F'.subm c.2 (sd c j).2) ;
+  module SubC (c c' : P.Fin) (k : HM c' c) {
+    SubT (p : NN) : U l =
+      CF.Fac C (P.fin c') (P.fin (F.subo c.1 p.1,F'.subo c.2 p.2)) (P.fin c) k (F.subm c.1 p.1,F'.subm c.2 p.2) *
+      CF.Fac C (P.fin (F.subo c.1 p.1,F'.subo c.2 p.2)) (P.fin c') (P.fin c) (F.subm c.1 p.1,F'.subm c.2 p.2) k ;
+    Cov1 : U l = (j : W.N) * (CF.Lt j (F.subN c.1) *
+      (CF.Fac F.C (F.C.fin c'.1) (F.C.fin (F.subo c.1 j)) (F.C.fin c.1) k.1 (F.subm c.1 j) *
+       CF.Fac F.C (F.C.fin (F.subo c.1 j)) (F.C.fin c'.1) (F.C.fin c.1) (F.subm c.1 j) k.1)) ;
+    Cov2 : U l = (j : W.N) * (CF.Lt j (F'.subN c.2) *
+      (CF.Fac F'.C (F'.C.fin c'.2) (F'.C.fin (F'.subo c.2 j)) (F'.C.fin c.2) k.2 (F'.subm c.2 j) *
+       CF.Fac F'.C (F'.C.fin (F'.subo c.2 j)) (F'.C.fin c'.2) (F'.C.fin c.2) (F'.subm c.2 j) k.2)) ;
+    Tgt : U l = (j : W.N) * (CF.Lt j (subN c) * SubT (sd c j)) ;
+    pair (u : Cov1) (v : Cov2) : Tgt =
+     ((hitN (F'.subN c.2) (F.subN c.1) u.1 v.1 u.2.1 v.2.1).1,
+      ((hitN (F'.subN c.2) (F.subN c.1) u.1 v.1 u.2.1 v.2.1).2.1,
+       PL.subst NN SubT (u.1,v.1) (sd c (hitN (F'.subN c.2) (F.subN c.1) u.1 v.1 u.2.1 v.2.1).1)
+         (PL.sym NN (sd c (hitN (F'.subN c.2) (F.subN c.1) u.1 v.1 u.2.1 v.2.1).1) (u.1,v.1) (hitN (F'.subN c.2) (F.subN c.1) u.1 v.1 u.2.1 v.2.1).2.2)
+         (facP (P.fin c') (P.fin (F.subo c.1 u.1,F'.subo c.2 v.1)) (P.fin c) k (F.subm c.1 u.1,F'.subm c.2 v.1) u.2.2.1 v.2.2.1,
+          facP (P.fin (F.subo c.1 u.1,F'.subo c.2 v.1)) (P.fin c') (P.fin c) (F.subm c.1 u.1,F'.subm c.2 v.1) k u.2.2.2 v.2.2.2))) ;
+    result : Ex Tgt = TC.bind2 Cov1 Cov2 Tgt (\ u v -> inc Tgt (pair u v)) (F.sub-cover c.1 c'.1 k.1) (F'.sub-cover c.2 c'.2 k.2) ;
+  } ;
+
+  -- self-amalgamations
+  amalD (c : P.Fin) (j : W.N) : P.Obj = (F.amalD c.1 (sd c j).1,F'.amalD c.2 (sd c j).2) ;
+  amalw (c : P.Fin) (j : W.N) : P.Mor (P.fin c) (amalD c j) = (F.amalw c.1 (sd c j).1,F'.amalw c.2 (sd c j).2) ;
+  amalw' (c : P.Fin) (j : W.N) : P.Mor (P.fin c) (amalD c j) = (F.amalw' c.1 (sd c j).1,F'.amalw' c.2 (sd c j).2) ;
+  amal-sq (c : P.Fin) (j : W.N) :
+      Id (P.Mor (P.fin (subo c j)) (amalD c j)) (P.comp (P.fin (subo c j)) (P.fin c) (amalD c j) (subm c j) (amalw c j))
+        (P.comp (P.fin (subo c j)) (P.fin c) (amalD c j) (subm c j) (amalw' c j)) =
+    P.peq (P.fin (subo c j)) (amalD c j) (P.comp (P.fin (subo c j)) (P.fin c) (amalD c j) (subm c j) (amalw c j))
+      (P.comp (P.fin (subo c j)) (P.fin c) (amalD c j) (subm c j) (amalw' c j))
+      (F.amal-sq c.1 (sd c j).1) (F'.amal-sq c.2 (sd c j).2) ;
+  amal-t (c : P.Fin) (j : W.N) : P.Mor (P.pb (amalD c j) (P.fin c) (P.fin c) (amalw c j) (amalw' c j)) (P.fin (subo c j)) =
+    (F.amal-t c.1 (sd c j).1,F'.amal-t c.2 (sd c j).2) ;
+  amal-tp (c : P.Fin) (j : W.N) :
+      Id (P.Mor (P.pb (amalD c j) (P.fin c) (P.fin c) (amalw c j) (amalw' c j)) (P.fin c))
+        (P.comp (P.pb (amalD c j) (P.fin c) (P.fin c) (amalw c j) (amalw' c j)) (P.fin (subo c j)) (P.fin c) (amal-t c j) (subm c j))
+        (P.p1 (amalD c j) (P.fin c) (P.fin c) (amalw c j) (amalw' c j)) =
+    P.peq (P.pb (amalD c j) (P.fin c) (P.fin c) (amalw c j) (amalw' c j)) (P.fin c)
+      (P.comp (P.pb (amalD c j) (P.fin c) (P.fin c) (amalw c j) (amalw' c j)) (P.fin (subo c j)) (P.fin c) (amal-t c j) (subm c j))
+      (P.p1 (amalD c j) (P.fin c) (P.fin c) (amalw c j) (amalw' c j))
+      (F.amal-tp c.1 (sd c j).1) (F'.amal-tp c.2 (sd c j).2) ;
+
+  -- joint types: pairs of joint types
+  JT1 (a b : P.Fin) : U l = CF.JT F.C a.1 b.1 ;
+  JT2 (a b : P.Fin) : U l = CF.JT F'.C a.2 b.2 ;
+  JTP (a b : P.Fin) : U l = CF.JT C a b ;
+  gJ (a b : P.Fin) (j : JT1 a b) (j' : JT2 a b) : JTP a b = ((j.1,j'.1),((j.2.1,j'.2.1),(j.2.2,j'.2.2))) ;
+  module JE (a b : P.Fin) {
+    module E = PE[JT1 a b,JT2 a b,JTP a b,gJ a b,F.jtN a.1 b.1,F.jt a.1 b.1,F'.jtN a.2 b.2,F'.jt a.2 b.2] ;
+    jtN : W.N = E.N2 ;
+    jt (t : W.N) (h : CF.Lt t jtN) : CF.Opt (JTP a b) = E.pe t h ;
+    -- a listed joint type comes from listed components
+    module Dc (t : W.N) (h : CF.Lt t jtN) (j : JTP a b) (e : Id (CF.Opt (JTP a b)) (jt t h) (inl j)) {
+      I : E.Inv t j = E.InvM[t,h,j,e].result ;
+      j1 : JT1 a b = I.1 ;
+      j2 : JT2 a b = I.2.1 ;
+      t1 : W.N = (dec (F'.jtN a.2 b.2) (F.jtN a.1 b.1) t).1 ;
+      t2 : W.N = (dec (F'.jtN a.2 b.2) (F.jtN a.1 b.1) t).2 ;
+      h1 : CF.Lt t1 (F.jtN a.1 b.1) = I.2.2.1.1 ;
+      e1 : Id (CF.Opt (JT1 a b)) (F.jt a.1 b.1 t1 h1) (inl j1) = I.2.2.1.2 ;
+      h2 : CF.Lt t2 (F'.jtN a.2 b.2) = I.2.2.2.1.1 ;
+      e2 : Id (CF.Opt (JT2 a b)) (F'.jt a.2 b.2 t2 h2) (inl j2) = I.2.2.2.1.2 ;
+      eq : Id (JTP a b) (gJ a b j1 j2) j = I.2.2.2.2 ;
+      module Fc (d : P.Fin) (f : P.Mor (P.fin a) (P.fin d)) (g : P.Mor (P.fin b) (P.fin d)) (jf : CF.JFac C a b d f g j) {
+        q : CF.JFac C a b d f g (gJ a b j1 j2) =
+          PL.subst (JTP a b) (CF.JFac C a b d f g) j (gJ a b j1 j2) (PL.sym (JTP a b) (gJ a b j1 j2) j eq) jf ;
+        q1 : CF.JFac F.C a.1 b.1 d.1 f.1 g.1 j1 =
+          (q.1.1,(P.pr1e (P.fin a) (P.fin d) (P.comp (P.fin a) (P.fin (gJ a b j1 j2).1) (P.fin d) (gJ a b j1 j2).2.1 q.1) f q.2.1,
+                  P.pr1e (P.fin b) (P.fin d) (P.comp (P.fin b) (P.fin (gJ a b j1 j2).1) (P.fin d) (gJ a b j1 j2).2.2 q.1) g q.2.2)) ;
+        q2 : CF.JFac F'.C a.2 b.2 d.2 f.2 g.2 j2 =
+          (q.1.2,(P.pr2e (P.fin a) (P.fin d) (P.comp (P.fin a) (P.fin (gJ a b j1 j2).1) (P.fin d) (gJ a b j1 j2).2.1 q.1) f q.2.1,
+                  P.pr2e (P.fin b) (P.fin d) (P.comp (P.fin b) (P.fin (gJ a b j1 j2).1) (P.fin d) (gJ a b j1 j2).2.2 q.1) g q.2.2)) ;
+      } ;
+    } ;
+  } ;
+  module JCov (a b d : P.Fin) (f : P.Mor (P.fin a) (P.fin d)) (g : P.Mor (P.fin b) (P.fin d)) {
+    Cov1 : U l = (t : W.N) * ((h : CF.Lt t (F.jtN a.1 b.1)) * ((j : JT1 a b) *
+      (Id (CF.Opt (JT1 a b)) (F.jt a.1 b.1 t h) (inl j) * CF.JFac F.C a.1 b.1 d.1 f.1 g.1 j))) ;
+    Cov2 : U l = (t : W.N) * ((h : CF.Lt t (F'.jtN a.2 b.2)) * ((j : JT2 a b) *
+      (Id (CF.Opt (JT2 a b)) (F'.jt a.2 b.2 t h) (inl j) * CF.JFac F'.C a.2 b.2 d.2 f.2 g.2 j))) ;
+    Tgt : U l = (t : W.N) * ((h : CF.Lt t JE[a,b].jtN) * ((j : JTP a b) *
+      (Id (CF.Opt (JTP a b)) (JE[a,b].jt t h) (inl j) * CF.JFac C a b d f g j))) ;
+    jfac (u : Cov1) (v : Cov2) : CF.JFac C a b d f g (gJ a b u.2.2.1 v.2.2.1) =
+      ((u.2.2.2.2.1,v.2.2.2.2.1),
+       (P.peq (P.fin a) (P.fin d) (P.comp (P.fin a) (P.fin (gJ a b u.2.2.1 v.2.2.1).1) (P.fin d) (gJ a b u.2.2.1 v.2.2.1).2.1 (u.2.2.2.2.1,v.2.2.2.2.1)) f
+          u.2.2.2.2.2.1 v.2.2.2.2.2.1,
+        P.peq (P.fin b) (P.fin d) (P.comp (P.fin b) (P.fin (gJ a b u.2.2.1 v.2.2.1).1) (P.fin d) (gJ a b u.2.2.1 v.2.2.1).2.2 (u.2.2.2.2.1,v.2.2.2.2.1)) g
+          u.2.2.2.2.2.2 v.2.2.2.2.2.2)) ;
+    pair (u : Cov1) (v : Cov2) : Tgt =
+      (JE[a,b].E.HitM[u.1,v.1,u.2.1,v.2.1,u.2.2.1,v.2.2.1,u.2.2.2.1,v.2.2.2.1].result.1,
+       (JE[a,b].E.HitM[u.1,v.1,u.2.1,v.2.1,u.2.2.1,v.2.2.1,u.2.2.2.1,v.2.2.2.1].result.2.1,
+        (gJ a b u.2.2.1 v.2.2.1,
+         (JE[a,b].E.HitM[u.1,v.1,u.2.1,v.2.1,u.2.2.1,v.2.2.1,u.2.2.2.1,v.2.2.2.1].result.2.2,jfac u v)))) ;
+    result : Ex Tgt = TC.bind2 Cov1 Cov2 Tgt (\ u v -> inc Tgt (pair u v))
+      (F.jt-cover a.1 b.1 d.1 f.1 g.1) (F'.jt-cover a.2 b.2 d.2 f.2 g.2) ;
+  } ;
+  jt-uniq (a b d : P.Fin) (f : P.Mor (P.fin a) (P.fin d)) (g : P.Mor (P.fin b) (P.fin d))
+    (t : W.N) (h : CF.Lt t JE[a,b].jtN) (j : JTP a b) (e : Id (CF.Opt (JTP a b)) (JE[a,b].jt t h) (inl j))
+    (t' : W.N) (h' : CF.Lt t' JE[a,b].jtN) (j' : JTP a b) (e' : Id (CF.Opt (JTP a b)) (JE[a,b].jt t' h') (inl j'))
+    (jf : CF.JFac C a b d f g j) (jf' : CF.JFac C a b d f g j') : Id (JTP a b) j j' =
+    PL.trans (JTP a b) j (gJ a b JE[a,b].Dc[t,h,j,e].j1 JE[a,b].Dc[t,h,j,e].j2) j'
+      (PL.sym (JTP a b) (gJ a b JE[a,b].Dc[t,h,j,e].j1 JE[a,b].Dc[t,h,j,e].j2) j JE[a,b].Dc[t,h,j,e].eq)
+      (PL.trans (JTP a b) (gJ a b JE[a,b].Dc[t,h,j,e].j1 JE[a,b].Dc[t,h,j,e].j2) (gJ a b JE[a,b].Dc[t',h',j',e'].j1 JE[a,b].Dc[t',h',j',e'].j2) j'
+        (W.ap2 (JT1 a b) (JT2 a b) (JTP a b) (gJ a b)
+          JE[a,b].Dc[t,h,j,e].j1 JE[a,b].Dc[t',h',j',e'].j1 JE[a,b].Dc[t,h,j,e].j2 JE[a,b].Dc[t',h',j',e'].j2
+          (F.jt-uniq a.1 b.1 d.1 f.1 g.1
+            JE[a,b].Dc[t,h,j,e].t1 JE[a,b].Dc[t,h,j,e].h1 JE[a,b].Dc[t,h,j,e].j1 JE[a,b].Dc[t,h,j,e].e1
+            JE[a,b].Dc[t',h',j',e'].t1 JE[a,b].Dc[t',h',j',e'].h1 JE[a,b].Dc[t',h',j',e'].j1 JE[a,b].Dc[t',h',j',e'].e1
+            JE[a,b].Dc[t,h,j,e].Fc[d,f,g,jf].q1 JE[a,b].Dc[t',h',j',e'].Fc[d,f,g,jf'].q1)
+          (F'.jt-uniq a.2 b.2 d.2 f.2 g.2
+            JE[a,b].Dc[t,h,j,e].t2 JE[a,b].Dc[t,h,j,e].h2 JE[a,b].Dc[t,h,j,e].j2 JE[a,b].Dc[t,h,j,e].e2
+            JE[a,b].Dc[t',h',j',e'].t2 JE[a,b].Dc[t',h',j',e'].h2 JE[a,b].Dc[t',h',j',e'].j2 JE[a,b].Dc[t',h',j',e'].e2
+            JE[a,b].Dc[t,h,j,e].Fc[d,f,g,jf].q2 JE[a,b].Dc[t',h',j',e'].Fc[d,f,g,jf'].q2))
+        JE[a,b].Dc[t',h',j',e'].eq) ;
+  module JEpi (a b : P.Fin) (t : W.N) (h : CF.Lt t JE[a,b].jtN) (j : JTP a b) (e : Id (CF.Opt (JTP a b)) (JE[a,b].jt t h) (inl j)) (d : P.Fin) {
+    module Z = JE[a,b].Dc[t,h,j,e] ;
+    S (k : JTP a b) : U l = (m m' : P.Mor (P.fin k.1) (P.fin d)) ->
+      Id (P.Mor (P.fin a) (P.fin d)) (P.comp (P.fin a) (P.fin k.1) (P.fin d) k.2.1 m) (P.comp (P.fin a) (P.fin k.1) (P.fin d) k.2.1 m') ->
+      Id (P.Mor (P.fin b) (P.fin d)) (P.comp (P.fin b) (P.fin k.1) (P.fin d) k.2.2 m) (P.comp (P.fin b) (P.fin k.1) (P.fin d) k.2.2 m') ->
+      Id (P.Mor (P.fin k.1) (P.fin d)) m m' ;
+    sG : S (gJ a b Z.j1 Z.j2) = \ m m' E1 E2 ->
+      P.peq (P.fin (gJ a b Z.j1 Z.j2).1) (P.fin d) m m'
+        (F.jt-epi a.1 b.1 Z.t1 Z.h1 Z.j1 Z.e1 d.1 m.1 m'.1
+          (P.pr1e (P.fin a) (P.fin d) (P.comp (P.fin a) (P.fin (gJ a b Z.j1 Z.j2).1) (P.fin d) (gJ a b Z.j1 Z.j2).2.1 m)
+            (P.comp (P.fin a) (P.fin (gJ a b Z.j1 Z.j2).1) (P.fin d) (gJ a b Z.j1 Z.j2).2.1 m') E1)
+          (P.pr1e (P.fin b) (P.fin d) (P.comp (P.fin b) (P.fin (gJ a b Z.j1 Z.j2).1) (P.fin d) (gJ a b Z.j1 Z.j2).2.2 m)
+            (P.comp (P.fin b) (P.fin (gJ a b Z.j1 Z.j2).1) (P.fin d) (gJ a b Z.j1 Z.j2).2.2 m') E2))
+        (F'.jt-epi a.2 b.2 Z.t2 Z.h2 Z.j2 Z.e2 d.2 m.2 m'.2
+          (P.pr2e (P.fin a) (P.fin d) (P.comp (P.fin a) (P.fin (gJ a b Z.j1 Z.j2).1) (P.fin d) (gJ a b Z.j1 Z.j2).2.1 m)
+            (P.comp (P.fin a) (P.fin (gJ a b Z.j1 Z.j2).1) (P.fin d) (gJ a b Z.j1 Z.j2).2.1 m') E1)
+          (P.pr2e (P.fin b) (P.fin d) (P.comp (P.fin b) (P.fin (gJ a b Z.j1 Z.j2).1) (P.fin d) (gJ a b Z.j1 Z.j2).2.2 m)
+            (P.comp (P.fin b) (P.fin (gJ a b Z.j1 Z.j2).1) (P.fin d) (gJ a b Z.j1 Z.j2).2.2 m') E2)) ;
+    result : S j = PL.subst (JTP a b) S (gJ a b Z.j1 Z.j2) j Z.eq sG ;
+  } ;
+
+  cef : CF.CEF = new CF.CEF[C := C,
+    homN := \ c d -> HE[c,d].homN, hom := \ c d -> HE[c,d].hom, hom-surj := \ c d k -> HE[c,d].surj k,
+    hom-dec := \ c d k k' -> HE[c,d].hdec k k',
+    subN := subN, subo := subo, subm := subm, sub-cover := \ c c' k -> SubC[c,c',k].result,
+    amalD := amalD, amalw := amalw, amalw' := amalw', amal-sq := amal-sq, amal-t := amal-t, amal-tp := amal-tp,
+    jtN := \ a b -> JE[a,b].jtN, jt := \ a b -> JE[a,b].jt,
+    jt-cover := \ a b d f g -> JCov[a,b,d,f,g].result,
+    jt-uniq := jt-uniq,
+    jt-epi := \ a b t h j e d m m' E1 E2 -> JEpi[a,b,t,h,j,e,d].result m m' E1 E2,
+    rigid := \ c k -> P.peq (P.fin c) (P.fin c) k (P.idm (P.fin c)) (F.rigid c.1 k.1) (F'.rigid c.2 k.2),
+    mor-set := \ A B -> PL.isSet-Sigma (F.C.Mor A.1 B.1) (\ u -> F'.C.Mor A.2 B.2) (F.mor-set A.1 B.1) (\ u -> F'.mor-set A.2 B.2)] ;
+} ;
+
+------------------------------------------------------------------------
+-- Stab(LO) x LO is a CEF, with the category PC of Ptyx2Prod
+prodLO : CF.CEF = ProdCEF[LOCEF[l].dilLO,LOCEF[l].cef].cef ;
+prodLO-C (S : StabFun[l].SF[prodLO.C]) : StabFun[l].SF[CEP.ProdCE[LOWF[l].C2,LOCat[l].ce].ce] = S ;
+prodLO-C' (S : StabFun[l].SF[CEP.ProdCE[LOWF[l].C2,LOCat[l].ce].ce]) : StabFun[l].SF[prodLO.C] = S ;
+-- hence Stab(Stab(LO) x LO) is a CEF
+stabProdLO : CF.CEF = StabCEF[l].StabCEF[prodLO].cef ;

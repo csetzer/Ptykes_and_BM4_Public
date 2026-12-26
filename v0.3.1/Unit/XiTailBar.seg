@@ -1,0 +1,245 @@
+-- Negative tree comprehension using only the KB bar principle.
+-- The two rank constructions are adapted from GirardClassical.G2.
+-- The branch contradiction consumes a doubly negated witness directly.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module PL = Prelude[l] ;
+module LW = LOWF[l] ;
+module KT = KBTree[l] ;
+module LT = LabTree[l] ;
+module GR = Girard[l] ;
+module ST = StabTab[l] ;
+
+isEqS : (c : W.O3) -> Id W.Bool (W.isEq c) true -> Id W.O3 c eq = split {
+  lt -> \ h -> W.absurdB (Id W.O3 lt eq) h ; eq -> \ h -> refl eq ; gt -> \ h -> W.absurdB (Id W.O3 gt eq) h } ;
+module Red = XiTailReduction[l] ;
+module D = XiTailDescent[l] ;
+-- Factor the Girard argument through the properties needed of
+-- well-orders. This also permits the sequential version in XiTailLPO.
+module Relative (wo : DP.LO -> U l)
+  (woOmega : wo LW.omega)
+  (woOpt : (A : DP.LO) -> wo A -> wo (LT.Opt A))
+  (woLab : (A : DP.LO) -> wo A -> wo (LT.Lab A))
+  (exclude : (A : DP.LO) -> wo A -> (s : W.N -> A.car) ->
+    ((i : W.N) -> Id W.O3 (A.cmp (s (suc i)) (s i)) lt) -> W.Empty)
+  (bar : (L : DP.LO) -> wo L -> (t : KT.KB[L].Tr) -> Red.Tree[L,t].Closed ->
+    (Red.Tree[L,t].Branch -> W.Empty) -> wo KT.KB[L].Ord[t].o) {
+  Dil (F : Red.DL) : U l+ = (A : DP.LO) -> wo A -> wo (F.G A) ;
+  module Bar (L : DP.LO) (wl : wo L) (P : KT.KB[L].Tr) (pc : Red.Tree[L,P].Closed) {
+    module T0 = Red.Tree[L,P] ;
+    preL : (W.N -> L.car) -> W.N -> T0.K.Ls = T0.prefix ;
+    Branch : U l = T0.Branch ;
+    wf : (Branch -> W.Empty) -> wo KT.KB[L].Ord[P].o = bar L wl P pc ;
+  } ;
+  module G2 (T : W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+    (pcT : (f : W.N -> W.N) (xs ys : GR.NL) -> Id W.Bool (GR.Girard[T,dec].Uf f (KT.appL W.N xs ys)) true ->
+      Id W.Bool (GR.Girard[T,dec].Uf f xs) true) {
+    module GG = GR.Girard[T,dec] ;
+    module K = KT.KB[LW.omega] ;
+    IllF (f : W.N -> W.N) : U l = (g : W.N -> W.N) * ((n : W.N) -> Id W.Bool (GG.Uf f (GR.pre n g)) true) ;
+    module RK (f : W.N -> W.N) (nb : IllF f -> W.Empty) {
+      module BB = Bar[LW.omega,woOmega,GG.Uf f,pcT f] ;
+      preL-pre (g : W.N -> W.N) : (n : W.N) -> Id GR.NL (BB.preL g n) (GR.pre n g) = split {
+        zero -> refl nilL ;
+        suc n | r -> PL.trans GR.NL (BB.preL g (suc n)) (K.app (GR.pre n g) (K.one (g n))) (GR.pre (suc n) g)
+          (PL.ap GR.NL GR.NL (\ z -> K.app z (K.one (g n))) (BB.preL g n) (GR.pre n g) r)
+          (PL.sym GR.NL (GR.pre (suc n) g) (K.app (GR.pre n g) (K.one (g n))) (GR.pre-snoc n g)) } ;
+      nb' (br : BB.Branch) : W.Empty =
+        nb (br.1,\ n -> PL.subst GR.NL (\ z -> Id W.Bool (GG.Uf f z) true) (BB.preL br.1 n) (GR.pre n br.1) (preL-pre br.1 n) (br.2 n)) ;
+      XO : DP.LO = K.Ord[GG.Uf f].o ;
+      wXO : wo XO = BB.wf nb' ;
+      X : DP.LO = LT.Opt XO ;
+      wX : wo X = woOpt XO wXO ;
+      rkO (t : GR.NL) : (b : W.Bool) -> Id W.Bool (GG.Uf f t) b -> X.car = split {
+        true -> \ e -> inr (t,e) ; false -> \ e -> inl tt } ;
+      rk (t : GR.NL) : X.car = rkO t (GG.Uf f t) (refl (GG.Uf f t)) ;
+      rkE (t : GR.NL) (h : Id W.Bool (GG.Uf f t) true) : (b : W.Bool) (e : Id W.Bool (GG.Uf f t) b) -> Id X.car (rkO t b e) (inr (t,h)) = split {
+        true -> \ e -> PL.ap (Id W.Bool (GG.Uf f t) true) X.car (\ z -> inr (t,z)) e h (W.HB.uip (GG.Uf f t) true e h) ;
+        false -> \ e -> W.absurdB (Id X.car (inl tt) (inr (t,h))) (PL.trans W.Bool false (GG.Uf f t) true (PL.sym W.Bool (GG.Uf f t) false e) h) } ;
+      -- a proper prefix
+      pprefD : (t t' : GR.NL) -> Id W.Bool (GR.ppref t t') true -> (a : W.N) * ((ys : GR.NL) * Id GR.NL t' (K.app t (consL a ys))) = split {
+        nilL -> split {
+          nilL -> \ h -> W.absurdB ((a : W.N) * ((ys : GR.NL) * Id GR.NL nilL (K.app nilL (consL a ys)))) h ;
+          consL y u -> \ h -> (y,(u,refl (consL y u))) } ;
+        consL x s0 | r -> split {
+          nilL -> \ h -> W.absurdB ((a : W.N) * ((ys : GR.NL) * Id GR.NL nilL (K.app (consL x s0) (consL a ys)))) h ;
+          consL y u -> \ h -> ((r u (W.andB-r (GR.eqN x y) (GR.ppref s0 u) h)).1,((r u (W.andB-r (GR.eqN x y) (GR.ppref s0 u) h)).2.1,
+            W.ap2 W.N GR.NL GR.NL (\ z w -> consL z w) y x u
+              (K.app s0 (consL (r u (W.andB-r (GR.eqN x y) (GR.ppref s0 u) h)).1 (r u (W.andB-r (GR.eqN x y) (GR.ppref s0 u) h)).2.1))
+              (PL.sym W.N x y (W.cmpN-eq x y (isEqS (W.cmpN x y) (W.andB-l (GR.eqN x y) (GR.ppref s0 u) h))))
+              (r u (W.andB-r (GR.eqN x y) (GR.ppref s0 u) h)).2.2)) } } ;
+      cond (t t' : GR.NL) (ht : Id W.Bool (GG.Uf f t) true) (ht' : Id W.Bool (GG.Uf f t') true) (hp : Id W.Bool (GR.ppref t t') true) :
+          Id W.O3 (X.cmp (rk t') (rk t)) lt =
+        PL.trans W.O3 (X.cmp (rk t') (rk t)) (K.kb t' t) lt
+          (W.ap2 X.car X.car W.O3 X.cmp (rk t') (inr (t',ht')) (rk t) (inr (t,ht))
+            (rkE t' ht' (GG.Uf f t') (refl (GG.Uf f t'))) (rkE t ht (GG.Uf f t) (refl (GG.Uf f t))))
+          (PL.subst GR.NL (\ z -> Id W.O3 (K.kb z t) lt) (K.app t (consL (pprefD t t' hp).1 (pprefD t t' hp).2.1)) t'
+            (PL.sym GR.NL t' (K.app t (consL (pprefD t t' hp).1 (pprefD t t' hp).2.1)) (pprefD t t' hp).2.2)
+            (K.kb-ext t (pprefD t t' hp).1 (pprefD t t' hp).2.1)) ;
+      rank : GG.Rank f X = (rk,cond) ;
+    } ;
+    Truth : U l = (f : W.N -> W.N) -> (IllF f -> W.Empty) -> W.Empty ;
+    dil-ill (d : Dil GG.D) : Truth =
+      \ f nb -> exclude (GG.D.G RK[f,nb].X) (d RK[f,nb].X RK[f,nb].wX)
+        GG.Branch[f,RK[f,nb].X,RK[f,nb].rank].nu GG.Branch[f,RK[f,nb].X,RK[f,nb].rank].descent ;
+
+    -- the converse: every U_f ill-founded => D_T a dilator
+    -- (dec lists every finite sequence t at an index j with |t| <= j+1)
+    pprefApp : (t : GR.NL) (a : W.N) (ys : GR.NL) -> Id W.Bool (GR.ppref t (KT.appL W.N t (consL a ys))) true = split {
+      nilL -> \ a ys -> refl true ;
+      consL x s0 | r -> \ a ys -> W.andB-intro (GR.eqN x x) (GR.ppref s0 (KT.appL W.N s0 (consL a ys)))
+        (PL.ap W.O3 W.Bool W.isEq (W.cmpN x x) eq (W.cmpN-refl x)) (r a ys) } ;
+    pprefIrr : (t : GR.NL) -> Id W.Bool (GR.ppref t t) true -> W.Empty = split {
+      nilL -> \ h -> W.absurdB W.Empty h ;
+      consL x s0 | r -> \ h -> r (W.andB-r (GR.eqN x x) (GR.ppref s0 s0) h) } ;
+    -- a rank of U_f into a well-founded order refutes an infinite branch
+    module RB (f : W.N -> W.N) (X : DP.LO) (wX : wo X) (R : GG.Rank f X) (ib : IllF f) {
+      g : W.N -> W.N = ib.1 ;
+      dsc (n : W.N) : Id W.O3 (X.cmp (R.1 (GR.pre (suc n) g)) (R.1 (GR.pre n g))) lt =
+        R.2 (GR.pre n g) (GR.pre (suc n) g) (ib.2 n) (ib.2 (suc n))
+          (PL.subst GR.NL (\ z -> Id W.Bool (GR.ppref (GR.pre n g) z) true) (KT.appL W.N (GR.pre n g) (consL (g n) nilL)) (GR.pre (suc n) g)
+            (PL.sym GR.NL (GR.pre (suc n) g) (KT.appL W.N (GR.pre n g) (consL (g n) nilL)) (GR.pre-snoc n g))
+            (pprefApp (GR.pre n g) (g n) nilL)) ;
+      result : W.Empty = exclude X wX (\ n -> R.1 (GR.pre n g)) dsc ;
+    } ;
+    eqBS : (a b : W.Bool) -> Id W.Bool (GR.eqB a b) true -> Id W.Bool a b = split {
+      false -> split { false -> \ h -> refl false ; true -> \ h -> W.absurdB (Id W.Bool false true) h } ;
+      true -> \ b h -> PL.sym W.Bool b true h } ;
+    module Conv (decS : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true))
+      (ill : Truth) {
+      module LTG = GG.LTG ;
+      module NB (A : DP.LO) (wA : wo A)
+        (br : Bar[LT.Lab A,woLab A wA,LTG.LG.P A,LTG.LG.pcP A].Branch) {
+        module BB = Bar[LT.Lab A,woLab A wA,LTG.LG.P A,LTG.LG.pcP A] ;
+        LA : U l = (LT.Lab A).car ;
+        OA : DP.LO = LT.Opt A ;
+        g : W.N -> LA = br.1 ;
+        f (n : W.N) : W.N = (g n).1 ;
+        m (n : W.N) : OA.car = (g n).2 ;
+        Rv : W.N -> LT.LL A = split { zero -> nilL ; suc k | r -> consL (g k) r } ;
+        rvEq : (n : W.N) -> Id (LT.LL A) (KT.revL LA (BB.preL g n)) (Rv n) = split {
+          zero -> refl nilL ;
+          suc n | r -> PL.trans (LT.LL A) (KT.revL LA (BB.preL g (suc n)))
+              (KT.appL LA (KT.revL LA (consL (g n) nilL)) (KT.revL LA (BB.preL g n))) (Rv (suc n))
+            (KT.revL-app LA (BB.preL g n) (consL (g n) nilL))
+            (PL.ap (LT.LL A) (LT.LL A) (\ z -> consL (g n) z) (KT.revL LA (BB.preL g n)) (Rv n) r) } ;
+        okN (n : W.N) : Id W.Bool (GG.ok A (Rv n)) true =
+          PL.subst (LT.LL A) (\ z -> Id W.Bool (GG.ok A z) true) (KT.revL LA (BB.preL g n)) (Rv n) (rvEq n) (br.2 n) ;
+        stepK (k : W.N) : Id W.Bool (GG.step A (Rv k) (g k)) true = W.andB-r (GG.ok A (Rv k)) (GG.step A (Rv k) (g k)) (okN (suc k)) ;
+        lenRv : (k : W.N) -> Id W.N (GR.lenN LA (Rv k)) k = split {
+          zero -> refl zero ; suc k | r -> PL.ap W.N W.N (\ z -> suc z) (GR.lenN LA (Rv k)) k r } ;
+        fstsRv : (n : W.N) -> Id GR.NL (GG.fsts A (Rv n)) (GR.preR f n) = split {
+          zero -> refl nilL ;
+          suc n | r -> PL.ap GR.NL GR.NL (\ z -> consL (f n) z) (GG.fsts A (Rv n)) (GR.preR f n) r } ;
+        -- presence of the label k
+        presK (k : W.N) : Id W.Bool (GR.isSome A.car (m k)) (GG.inU k (GR.pre (suc k) f)) =
+          PL.trans W.Bool (GR.isSome A.car (m k)) (GG.inU (GR.lenN LA (Rv k)) (KT.revL W.N (GG.fsts A (consL (g k) (Rv k)))))
+              (GG.inU k (GR.pre (suc k) f))
+            (eqBS (GR.isSome A.car (m k)) (GG.inU (GR.lenN LA (Rv k)) (KT.revL W.N (GG.fsts A (consL (g k) (Rv k)))))
+              (W.andB-l (GR.eqB (GR.isSome A.car (m k)) (GG.inU (GR.lenN LA (Rv k)) (KT.revL W.N (GG.fsts A (consL (g k) (Rv k))))))
+                (GG.pairs A (GR.lenN LA (Rv k)) (m k) (Rv k)) (stepK k)))
+            (W.ap2 W.N GR.NL W.Bool GG.inU (GR.lenN LA (Rv k)) k (KT.revL W.N (GG.fsts A (consL (g k) (Rv k)))) (GR.pre (suc k) f)
+              (lenRv k)
+              (PL.trans GR.NL (KT.revL W.N (GG.fsts A (consL (g k) (Rv k)))) (KT.revL W.N (GR.preR f (suc k))) (GR.pre (suc k) f)
+                (PL.ap GR.NL GR.NL (KT.revL W.N) (GG.fsts A (consL (g k) (Rv k))) (GR.preR f (suc k)) (fstsRv (suc k)))
+                (GR.revPre f (suc k)))) ;
+        -- the pair conditions
+        pairsE (K : W.N) (mk : OA.car) : (n : W.N) -> Id W.Bool (GG.pairs A K mk (Rv n)) true ->
+            (j : W.N) -> CF.Lt j n -> Id W.Bool (GG.pairOK A j K (m j) mk) true = split {
+          zero -> \ h j hj -> W.ltN-zero-abs (Id W.Bool (GG.pairOK A j K (m j) mk) true) j hj ;
+          suc n | r -> \ h j hj -> CF.or-elim (CF.Lt j n) (Id W.N j n) (Id W.Bool (GG.pairOK A j K (m j) mk) true)
+            (\ a -> r (W.andB-l (GG.pairs A K mk (Rv n)) (GG.pairOK A (GR.lenN LA (Rv n)) K (m n) mk) h) j a)
+            (\ e -> PL.subst W.N (\ z -> Id W.Bool (GG.pairOK A z K (m z) mk) true) n j (PL.sym W.N j n e)
+              (PL.subst W.N (\ z -> Id W.Bool (GG.pairOK A z K (m n) mk) true) (GR.lenN LA (Rv n)) n (lenRv n)
+                (W.andB-r (GG.pairs A K mk (Rv n)) (GG.pairOK A (GR.lenN LA (Rv n)) K (m n) mk) h)))
+            (CF.lt-split j n hj) } ;
+        pairAt (k j : W.N) (hj : CF.Lt j k) : Id W.Bool (GG.pairOK A j k (m j) (m k)) true =
+          PL.subst W.N (\ z -> Id W.Bool (GG.pairOK A j z (m j) (m k)) true) (GR.lenN LA (Rv k)) k (lenRv k)
+            (pairsE (GR.lenN LA (Rv k)) (m k) k
+              (W.andB-r (GR.eqB (GR.isSome A.car (m k)) (GG.inU (GR.lenN LA (Rv k)) (KT.revL W.N (GG.fsts A (consL (g k) (Rv k))))))
+                (GG.pairs A (GR.lenN LA (Rv k)) (m k) (Rv k)) (stepK k))
+              j hj) ;
+        -- the rank
+        jOf (t : GR.NL) : W.N = (decS t).1 ;
+        presT (t : GR.NL) (ht : Id W.Bool (GG.Uf f t) true) : Id W.Bool (GR.isSome A.car (m (jOf t))) true =
+          PL.trans W.Bool (GR.isSome A.car (m (jOf t))) (GG.inU (jOf t) (GR.pre (suc (jOf t)) f)) true (presK (jOf t))
+            (PL.subst GR.NL (\ z -> Id W.Bool (W.andB (GR.leN (GR.lenN W.N z) (suc (jOf t)))
+                (T (GR.zipN (GR.take (GR.lenN W.N z) (GR.pre (suc (jOf t)) f)) z))) true)
+              t (dec (jOf t)) (PL.sym GR.NL (dec (jOf t)) t (decS t).2.1)
+              (W.andB-intro (GR.leN (GR.lenN W.N t) (suc (jOf t))) (T (GR.zipN (GR.take (GR.lenN W.N t) (GR.pre (suc (jOf t)) f)) t))
+                (decS t).2.2
+                (PL.subst GR.NL (\ z -> Id W.Bool (T (GR.zipN z t)) true) (GR.pre (GR.lenN W.N t) f) (GR.take (GR.lenN W.N t) (GR.pre (suc (jOf t)) f))
+                  (PL.sym GR.NL (GR.take (GR.lenN W.N t) (GR.pre (suc (jOf t)) f)) (GR.pre (GR.lenN W.N t) f)
+                    (GR.take-pre (GR.lenN W.N t) (suc (jOf t)) f (decS t).2.2))
+                  ht))) ;
+        rk (t : GR.NL) : OA.car = m (jOf t) ;
+        impT (c d : W.Bool) (hc : Id W.Bool c true) (h : Id W.Bool (GR.impB c d) true) : Id W.Bool d true =
+          PL.subst W.Bool (\ z -> Id W.Bool (GR.impB z d) true) c true hc h ;
+        anteP (t t' : GR.NL) (ht : Id W.Bool (GG.Uf f t) true) (ht' : Id W.Bool (GG.Uf f t') true) (hp : Id W.Bool (GR.ppref t t') true)
+            (j k : W.N) (ej : Id W.N j (jOf t)) (ek : Id W.N k (jOf t')) :
+            Id W.Bool (W.andB (GR.isSome A.car (m j)) (W.andB (GR.isSome A.car (m k)) (GR.ppref (dec j) (dec k)))) true =
+          W.andB-intro (GR.isSome A.car (m j)) (W.andB (GR.isSome A.car (m k)) (GR.ppref (dec j) (dec k)))
+            (PL.subst W.N (\ z -> Id W.Bool (GR.isSome A.car (m z)) true) (jOf t) j (PL.sym W.N j (jOf t) ej) (presT t ht))
+            (W.andB-intro (GR.isSome A.car (m k)) (GR.ppref (dec j) (dec k))
+              (PL.subst W.N (\ z -> Id W.Bool (GR.isSome A.car (m z)) true) (jOf t') k (PL.sym W.N k (jOf t') ek) (presT t' ht'))
+              (PL.trans W.Bool (GR.ppref (dec j) (dec k)) (GR.ppref t t') true (PL.sym W.Bool (GR.ppref t t') (GR.ppref (dec j) (dec k))
+                (W.ap2 GR.NL GR.NL W.Bool (\ a b -> GR.ppref a b) t (dec j) t' (dec k)
+                  (PL.trans GR.NL t (dec (jOf t)) (dec j) (PL.sym GR.NL (dec (jOf t)) t (decS t).2.1)
+                    (PL.ap W.N GR.NL dec (jOf t) j (PL.sym W.N j (jOf t) ej)))
+                  (PL.trans GR.NL t' (dec (jOf t')) (dec k) (PL.sym GR.NL (dec (jOf t')) t' (decS t').2.1)
+                    (PL.ap W.N GR.NL dec (jOf t') k (PL.sym W.N k (jOf t') ek))))) hp)) ;
+        cmpO (t t' : GR.NL) (ht : Id W.Bool (GG.Uf f t) true) (ht' : Id W.Bool (GG.Uf f t') true) (hp : Id W.Bool (GR.ppref t t') true) :
+            (o : W.O3) -> Id W.O3 (W.cmpN (jOf t) (jOf t')) o -> Id W.O3 (OA.cmp (rk t') (rk t)) lt = split {
+          lt -> \ c -> W.isLt-sound (OA.cmp (m (jOf t')) (m (jOf t)))
+            (impT (W.andB (GR.isSome A.car (m (jOf t))) (W.andB (GR.isSome A.car (m (jOf t'))) (GR.ppref (dec (jOf t)) (dec (jOf t')))))
+              (W.isLt (OA.cmp (m (jOf t')) (m (jOf t))))
+              (anteP t t' ht ht' hp (jOf t) (jOf t') (refl (jOf t)) (refl (jOf t')))
+              (W.andB-l (GR.impB (W.andB (GR.isSome A.car (m (jOf t))) (W.andB (GR.isSome A.car (m (jOf t'))) (GR.ppref (dec (jOf t)) (dec (jOf t')))))
+                  (W.isLt (OA.cmp (m (jOf t')) (m (jOf t)))))
+                (GR.impB (W.andB (GR.isSome A.car (m (jOf t'))) (W.andB (GR.isSome A.car (m (jOf t))) (GR.ppref (dec (jOf t')) (dec (jOf t)))))
+                  (W.isLt (OA.cmp (m (jOf t)) (m (jOf t')))))
+                (pairAt (jOf t') (jOf t) (ST.ltOf (jOf t) (jOf t') c)))) ;
+          eq -> \ c -> CF.efq (Id W.O3 (OA.cmp (rk t') (rk t)) lt)
+            (pprefIrr t (PL.subst GR.NL (\ z -> Id W.Bool (GR.ppref t z) true) t' t
+              (PL.trans GR.NL t' (dec (jOf t')) t (PL.sym GR.NL (dec (jOf t')) t' (decS t').2.1)
+                (PL.trans GR.NL (dec (jOf t')) (dec (jOf t)) t
+                  (PL.ap W.N GR.NL dec (jOf t') (jOf t) (PL.sym W.N (jOf t) (jOf t') (W.cmpN-eq (jOf t) (jOf t') c))) (decS t).2.1)) hp)) ;
+          gt -> \ c -> W.isLt-sound (OA.cmp (m (jOf t')) (m (jOf t)))
+            (impT (W.andB (GR.isSome A.car (m (jOf t))) (W.andB (GR.isSome A.car (m (jOf t'))) (GR.ppref (dec (jOf t)) (dec (jOf t')))))
+              (W.isLt (OA.cmp (m (jOf t')) (m (jOf t))))
+              (anteP t t' ht ht' hp (jOf t) (jOf t') (refl (jOf t)) (refl (jOf t')))
+              (W.andB-r (GR.impB (W.andB (GR.isSome A.car (m (jOf t'))) (W.andB (GR.isSome A.car (m (jOf t))) (GR.ppref (dec (jOf t')) (dec (jOf t)))))
+                  (W.isLt (OA.cmp (m (jOf t)) (m (jOf t')))))
+                (GR.impB (W.andB (GR.isSome A.car (m (jOf t))) (W.andB (GR.isSome A.car (m (jOf t'))) (GR.ppref (dec (jOf t)) (dec (jOf t')))))
+                  (W.isLt (OA.cmp (m (jOf t')) (m (jOf t)))))
+                (pairAt (jOf t) (jOf t') (ST.ltOf (jOf t') (jOf t) (PL.trans W.O3 (W.cmpN (jOf t') (jOf t)) (W.flip (W.cmpN (jOf t) (jOf t'))) lt
+                  (W.cmpN-flip (jOf t) (jOf t')) (PL.ap W.O3 W.O3 W.flip (W.cmpN (jOf t) (jOf t')) gt c)))))) } ;
+        rank : GG.Rank f OA = (rk,\ t t' ht ht' hp -> cmpO t t' ht ht' hp (W.cmpN (jOf t) (jOf t')) (refl (W.cmpN (jOf t) (jOf t')))) ;
+        result : W.Empty =
+          ill f (\ ib -> RB[f,OA,woOpt A wA,rank,ib].result) ;
+      } ;
+      ill-dil : Dil GG.D = \ A wA ->
+        Bar[LT.Lab A,woLab A wA,LTG.LG.P A,LTG.LG.pcP A].wf (\ br -> NB[A,wA,br].result) ;
+    } ;
+  } ;
+} ;
+
+module WithBar (bar : Red.Bar) {
+  lab (A : DP.LO) (w : LW.WF A) : LW.WF (LT.Lab A) =
+    W.LexOrd[W.N,W.cmpN,W.cmpN-eq,(LT.Opt A).car,(LT.Opt A).cmp].wfP W.wfN (FinDilWF[l].wfOptT A w) ;
+  open Relative[LW.WF,LW.wf-omega,FinDilWF[l].wfOptT,lab,D.noDesc,bar] ;
+  module Family (T : W.N -> W.List (W.N * W.N) -> W.Bool) (dec : W.N -> GR.NL)
+    (enum : (t : GR.NL) -> (j : W.N) * (Id GR.NL (dec j) t * Id W.Bool (GR.leN (GR.lenN W.N t) (suc j)) true))
+    (pc : (n : W.N) (f : W.N -> W.N) (xs ys : GR.NL) -> Id W.Bool (GR.Girard[T n,dec].Uf f (KT.appL W.N xs ys)) true ->
+      Id W.Bool (GR.Girard[T n,dec].Uf f xs) true) {
+    module Proof = XiTailLayer[l].Family[T,dec,enum] ;
+    Truth (n : W.N) : U l = G2[T n,dec,pc n].Truth ;
+    module M = Red.Reduce[Truth,Proof.G.F,\ n -> G2[T n,dec,pc n].dil-ill,
+      \ n ill -> G2[T n,dec,pc n].Conv[enum,ill].ill-dil,Proof.attempt] ;
+    fromClosed (h : D.Closed) : (Red.SetOf Truth -> W.Empty) -> W.Empty = M.doubleNeg bar h ;
+    fromPtyx (h : D.Ptyx3) : (Red.SetOf Truth -> W.Empty) -> W.Empty = fromClosed (D.closed h) ;
+  } ;
+} ;

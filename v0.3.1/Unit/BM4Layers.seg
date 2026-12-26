@@ -1,0 +1,104 @@
+-- A call appends a block to the last order. On a drop the last
+-- two blocks are passed together to the preceding section.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ;
+
+open BM4Stack[l] ;
+
+record Extra (a : Bi.Env) {
+  Y : DP.LO ;
+  b : Nat ;
+  bound : LeN a.b b ;
+  part : Bi.Names Y ;
+} ;
+empty (a : Bi.Env) : Extra[a] = new Extra[a,Y := Z,b := a.b,bound := leN-refl a.b,part := Bi.none] ;
+rise (a : Bi.Env) (L : DP.LO) (q : Bi.Names L) : Extra[a] =
+  new Extra[a,Y := L,b := suc a.b,bound := Bld.more a.b,part := q] ;
+module Append (a : Bi.Env) (w : Extra[a]) {
+  old : Bi.Names a.A = \ m t c x -> LeN (suc m) a.b * a.name m t c x ;
+  fresh : Bi.Names w.Y = \ m t c x -> LeN a.b m * w.part m t c x ;
+  env : Bi.Env = new Bi.Env[A := SM.Sm a.A w.Y,b := w.b,name := Bi.add a.A w.Y old fresh] ;
+} ;
+module Pos (i s : Nat) {
+  module L = Level[i,suc s] ; module R = Level[suc i,s] ; module P = Push[i,s,L.K] ;
+  arg (d : P.State) : Extra[L.env d.prev] = new Extra[L.env d.prev,
+    Y := d.Y,b := d.b,bound := (F.descend d.b (L.K.base d.prev) d.bound).1.1,part := d.part] ;
+  module Grow (d : P.State) (w : Extra[R.env d]) {
+    e : Bi.Frame = P.frame d ;
+    h : LeN (suc (L.K.base d.prev)) w.b = leN-trans _ _ _ d.bound w.bound ;
+    module Ext = BM4BiCases[l].Extend[e,w.Y,w.b,h,Append[R.env d,w].fresh] ;
+    up : P.State = new P.State[prev := d.prev,parent := d.parent,Y := Ext.e.Y,b := w.b,
+      part := Ext.e.part,bound := h] ;
+    join0 : Extra[L.env d.prev] = arg up ;
+  } ;
+} ;
+
+Rel (A : DP.LO) : U l+ = Nat -> Forest -> A.car -> U l ;
+-- The left summand has a strictly smaller colour. The new section
+-- carries the current colour. This also handles the two tags at a rise.
+mix (i : Nat) (A B : DP.LO) (f : Rel A) (g : Forest -> B.car -> U l) : Rel (SM.Sm A B) =
+  \ j c -> split { inl x -> LeN j i * f j c x ; inr y -> Id Nat j (suc i) * g c y } ;
+Terms : U l++ = (i s : Nat) (a : (stack i s).St) -> Forest -> (Level[i,s].Pt a).car -> U l ;
+module Entry (i s : Nat) (a : (stack i s).St) {
+  open Level[i,s] ;
+  record Slots {
+    low : Rel (L a) ;
+    calls : (w : Extra[env a]) -> Rel (C a w.Y) ;
+  } ;
+} ;
+module First (P : Terms) (s : Nat) (a : Bi.Env) (p : Forest) {
+  module M = Level[zero,s] ;
+  call (w : Extra[M.env a]) (j : Nat) (c : Forest) (x : (M.C a w.Y).car) : U l =
+    Id Nat j zero * (P zero s Append[M.env a,w].env c x * Bi.Test a.b zero p w.b c) ;
+  slots : Entry[zero,s,a].Slots = new Entry[zero,s,a].Slots[low := call (empty (M.env a)),calls := call] ;
+} ;
+module More (P : Terms) (i s : Nat) (d : (stack (suc i) s).St) (p : Forest)
+    (old : Entry[i,suc s,d.prev].Slots) {
+  open Pos[i,s] ;
+  a : Bi.Env = R.env d ;
+  local (w : Extra[a]) (c : Forest) (x : ((S.F (R.K.at d)).1.G w.Y).car) : U l =
+    P (suc i) s Grow[d,w].up c x * Bi.Test d.b (suc i) p w.b c ;
+  low : Rel (R.L d) = mix i (L.C d.prev d.Y) ((S.F (R.K.at d)).1.G Z)
+    (old.calls (arg d)) (local (empty a)) ;
+  calls (w : Extra[a]) : Rel (R.C d w.Y) = mix i (L.C d.prev (SM.Sm d.Y w.Y)) ((S.F (R.K.at d)).1.G w.Y)
+    (old.calls Grow[d,w].join0) (local w) ;
+  slots : Entry[suc i,s,d].Slots = new Entry[suc i,s,d].Slots[low := low,calls := calls] ;
+} ;
+slots (P : Terms) : (i s : Nat) (a : (stack i s).St) -> Forest -> Entry[i,s,a].Slots = split {
+  zero -> \ s a p -> First[P,s,a,p].slots ;
+  suc i | ih -> \ s d p -> More[P,i,s,d,p,ih (suc s) d.prev d.parent].slots } ;
+module Jump (i s : Nat) (a : (stack i (suc s)).St) (p : Forest) (q : Bi.Names (Level[i,suc s].L a)) {
+  open Pos[i,s] ;
+  up : P.State = new P.State[prev := a,parent := p,Y := L.L a,b := suc (L.K.base a),
+    part := q,bound := leN-refl (L.K.base a)] ;
+} ;
+jump (P : Terms) (i : Nat) : (s : Nat) (a : (stack i s).St) -> Forest -> Bi.Names (Level[i,s].L a) ->
+    Forest -> ((T.next (num s) (table i)).G ((stack i s).key a)).car -> U l = split {
+  zero -> \ a p q c x -> Empty ;
+  suc s -> \ a p q -> P (suc i) s Jump[i,s,a,p,q].up } ;
+val : (i s : Nat) (a : (stack i s).St) -> (pow.G (Level[i,s].H a)).car -> G.Test.Val ((stack i s).at a) = split {
+  zero -> \ s a w -> inl w ;
+  suc i -> \ s a w -> w } ;
+module Body (P : Terms) (i s : Nat) (a : (stack i s).St) (p : Forest) {
+  open Level[i,s] ;
+  b : Nat = K.base a ; Y : DP.LO = B a ; V : DP.LO = L a ;
+  W0 : DP.LO = C a V ; N : DP.LO = (T.next (num s) t).G (K.key a) ;
+  r : Entry[i,s,a].Slots = slots P i s a p ;
+  old : Bi.Names Y = Append[env a,empty (env a)].old ;
+  fresh : Bi.Names V = \ m j c x -> Id Nat m b * r.low j c x ;
+  w : Extra[env a] = rise (env a) V fresh ;
+  high : Bi.Names W0 = \ m j c x -> Id Nat m (suc b) * (LeN j i * r.calls w j c x) ;
+  new0 : Bi.Names N = \ m j c x -> Id Nat m (suc b) * (Id Nat j (suc i) * jump P i s a p fresh c x) ;
+  small : Bi.Names (SM.Sm Y V) = Bi.add Y V old fresh ;
+  abc : Bi.Names (A.ABC.G (K.key a)) = Bi.add (SM.Sm Y V) W0 small high ;
+  letter : Bi.Names (H a) = Bi.add (A.ABC.G (K.key a)) N abc new0 ;
+  module M = Rows.List[H a,letter] ;
+  Head (u : M.Rows p) (e : M.NF p u) : (G.C.obj.G (K.at a)).car =
+    inr (val i s a (M.word p u e)) ;
+  Sem (x : (Pt a).car) : U l =
+    (u : M.Rows p) * ((e : M.NF p u) * Id (G.C.obj.G (K.at a)).car ((G.head (K.at a)).1 x) (Head u e)) ;
+} ;
+step (P : Terms) : Terms = \ i s a p -> Body[P,i,s,a,p].Sem ;
+rep : Nat -> Terms = split { zero -> \ i s a p x -> Empty ; suc n | ih -> step ih } ;

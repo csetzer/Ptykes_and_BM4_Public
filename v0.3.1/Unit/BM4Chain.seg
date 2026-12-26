@@ -1,0 +1,112 @@
+-- Raising the colour bound in the actual closed orders of BM4Tables.
+-- Only the last continuation changes. All older parameters stay free.
+level l ;
+open Base ; open Prelude[l+] ;
+open CatEmb[l] ; open BM4Subst[l] ; open BM4ChainMaps[l] ;
+module X = XiTail[l] ; module T = BM4Tables[l] ; module J = BM4Family[l] ;
+module Body (t : T.Table) (F G : SF.SF[t.C]) (u : Arrow[t.C,F,G]) {
+  module A = T.Letters[t] ;
+  alphabet : Arrow[t.C,A.alphabet F,A.alphabet G] =
+    SumMap[t.C,A.ABC,F,A.ABC,G,identity t.C A.ABC,u].result ;
+  result : Arrow[t.C,A.body F,A.body G] =
+    Words[t.C,t.c,A.alphabet F,A.alphabet G,alphabet].result ;
+} ;
+
+-- Carry the new continuation through one inner colour. The second
+-- coordinate L of the joint collapse is the same on the two sides.
+module Inner (t : T.Table) (F G : SF.SF[prod t.C J.D]) (u : Arrow[prod t.C J.D,F,G]) {
+  module L = T.Inner[t,F] ; module R = T.Inner[t,G] ;
+  module M = CurryMap[t.C,t.c,L.A.body F,L.A.body G,Body[T.Extend[t].tab,F,G,u].result] ;
+  module P = CP.ProdCE[J.B,LC.ce] ;
+  m (A : t.C.Obj) : X.C.Mor (L.params.F A) (R.params.F A) = (M.m A,LC.idMap (t.low.G A)) ;
+  module H = Act[t.C,X.C,L.params,R.params,m,X.joint] ;
+  module At (A B : t.C.Obj) (f : t.C.Mor A B) {
+    module V = H.At[A,B,f] ; module K = M.At[A,B,f] ;
+    square : V.Square = P.peq (L.params.F A) (R.params.F B) _ _ K.square
+      (LC.map-eq (t.low.G A) (t.low.G B) _ _ (\ x -> refl ((t.low.arr A B f).1 x))) ;
+    q : DP.Map V.P.2 (t.low.G A) = LC.PB[t.low.G B,t.low.G B,t.low.G A,LC.idMap (t.low.G B),t.low.arr A B f].p2 ;
+    lift : V.Lift = ((K.Lift.mor,q),
+      P.peq V.P (L.params.F B) _ _ K.Lift.eq
+        (LC.map-eq V.P.2 (t.low.G B) _ _ (\ x -> PL.sym _ _ _ x.2.2))) ;
+  } ;
+  result : Arrow[t.C,L.obj,R.obj] =
+    H.result (\ A B f -> At[A,B,f].square) (\ A B f -> At[A,B,f].lift) ;
+} ;
+
+-- At the old last colour the empty continuation embeds into the new
+-- one. Induction back to the root transports that embedding through Xi+.
+Raise (r : W.N) : U l++ = (t : T.Table) -> Arrow[t.C,T.next r t,T.next (suc r) t] ;
+raise : (r : W.N) -> Raise r = split {
+  zero -> \ t -> initial t.C (T.next (suc zero) t) ;
+  suc r | ih -> \ t -> Inner[t,T.next r T.Extend[t].tab,T.next (suc r) T.Extend[t].tab,ih T.Extend[t].tab].result } ;
+
+C (r : W.N) : DP.LO = T.Outer[r].closed ;
+module Bound (r : W.N) {
+  module L = T.Outer[r] ; module R = T.Outer[suc r] ;
+  module A = Body[T.Start.tab,L.J0,R.J0,raise r T.Start.tab] ;
+  roots : SF.SF[J.D] = T.I.Roots.P ;
+  input : Arrow[J.D,L.P,R.P] =
+    SumMap[J.D,L.A.body L.J0,roots,R.A.body R.J0,roots,A.result,identity J.D roots].result ;
+  change : J.B.Mor L.P R.P = mor J.D L.P R.P input ;
+  dilators : T.K.Mor L.U0 R.U0 = X.xiPlus.arr L.P R.P change ;
+  embedding : DP.Map (C r) (C (suc r)) = dilators.1 zero ;
+} ;
+step (r : W.N) : DP.Map (C r) (C (suc r)) = Bound[r].embedding ;
+
+-- Compose consecutive embeddings. Shifting the sequence in the
+-- successor case keeps the endpoints definitionally equal.
+module PG = PtyxGerm[l] ;
+module Iterate {
+  record Sequence {
+    F : W.N -> DP.LO ;
+    link : (i : W.N) -> DP.Map (F i) (F (suc i)) ;
+  } ;
+  shift (s : Sequence) : Sequence = new Sequence[F := \ i -> s.F (suc i),link := \ i -> s.link (suc i)] ;
+  first : (j : W.N) (s : Sequence) -> DP.Map (s.F zero) (s.F j) = split {
+    zero -> \ s -> LC.idMap (s.F zero) ;
+    suc j | ih -> \ s -> LC.compMap _ _ _ (s.link zero) (ih (shift s)) } ;
+  up : (i j : W.N) -> PG.LeN i j -> (s : Sequence) -> DP.Map (s.F i) (s.F j) = split {
+    zero -> \ j h -> first j ;
+    suc i | ih -> split {
+      zero -> \ h s -> W.ltN-zero-abs _ i h ;
+      suc j -> \ h s -> ih j h (shift s) } } ;
+  uid : (i : W.N) (h : PG.LeN i i) (s : Sequence) (x : (s.F i).car) ->
+    Id (s.F i).car ((up i i h s).1 x) x = split {
+    zero -> \ h s x -> refl x ;
+    suc i | ih -> \ h s -> ih h (shift s) } ;
+  single : (i : W.N) (h : PG.LeN i (suc i)) (s : Sequence) (x : (s.F i).car) ->
+    Id (s.F (suc i)).car ((up i (suc i) h s).1 x) ((s.link i).1 x) = split {
+    zero -> \ h s x -> refl ((s.link zero).1 x) ;
+    suc i | ih -> \ h s -> ih h (shift s) } ;
+  base : (j k : W.N) (h : PG.LeN j k) (s : Sequence) (x : (s.F zero).car) ->
+    Id (s.F k).car ((up j k h s).1 ((first j s).1 x)) ((first k s).1 x) = split {
+    zero -> \ k h s x -> refl ((first k s).1 x) ;
+    suc j | ih -> split {
+      zero -> \ h s x -> W.ltN-zero-abs _ j h ;
+      suc k -> \ h s x -> ih k h (shift s) ((s.link zero).1 x) } } ;
+  comp : (i j k : W.N) (e : PG.LeN i j) (h : PG.LeN j k) (s : Sequence) (x : (s.F i).car) ->
+    Id (s.F k).car ((up j k h s).1 ((up i j e s).1 x)) ((up i k (PG.le-trans i j k e h) s).1 x) = split {
+    zero -> \ j k e h -> base j k h ;
+    suc i | ih -> split {
+      zero -> \ k e h s x -> W.ltN-zero-abs _ i e ;
+      suc j -> split {
+        zero -> \ e h s x -> W.ltN-zero-abs _ j h ;
+        suc k -> \ e h s x -> PL.trans _ _ _ _ (ih j k e h (shift s) x)
+          (PL.ap (PG.LeN i k) _ (\ p -> (up i k p (shift s)).1 x) _ _ (PG.le-irr i k _ _)) } } } ;
+} ;
+
+chain : Iterate.Sequence = new Iterate.Sequence[F := C,link := step] ;
+up (r s : W.N) (e : PG.LeN r s) : DP.Map (C r) (C s) = Iterate.up r s e chain ;
+uid (r : W.N) (e : PG.LeN r r) (x : (C r).car) : Id (C r).car ((up r r e).1 x) x =
+  Iterate.uid r e chain x ;
+comp (r s t : W.N) (e : PG.LeN r s) (h : PG.LeN s t) (x : (C r).car) :
+  Id (C t).car ((up s t h).1 ((up r s e).1 x)) ((up r t (PG.le-trans r s t e h)).1 x) =
+  Iterate.comp r s t e h chain x ;
+
+-- A common linear order. No well-foundedness of the limit is assumed.
+module Limit = LOColim[l].Colim[C,up,uid,comp] ;
+into (r : W.N) : DP.Map (C r) Limit.lo = Limit.iota r ;
+compatible (r : W.N) (x : (C r).car) :
+  Id Limit.Car ((into r).1 x) ((into (suc r)).1 ((step r).1 x)) =
+  PL.trans _ _ _ _ (Limit.cl-push (r,x) (suc r) (W.ltN-sucR r (suc r) (W.ltN-suc r)))
+    (PL.ap _ _ (into (suc r)).1 _ _ (Iterate.single r (W.ltN-sucR r (suc r) (W.ltN-suc r)) chain x)) ;

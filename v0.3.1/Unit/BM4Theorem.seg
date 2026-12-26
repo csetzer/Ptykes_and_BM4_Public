@@ -1,0 +1,43 @@
+-- Forest interpretation, in both forms of the joint paper. Replacing
+-- strict validity by ordinary validity leaves the closed point unchanged.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ; open BM4Stack[l] ;
+module N = Scan.Mode[Scan.ordinaryR] ;
+Implies (x y : Sign) : U l = Id Sign x ltW -> Id Sign y ltW ;
+Weaker (s t : Scan.Query) : U l =
+  (m i n : Nat) (v : O.V) -> Implies (s m i n v) (t m i n v) ;
+branch (a b c d : Sign) (h : Implies a b) (k : Implies c d) :
+    (z : Sign) -> Implies (Scan.decide a c z) (Scan.decide b d z) = split {
+  ltW -> h ; eqW -> k ; gtW -> \ u -> u ; clashW -> \ u -> u } ;
+select (a b c d : Sign) (h : Implies a b) (k : Implies c d) :
+    (z : Bool) -> Implies (ifB Sign z a c) (ifB Sign z b d) = split {
+  true -> h ; false -> k } ;
+push (s t : Scan.Query) (h : Weaker s t) (b i : Nat) (c : Forest) :
+    Weaker (Scan.push s b i c) (N.push t b i c) = \ m j n v ->
+  select (Scan.decide (s b j n v) (O.order v (Scan.rhs b i c n)) (indexCmp j i))
+    (Scan.decide (t b j n v) (O.order v (O.opened b i c)) (indexCmp j i)) (s m j n v) (t m j n v)
+    (branch (s b j n v) (t b j n v) (O.order v (Scan.rhs b i c n)) (O.order v (O.opened b i c))
+      (h b j n v) (Scan.Head[b,i,c].weaken v n) (indexCmp j i)) (h m j n v) (leb b m) ;
+weaken : (f : Forest) (s t : Scan.Query) -> Weaker s t -> Scan.scan f s -> N.scan f t = split {
+  endF -> \ s t h u -> tt ;
+  tree b i c r | ic ir -> \ s t h u ->
+    (h b i b (O.opened b i c) u.1,
+     (ic (Scan.push s b i c) (N.push t b i c) (push s t h b i c) u.2.1,ir s t h u.2.2)) } ;
+module Bound (r : Nat) {
+  module A = Strict.BM4All[l].Bound[r] ; module B = Ordinary.BM4All[l].Bound[r] ;
+  Cr : DP.LO = T.Outer[num r].closed ;
+  image : F.W r -> Cr.car = A.image ;
+  embedding : DP.Map A.Wr Cr = A.embedding ;
+  ordinary : DP.Map B.Wr Cr = B.embedding ;
+  exact (x y : F.W r) : Id Sign (BM4Zero[l].decode (Cr.cmp (image x) (image y))) (native x.1 y.1) =
+    A.exact x y ;
+  include (x : F.W r) : B.Source =
+    (x.1,(x.2.1,weaken x.1 Scan.emptyQ Scan.emptyQ (\ m i n v u -> u) x.2.2)) ;
+  inclusion : DP.Map A.Wr B.Wr = (include,\ x y -> refl (A.cmp0 x y)) ;
+  module At (x : F.W r) {
+    module R = B.Into[include x] ;
+    agrees : Id Cr.car (image x) (B.image (include x)) =
+      Strict.BM4Natural[l].Unique[r,x,R.n,R.u.1,R.h].result (B.image (include x)) R.image.2 ;
+  } ;
+} ;

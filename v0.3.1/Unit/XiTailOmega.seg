@@ -1,0 +1,46 @@
+-- Identify [n]+omega with omega. The shift of the unused tail makes
+-- local comparisons valid even if a field has arbitrary finite support.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module LC = LOCat[l] ; module LW = LOWF[l] ; module SF = StabFun[l] ;
+module S = XiSum[l] ; module TS = XiTailSection[l] ;
+O : DP.LO = LW.omega ;
+Fin : W.N -> DP.LO = LC.ord ;
+tail (X : DP.LO) : DP.LO = S.Sm X O ;
+A (n : W.N) : DP.LO = tail (Fin n) ;
+shift (n : W.N) : (A n).car -> W.N = split {
+  inl x -> x.1 ; inr y -> W.plus n y } ;
+cmp (n : W.N) : (x y : (A n).car) -> Id W.O3 (W.cmpN (shift n x) (shift n y)) ((A n).cmp x y) = split {
+  inl x -> split { inl y -> refl (W.cmpN x.1 y.1) ; inr y -> W.cmpN-lt-plus x.1 n y x.2 } ;
+  inr x -> split { inl y -> W.cmpN-gt-plus y.1 n x y.2 ; inr y -> W.cmpN-plus n x y } } ;
+join (n : W.N) : DP.Map (A n) O = (shift n,cmp n) ;
+raise (n : W.N) : (A n).car -> (A (suc n)).car = split {
+  inl x -> inl (suc x.1,x.2) ; inr y -> inr y } ;
+raised (n : W.N) : (x : (A n).car) -> Id W.N (shift (suc n) (raise n x)) (suc (shift n x)) = split {
+  inl x -> refl (suc x.1) ; inr y -> refl (suc (W.plus n y)) } ;
+pre : (n i : W.N) -> SF.Im (A n) O (join n) i = split {
+  zero -> \ i -> (inr i,refl i) ;
+  suc n | rec -> split {
+    zero -> (inl (zero,refl true),refl zero) ;
+    suc i -> (raise n (rec i).1,PL.trans _ _ _ _ (raised n (rec i).1)
+      (PL.ap W.N W.N (\ z -> suc z) _ _ (rec i).2)) } } ;
+cut (n : W.N) : DP.Map O (A n) = TS.Factor[O,A n,O,LC.idMap O,join n,pre n].k ;
+undo (n : W.N) (x : (A n).car) : Id (A n).car ((cut n).1 (shift n x)) x =
+  DP.map-inj (A n) O (join n) _ _ (pre n (shift n x)).2 ;
+plus (X Y : DP.LO) (f : DP.Map X Y) : DP.Map (tail X) (tail Y) = S.smap X O Y O f (LC.idMap O) ;
+place (n : W.N) (X : DP.LO) (a : DP.Map (Fin n) X) : DP.Map O (tail X) =
+  LC.compMap O (A n) (tail X) (cut n) (plus (Fin n) X a) ;
+hat (n m : W.N) (k : DP.Map (Fin n) (Fin m)) : DP.Map O O =
+  LC.compMap O (A m) O (place n (Fin m) k) (join m) ;
+module Square (n m : W.N) (k : DP.Map (Fin n) (Fin m)) (X : DP.LO) (a : DP.Map (Fin n) X)
+  (b : DP.Map (Fin m) X) (e : Id (DP.Map (Fin n) X) (LC.compMap (Fin n) (Fin m) X k b) a) {
+  f : DP.Map (A n) (A m) = plus (Fin n) (Fin m) k ;
+  g : DP.Map (A m) (tail X) = plus (Fin m) X b ;
+  act : (z : (A n).car) -> Id (tail X).car (g.1 (f.1 z)) ((plus (Fin n) X a).1 z) = split {
+    inl x -> PL.ap (DP.Map (Fin n) X) (tail X).car (\ i -> inl (i.1 x)) _ _ e ;
+    inr y -> refl (inr y) } ;
+  commute : Id (DP.Map O (tail X)) (LC.compMap O O (tail X) (hat n m k) (place m X b)) (place n X a) =
+    LC.map-eq O (tail X) _ _ (\ i -> PL.trans _ _ _ _
+      (PL.ap _ _ g.1 _ _ (undo m (f.1 ((cut n).1 i)))) (act ((cut n).1 i))) ;
+} ;

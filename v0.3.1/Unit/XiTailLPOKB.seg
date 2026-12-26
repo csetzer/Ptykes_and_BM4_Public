@@ -1,0 +1,63 @@
+-- In a descending sequence of suffixes, discard the first suffix.
+-- The rest are nonempty. Stabilize the first letter, then repeat.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module PL = Prelude[l] ; module TC = TruncationCombinators[l] ;
+module DP = DilPtyx[l] ; module CF = CatEmbFin[l] ; module KT = KBTree[l] ;
+module R = XiTailReduction[l] ; module U0 = XiTailLPO[l] ;
+module Proof (lpo : U0.LPO) (dc : U0.DC) (L : DP.LO) (w : U0.WO L)
+  (t : KT.KB[L].Tr) (pc : R.Tree[L,t].Closed) {
+  module K = KT.KB[L] ; module T = R.Tree[L,t] ; module O = K.Ord[t] ;
+  record State {
+    p : K.Ls ;
+    s : W.N -> K.Ls ;
+    ok : (i : W.N) -> U0.Yes (t (K.app p (s i))) ;
+    down : (i : W.N) -> Id W.O3 (K.kb (s (suc i)) (s i)) lt ;
+  } ;
+  Step (x y : State) : U l = (a : L.car) * Id K.Ls y.p (K.app x.p (K.one a)) ;
+  Next (x : State) : U l = (y : State) * Step x y ;
+  Nonempty (xs : K.Ls) : U l = (a : L.car) * ((ys : K.Ls) * Id K.Ls xs (consL a ys)) ;
+  impossible : (ys : K.Ls) -> Id W.O3 (K.kb nilL ys) lt -> W.Empty = split {
+    nilL -> \ h -> W.absurdB _ (PL.ap _ _ W.isLt eq lt h) ;
+    consL y ys -> \ h -> U0.abs _ h } ;
+  cons : (xs ys : K.Ls) -> Id W.O3 (K.kb xs ys) lt -> Nonempty xs = split {
+    nilL -> \ ys h -> CF.efq _ (impossible ys h) ;
+    consL a u -> \ ys h -> (a,(u,refl (consL a u))) } ;
+  module Advance (x : State) {
+    parts (i : W.N) : Nonempty (x.s (suc i)) = cons _ _ (x.down i) ;
+    a (i : W.N) : L.car = (parts i).1 ; b (i : W.N) : K.Ls = (parts i).2.1 ;
+    e (i : W.N) : Id K.Ls (x.s (suc i)) (consL (a i) (b i)) = (parts i).2.2 ;
+    d (i : W.N) : Id W.O3 (W.lexO3 (L.cmp (a (suc i)) (a i)) (K.kb (b (suc i)) (b i))) lt =
+      PL.trans _ _ _ _ (PL.sym _ _ _ (W.ap2 K.Ls K.Ls W.O3 K.kb _ _ _ _ (e (suc i)) (e i))) (x.down (suc i)) ;
+    module F = U0.First[lpo,dc,L,w,a,\ i -> K.kb (b (suc i)) (b i),d] ;
+    module At (u : F.M.Stop) {
+      y : L.car = a u.1 ; q : K.Ls = K.app x.p (K.one y) ;
+      suffix (k : W.N) : K.Ls = b (W.plus k u.1) ;
+      eqn (k : W.N) : Id K.Ls (K.app q (suffix k)) (K.app x.p (x.s (suc (W.plus k u.1)))) =
+        PL.trans _ _ _ _ (KT.appL-assoc L.car x.p (K.one y) (suffix k))
+          (PL.ap K.Ls K.Ls (K.app x.p) _ _ (PL.trans _ _ _ _
+            (PL.ap L.car K.Ls (\ z -> consL z (suffix k)) _ _ (PL.sym _ _ _ (u.2 k)))
+            (PL.sym _ _ _ (e (W.plus k u.1))))) ;
+      ok (k : W.N) : U0.Yes (t (K.app q (suffix k))) =
+        PL.subst K.Ls (\ z -> U0.Yes (t z)) _ _ (PL.sym _ _ _ (eqn k)) (x.ok (suc (W.plus k u.1))) ;
+      result : Next x = (new State[p := q,s := suffix,ok := ok,down := F.tail u],(y,refl q)) ;
+    } ;
+    result : Ex (Next x) = TC.map F.M.Stop (Next x) (\ u -> At[u].result) F.M.result ;
+  } ;
+  module Start (s : W.N -> O.Car) (d : U0.Down O.o s) {
+    x : State = new State[p := nilL,s := \ i -> (s i).1,ok := \ i -> (s i).2,down := d] ;
+    module Read (r : U0.Run State Step x) {
+      g (i : W.N) : L.car = (r.2.2 i).1 ;
+      eqn : (i : W.N) -> Id K.Ls (r.1 i).p (T.prefix g i) = split {
+        zero -> PL.ap State K.Ls (\ z -> z.p) _ _ r.2.1 ;
+        suc i | rec -> PL.trans _ _ _ _ (r.2.2 i).2
+          (PL.ap K.Ls K.Ls (\ z -> K.app z (K.one (g i))) _ _ rec) } ;
+      result : T.Branch = (g,\ i -> PL.subst K.Ls (\ z -> U0.Yes (t z)) _ _ (eqn i)
+        (pc (r.1 i).p ((r.1 i).s zero) ((r.1 i).ok zero))) ;
+    } ;
+    branch : Ex T.Branch = TC.map (U0.Run State Step x) T.Branch (\ r -> Read[r].result)
+      (dc State Step x (\ z -> Advance[z].result)) ;
+  } ;
+  well (nb : T.Branch -> W.Empty) : U0.WO O.o =
+    \ s d -> TC.rec T.Branch @l W.Empty CF.empty-prop nb Start[s,d].branch ;
+} ;

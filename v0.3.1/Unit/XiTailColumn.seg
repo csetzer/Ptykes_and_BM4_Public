@@ -1,0 +1,93 @@
+-- Read a history as the new negative column, newest entry first.
+-- Dropping the newest entry is exactly transport by id_X + hat(k).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ; module DP = DilPtyx[l] ; module PL = Prelude[l] ;
+module LC = LOCat[l] ; module SF = StabFun[l] ; module KT = KBTree[l] ;
+module H = XiTailOmega[l] ; module R = XiTailRanks[l] ;
+module G = XiTailReduction[l] ;
+Fin : W.N -> DP.LO = LC.ord ;
+module Read (D : R.DL) {
+  module M = R.History[D] ;
+  L (Z : DP.LO) : U l = W.List (D.G Z).car ;
+  At (x : M.Entry) (Z : DP.LO) : U l = DP.Map (Fin x.1) Z ;
+  last (x : M.Entry) (Z : DP.LO) (a : At x Z) : (D.G Z).car = (D.arr (Fin x.1) Z a).1 x.2 ;
+  before (x : M.Entry) (v : M.Edge x) (Z : DP.LO) (b : At v.1 Z) : At x Z =
+    LC.compMap (Fin x.1) (Fin v.1.1) Z v.2.1 b ;
+  drops (x : M.Entry) (v : M.Edge x) (Z : DP.LO) (b : At v.1 Z) :
+    R.Lt (D.G Z) (last v.1 Z b) (last x Z (before x v Z b)) =
+    R.Order[D.G (Fin v.1.1),D.G Z,D.arr (Fin v.1.1) Z b].send v.1.2
+      ((D.arr (Fin x.1) (Fin v.1.1) v.2.1).1 x.2) (last v.1 Z b) (last x Z (before x v Z b))
+      (refl (last v.1 Z b)) (D.arr-comp (Fin x.1) (Fin v.1.1) Z v.2.1 b x.2) v.2.2 ;
+  earlier : (i : W.N) (u : M.Pt i) (Z : DP.LO) -> At (M.end i u) Z -> L Z = split {
+    zero -> \ u Z a -> nilL ;
+    suc i | rec -> \ u Z b -> consL (last (M.end i u.1) Z (before (M.end i u.1) u.2 Z b))
+      (rec u.1 Z (before (M.end i u.1) u.2 Z b)) } ;
+  column (i : W.N) (u : M.Pt i) (Z : DP.LO) (a : At (M.end i u) Z) : L Z =
+    consL (last (M.end i u) Z a) (earlier i u Z a) ;
+  legal : (i : W.N) (u : M.Pt i) (Z : DP.LO) (a : At (M.end i u) Z) ->
+    G.Strings[D.G Z].Ok (earlier i u Z a) (last (M.end i u) Z a) = split {
+    zero -> \ u Z a -> tt ;
+    suc i | rec -> \ u Z b -> (drops (M.end i u.1) u.2 Z b,rec u.1 Z (before (M.end i u.1) u.2 Z b)) } ;
+  length : (i : W.N) (u : M.Pt i) (Z : DP.LO) (a : At (M.end i u) Z) ->
+    Id W.N (Girard[l].lenN (D.G Z).car (column i u Z a)) (suc i) = split {
+    zero -> \ u Z a -> refl (suc zero) ;
+    suc i | rec -> \ u Z b -> PL.ap W.N W.N (\ z -> suc z) _ _ (rec u.1 Z (before (M.end i u.1) u.2 Z b)) } ;
+  move (Y Z : DP.LO) (f : DP.Map Y Z) : L Y -> L Z = W.map (D.G Y).car (D.G Z).car (D.arr Y Z f).1 ;
+  module Along (Y Z : DP.LO) (f : DP.Map Y Z) {
+    Sq (x : M.Entry) (a : At x Y) (b : At x Z) : U l = Id (At x Z) (LC.compMap (Fin x.1) Y Z a f) b ;
+    head (x : M.Entry) (a : At x Y) (b : At x Z) (e : Sq x a b) :
+      Id (D.G Z).car ((D.arr Y Z f).1 (last x Y a)) (last x Z b) =
+      PL.trans _ _ _ _ (D.arr-comp (Fin x.1) Y Z a f x.2)
+        (PL.ap (At x Z) _ (\ h -> last x Z h) _ _ e) ;
+    past (x : M.Entry) (v : M.Edge x) (a : At v.1 Y) (b : At v.1 Z) (e : Sq v.1 a b) :
+      Sq x (before x v Y a) (before x v Z b) =
+      PL.trans _ _ _ _ (LC.ce.assoc (Fin x.1) (Fin v.1.1) Y Z v.2.1 a f)
+        (PL.ap _ _ (before x v Z) _ _ e) ;
+    natural : (i : W.N) (u : M.Pt i) (a : At (M.end i u) Y) (b : At (M.end i u) Z) ->
+      Sq (M.end i u) a b -> Id (L Z) (move Y Z f (column i u Y a)) (column i u Z b) = split {
+      zero -> \ u a b e -> PL.ap (D.G Z).car (L Z) (\ d -> consL d nilL) _ _ (head u a b e) ;
+      suc i | rec -> \ u a b e -> W.ap2 (D.G Z).car (L Z) (L Z) (\ d ds -> consL d ds) _ _ _ _
+        (head u.2.1 a b e) (rec u.1 (before (M.end i u.1) u.2 Y a) (before (M.end i u.1) u.2 Z b)
+          (past (M.end i u.1) u.2 a b e)) } ;
+  } ;
+
+  -- Put the new column in the right summand of X + omega.
+  fresh (X : DP.LO) (n : W.N) : DP.Map (Fin n) (H.tail X) =
+    (\ p -> inr p.1,\ p q -> refl (W.cmpN p.1 q.1)) ;
+  newCol (X : DP.LO) (i : W.N) (u : M.Pt i) : L (H.tail X) =
+    column i u (H.tail X) (fresh X (M.end i u).1) ;
+  natural (X Y : DP.LO) (f : DP.Map X Y) (i : W.N) (u : M.Pt i) :
+    Id (L (H.tail Y)) (move (H.tail X) (H.tail Y) (H.plus X Y f) (newCol X i u)) (newCol Y i u) =
+    Along[H.tail X,H.tail Y,H.plus X Y f].natural i u (fresh X (M.end i u).1) (fresh Y (M.end i u).1)
+      (LC.map-eq (Fin (M.end i u).1) (H.tail Y) _ _ (\ p -> refl (inr p.1))) ;
+  module Edge (X : DP.LO) (i : W.N) (u : M.Pt i) (v : M.Edge (M.end i u)) {
+    n : W.N = (M.end i u).1 ; m : W.N = v.1.1 ;
+    k : DP.Map (Fin n) (Fin m) = v.2.1 ;
+    Z : DP.LO = H.tail X ;
+    f : DP.Map Z Z = XiSum[l].smap X H.O X H.O (LC.idMap X) (H.hat n m k) ;
+    old (x : X.car) : Id Z.car (f.1 (inl x)) (inl x) = refl (inl x) ;
+    square : Id (DP.Map (Fin n) Z) (LC.compMap (Fin n) Z Z (fresh X n) f)
+      (before (M.end i u) v Z (fresh X m)) =
+      LC.map-eq (Fin n) Z _ _ (\ p -> PL.ap (H.A n).car Z.car
+        (\ z -> inr (H.shift m ((H.plus (Fin n) (Fin m) k).1 z))) _ _ (H.undo n (inl p))) ;
+    prefix : Id (L Z) (move Z Z f (newCol X i u)) (earlier (suc i) (u,v) Z (fresh X m)) =
+      Along[Z,Z,f].natural i u (fresh X n) (before (M.end i u) v Z (fresh X m)) square ;
+    extension : Id (L Z) (newCol X (suc i) (u,v))
+      (consL (last v.1 Z (fresh X m)) (move Z Z f (newCol X i u))) =
+      PL.ap (L Z) (L Z) (\ ds -> consL (last v.1 Z (fresh X m)) ds) _ _ (PL.sym _ _ _ prefix) ;
+  } ;
+} ;
+
+-- The edge transport fixes every old negative entry, including ones
+-- whose support uses several parameters in an arbitrary order.
+module Old (D : R.DL) (X : DP.LO) (k : DP.Map H.O H.O) {
+  Z : DP.LO = H.tail X ;
+  f : DP.Map Z Z = XiSum[l].smap X H.O X H.O (LC.idMap X) k ;
+  left : DP.Map X Z = (\ x -> inl x,\ x y -> refl (X.cmp x y)) ;
+  fixed (p : (D.G X).car) : Id (D.G Z).car
+    ((D.arr Z Z f).1 ((D.arr X Z left).1 p)) ((D.arr X Z left).1 p) =
+    PL.trans _ _ _ _ (D.arr-comp X Z Z left f p)
+      (PL.ap (DP.Map X Z) _ (\ g -> (D.arr X Z g).1 p) _ _
+        (LC.map-eq X Z _ _ (\ x -> refl (inl x)))) ;
+} ;

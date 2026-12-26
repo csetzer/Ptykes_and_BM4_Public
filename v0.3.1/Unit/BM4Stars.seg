@@ -1,0 +1,114 @@
+-- Nontrivial body guards and the root wrapper. A star has n+1 leaf
+-- children, all at the same level. At stage three we get omega^omega.
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module PL = Prelude[l] ; module W = Dilator[l] ; module DP = DilPtyx[l] ;
+module LC = LOCat[l] ; module R = XiRankClosed[l] ; module X = XiTail[l] ;
+module T = XiTailStages[l] ; module TA = XiTailArrow[l] ; module I = BM4Input[l] ;
+module TS = XiTailSupport[l] ; module O = StabFun[l].Over[LC.ce] ;
+module LW = LOWF[l] ; module RK = XiRankChecks[l] ;
+module Flat = BM4Flat[l] ; module CP = XiCurryComp[l] ;
+module RS = XiRankStages[l] ; module PP = Ptyx2Prod[l] ;
+one : W.N = suc zero ;
+P : RS.Input = I.Body.obj ;
+J : R.C.Obj = R.C.fin CP.f0P ;
+empty (A : R.C.Obj) : (P.G A).car = ((zT,refl true),refl true) ;
+leaf (A : R.C.Obj) : (P.G A).car = (P.arr J A (RK.null A)).1 (empty J) ;
+unique (A : R.C.Obj) (f g : R.C.Mor J A) : Id (R.C.Mor J A) f g = PP.pm J A f g
+  (O.mor-eq J.1 A.1 f.1 g.1 (\ n p -> W.ltN-zero-abs _ p.1 p.2.1))
+  (R.Constants[zero].emptyEq A.2 f.2 g.2) ;
+natural (A B : R.C.Obj) (f : R.C.Mor A B) :
+  Id (P.G B).car ((P.arr A B f).1 (leaf A)) (leaf B) =
+  PP.FromSF[P].sq3 J A B (RK.null A) f (RK.null B) (unique B _ _) (empty J) ;
+
+-- Compute the image of the empty body just in the finite context
+-- used to present a star. Each extension is evaluated at [0].
+module K = R.Constants[one] ;
+c : R.C.Fin = (K.code,zero) ;
+D : R.C.Obj = R.C.fin c ;
+module UncZero (Q : XiCurry[l].SFS[LW.C2]) (M N : RS.DL) (u : O.Mor M N) {
+  module A0 = XiCurry[l].Unc[LW.C2,Q] ;
+  module Ext = O.Ext[Q.G M,Q.G N,Q.arr M N u] ;
+  apply (t : ((Q.G M).G R.Z).car) : Id ((Q.G N).G R.Z).car
+      ((A0.sf.arr (M,R.Z) (N,R.Z) (u,LC.idMap R.Z)).1 t)
+      (((Q.arr M N u).1 zero).1 t) =
+    PL.trans _ _ (Ext.f R.Z t) _ ((Q.G N).arr-id R.Z (Ext.f R.Z t)) (Ext.fin-eq zero t) ;
+} ;
+module Initial {
+  H : XiCurry[l].SFS[LW.C2] = I.Body.curried ;
+  module G = RS.Raw[I.Alphabet.obj].K ;
+  module U1 = LOComp[l].Post[I.Words.power] ;
+  f : R.C.Mor J D = RK.null D ;
+  a : R.C.Mor J D = (f.1,LC.idMap R.Z) ;
+  V : RS.DL = G.PG J.1 ; V' : RS.DL = G.PG D.1 ;
+  k : O.Mor V V' = G.Pm J.1 D.1 f.1 ;
+  module E1 = O.Ext[U1.PG V,U1.PG V',U1.Pm V V' k] ;
+  b : (P.G J).car = ((U1.PG V).arr R.Z R.Z (LC.idMap R.Z)).1 (empty J) ;
+  end : Id (P.G D).car (((U1.Pm V V' k).1 zero).1 b) (empty D) =
+    (P.G D).ceq _ _ (refl eq) ;
+  y : (P.G D).car = ((H.arr J.1 D.1 f.1).1 zero).1 (empty J) ;
+  z : (P.G D).car = E1.f R.Z b ;
+  step0 : Id (P.G D).car (leaf D) ((P.arr J D a).1 (empty J)) =
+    PL.ap (R.C.Mor J D) (P.G D).car (\ u -> (P.arr J D u).1 (empty J)) f a (unique D f a) ;
+  step1 : Id (P.G D).car ((P.arr J D a).1 (empty J)) y =
+    UncZero[H,J.1,D.1,f.1].apply (empty J) ;
+  step3 : Id (P.G D).car y z = refl z ;
+  step4 : Id (P.G D).car z (empty D) =
+    PL.trans (P.G D).car z (((U1.Pm V V' k).1 zero).1 b) (empty D) (E1.fin-eq zero b) end ;
+  result : Id (P.G D).car (leaf D) (empty D) =
+    PL.trans _ _ _ _ step0 (PL.trans _ _ _ _ step1
+      (PL.trans _ _ _ _ step3 step4)) ;
+} ;
+
+module Lists = BM4Roots[l].Into[one,R.Z] ;
+A : X.C.Obj = Lists.M.B ; B : X.C.Obj = TA.tail A zero ;
+module L = T.Step[T.Start.state] ; module N = T.Step[L.state] ;
+module Child {
+  Y : R.C.Obj = L.L.F.F B ;
+  p : L.L.Val B = inl (leaf Y) ;
+  module E = TS.Exact[T.Start.state.T,T.Start.state.e,B,p] ;
+  w : E.Wit = (CP.f0P,(RK.null Y,(inl (empty J),refl p))) ;
+  check : E.Fin[w].Checks = \ g h -> W.ltN-zero-abs _ g h ;
+  good : L.L.Good B (inr p) = inc (L.L.Witness B p) (E.Fin[w].all check) ;
+  point : (L.state.T.G B).car = (inr p,good) ;
+} ;
+
+Y : R.C.Obj = N.L.F.F A ; Z : R.C.Obj = N.L.F.F B ;
+module Tuple = K.Tuple[Y.1,LW.pick (Y.1.G R.Z) Child.point] ;
+i : R.C.Mor D Y = (Tuple.mor,LabTree[l].emptyMap Y.2) ;
+f : X.C.Mor A B = TA.incl A zero ;
+j : R.C.Mor Y Z = N.L.F.a A B f ;
+k : R.C.Mor Child.Y Z = L.M.k B ;
+-- The middle summand E(0) holds a same-level recursive call.
+letter : (I.Alphabet.obj.G D).car = inl (inr (K.point R.Z (zero,refl true))) ;
+module Rep = Flat.Repeat[I.Alphabet.obj.G D,letter] ;
+z (n : W.N) : (P.G D).car = Rep.point (suc n) ;
+body (n : W.N) : (P.G Y).car = (P.arr D Y i).1 (z n) ;
+stars : DP.Map LW.omega Lists.M.src = (body,\ m n -> PL.trans W.O3 _ _ _
+  ((P.arr D Y i).2 (z m) (z n)) (Rep.sign (suc m) (suc n))) ;
+module At (n : W.N) {
+  p : N.L.Val A = inl (body n) ;
+  module E = TS.Exact[L.state.T,L.state.e,A,p] ;
+  w : E.Wit = (c,(i,(inl (z n),refl p))) ;
+  module H = E.Fin[w] ;
+  small : Id W.O3 ((P.G D).cmp (leaf D) (z n)) lt =
+    PL.ap (P.G D).car W.O3 (\ t -> (P.G D).cmp t (z n)) _ _ Initial.result ;
+  module Lift (M V : R.C.Obj) (h : R.C.Mor M V) (x : (P.G M).car) {
+    less : Id W.O3 ((P.G V).cmp (leaf V) ((P.arr M V h).1 x)) ((P.G M).cmp (leaf M) x) =
+      PL.trans W.O3 _ _ _ (PL.ap _ _ (\ t -> (P.G V).cmp t ((P.arr M V h).1 x)) _ _
+        (PL.sym _ _ _ (natural M V h))) ((P.arr M V h).2 (leaf M) x) ;
+  } ;
+  less : Id W.O3 ((P.G Z).cmp ((P.arr Child.Y Z k).1 (leaf Child.Y)) ((P.arr Y Z j).1 (body n))) lt =
+    PL.trans _ _ _ _ (PL.ap _ _ (\ t -> (P.G Z).cmp t ((P.arr Y Z j).1 (body n))) _ _ (natural Child.Y Z k))
+      (PL.trans _ _ _ _ Lift[Y,Z,j,body n].less (PL.trans _ _ _ _ Lift[D,Y,i,z n].less small)) ;
+  test : Id W.O3 (N.L.sign A p zero Child.point) lt = PL.trans _ _ _ _
+    (PL.ap (I.P.G Y).car W.O3
+      (\ v -> (N.L.R.obj.G B).cmp ((L.e.m B).1 Child.point) (inr ((I.P.arr Y Z j).1 v))) _ _
+      (XiRankApply[l].Fixed[Y].id I.P p)) less ;
+  check : H.Checks = \ g h ->
+    PL.trans W.O3 _ _ _ (PL.ap (Y.1.G R.Z).car W.O3 (N.L.sign A p zero) _ _
+      (Tuple.atZero (H.gen g h))) test ;
+  good : Lists.M.admitted (body n) = inc (N.L.Witness A p) (H.all check) ;
+} ;
+embedding : DP.Map (I.Words.power.G LW.omega) Flat.target =
+  Lists.lists LW.omega stars (\ n -> At[n].good) ;

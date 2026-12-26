@@ -1,0 +1,64 @@
+-- Compare the uniform embedding with the independent calculation
+-- of the path u,x,y,v,a,z. In the body of v the return a is a name
+-- in the middle block. Its own exit z is in the oldest block.
+level l ;
+open Base ; open Prelude[l] ; open Lib[l] ; open XiPlacement[l] ; open BM4View[l] ;
+open BM4Relative[l] ;
+module Bi = BM4BiTerms[l] ;
+
+open BM4Stack[l] ;
+open BM4Layers[l] ;
+
+module D0 = BM4TwoExample[l] ;
+one0 : Nat = suc zero ; two : Nat = suc one0 ; three : Nat = suc two ; four : Nat = suc three ;
+module E = BM4All[l].Bound[two] ;
+z0 : Forest = root zero zero endF ;
+a0 : Forest = root one0 one0 z0 ;
+v0 : Forest = root three zero a0 ;
+y0 : Forest = root two two v0 ;
+x0 : Forest = root one0 one0 y0 ;
+-- Depth four suffices for the open root. The stops a and z are
+-- represented separately at the depths of their own callers.
+module Root = Body[rep three,zero,two,E.start,x0] ;
+d1 : (stack one0 one0).St = new Pos[zero,one0].P.State[prev := E.start,parent := x0,
+  Y := D0.X1,b := one0,part := Root.fresh,bound := tt] ;
+module X1 = Body[rep two,one0,one0,d1,y0] ;
+d2 : (stack two zero).St = new Pos[one0,zero].P.State[prev := d1,parent := y0,
+  Y := D0.X2,b := two,part := X1.fresh,bound := tt] ;
+module X2 = Body[rep one0,two,zero,d2,v0] ;
+w : Extra[Level[two,zero].env d2] = new Extra[Level[two,zero].env d2,Y := D0.L,
+  b := three,bound := tt,part := X2.fresh] ;
+module V1 = Pos[one0,zero].Grow[d2,w] ;
+module V0 = Pos[zero,one0].Grow[d1,V1.join0] ;
+d : Bi.Env = Append[Level[zero,two].env E.start,V0.join0].env ;
+a : (stack one0 one0).St = Pos[zero,one0].Grow[d1,empty (Level[one0,one0].env d1)].up ;
+module A = Body[rep one0,one0,one0,a,z0] ;
+leaf : rep three zero two Append[Level[zero,two].env E.start,empty (Level[zero,two].env E.start)].env endF D0.z =
+  (tt,(refl true,(D0.O.leaf (SM.Sm D0.X0 Z)).2)) ;
+nameZ : Root.fresh zero zero endF D0.z = (refl zero,(refl zero,(leaf,refl ltW))) ;
+exitZ : A.M.Item zero zero endF =
+  (inl (inl (inl (inr (inl D0.z)))),(tt,(tt,(tt,nameZ)))) ;
+returnA : rep two one0 one0 a z0 D0.a = ((exitZ,tt),(refl true,D0.Return.image.2)) ;
+nameA : X1.fresh one0 one0 z0 D0.arg = (refl one0,(refl one0,(returnA,refl ltW))) ;
+-- Abstract the exit calculation before specializing the nested orders.
+module Exit (Y : DP.LO) (names : Bi.Names Y) (x : Y.car) (z : names one0 one0 z0 x) {
+  env : Bi.Env = new Bi.Env[A := Y,b := three,name := names] ;
+  module M = Body[rep zero,zero,two,env,a0] ;
+  row : M.M.Item one0 one0 z0 = (D0.O.exit Y x,(tt,z)) ;
+  result : rep one0 zero two env a0 D0.O.Exit[Y,x].result.1 =
+    ((row,tt),(refl true,D0.O.Exit[Y,x].result.2)) ;
+} ;
+arg : d.A.car = inr (inr (inl D0.arg)) ;
+exitA : d.name one0 one0 z0 arg = (tt,(tt,(tt,nameA))) ;
+module Applied = Exit[d.A,d.name,arg,exitA] ;
+drop : rep one0 zero two d a0 D0.v = Applied.result ;
+high : X2.M.Item three zero a0 =
+  (D0.vLetter,(refl three,(tt,(tt,(tt,(refl zero,(drop,refl ltW))))))) ;
+y : rep two two zero d2 v0 D0.y = ((high,tt),(refl true,D0.AtY.image.2)) ;
+second : X1.M.Item two two v0 = (inr D0.jy,(refl two,(refl two,y))) ;
+x : rep three one0 one0 d1 y0 D0.x = ((second,tt),(refl true,D0.AtX.image.2)) ;
+first : Root.M.Item one0 one0 y0 = (inr D0.jx,(refl one0,(refl one0,x))) ;
+root0 : rep four zero two E.start x0 D0.AtU.image.1 = ((first,tt),(refl true,D0.AtU.image.2)) ;
+rows : E.Roots[four].M.Rows D0.branch = ((D0.AtU.image.1,(refl zero,(refl zero,root0))),tt) ;
+agrees : Id E.Cr.car (E.image D0.source) D0.image =
+  BM4Natural[l].Unique[two,D0.source,four,rows,refl true].result D0.image D0.Wrap.result.2 ;

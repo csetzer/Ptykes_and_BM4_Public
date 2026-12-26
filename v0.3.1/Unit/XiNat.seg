@@ -1,0 +1,395 @@
+-- Naturality of the Xi comparison (PLAN-XI.md, semantic lemma, step 1):
+--   cmp (rn h s) (rn h t) = cmp s t
+-- for h strictly increasing on N and s, t hereditarily bounded (HB):
+-- argument lists are lists of atoms, and every support function ts_j of a
+-- collapse has its atoms below the arity (XT.R K).gen j (it is a closed trace of
+-- that arity).  HB is what makes coefficients commute with relabelling:
+--   coeffs (rn h t) = map (rn h) (coeffs t)
+-- (gamma(h a) = h(gamma(a)) needs gamma's atoms below |a|).  The proof is
+-- by induction on |s| + |t| through XiFuel.unfold; the joint-type
+-- selection never looks at the arguments ys, which enter only through the
+-- merge words, and those are invariant (mLMap).
+level l ;
+open Base ; open Prelude[l+] ; open ScottOrder[l] ;
+module W = Dilator[l] ;
+module DP = DilPtyx[l] ;
+module CF = CatEmbFin[l] ;
+module SF = StabFun[l] ;
+module LC = LOCat[l] ;
+module PL = Prelude[l] ;
+module TT = ThetaTerm[l] ;
+module T3 = ThetaP3Term[l] ;
+module XT = XiTerm[l] ;
+module XF = XiFuel[l] ;
+module O = SF.Over[LC.ce] ;
+
+Mono (h : W.N -> W.N) : U l = (a b : W.N) -> Id W.O3 (W.cmpN (h a) (h b)) (W.cmpN a b) ;
+
+----------------------------------------------------------------------
+-- lists
+LN : U l = W.List W.N ;
+mapN (h : W.N -> W.N) (a : LN) : LN = W.map W.N W.N h a ;
+lenN (a : LN) : W.N = TT.lenF0 W.N a ;
+AllA (A : U l) (P : A -> U l) : W.List A -> U l = split {
+  nilL -> W.Unit ;
+  consL x xs | r -> P x * r } ;
+allMapA (A B : U l) (f : A -> B) (P : A -> U l) (Q : B -> U l) (h : (x : A) -> P x -> Q (f x)) :
+    (xs : W.List A) -> AllA A P xs -> AllA B Q (W.map A B f xs) = split {
+  nilL -> \ hx -> tt ;
+  consL x xs | r -> \ hx -> (h x hx.1,r hx.2) } ;
+allAppA (P : LN -> U l) : (xs ys : W.List LN) -> AllA LN P xs -> AllA LN P ys -> AllA LN P (XT.appLL xs ys) = split {
+  nilL -> \ ys h1 h2 -> h2 ;
+  consL x xs | r -> \ ys h1 h2 -> (h1.1,r ys h1.2 h2) } ;
+appLLMap (h : W.N -> W.N) : (xs ys : W.List LN) ->
+    Id (W.List LN) (W.map LN LN (mapN h) (XT.appLL xs ys)) (XT.appLL (W.map LN LN (mapN h) xs) (W.map LN LN (mapN h) ys)) = split {
+  nilL -> \ ys -> refl (W.map LN LN (mapN h) ys) ;
+  consL x xs | r -> \ ys -> W.ap (W.List LN) (W.List LN) (\ k -> consL (mapN h x) k)
+    (W.map LN LN (mapN h) (XT.appLL xs ys)) (XT.appLL (W.map LN LN (mapN h) xs) (W.map LN LN (mapN h) ys)) (r ys) } ;
+-- sublists commute with relabelling
+module SubsC (h : W.N -> W.N) (k : W.N) (x : W.N) (xs : LN) (S : W.List LN) (S1 : W.List LN)
+  (r : Id (W.List LN) (XT.subsN k (mapN h xs)) (W.map LN LN (mapN h) S))
+  (r' : Id (W.List LN) (XT.subsN (suc k) (mapN h xs)) (W.map LN LN (mapN h) S1)) {
+  cx (a : LN) : LN = consL x a ;
+  chx (a : LN) : LN = consL (h x) a ;
+  m1 : Id (W.List LN) (W.map LN LN chx (W.map LN LN (mapN h) S)) (W.map LN LN (\ a -> chx (mapN h a)) S) =
+    W.map-comp LN LN LN (mapN h) chx S ;
+  m2 : Id (W.List LN) (W.map LN LN (mapN h) (W.map LN LN cx S)) (W.map LN LN (\ a -> mapN h (cx a)) S) =
+    W.map-comp LN LN LN cx (mapN h) S ;
+  res : Id (W.List LN) (XT.appLL (W.map LN LN chx (XT.subsN k (mapN h xs))) (XT.subsN (suc k) (mapN h xs)))
+      (W.map LN LN (mapN h) (XT.appLL (W.map LN LN cx S) S1)) =
+    W.trans (W.List LN) (XT.appLL (W.map LN LN chx (XT.subsN k (mapN h xs))) (XT.subsN (suc k) (mapN h xs)))
+      (XT.appLL (W.map LN LN chx (W.map LN LN (mapN h) S)) (W.map LN LN (mapN h) S1))
+      (W.map LN LN (mapN h) (XT.appLL (W.map LN LN cx S) S1))
+      (W.ap2 (W.List LN) (W.List LN) (W.List LN) XT.appLL
+        (W.map LN LN chx (XT.subsN k (mapN h xs))) (W.map LN LN chx (W.map LN LN (mapN h) S))
+        (XT.subsN (suc k) (mapN h xs)) (W.map LN LN (mapN h) S1)
+        (W.ap (W.List LN) (W.List LN) (W.map LN LN chx) (XT.subsN k (mapN h xs)) (W.map LN LN (mapN h) S) r) r')
+      (W.trans (W.List LN) (XT.appLL (W.map LN LN chx (W.map LN LN (mapN h) S)) (W.map LN LN (mapN h) S1))
+        (XT.appLL (W.map LN LN (mapN h) (W.map LN LN cx S)) (W.map LN LN (mapN h) S1))
+        (W.map LN LN (mapN h) (XT.appLL (W.map LN LN cx S) S1))
+        (W.ap (W.List LN) (W.List LN) (\ u -> XT.appLL u (W.map LN LN (mapN h) S1))
+          (W.map LN LN chx (W.map LN LN (mapN h) S)) (W.map LN LN (mapN h) (W.map LN LN cx S))
+          (W.trans (W.List LN) (W.map LN LN chx (W.map LN LN (mapN h) S)) (W.map LN LN (\ a -> chx (mapN h a)) S)
+            (W.map LN LN (mapN h) (W.map LN LN cx S)) m1
+            (W.sym (W.List LN) (W.map LN LN (mapN h) (W.map LN LN cx S)) (W.map LN LN (\ a -> mapN h (cx a)) S) m2)))
+        (W.sym (W.List LN) (W.map LN LN (mapN h) (XT.appLL (W.map LN LN cx S) S1))
+          (XT.appLL (W.map LN LN (mapN h) (W.map LN LN cx S)) (W.map LN LN (mapN h) S1))
+          (appLLMap h (W.map LN LN cx S) S1))) ;
+} ;
+subsMap (h : W.N -> W.N) : (k : W.N) (xs : LN) -> Id (W.List LN) (XT.subsN k (mapN h xs)) (W.map LN LN (mapN h) (XT.subsN k xs)) = split {
+  zero -> \ xs -> refl (consL nilL nilL) ;
+  suc k | r -> split {
+    nilL -> refl nilL ;
+    consL x xs | r' -> SubsC[h,k,x,xs,XT.subsN k xs,XT.subsN (suc k) xs,r xs,r'].res } } ;
+-- every sublist of length k has length k
+subsLen : (k : W.N) (xs : LN) -> AllA LN (\ a -> Id W.N (lenN a) k) (XT.subsN k xs) = split {
+  zero -> \ xs -> (refl zero,tt) ;
+  suc k | r -> split {
+    nilL -> tt ;
+    consL x xs | r' -> allAppA (\ a -> Id W.N (lenN a) (suc k)) (W.map LN LN (\ a -> consL x a) (XT.subsN k xs)) (XT.subsN (suc k) xs)
+      (allMapA LN LN (\ a -> consL x a) (\ a -> Id W.N (lenN a) k) (\ a -> Id W.N (lenN a) (suc k))
+        (\ a ha -> W.ap W.N W.N (\ m -> suc m) (lenN a) k ha) (XT.subsN k xs) (r xs)) r' } } ;
+nthMap (h : W.N -> W.N) : (a : LN) (x : W.N) -> XF.LtN x (lenN a) -> Id W.N (XT.nthN (mapN h a) x) (h (XT.nthN a x)) = split {
+  nilL -> \ x hx -> XF.ltZeroAbs (Id W.N (XT.nthN nilL x) (h (XT.nthN nilL x))) x hx ;
+  consL y a | r -> split {
+    zero -> \ hx -> refl (h y) ;
+    suc x -> \ hx -> r x hx } } ;
+
+module XiNat (PG : T3.DL3 -> T3.DL3) (Pm : (D D' : T3.DL3) -> O.Mor D D' -> O.Mor (PG D) (PG D')) {
+  module X = XT.Xi[PG,Pm] ;
+  module XFm = XF.XiFuel[PG,Pm] ;
+  Tm : U l = X.Tm ;
+  sz (t : Tm) : W.N = X.size t ;
+  BT (b : W.Bool) : U l = Id W.Bool b true ;
+
+  --------------------------------------------------------------------
+  -- hereditary boundedness
+  isAt : Tm -> W.Bool = split { at n -> true ; th K c z ys ts -> false ; nl -> false ; cs t r -> false } ;
+  atL : Tm -> W.Bool = split { at n -> false ; th K c z ys ts -> false ; nl -> true ; cs t r | rt rr -> W.andB (isAt t) rr } ;
+  bndT (n : W.N) : Tm -> W.Bool = split {
+    at m -> W.ltN m n ;
+    th K c z ys ts | rys rts -> rys ;
+    nl -> true ;
+    cs t r | rt rr -> W.andB rt rr } ;
+  bndL : Tm -> (W.N -> W.N) -> W.Bool = split {
+    at n -> \ g -> true ; th K c z ys ts -> \ g -> true ; nl -> \ g -> true ;
+    cs t r | rt rr -> \ g -> W.andB (bndT (g zero) t) (rr (\ i -> g (suc i))) } ;
+  HB : Tm -> W.Bool = split {
+    at n -> true ;
+    th K c z ys ts | rys rts -> W.andB (atL ys) (W.andB rts (bndL ts (XT.R K).gen)) ;
+    nl -> true ;
+    cs t r | rt rr -> W.andB rt rr } ;
+  HBt (t : Tm) : U l = Id W.Bool (HB t) true ;
+
+  bndLnth : (ts : Tm) (g : W.N -> W.N) -> Id W.Bool (bndL ts g) true -> (j : W.N) -> Id W.Bool (bndT (g j) (X.nthT ts j)) true = split {
+    at n -> \ g h j -> refl true ;
+    th K c z ys ts -> \ g h j -> refl true ;
+    nl -> \ g h j -> refl true ;
+    cs t r | rt rr -> \ g h -> split {
+      zero -> W.andB-l (bndT (g zero) t) (bndL r (\ i -> g (suc i))) h ;
+      suc j -> rr (\ i -> g (suc i)) (W.andB-r (bndT (g zero) t) (bndL r (\ i -> g (suc i))) h) j } } ;
+  hbNth : (ts : Tm) -> HBt ts -> (j : W.N) -> HBt (X.nthT ts j) = split {
+    at n -> \ h j -> refl true ;
+    th K c z ys ts -> \ h j -> refl true ;
+    nl -> \ h j -> refl true ;
+    cs t r | rt rr -> \ h -> split {
+      zero -> W.andB-l (HB t) (HB r) h ;
+      suc j -> rr (W.andB-r (HB t) (HB r) h) j } } ;
+  atHB : (t : Tm) -> BT (isAt t) -> HBt t = split {
+    at n -> \ h -> refl true ;
+    th K c z ys ts -> \ h -> W.absurdB (HBt (th K c z ys ts)) h ;
+    nl -> \ h -> W.absurdB (HBt nl) h ;
+    cs t r -> \ h -> W.absurdB (HBt (cs t r)) h } ;
+  elemsHB : (ys : Tm) -> BT (atL ys) -> XFm.AllT HBt (X.elemsT ys) = split {
+    at n -> \ h -> tt ;
+    th K c z ys ts -> \ h -> tt ;
+    nl -> \ h -> tt ;
+    cs t r | rt rr -> \ h -> (atHB t (W.andB-l (isAt t) (atL r) h),rr (W.andB-r (isAt t) (atL r) h)) } ;
+
+  --------------------------------------------------------------------
+  -- relabelling
+  rnComp (f g : W.N -> W.N) : (t : Tm) -> Id Tm (X.rn f (X.rn g t)) (X.rn (\ x -> f (g x)) t) = split {
+    at n -> refl (at (f (g n))) ;
+    th K c z ys ts | rys rts -> W.ap Tm Tm (\ y -> th K c z y ts) (X.rn f (X.rn g ys)) (X.rn (\ x -> f (g x)) ys) rys ;
+    nl -> refl nl ;
+    cs t r | rt rr -> W.ap2 Tm Tm Tm (\ a b -> cs a b) (X.rn f (X.rn g t)) (X.rn (\ x -> f (g x)) t)
+      (X.rn f (X.rn g r)) (X.rn (\ x -> f (g x)) r) rt rr } ;
+  rnExt (n : W.N) (f f' : W.N -> W.N) (ag : (x : W.N) -> XF.LtN x n -> Id W.N (f x) (f' x)) :
+      (t : Tm) -> BT (bndT n t) -> Id Tm (X.rn f t) (X.rn f' t) = split {
+    at m -> \ hb -> W.ap W.N Tm (\ q -> at q) (f m) (f' m) (ag m hb) ;
+    th K c z ys ts | rys rts -> \ hb -> W.ap Tm Tm (\ y -> th K c z y ts) (X.rn f ys) (X.rn f' ys) (rys hb) ;
+    nl -> \ hb -> refl nl ;
+    cs t r | rt rr -> \ hb -> W.ap2 Tm Tm Tm (\ a b -> cs a b) (X.rn f t) (X.rn f' t) (X.rn f r) (X.rn f' r)
+      (rt (W.andB-l (bndT n t) (bndT n r) hb)) (rr (W.andB-r (bndT n t) (bndT n r) hb)) } ;
+  elemsRn (f : W.N -> W.N) : (ys : Tm) -> Id (W.List Tm) (X.elemsT (X.rn f ys)) (W.map Tm Tm (X.rn f) (X.elemsT ys)) = split {
+    at n -> refl nilL ;
+    th K c z ys ts -> refl nilL ;
+    nl -> refl nilL ;
+    cs t r | rt rr -> W.ap (W.List Tm) (W.List Tm) (\ k -> consL (X.rn f t) k) (X.elemsT (X.rn f r)) (W.map Tm Tm (X.rn f) (X.elemsT r)) rr } ;
+  atRn (f : W.N -> W.N) : (t : Tm) -> BT (isAt t) -> Id W.N (X.atomN (X.rn f t)) (f (X.atomN t)) = split {
+    at n -> \ h -> refl (f n) ;
+    th K c z ys ts -> \ h -> W.absurdB (Id W.N zero (f zero)) h ;
+    nl -> \ h -> W.absurdB (Id W.N zero (f zero)) h ;
+    cs t r -> \ h -> W.absurdB (Id W.N zero (f zero)) h } ;
+  atomsRn (f : W.N -> W.N) : (ys : Tm) -> BT (atL ys) -> Id LN (X.atomsL (X.rn f ys)) (mapN f (X.atomsL ys)) = split {
+    at n -> \ h -> refl nilL ;
+    th K c z ys ts -> \ h -> refl nilL ;
+    nl -> \ h -> refl nilL ;
+    cs t r | rt rr -> \ h -> W.ap2 W.N LN LN (\ a b -> consL a b) (X.atomN (X.rn f t)) (f (X.atomN t))
+      (X.atomsL (X.rn f r)) (mapN f (X.atomsL r)) (atRn f t (W.andB-l (isAt t) (atL r) h)) (rr (W.andB-r (isAt t) (atL r) h)) } ;
+  isAtRn (f : W.N -> W.N) : (t : Tm) -> Id W.Bool (isAt (X.rn f t)) (isAt t) = split {
+    at n -> refl true ; th K c z ys ts -> refl false ; nl -> refl false ; cs t r -> refl false } ;
+  atLRn (f : W.N -> W.N) : (ys : Tm) -> Id W.Bool (atL (X.rn f ys)) (atL ys) = split {
+    at n -> refl false ; th K c z ys ts -> refl false ; nl -> refl true ;
+    cs t r | rt rr -> W.ap2 W.Bool W.Bool W.Bool W.andB (isAt (X.rn f t)) (isAt t) (atL (X.rn f r)) (atL r) (isAtRn f t) rr } ;
+  hbRn (f : W.N -> W.N) : (t : Tm) -> Id W.Bool (HB (X.rn f t)) (HB t) = split {
+    at n -> refl true ;
+    th K c z ys ts -> W.ap W.Bool W.Bool (\ b -> W.andB b (W.andB (HB ts) (bndL ts (XT.R K).gen))) (atL (X.rn f ys)) (atL ys) (atLRn f ys) ;
+    nl -> refl true ;
+    cs t r | rt rr -> W.ap2 W.Bool W.Bool W.Bool W.andB (HB (X.rn f t)) (HB t) (HB (X.rn f r)) (HB r) rt rr } ;
+  hbRnT (f : W.N -> W.N) (t : Tm) (h : HBt t) : HBt (X.rn f t) =
+    W.trans W.Bool (HB (X.rn f t)) (HB t) true (hbRn f t) h ;
+
+  --------------------------------------------------------------------
+  -- coefficients commute with relabelling
+  appTMap (f : Tm -> Tm) : (xs ys : W.List Tm) ->
+      Id (W.List Tm) (W.map Tm Tm f (X.appT xs ys)) (X.appT (W.map Tm Tm f xs) (W.map Tm Tm f ys)) = split {
+    nilL -> \ ys -> refl (W.map Tm Tm f ys) ;
+    consL x xs | r -> \ ys -> W.ap (W.List Tm) (W.List Tm) (\ k -> consL (f x) k)
+      (W.map Tm Tm f (X.appT xs ys)) (X.appT (W.map Tm Tm f xs) (W.map Tm Tm f ys)) (r ys) } ;
+  instRn (h : W.N -> W.N) (g : Tm) (n : W.N) (hb : BT (bndT n g)) : (as : W.List LN) -> AllA LN (\ a -> Id W.N (lenN a) n) as ->
+      Id (W.List Tm) (X.instAll g (W.map LN LN (mapN h) as)) (W.map Tm Tm (X.rn h) (X.instAll g as)) = split {
+    nilL -> \ ha -> refl nilL ;
+    consL a as | r -> \ ha -> W.ap2 Tm (W.List Tm) (W.List Tm) (\ u v -> consL u v)
+      (X.rn (XT.nthN (mapN h a)) g) (X.rn h (X.rn (XT.nthN a) g))
+      (X.instAll g (W.map LN LN (mapN h) as)) (W.map Tm Tm (X.rn h) (X.instAll g as))
+      (W.trans Tm (X.rn (XT.nthN (mapN h a)) g) (X.rn (\ x -> h (XT.nthN a x)) g) (X.rn h (X.rn (XT.nthN a) g))
+        (rnExt n (XT.nthN (mapN h a)) (\ x -> h (XT.nthN a x))
+          (\ x hx -> nthMap h a x (W.subst W.N (\ m -> XF.LtN x m) n (lenN a) (W.sym W.N (lenN a) n ha.1) hx)) g hb)
+        (W.sym Tm (X.rn h (X.rn (XT.nthN a) g)) (X.rn (\ x -> h (XT.nthN a x)) g) (rnComp h (XT.nthN a) g)))
+      (r ha.2) } ;
+  module CK (h : W.N -> W.N) (K : XT.CdS) (ys ts : Tm) (hat : BT (atL ys))
+    (hb : (j : W.N) -> BT (bndT ((XT.R K).gen j) (X.nthT ts j))) {
+    ins (j : W.N) : Id (W.List Tm) (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL (X.rn h ys))))
+        (W.map Tm Tm (X.rn h) (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL ys)))) =
+      W.trans (W.List Tm) (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL (X.rn h ys))))
+        (X.instAll (X.nthT ts j) (W.map LN LN (mapN h) (XT.subsN ((XT.R K).gen j) (X.atomsL ys))))
+        (W.map Tm Tm (X.rn h) (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL ys))))
+        (W.trans (W.List Tm) (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL (X.rn h ys))))
+          (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (mapN h (X.atomsL ys))))
+          (X.instAll (X.nthT ts j) (W.map LN LN (mapN h) (XT.subsN ((XT.R K).gen j) (X.atomsL ys))))
+          (W.ap LN (W.List Tm) (\ xs -> X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) xs)) (X.atomsL (X.rn h ys)) (mapN h (X.atomsL ys))
+            (atomsRn h ys hat))
+          (W.ap (W.List LN) (W.List Tm) (X.instAll (X.nthT ts j)) (XT.subsN ((XT.R K).gen j) (mapN h (X.atomsL ys)))
+            (W.map LN LN (mapN h) (XT.subsN ((XT.R K).gen j) (X.atomsL ys))) (subsMap h ((XT.R K).gen j) (X.atomsL ys))))
+        (instRn h (X.nthT ts j) ((XT.R K).gen j) (hb j) (XT.subsN ((XT.R K).gen j) (X.atomsL ys)) (subsLen ((XT.R K).gen j) (X.atomsL ys))) ;
+    ck : (m : W.N) -> Id (W.List Tm) (X.coeffK K (X.rn h ys) ts m) (W.map Tm Tm (X.rn h) (X.coeffK K ys ts m)) = split {
+      zero -> refl nilL ;
+      suc j | r -> W.trans (W.List Tm) (X.coeffK K (X.rn h ys) ts (suc j))
+        (X.appT (W.map Tm Tm (X.rn h) (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL ys)))) (W.map Tm Tm (X.rn h) (X.coeffK K ys ts j)))
+        (W.map Tm Tm (X.rn h) (X.coeffK K ys ts (suc j)))
+        (W.ap2 (W.List Tm) (W.List Tm) (W.List Tm) X.appT
+          (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL (X.rn h ys))))
+          (W.map Tm Tm (X.rn h) (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL ys))))
+          (X.coeffK K (X.rn h ys) ts j) (W.map Tm Tm (X.rn h) (X.coeffK K ys ts j)) (ins j) r)
+        (W.sym (W.List Tm) (W.map Tm Tm (X.rn h) (X.coeffK K ys ts (suc j)))
+          (X.appT (W.map Tm Tm (X.rn h) (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL ys)))) (W.map Tm Tm (X.rn h) (X.coeffK K ys ts j)))
+          (appTMap (X.rn h) (X.instAll (X.nthT ts j) (XT.subsN ((XT.R K).gen j) (X.atomsL ys))) (X.coeffK K ys ts j))) } ;
+  } ;
+  hbAt (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (h : HBt (th K c z ys ts)) : BT (atL ys) =
+    W.andB-l (atL ys) (W.andB (HB ts) (bndL ts (XT.R K).gen)) h ;
+  hbTs (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (h : HBt (th K c z ys ts)) : HBt ts =
+    W.andB-l (HB ts) (bndL ts (XT.R K).gen) (W.andB-r (atL ys) (W.andB (HB ts) (bndL ts (XT.R K).gen)) h) ;
+  hbBnd (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) (h : HBt (th K c z ys ts)) (j : W.N) : BT (bndT ((XT.R K).gen j) (X.nthT ts j)) =
+    bndLnth ts (XT.R K).gen (W.andB-r (HB ts) (bndL ts (XT.R K).gen) (W.andB-r (atL ys) (W.andB (HB ts) (bndL ts (XT.R K).gen)) h)) j ;
+  coeffsRn (h : W.N -> W.N) : (t : Tm) -> HBt t -> Id (W.List Tm) (X.coeffs (X.rn h t)) (W.map Tm Tm (X.rn h) (X.coeffs t)) = split {
+    at n -> \ hb -> refl nilL ;
+    th K c z ys ts -> \ hb -> CK[h,K,ys,ts,hbAt K c z ys ts hb,hbBnd K c z ys ts hb].ck (XT.R K).m ;
+    nl -> \ hb -> refl nilL ;
+    cs t r -> \ hb -> refl nilL } ;
+  -- the coefficients of an HB term are HB
+  coeffHB : (t : Tm) -> HBt t -> XFm.AllT HBt (X.coeffs t) = split {
+    at n -> \ hb -> tt ;
+    th K c z ys ts -> \ hb -> XFm.allCoeffK K ys ts HBt (\ j f -> hbRnT f (X.nthT ts j) (hbNth ts (hbTs K c z ys ts hb) j)) (XT.R K).m ;
+    nl -> \ hb -> tt ;
+    cs t r -> \ hb -> tt } ;
+  allZip (P Q : Tm -> U l) : (xs : W.List Tm) -> XFm.AllT P xs -> XFm.AllT Q xs -> XFm.AllT (\ x -> P x * Q x) xs = split {
+    nilL -> \ a b -> tt ;
+    consL x xs | r -> \ a b -> ((a.1,b.1),r a.2 b.2) } ;
+
+  --------------------------------------------------------------------
+  -- the merge words are invariant
+  lenMap (f : Tm -> Tm) : (as : W.List Tm) -> Id W.N (TT.lenF0 Tm (W.map Tm Tm f as)) (TT.lenF0 Tm as) = split {
+    nilL -> refl zero ;
+    consL a as | r -> W.ap W.N W.N (\ m -> suc m) (TT.lenF0 Tm (W.map Tm Tm f as)) (TT.lenF0 Tm as) r } ;
+  H2M (cf : X.CT) (f : Tm -> Tm) (l1 l2 : W.List Tm) : U l =
+    XFm.AllT (\ a -> XFm.AllT (\ b -> Id W.O3 (cf (f a) (f b)) (cf a b)) l2) l1 ;
+  tailM (cf : X.CT) (f : Tm -> Tm) (as : W.List Tm) (b : Tm) (bs : W.List Tm) (h : H2M cf f as (consL b bs)) : H2M cf f as bs =
+    XFm.allMap (\ a -> XFm.AllT (\ b' -> Id W.O3 (cf (f a) (f b')) (cf a b')) (consL b bs))
+      (\ a -> XFm.AllT (\ b' -> Id W.O3 (cf (f a) (f b')) (cf a b')) bs) (\ a ha -> ha.2) as h ;
+  mLcMap (cf : X.CT) (f : Tm -> Tm) (a : Tm) (as : W.List Tm)
+      (r : (l2 : W.List Tm) -> H2M cf f as l2 -> Id TT.P20 (X.mL cf (W.map Tm Tm f as) (W.map Tm Tm f l2)) (X.mL cf as l2)) :
+      (l2 : W.List Tm) -> H2M cf f (consL a as) l2 ->
+        Id TT.P20 (X.mLc cf (f a) (W.map Tm Tm f as) (X.mL cf (W.map Tm Tm f as)) (W.map Tm Tm f l2)) (X.mLc cf a as (X.mL cf as) l2) = split {
+    nilL -> \ h -> W.ap W.N TT.P20 (\ q -> (W.idW (suc q),W.zeros (suc q))) (TT.lenF0 Tm (W.map Tm Tm f as)) (TT.lenF0 Tm as) (lenMap f as) ;
+    consL b bs | r' -> \ h ->
+      XF.stpCong (cf (f a) (f b)) (cf a b)
+        (X.mL cf (W.map Tm Tm f as) (W.map Tm Tm f (consL b bs))) (X.mL cf as (consL b bs))
+        (X.mL cf (W.map Tm Tm f as) (W.map Tm Tm f bs)) (X.mL cf as bs)
+        (X.mLc cf (f a) (W.map Tm Tm f as) (X.mL cf (W.map Tm Tm f as)) (W.map Tm Tm f bs)) (X.mLc cf a as (X.mL cf as) bs)
+        h.1.1 (r (consL b bs) h.2) (r bs (tailM cf f as b bs h.2)) (r' (h.1.2,tailM cf f as b bs h.2)) } ;
+  mLMap (cf : X.CT) (f : Tm -> Tm) : (l1 l2 : W.List Tm) -> H2M cf f l1 l2 ->
+      Id TT.P20 (X.mL cf (W.map Tm Tm f l1) (W.map Tm Tm f l2)) (X.mL cf l1 l2) = split {
+    nilL -> \ l2 h -> W.ap W.N TT.P20 (\ q -> (W.zeros q,W.idW q)) (TT.lenF0 Tm (W.map Tm Tm f l2)) (TT.lenF0 Tm l2) (lenMap f l2) ;
+    consL a as | r -> mLcMap cf f a as r } ;
+
+  -- the selection depends on the arguments only through the merge words
+  module SelW (cf : X.CT) (K : XT.CdS) (ts : Tm) (K' : XT.CdS) (ts' : Tm)
+    (c : W.N) (z : (X.PGK K c).car) (c' : W.N) (z' : (X.PGK K' c').car) (ys1 ys1' ys2 ys2' : Tm)
+    (em : Id TT.P20 (X.mL cf (X.elemsT ys1) (X.elemsT ys1')) (X.mL cf (X.elemsT ys2) (X.elemsT ys2'))) {
+    module S = X.Sel[cf,K,ts,K',ts'] ;
+    viaE (e : S.L.E1) : Id W.O3 (S.via c z ys1 c' z' ys1' e) (S.via c z ys2 c' z' ys2' e) =
+      W.ap TT.P20 W.O3
+        (\ m -> TT.Th[PG (X.DecR (S.L.cd e.1 e.2.1))].cmpAt c c'
+           (((Pm (X.Dec K) (X.DecR (S.L.cd e.1 e.2.1)) e.2.2.1).1 c).1 z)
+           (((Pm (X.Dec K') (X.DecR (S.L.cd e.1 e.2.1)) e.2.2.2).1 c').1 z') m)
+        (X.mL cf (X.elemsT ys1) (X.elemsT ys1')) (X.mL cf (X.elemsT ys2) (X.elemsT ys2')) em ;
+    selOneE (rest rest' : W.O3) (hr : Id W.O3 rest rest') :
+        (o : CF.Opt S.L.E1) -> Id W.O3 (S.selOne c z ys1 c' z' ys1' rest o) (S.selOne c z ys2 c' z' ys2' rest' o) = split {
+      inl e -> XF.ifOCong (S.okE e) (S.via c z ys1 c' z' ys1' e) (S.via c z ys2 c' z' ys2' e) rest rest' (viaE e) hr (S.okE e) (refl (S.okE e)) ;
+      inr x -> hr } ;
+    selCE : (xs : W.List (CF.Opt S.L.E1)) -> Id W.O3 (S.selC c z ys1 c' z' ys1' xs) (S.selC c z ys2 c' z' ys2' xs) = split {
+      nilL -> refl eq ;
+      consL x xs | r -> selOneE (S.selC c z ys1 c' z' ys1' xs) (S.selC c z ys2 c' z' ys2' xs) r x } ;
+    res : Id W.O3 (S.cmpP c z ys1 c' z' ys1') (S.cmpP c z ys2 c' z' ys2') = selCE S.L.e1L ;
+  } ;
+
+  --------------------------------------------------------------------
+  -- naturality, by induction on |s| + |t|
+  module Nat (h : W.N -> W.N) (mh : Mono h) {
+    rh (t : Tm) : Tm = X.rn h t ;
+    NP (s t : Tm) : U l = HBt s -> HBt t -> Id W.O3 (X.cmp (rh s) (rh t)) (X.cmp s t) ;
+    IHT (B : W.N) : U l = (u v : Tm) -> XF.LtN (W.plus (sz u) (sz v)) B -> NP u v ;
+    anyLeN (s : Tm) : (gs : W.List Tm) -> XFm.AllT (\ g -> Id W.O3 (X.cmp (rh s) (rh g)) (X.cmp s g)) gs ->
+        Id W.Bool (X.anyLe X.cmp (rh s) (W.map Tm Tm rh gs)) (X.anyLe X.cmp s gs) = split {
+      nilL -> \ e -> refl false ;
+      consL g gs | r -> \ e -> W.ap2 W.Bool W.Bool W.Bool W.orB (TT.leB (X.cmp (rh s) (rh g))) (TT.leB (X.cmp s g))
+        (X.anyLe X.cmp (rh s) (W.map Tm Tm rh gs)) (X.anyLe X.cmp s gs)
+        (W.ap W.O3 W.Bool TT.leB (X.cmp (rh s) (rh g)) (X.cmp s g) e.1) (r e.2) } ;
+    anyGeN (t : Tm) : (gs : W.List Tm) -> XFm.AllT (\ g -> Id W.O3 (X.cmp (rh g) (rh t)) (X.cmp g t)) gs ->
+        Id W.Bool (X.anyGe X.cmp (W.map Tm Tm rh gs) (rh t)) (X.anyGe X.cmp gs t) = split {
+      nilL -> \ e -> refl false ;
+      consL g gs | r -> \ e -> W.ap2 W.Bool W.Bool W.Bool W.orB (TT.geB (X.cmp (rh g) (rh t))) (TT.geB (X.cmp g t))
+        (X.anyGe X.cmp (W.map Tm Tm rh gs) (rh t)) (X.anyGe X.cmp gs t)
+        (W.ap W.O3 W.Bool TT.geB (X.cmp (rh g) (rh t)) (X.cmp g t) e.1) (r e.2) } ;
+    module ThTh (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm)
+      (K' : XT.CdS) (c' : W.N) (z' : (X.PGK K' c').car) (ys' ts' : Tm)
+      (ih : IHT (W.plus (sz (th K c z ys ts)) (sz (th K' c' z' ys' ts'))))
+      (hs : HBt (th K c z ys ts)) (ht : HBt (th K' c' z' ys' ts')) {
+      s : Tm = th K c z ys ts ;
+      t : Tm = th K' c' z' ys' ts' ;
+      B : W.N = W.plus (sz s) (sz t) ;
+      eL : Id W.Bool (X.anyLe X.cmp (rh s) (X.coeffs (rh t))) (X.anyLe X.cmp s (X.coeffs t)) =
+        W.trans W.Bool (X.anyLe X.cmp (rh s) (X.coeffs (rh t))) (X.anyLe X.cmp (rh s) (W.map Tm Tm rh (X.coeffs t))) (X.anyLe X.cmp s (X.coeffs t))
+          (W.ap (W.List Tm) W.Bool (X.anyLe X.cmp (rh s)) (X.coeffs (rh t)) (W.map Tm Tm rh (X.coeffs t)) (coeffsRn h t ht))
+          (anyLeN s (X.coeffs t)
+            (XFm.allMap (\ g -> XF.LtN (sz g) (sz t) * HBt g) (\ g -> Id W.O3 (X.cmp (rh s) (rh g)) (X.cmp s g))
+              (\ g hg -> ih s g (XF.ltPlusL (sz s) (sz g) (sz t) hg.1) hs hg.2)
+              (X.coeffs t) (allZip (\ g -> XF.LtN (sz g) (sz t)) HBt (X.coeffs t) (XFm.coeffLt t) (coeffHB t ht)))) ;
+      eG : Id W.Bool (X.anyGe X.cmp (X.coeffs (rh s)) (rh t)) (X.anyGe X.cmp (X.coeffs s) t) =
+        W.trans W.Bool (X.anyGe X.cmp (X.coeffs (rh s)) (rh t)) (X.anyGe X.cmp (W.map Tm Tm rh (X.coeffs s)) (rh t)) (X.anyGe X.cmp (X.coeffs s) t)
+          (W.ap (W.List Tm) W.Bool (\ gs -> X.anyGe X.cmp gs (rh t)) (X.coeffs (rh s)) (W.map Tm Tm rh (X.coeffs s)) (coeffsRn h s hs))
+          (anyGeN t (X.coeffs s)
+            (XFm.allMap (\ g -> XF.LtN (sz g) (sz s) * HBt g) (\ g -> Id W.O3 (X.cmp (rh g) (rh t)) (X.cmp g t))
+              (\ g hg -> ih g t (XF.ltPlusR (sz g) (sz s) (sz t) hg.1) hg.2 ht)
+              (X.coeffs s) (allZip (\ g -> XF.LtN (sz g) (sz s)) HBt (X.coeffs s) (XFm.coeffLt s) (coeffHB s hs)))) ;
+      -- the merge words
+      hy : H2M X.cmp rh (X.elemsT ys) (X.elemsT ys') =
+        XFm.allMap (\ a -> XF.LtN (sz a) (sz ys) * HBt a) (\ a -> XFm.AllT (\ b -> Id W.O3 (X.cmp (rh a) (rh b)) (X.cmp a b)) (X.elemsT ys'))
+          (\ a ha -> XFm.allMap (\ b -> XF.LtN (sz b) (sz ys') * HBt b) (\ b -> Id W.O3 (X.cmp (rh a) (rh b)) (X.cmp a b))
+             (\ b hb -> ih a b (XF.ltPlus2 (sz a) (sz b) (sz s) (sz t)
+                  (XF.ltTr (sz a) (sz ys) (sz s) ha.1 (XF.leL (sz ys) (sz ts)))
+                  (XF.ltTr (sz b) (sz ys') (sz t) hb.1 (XF.leL (sz ys') (sz ts')))) ha.2 hb.2)
+             (X.elemsT ys') (allZip (\ b -> XF.LtN (sz b) (sz ys')) HBt (X.elemsT ys') (XFm.elemLt ys') (elemsHB ys' (hbAt K' c' z' ys' ts' ht))))
+          (X.elemsT ys) (allZip (\ a -> XF.LtN (sz a) (sz ys)) HBt (X.elemsT ys) (XFm.elemLt ys) (elemsHB ys (hbAt K c z ys ts hs))) ;
+      em : Id TT.P20 (X.mL X.cmp (X.elemsT (rh ys)) (X.elemsT (rh ys'))) (X.mL X.cmp (X.elemsT ys) (X.elemsT ys')) =
+        W.trans TT.P20 (X.mL X.cmp (X.elemsT (rh ys)) (X.elemsT (rh ys'))) (X.mL X.cmp (W.map Tm Tm rh (X.elemsT ys)) (W.map Tm Tm rh (X.elemsT ys')))
+          (X.mL X.cmp (X.elemsT ys) (X.elemsT ys'))
+          (W.ap2 (W.List Tm) (W.List Tm) TT.P20 (X.mL X.cmp) (X.elemsT (rh ys)) (W.map Tm Tm rh (X.elemsT ys))
+            (X.elemsT (rh ys')) (W.map Tm Tm rh (X.elemsT ys')) (elemsRn h ys) (elemsRn h ys'))
+          (mLMap X.cmp rh (X.elemsT ys) (X.elemsT ys') hy) ;
+      res : Id W.O3 (X.step X.cmp (rh s) (rh t)) (X.step X.cmp s t) =
+        XF.sel3Cong (X.anyLe X.cmp (rh s) (X.coeffs (rh t))) (X.anyLe X.cmp s (X.coeffs t))
+          (X.anyGe X.cmp (X.coeffs (rh s)) (rh t)) (X.anyGe X.cmp (X.coeffs s) t)
+          (X.Sel[X.cmp,K,ts,K',ts'].cmpP c z (rh ys) c' z' (rh ys')) (X.Sel[X.cmp,K,ts,K',ts'].cmpP c z ys c' z' ys')
+          eL eG SelW[X.cmp,K,ts,K',ts',c,z,c',z',rh ys,rh ys',ys,ys',em].res ;
+    } ;
+    stThN (K : XT.CdS) (c : W.N) (z : (X.PGK K c).car) (ys ts : Tm) :
+        (t : Tm) -> IHT (W.plus (sz (th K c z ys ts)) (sz t)) -> HBt (th K c z ys ts) -> HBt t ->
+          Id W.O3 (X.step X.cmp (rh (th K c z ys ts)) (rh t)) (X.step X.cmp (th K c z ys ts) t) = split {
+      at n -> \ ih hs ht -> refl gt ;
+      th K' c' z' ys' ts' -> \ ih hs ht -> ThTh[K,c,z,ys,ts,K',c',z',ys',ts',ih,hs,ht].res ;
+      nl -> \ ih hs ht -> refl eq ;
+      cs t r -> \ ih hs ht -> refl eq } ;
+    stAtN (m : W.N) : (t : Tm) -> Id W.O3 (X.step X.cmp (rh (at m)) (rh t)) (X.step X.cmp (at m) t) = split {
+      at n -> mh m n ;
+      th K c z ys ts -> refl lt ;
+      nl -> refl eq ;
+      cs t r -> refl eq } ;
+    stepN : (s t : Tm) -> IHT (W.plus (sz s) (sz t)) -> HBt s -> HBt t -> Id W.O3 (X.step X.cmp (rh s) (rh t)) (X.step X.cmp s t) = split {
+      at m -> \ t ih hs ht -> stAtN m t ;
+      th K c z ys ts -> \ t ih hs ht -> stThN K c z ys ts t ih hs ht ;
+      nl -> \ t ih hs ht -> refl eq ;
+      cs u r -> \ t ih hs ht -> refl eq } ;
+    natN : (N : W.N) -> IHT N = split {
+      zero -> \ u v hl -> XF.ltZeroAbs (NP u v) (W.plus (sz u) (sz v)) hl ;
+      suc N | r -> \ u v hl hu hv ->
+        W.trans W.O3 (X.cmp (rh u) (rh v)) (X.step X.cmp (rh u) (rh v)) (X.cmp u v)
+          (XFm.unfold (rh u) (rh v))
+          (W.trans W.O3 (X.step X.cmp (rh u) (rh v)) (X.step X.cmp u v) (X.cmp u v)
+            (stepN u v (\ u' v' hl' -> r u' v' (XF.ltLeTr (W.plus (sz u') (sz v')) (W.plus (sz u) (sz v)) N hl' hl)) hu hv)
+            (W.sym W.O3 (X.cmp u v) (X.step X.cmp u v) (XFm.unfold u v))) } ;
+    nat (s t : Tm) (hs : HBt s) (ht : HBt t) : Id W.O3 (X.cmp (rh s) (rh t)) (X.cmp s t) =
+      natN (suc (W.plus (sz s) (sz t))) s t (W.ltN-suc (W.plus (sz s) (sz t))) hs ht ;
+  } ;
+} ;
